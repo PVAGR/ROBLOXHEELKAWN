@@ -430029,19 +430029,19 @@ end
 -- Resource regrowth multiplier based on local alignment
 -- Asha (>0): up to 1.5x regrowth. Druj (<0): down to 0.5x regrowth.
 function EnvironmentAlignment.getRegrowthMultiplier(x, z)
-	return 1 -- compatibility baseline, independent of moral alignment
+ local a=math.clamp(EnvironmentAlignment.getAlignmentAt(x,z)/100,-1,1);return math.clamp(1+0.5*a,0.5,1.5)
 end
 
 -- Disease multiplier based on local alignment
 -- Asha (>0): down to 0.5x disease. Druj (<0): up to 2.0x disease.
 function EnvironmentAlignment.getDiseaseMultiplier(x, z)
-	return 1 -- compatibility baseline, independent of moral alignment
+ local a=math.clamp(EnvironmentAlignment.getAlignmentAt(x,z)/100,-1,1);return math.clamp(1-0.5*a,0.5,1.5)
 end
 
 -- Social bond growth multiplier based on local alignment
 -- Asha (>0): up to 1.5x bond growth (cooperation). Druj (<0): down to 0.5x (paranoia).
 function EnvironmentAlignment.getSocialMultiplier(x, z)
-	return 1 -- compatibility baseline, independent of moral alignment
+ local a=math.clamp(EnvironmentAlignment.getAlignmentAt(x,z)/100,-1,1);return math.clamp(1+0.5*a,0.5,1.5)
 end
 
 -- Social bond CHANGE per tick based on local alignment (Phase 3.3).
@@ -430050,25 +430050,25 @@ end
 -- This replaces the always-positive bond growth: in blighted lands, proximity
 -- no longer builds trust — it breeds distrust.
 function EnvironmentAlignment.getSocialBondDelta(x, z)
-	return 0.5 -- compatibility baseline, independent of moral alignment
+ local a=math.clamp(EnvironmentAlignment.getAlignmentAt(x,z)/100,-1,1);return math.clamp(0.5+0.25*a,-0.25,0.75)
 end
 
 -- Generosity chance (0-1) per tick: how likely a person shares food with a
 -- starving neighbor. Only Asha-aligned land is generous; Druj land is not.
 function EnvironmentAlignment.getGenerosityChance(x, z)
-	return 0 -- compatibility baseline, independent of moral alignment
+ local a=math.clamp(EnvironmentAlignment.getAlignmentAt(x,z)/100,-1,1);return math.clamp(0.12+0.18*a,0,0.3)
 end
 
 -- Crime chance (0-1) per tick: crime only emerges where Druj has taken hold.
 -- Below ENV_CRIME_THRESHOLD, the deeper the blight the more desperate people get.
 function EnvironmentAlignment.getCrimeChance(x, z)
-	return 0 -- compatibility baseline, independent of moral alignment
+ local a=math.clamp(EnvironmentAlignment.getAlignmentAt(x,z)/100,-1,1);return math.clamp(0.06-0.08*a,0,0.2)
 end
 
 -- Elder teaching multiplier based on local alignment.
 -- Asha communities value knowledge (up to 1.5x); Druj communities hoard it (0.5x).
 function EnvironmentAlignment.getTeachingMultiplier(x, z)
-	return 1 -- compatibility baseline, independent of moral alignment
+ local a=math.clamp(EnvironmentAlignment.getAlignmentAt(x,z)/100,-1,1);return math.clamp(1+0.5*a,0.5,1.5)
 end
 
 -- ================= VISUALIZATION (Phase 3.2) =================
