@@ -240,6 +240,14 @@ Earlier managed-world verification established:
 - Candidate/promoted integrity and launcher checks passed for the World Tree update.
 - Remaining visible defects require further native inspection: artificial elevated base/terrain contact, protruding architecture and vegetation/building intersections, Amarith repetitive structures, and celestial flight/report lifecycle.
 
+## Current playtest correction progress
+
+- Native inspection confirmed the World Tree already has a persistent low-part-count silhouette, solid trunk core, ascent, terraces and summit architecture; current root transition remains visually incomplete and needs actual terrain-view correction rather than more disconnected overlays.
+- Native inspection confirmed vegetation nodes contained legacy foliage plus replacement meshes; the replacement lifecycle correction is committed, with post-change visual reconnection still required.
+- Native inspection confirmed 156 construction components carried architectural detail children in the current world, but a newly completed autonomous structure was not produced in that bounded session.
+- Amarith civic halls already use substantial column/arch/clerestory/roof/pavilion logic; the current palette correction preserves warm mineral/ivory/gold architecture and avoids introducing more purple mass. Celestial flight/report lifecycle is still incomplete.
+- Candidate/promoted integrity and launcher checks passed for the latest correction.
+
 ## Verification status
 
 This report distinguishes:
