@@ -544,7 +544,7 @@ function Person:sparkProject(tick,kind,reason)
         s.projectHistory=s.projectHistory or {}; table.insert(s.projectHistory,{id=old.id,kind=old.kind,status=old.status,started=old.started,lastTick=old.lastTick,detail=old.detail,steps=old.steps,site=old.site,materials=old.materials,components=old.components,purpose=old.purpose,imagination=old.imagination and {id=old.imagination.id,motivation=old.imagination.motivation,desiredArea=old.imagination.desiredArea,status=old.imagination.status,selected=old.imagination.selected,site=old.imagination.site,evidence=old.imagination.evidence,obstacle=old.imagination.obstacle} or nil})
         while #s.projectHistory>16 do table.remove(s.projectHistory,1) end
     end
-    local q={id=s.nextProject,kind=kind,reason=reason,started=tick,lastTick=tick,status="active",steps=0,failures=0,materials={},components={},desiredOutcome=reason,interruptions=0}
+    local q={id=s.nextProject,kind=kind,reason=reason,started=tick,lastTick=tick,status="active",steps=0,failures=0,materials={},components={},desiredOutcome=reason,interruptions=0,architecture={seed=(self.identityKey or kind)..":"..tostring(s.nextProject),purpose=reason,styleSeed=(#tostring(self.identityKey or kind)*17+s.nextProject)%3,roofStyle="pitched",wallStyle="mixed",windowStyle="mullioned",foundationStyle="stone_plinth",revision=0}}
     s.nextProject=s.nextProject+1; s.projects[kind]=q
     self:sparkEvent(tick,"projectStarted",{id=q.id,kind=kind,reason=reason})
     return q
@@ -568,8 +568,17 @@ function Person:sparkOutcome(tick,kind,success,detail)
     r.lastTick=tick; s.outcomes[kind]=r
     self:sparkEvent(tick,"outcome",{action=kind,success=success,detail=detail})
 end
+function Person:architectureAmbition()
+ local q=self:sparkState().projects.shelter
+ if not q then q=self:sparkProject(0,"shelter","personal home") end
+ q.architecture=q.architecture or {seed=(self.identityKey or "shelter"),purpose=q.reason,styleSeed=0,roofStyle="pitched",wallStyle="mixed",windowStyle="mullioned",foundationStyle="stone_plinth",revision=0}
+ return q.architecture,q
+end
+function Person:reviseArchitecture(tick,changes)
+ local a,q=self:architectureAmbition(); for k,v in pairs(changes or {}) do if type(v)=="string" and #v<=48 then a[k]=v end end; a.revision=(a.revision or 0)+1; q.lastTick=tick; return a
+end
 function Person:sparkPreference(kind)
-    local r=self:sparkState().outcomes[kind]
+ local r=self:sparkState().outcomes[kind]
     if not r then return 1 end
     return math.max(0.75,math.min(1.3,1+0.3*(r.successes-r.failures)/(r.successes+r.failures+3)))
 end

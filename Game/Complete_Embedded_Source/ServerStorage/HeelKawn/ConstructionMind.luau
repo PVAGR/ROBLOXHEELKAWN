@@ -617,8 +617,17 @@ function ConstructionMind.envelopePriority(current,kind,floorKind,wallKind,doorK
  if current.coverage<0.999 and kind==roofKind then return 20 end
  return 1
 end
+function ConstructionMind.chooseArchitecture(person,site,context)
+ local name=type(person)=="table" and (person.identityKey or person.name) or tostring(person or "resident")
+ local seed=0;for i=1,#name do seed=(seed+name:byte(i)*i)%97 end
+ local a=type(person)=="table" and person.architectureAmbition and person:architectureAmbition() or nil
+ local styles={{roofStyle="pitched",wallStyle="oak_frame",windowStyle="mullioned",foundationStyle="stone_plinth"},{roofStyle="pitched",wallStyle="plaster_brace",windowStyle="shuttered",foundationStyle="wood_plinth"},{roofStyle="pitched",wallStyle="workshop_frame",windowStyle="transom",foundationStyle="stone_plinth"}}
+ local pick=styles[(seed%#styles)+1]; if a then for k,v in pairs(pick) do if a[k]==nil or a[k]=="" then a[k]=v end end; if type(site)=="table" and site.materialTier=="stone" then a.foundationStyle="stone_plinth" end; return a end; return pick
+end
 function ConstructionMind.planNextAction(personName, site, canAfford, captureTrace, preference, canFinish, context)
-	local trace = captureTrace and { attempts = 0, rejected = {}, accepted = 0 } or nil
+		local trace = captureTrace and { attempts = 0, rejected = {}, accepted = 0 } or nil
+		local architecture=ConstructionMind.chooseArchitecture(context and context.person or personName,site,context)
+		if trace then trace.architecture=architecture end
 	local function reject(reason)
 		if trace then trace.rejected[reason] = (trace.rejected[reason] or 0) + 1 end
 	end
@@ -1001,8 +1010,9 @@ function ConstructionMind.planNextAction(personName, site, canAfford, captureTra
   end
  end
  if not best then return nil,trace end
-	return {
-		kind = best.kind,
+			return {
+			architecture=architecture,
+			kind = best.kind,
 		type = best.type,
 		position = best.position,
 		rotationY = best.rotationY,
