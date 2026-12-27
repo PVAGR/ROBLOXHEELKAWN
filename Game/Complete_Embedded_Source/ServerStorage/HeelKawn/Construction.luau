@@ -250,6 +250,12 @@ local function viewRecords(box,pad,view)
  if view then for _,r in ipairs(view) do out[r.id]=r end end
  return out
 end
+local function architecturalClearance(record,box,view)
+ if not record.architecturalRole then return true end
+ for id,other in pairs(viewRecords(box,0.05,view)) do if id~=record.id and other.progress>=1 then local o=aabb(other); if o and boxesOverlap(box,o,0.05) then return false,"architectural component clips existing geometry" end end end end
+ return true
+end
+Construction.architecturalClearance=architecturalClearance
 local function findSupport(typeDef, record, box, ignore, view)
 	-- `ignore` may be a single component id or a set of ids to treat as absent.
 	local function isIgnored(id)
@@ -1632,6 +1638,7 @@ local function validatePlacementInView(typeName, position, rotationY, opts, view
 	}
 	local box = aabb(probe)
 	if not box then return false, "invalid component geometry" end
+	if def.architecturalRole and not architecturalClearance(probe,box,view) then return false,"architectural component clips existing geometry" end
 
 	-- Local broad phase, exact overlap narrow phase.
 	for id, other in pairs(viewRecords(box,0,view)) do

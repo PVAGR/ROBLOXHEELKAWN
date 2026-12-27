@@ -168,6 +168,9 @@ One Git-ready root, original creator documents retained, historical Studio copy 
 Restored local modular housing planning, payment and physical labor; repaired preferred-but-unaffordable alternative selection, removed automatic whole-lodge furnishing, preserved old-world home assignments and removed founder profession quota. Civic tasks compete with personal intentions. The legacy workshop blueprint and explicit player commissions remain. See docs/HK363_VERIFICATION.md.
 
 
+## HK364 - Physical architectural component contract
+Added backward-compatible physical architectural component definitions (`wooden_window`, paired pitched roof halves and ridge) with explicit architectural roles, costs, support types and connection metadata. Construction now exposes architectural clearance validation and rejects architectural components that clip existing authoritative geometry before payment/mutation. Native Edit compilation passed for Config, Construction, ConstructionMind, Person and HeelKawnWorld; release integrity passed 896 runtime files. Full physical opening semantics, suspended ambition resume, focused tests and newly built native verification remain outstanding.
+
 ## HK364 - Composable resident architecture metadata
 Added persistent shelter architecture metadata to each resident project: purpose, deterministic seed, roof/wall/window/foundation preferences and revision. `ConstructionMind.chooseArchitecture` now derives composable architectural possibilities from resident identity/project and local context and returns the selected descriptor with planning traces; it does not impose a whole-house sequence. Native Edit compilation passed for Person, ConstructionMind and HeelKawnWorld; release integrity passed 896 runtime files. Physical roof/window/door components, suspended-ambition interruption/resume and newly constructed native visual acceptance remain outstanding and are not claimed.
 
