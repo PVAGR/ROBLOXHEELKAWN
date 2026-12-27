@@ -41,7 +41,7 @@ function M.reconsider(p,choices,tick,plan)
  if age<0 or age>90 or not p.alive or p.isPlayer or p.isChild or p.soul or r.body~=p.model or r.owner~=p.identityKey or
     r.control~=(p.controlEpoch or 0) or r.epoch~=(p.bodyEpoch or 0) then interests[p]=nil;return end
  local n=p.needs or {}
- if (n.hunger or 0)<.55 or (n.energy or 0)<.35 or (n.warmth or 0)<.35 or not p.inventory or p:freeFor(r.item)<1 then return end
+ if (n.hunger or 0)<.55 or (n.energy or 0)<.35 or (n.warmth or 0)<.35 or not p.inventory or p:freeFor(r.item)<1 then interests[p]=nil;return end
  local food=r.item=="berries"
  local gap=plan and plan[food and "foodGap" or r.item.."Gap"] or 0
  if plan and plan.carried and not food and plan.carrier~=p.identityKey then gap=0 end

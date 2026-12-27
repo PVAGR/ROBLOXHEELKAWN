@@ -14,6 +14,16 @@ local charAssets = assets and assets:FindFirstChild("Characters")
 local propAssets = assets and assets:FindFirstChild("Props")
 
 local UPGRADED_TAG = "HKVisualUpgraded"
+local IN_FLIGHT_ATTR = "HKVisualUpgradeInFlight"
+local function beginUpgrade(node)
+ if node:GetAttribute(IN_FLIGHT_ATTR) or CollectionService:HasTag(node, UPGRADED_TAG) then return false end
+ node:SetAttribute(IN_FLIGHT_ATTR,true); return true
+end
+local function finishUpgrade(node,success)
+ if not node or not node.Parent then return end
+ node:SetAttribute(IN_FLIGHT_ATTR,nil)
+ if success then CollectionService:AddTag(node,UPGRADED_TAG) end
+end
 
 -- Keep each original playable until the replacement exists. A client
 -- unable to fetch its geometry can reveal these exact parts locally.
@@ -196,9 +206,9 @@ end
 local function upgradeCharacter(model)
 	if not model:IsA("Model") or CollectionService:HasTag(model, UPGRADED_TAG) then return end
 	if not (model.Name:match("^HeelKawnian%d+$") or model.Name:match("^Wanderer%d+$")) then return end
-	CollectionService:AddTag(model, UPGRADED_TAG)
-	task.defer(function()
-		if not model.Parent then return end
+		if not beginUpgrade(model) then return end
+		task.defer(function()
+			if not model.Parent then return end
 		for _, c in ipairs(model:GetChildren()) do
 			upgradeCharacterAccessory(model, c)
 		end
@@ -213,8 +223,9 @@ local function upgradeCharacter(model)
 			end)
 		end)
 		local hc = model:FindFirstChild("House colours")
-		if hc then
-			hc.ChildAdded:Connect(function()
+			finishUpgrade(model,true)
+			if hc then
+				hc.ChildAdded:Connect(function()
 				task.defer(function() upgradeCharacterHeadgear(model) end)
 			end)
 		end
@@ -248,12 +259,12 @@ local function upgradeConstructionPart(part)
 	local rawType = part:GetAttribute("Type") or part:GetAttribute("ComponentType") or part.Name
 	local key, spec = matchPropKey(tostring(rawType))
 	if key and propAssets then
-		CollectionService:AddTag(part, UPGRADED_TAG)
-		task.defer(function()
-			if not part.Parent then return end
+			if not beginUpgrade(part) then return end
+			task.defer(function()
+				if not part.Parent then return end
 			local tpl = propAssets:FindFirstChild(spec.template)
 			local mesh = tpl and tpl:FindFirstChildWhichIsA("MeshPart", true)
-			if not mesh or not mesh.Archivable or mesh.MeshId=="" then return end
+				if not mesh or not mesh.Archivable or mesh.MeshId=="" then finishUpgrade(part,false); return end
 			local m = mesh:Clone()
 			m.Name = "HKPropMesh_" .. key
 			m:SetAttribute("HKMeshVisual", true)
@@ -266,8 +277,9 @@ local function upgradeConstructionPart(part)
 			m.CanQuery = false
 			m.CanTouch = false
 			m.CastShadow = true
-			m.Parent = part
-			cover(part)
+				m.Parent = part
+				cover(part)
+				finishUpgrade(part,true)
 		end)
 		return
 	end
@@ -303,7 +315,7 @@ local function upgradeNode(node)
 	if CollectionService:HasTag(node, UPGRADED_TAG) then return end
 	if node:GetAttribute("HKNativeGreatwood") then return end
 	if isTreeNode(node) then
-		CollectionService:AddTag(node, UPGRADED_TAG)
+		if not beginUpgrade(node) then return end
 		task.defer(function()
 			if not node.Parent then return end
 			local pos = node.Position
@@ -317,25 +329,29 @@ local function upgradeNode(node)
 			local tint = nil
 			if not isGreat and style == 3 then tint = Color3.fromRGB(232, 206, 172)
 			elseif not isGreat and style == 2 then tint = Color3.fromRGB(218, 240, 206) end
-			if attachMeshSet(tplName, node, basePos, yaw, sc, tint, true) then
-				cover(node)
-				hideOldParts(node, nil)
-			end
+				local upgraded=attachMeshSet(tplName, node, basePos, yaw, sc, tint, true)
+				if upgraded then
+					cover(node)
+					hideOldParts(node, nil)
+				end
+				finishUpgrade(node,upgraded~=nil)
 		end)
 	elseif isCactusNode(node) then
-		CollectionService:AddTag(node, UPGRADED_TAG)
+		if not beginUpgrade(node) then return end
 		task.defer(function()
 			if not node.Parent then return end
 			local pos = node.Position
 			local basePos = Vector3.new(pos.X, pos.Y - node.Size.Y * 0.5 - 0.15, pos.Z)
 			local yaw = (pos.X * 0.9 + pos.Z * 1.4) % (math.pi * 2)
-			if attachMeshSet("CactusMesh", node, basePos, yaw, 1.0, nil, false) then
-				cover(node)
-				hideOldParts(node, "^BerryDot%d+$")
-			end
+				local upgraded=attachMeshSet("CactusMesh", node, basePos, yaw, 1.0, nil, false)
+				if upgraded then
+					cover(node)
+					hideOldParts(node, "^BerryDot%d+$")
+				end
+				finishUpgrade(node,upgraded~=nil)
 		end)
 	elseif isBushNode(node) then
-		CollectionService:AddTag(node, UPGRADED_TAG)
+		if not beginUpgrade(node) then return end
 		task.defer(function()
 			if not node.Parent then return end
 			local pos = node.Position
@@ -347,10 +363,12 @@ local function upgradeNode(node)
 			elseif node.Name:find("Lunar", 1, true) then tint = Color3.fromRGB(198, 220, 246)
 			elseif node.Name:find("Sunlight", 1, true) then tint = Color3.fromRGB(246, 232, 182)
 			elseif node.Name:find("Jungle", 1, true) then tint = Color3.fromRGB(196, 238, 190) end
-			if attachMeshSet("BerryBushMesh", node, basePos, yaw, sc, tint, false) then
-				cover(node)
-				hideOldParts(node, "^BerryDot%d+$")
-			end
+				local upgraded=attachMeshSet("BerryBushMesh", node, basePos, yaw, sc, tint, false)
+				if upgraded then
+					cover(node)
+					hideOldParts(node, "^BerryDot%d+$")
+				end
+				finishUpgrade(node,upgraded~=nil)
 		end)
 	end
 end

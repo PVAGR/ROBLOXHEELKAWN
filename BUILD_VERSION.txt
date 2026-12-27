@@ -2,4 +2,4 @@ HeelKawn development revision: HK364
 Base: HK363 consolidated ROBLOXHEELKAWN repository.
 Focus: modular housing and workplaces, paid local construction, real material prerequisites, and retained initial possessions.
 Legacy compatibility correspondence: 347 (unchanged).
-Native Windows Roblox Studio fresh-world smoke verification: passed in the single launcher-managed instance. Persistent save/restore/deletion verification: blocked because Studio DataStore access was unavailable.
+Native Windows Roblox Studio managed-world verification: restored disposable world through the permanent launcher, observed resident activity, construction, Chronicle and Qwen response with 3 applied choices. Retry-safe visual integration and stale ResidentMind interest correction implemented. Offline Lua autonomy tests remain unavailable because liblua5.4.so.0 is not installed. Release pipeline verified 896 runtime files.
