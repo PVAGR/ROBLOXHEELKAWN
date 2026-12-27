@@ -225,6 +225,13 @@ Earlier managed-world verification established:
 - Existing Amarith keeper investigations already support physical travel, live settlement snapshots, repeated observations, Qwen-grounded reports and report status; this milestone has preserved that path while aligning realm identity.
 - Candidate/promoted integrity and launcher checks passed across the latest slices. Full native demonstrations of collective physical work, High Council follow-up, celestial journey return/report delivery, newly completed architecture and World Tree artistic integration remain outstanding.
 
+## Creator playtest correction: duplicate foliage presentation
+
+- Native inspection of the current running world found each berry bush containing both legacy `Foliage1..5` primitives and an `HKCanopyMesh`; ordinary trees similarly retained a visible legacy foliage part beside replacement meshes.
+- Corrected `HeelKawnVisuals` so successful vegetation mesh replacement explicitly hides legacy foliage children while preserving authoritative resource nodes and harvest attributes.
+- Candidate integrity passed 897 files; promoted integrity passed 896 runtime files; release check passed.
+- The final Studio instance disconnected before a post-change native screenshot could be captured; this correction is therefore verified by source/release plus pre-change native observation, not claimed as post-change visual acceptance.
+
 ## Verification status
 
 This report distinguishes:
