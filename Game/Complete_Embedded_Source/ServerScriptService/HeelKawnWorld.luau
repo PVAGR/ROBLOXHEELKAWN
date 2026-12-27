@@ -19525,6 +19525,8 @@ function Survival.noteEarlyAmbition(p)
  Survival.count("earlyAmbitionChoices")
 end
 function Survival.noteOrdinaryAmbition(p,selected)
+ local kind=selected and ({construct="shelter",furnish="shelter",plant="agriculture",gardenTend="agriculture",craft="craftsmanship",trade="commerce",knowledgeLearn="education",experiment="experimentation",roam="exploration",social="relationships",gathering="community"})[selected.type]
+ if kind then local a=p:ambition(kind,simTick,selected.reason or selected.type);a.progress=(a.progress or 0)+0.01;a.lastAction=selected.type;a.lastTick=simTick end
  if Survival.ordinaryAmbitionDue(p) then
   Survival.count("ordinaryAmbitionReviews")
   if selected then Survival.count("ordinaryAmbitionSelections") end
