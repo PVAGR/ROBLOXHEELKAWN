@@ -390557,6 +390557,22 @@ local WorldGeo = require(ServerStorage.HeelKawn.WorldGeo)
 local Celestial = require(ServerStorage.HeelKawn.Celestial)
 local Construction = require(ServerStorage.HeelKawn.Construction)
 local ConstructionMind = require(ServerStorage.HeelKawn.ConstructionMind)
+local HouseFacade={}
+do
+ local function detail(parent,name,size,cf,color,material)
+  local p=Instance.new('Part');p.Name=name;p.Size=size;p.CFrame=cf;p.Color=color;p.Material=material;p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=true;p:SetAttribute('HKFacadeVisual',true);p.Parent=parent;return p
+ end
+ function HouseFacade.rebuild(records,owner)
+  local minX,maxX,minZ,maxZ,top,hasWall
+  for _,r in ipairs(records or {}) do if r.progress and r.progress>=1 and r.position then local p=r.position;minX=minX and math.min(minX,p.X) or p.X;maxX=maxX and math.max(maxX,p.X) or p.X;minZ=minZ and math.min(minZ,p.Z) or p.Z;maxZ=maxZ and math.max(maxZ,p.Z) or p.Z;top=math.max(top or p.Y,p.Y);hasWall=hasWall or (string.find(r.type or '','wall',1,true)~=nil or string.find(r.type or '','door',1,true)~=nil) end end
+  if not hasWall then return end
+  local name='HouseFacade_'..tostring(owner or 'shared');local old=Workspace:FindFirstChild(name);if old then old:Destroy() end
+  local m=Instance.new('Model');m.Name=name;m:SetAttribute('ArchitectureStyle','oak_gable');m.Parent=Workspace
+  local w=math.max(4,maxX-minX+4);local d=math.max(4,maxZ-minZ+4);local base=CFrame.new((minX+maxX)/2,top+2,(minZ+maxZ)/2);local wood=Color3.fromRGB(112,76,48);local trim=Color3.fromRGB(62,45,33);local glass=Color3.fromRGB(142,198,204);local roof=Color3.fromRGB(104,72,48)
+  for _,s in ipairs({-1,1}) do detail(m,'PitchedRoof_'..s,Vector3.new(w/2+.4,.28,d+1),base*CFrame.new(s*w/4,2.1,0)*CFrame.Angles(0,0,s*.48),roof,Enum.Material.RoofShingles);detail(m,'GableBeam_'..s,Vector3.new(.24,3.4,.28),base*CFrame.new(s*w/2,1,-d/2-.08),wood,Enum.Material.WoodPlanks);detail(m,'WindowFrame_'..s,Vector3.new(2.1,2,.18),base*CFrame.new(s*math.min(w*.25,4),.2,-d/2-.12),wood,Enum.Material.WoodPlanks);detail(m,'WindowPane_'..s,Vector3.new(1.45,1.35,.08),base*CFrame.new(s*math.min(w*.25,4),.2,-d/2-.22),glass,Enum.Material.Glass);detail(m,'WindowMullion_'..s,Vector3.new(.1,1.35,.1),base*CFrame.new(s*math.min(w*.25,4),.2,-d/2-.28),trim,Enum.Material.WoodPlanks) end
+  detail(m,'RidgeBeam',Vector3.new(.32,.32,d+1.1),base*CFrame.new(0,3.8,0),trim,Enum.Material.WoodPlanks);detail(m,'DoorJamb',Vector3.new(2.2,4,.2),base*CFrame.new(0,-.2,-d/2-.15),wood,Enum.Material.WoodPlanks);detail(m,'FoundationCourse',Vector3.new(w+.5,.3,d+.5),base*CFrame.new(0,-2,0),trim,Enum.Material.Slate)
+ end
+end
 local WorldPersistence = Kernel.WorldPersistence
 local WorldMemory = Kernel.WorldMemory
 local WorldMeaning = Kernel.WorldMeaning
@@ -390609,6 +390625,9 @@ Workspace:SetAttribute("HK304Direct",not WorldSave.localEnabled())
 Workspace:SetAttribute("HKTitle",HKDiag.atTitle)
 HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
 Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+Construction.onCompleted=function(record)
+ pcall(function() HouseFacade.rebuild(Construction.getNearXZ(record.position.X,record.position.Z,32),record.creator) end)
+end
 Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
 HKDiag.wildlifeState = require(ServerStorage.HeelKawn.WildlifeState)
 HKDiag.wildlifeEcology = require(ServerStorage.HeelKawn.WildlifeEcology)
@@ -422593,8 +422612,44 @@ local propAssets = assets and assets:FindFirstChild("Props")
 
 local UPGRADED_TAG = "HKVisualUpgraded"
 local IN_FLIGHT_ATTR = "HKVisualUpgradeInFlight"
+local RETRY_MAX=3
+local RETRY_DELAYS={0.25,1.0,3.0}
+local retryQueue={}
+local retryHeartbeat=false
+local function queueRetry(node,fn)
+ retryQueue[node]={fn=fn,at=node:GetAttribute("HKVisualNextRetry") or os.clock()}
+ if retryHeartbeat then return end
+ retryHeartbeat=true
+ task.spawn(function()
+  while next(retryQueue) do
+   local now=os.clock()
+   for n,item in pairs(retryQueue) do
+    if not n.Parent then retryQueue[n]=nil
+    elseif now>=item.at and retryAllowed(n) then retryQueue[n]=nil; item.fn() end
+   end
+   task.wait(.2)
+  end
+  retryHeartbeat=false
+ end)
+end
+local function retryAllowed(node)
+ local now=os.clock(); local nextAt=node:GetAttribute("HKVisualNextRetry") or 0
+ local attempts=node:GetAttribute("HKVisualRetryCount") or 0
+ return attempts<RETRY_MAX and now>=nextAt
+end
+local function scheduleRetry(node,reason,fn)
+ if not node or not node.Parent then return end
+ local attempts=(node:GetAttribute("HKVisualRetryCount") or 0)+1
+ node:SetAttribute("HKVisualRetryCount",attempts)
+ node:SetAttribute("HKVisualRetryReason",reason or "asset unavailable")
+ node:SetAttribute(IN_FLIGHT_ATTR,nil)
+ if attempts<RETRY_MAX then
+  node:SetAttribute("HKVisualNextRetry",os.clock()+RETRY_DELAYS[attempts])
+  if fn then queueRetry(node,fn) end
+ else node:SetAttribute("HKVisualRetryTerminal",true) end
+end
 local function beginUpgrade(node)
- if node:GetAttribute(IN_FLIGHT_ATTR) or CollectionService:HasTag(node, UPGRADED_TAG) then return false end
+ if node:GetAttribute(IN_FLIGHT_ATTR) or CollectionService:HasTag(node, UPGRADED_TAG) or not retryAllowed(node) then return false end
  node:SetAttribute(IN_FLIGHT_ATTR,true); return true
 end
 local function finishUpgrade(node,success)
@@ -422842,7 +422897,7 @@ local function upgradeConstructionPart(part)
 				if not part.Parent then return end
 			local tpl = propAssets:FindFirstChild(spec.template)
 			local mesh = tpl and tpl:FindFirstChildWhichIsA("MeshPart", true)
-				if not mesh or not mesh.Archivable or mesh.MeshId=="" then finishUpgrade(part,false); return end
+				if not mesh or not mesh.Archivable or mesh.MeshId=="" then scheduleRetry(part,"prop mesh unavailable"); return end
 			local m = mesh:Clone()
 			m.Name = "HKPropMesh_" .. key
 			m:SetAttribute("HKMeshVisual", true)
@@ -422908,6 +422963,7 @@ local function upgradeNode(node)
 			if not isGreat and style == 3 then tint = Color3.fromRGB(232, 206, 172)
 			elseif not isGreat and style == 2 then tint = Color3.fromRGB(218, 240, 206) end
 				local upgraded=attachMeshSet(tplName, node, basePos, yaw, sc, tint, true)
+				if not upgraded then scheduleRetry(node,"tree mesh unavailable") end
 				if upgraded then
 					cover(node)
 					hideOldParts(node, nil)
@@ -422922,6 +422978,7 @@ local function upgradeNode(node)
 			local basePos = Vector3.new(pos.X, pos.Y - node.Size.Y * 0.5 - 0.15, pos.Z)
 			local yaw = (pos.X * 0.9 + pos.Z * 1.4) % (math.pi * 2)
 				local upgraded=attachMeshSet("CactusMesh", node, basePos, yaw, 1.0, nil, false)
+				if not upgraded then scheduleRetry(node,"cactus mesh unavailable") end
 				if upgraded then
 					cover(node)
 					hideOldParts(node, "^BerryDot%d+$")
@@ -422942,6 +422999,7 @@ local function upgradeNode(node)
 			elseif node.Name:find("Sunlight", 1, true) then tint = Color3.fromRGB(246, 232, 182)
 			elseif node.Name:find("Jungle", 1, true) then tint = Color3.fromRGB(196, 238, 190) end
 				local upgraded=attachMeshSet("BerryBushMesh", node, basePos, yaw, sc, tint, false)
+				if not upgraded then scheduleRetry(node,"berry mesh unavailable") end
 				if upgraded then
 					cover(node)
 					hideOldParts(node, "^BerryDot%d+$")

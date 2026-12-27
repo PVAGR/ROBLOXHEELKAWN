@@ -15,8 +15,44 @@ local propAssets = assets and assets:FindFirstChild("Props")
 
 local UPGRADED_TAG = "HKVisualUpgraded"
 local IN_FLIGHT_ATTR = "HKVisualUpgradeInFlight"
+local RETRY_MAX=3
+local RETRY_DELAYS={0.25,1.0,3.0}
+local retryQueue={}
+local retryHeartbeat=false
+local function queueRetry(node,fn)
+ retryQueue[node]={fn=fn,at=node:GetAttribute("HKVisualNextRetry") or os.clock()}
+ if retryHeartbeat then return end
+ retryHeartbeat=true
+ task.spawn(function()
+  while next(retryQueue) do
+   local now=os.clock()
+   for n,item in pairs(retryQueue) do
+    if not n.Parent then retryQueue[n]=nil
+    elseif now>=item.at and retryAllowed(n) then retryQueue[n]=nil; item.fn() end
+   end
+   task.wait(.2)
+  end
+  retryHeartbeat=false
+ end)
+end
+local function retryAllowed(node)
+ local now=os.clock(); local nextAt=node:GetAttribute("HKVisualNextRetry") or 0
+ local attempts=node:GetAttribute("HKVisualRetryCount") or 0
+ return attempts<RETRY_MAX and now>=nextAt
+end
+local function scheduleRetry(node,reason,fn)
+ if not node or not node.Parent then return end
+ local attempts=(node:GetAttribute("HKVisualRetryCount") or 0)+1
+ node:SetAttribute("HKVisualRetryCount",attempts)
+ node:SetAttribute("HKVisualRetryReason",reason or "asset unavailable")
+ node:SetAttribute(IN_FLIGHT_ATTR,nil)
+ if attempts<RETRY_MAX then
+  node:SetAttribute("HKVisualNextRetry",os.clock()+RETRY_DELAYS[attempts])
+  if fn then queueRetry(node,fn) end
+ else node:SetAttribute("HKVisualRetryTerminal",true) end
+end
 local function beginUpgrade(node)
- if node:GetAttribute(IN_FLIGHT_ATTR) or CollectionService:HasTag(node, UPGRADED_TAG) then return false end
+ if node:GetAttribute(IN_FLIGHT_ATTR) or CollectionService:HasTag(node, UPGRADED_TAG) or not retryAllowed(node) then return false end
  node:SetAttribute(IN_FLIGHT_ATTR,true); return true
 end
 local function finishUpgrade(node,success)
@@ -264,7 +300,7 @@ local function upgradeConstructionPart(part)
 				if not part.Parent then return end
 			local tpl = propAssets:FindFirstChild(spec.template)
 			local mesh = tpl and tpl:FindFirstChildWhichIsA("MeshPart", true)
-				if not mesh or not mesh.Archivable or mesh.MeshId=="" then finishUpgrade(part,false); return end
+				if not mesh or not mesh.Archivable or mesh.MeshId=="" then scheduleRetry(part,"prop mesh unavailable"); return end
 			local m = mesh:Clone()
 			m.Name = "HKPropMesh_" .. key
 			m:SetAttribute("HKMeshVisual", true)
@@ -330,6 +366,7 @@ local function upgradeNode(node)
 			if not isGreat and style == 3 then tint = Color3.fromRGB(232, 206, 172)
 			elseif not isGreat and style == 2 then tint = Color3.fromRGB(218, 240, 206) end
 				local upgraded=attachMeshSet(tplName, node, basePos, yaw, sc, tint, true)
+				if not upgraded then scheduleRetry(node,"tree mesh unavailable") end
 				if upgraded then
 					cover(node)
 					hideOldParts(node, nil)
@@ -344,6 +381,7 @@ local function upgradeNode(node)
 			local basePos = Vector3.new(pos.X, pos.Y - node.Size.Y * 0.5 - 0.15, pos.Z)
 			local yaw = (pos.X * 0.9 + pos.Z * 1.4) % (math.pi * 2)
 				local upgraded=attachMeshSet("CactusMesh", node, basePos, yaw, 1.0, nil, false)
+				if not upgraded then scheduleRetry(node,"cactus mesh unavailable") end
 				if upgraded then
 					cover(node)
 					hideOldParts(node, "^BerryDot%d+$")
@@ -364,6 +402,7 @@ local function upgradeNode(node)
 			elseif node.Name:find("Sunlight", 1, true) then tint = Color3.fromRGB(246, 232, 182)
 			elseif node.Name:find("Jungle", 1, true) then tint = Color3.fromRGB(196, 238, 190) end
 				local upgraded=attachMeshSet("BerryBushMesh", node, basePos, yaw, sc, tint, false)
+				if not upgraded then scheduleRetry(node,"berry mesh unavailable") end
 				if upgraded then
 					cover(node)
 					hideOldParts(node, "^BerryDot%d+$")
