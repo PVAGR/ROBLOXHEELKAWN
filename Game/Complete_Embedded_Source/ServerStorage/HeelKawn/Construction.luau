@@ -1377,11 +1377,15 @@ local function architecturalSkin(record,part,def)
   if angle then d.CFrame=d.CFrame*CFrame.Angles(0,angle,0) end
   return d
  end
- if kind=="wide_roof" or kind=="grand_roof" or kind=="tall_roof" or kind=="roof_section" or kind=="roof_tile" or kind=="roof_half_left" or kind=="roof_half_right" or kind=="roof_ridge" then
-  detail("Eave left",Vector3.new(.22,.28,z+.45),Vector3.new(-x/2-.05,0,0),trim,Enum.Material.WoodPlanks)
-  detail("Eave right",Vector3.new(.22,.28,z+.45),Vector3.new(x/2+.05,0,0),trim,Enum.Material.WoodPlanks)
-  detail("Ridge beam",Vector3.new(.32,.32,z+.5),Vector3.new(0,.22,0),wood,Enum.Material.WoodPlanks)
-  detail("Ridge cap",Vector3.new(.5,.12,z+.55),Vector3.new(0,.4,0),roof,Enum.Material.RoofShingles)
+if kind=="wide_roof" or kind=="grand_roof" or kind=="tall_roof" or kind=="roof_section" or kind=="roof_tile" or kind=="roof_half_left" or kind=="roof_half_right" or kind=="roof_ridge" then
+	  local pitch=(def.pitch or .48);local half=x/2+0.35;local panel=math.sqrt(half*half+(half*.34)^2)+.5
+	  local left=detail("Pitched roof left",Vector3.new(panel,.22,z+.55),Vector3.new(-x/4,.12,0),roof,Enum.Material.RoofShingles,-pitch)
+	  local right=detail("Pitched roof right",Vector3.new(panel,.22,z+.55),Vector3.new(x/4,.12,0),roof,Enum.Material.RoofShingles,pitch)
+	  detail("Eave left",Vector3.new(.22,.28,z+.65),Vector3.new(-x/2-.1,-.04,0),trim,Enum.Material.WoodPlanks)
+	  detail("Eave right",Vector3.new(.22,.28,z+.65),Vector3.new(x/2+.1,-.04,0),trim,Enum.Material.WoodPlanks)
+	  detail("Ridge beam",Vector3.new(.32,.32,z+.7),Vector3.new(0,half*.34+.3,0),wood,Enum.Material.WoodPlanks)
+	  detail("Ridge cap",Vector3.new(.5,.14,z+.75),Vector3.new(0,half*.34+.5,0),roof,Enum.Material.RoofShingles)
+	  part.Transparency=1
  elseif isWall(kind) or kind=="full_wall" or kind=="tall_wall" then
   detail("Top beam",Vector3.new(x+.18,.24,.28),Vector3.new(0,def.size.Y/2-.18,-z/2-.02),wood,Enum.Material.WoodPlanks)
   detail("Corner post left",Vector3.new(.25,def.size.Y+.18,.3),Vector3.new(-x/2+.14,0,-z/2-.03),wood,Enum.Material.WoodPlanks)
