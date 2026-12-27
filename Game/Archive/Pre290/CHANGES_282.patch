@@ -1,0 +1,405 @@
+--- HK281/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ HK282/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -70,7 +70,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK281-resource-approach-qualification", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK282-outcome-lineage-qualification", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+ Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
+@@ -22847,6 +22847,8 @@
+  if t.cwGroup then local g=Survival.cwMember(person); if not g or g.id~=t.cwGroup then person.task=nil; return end end
+  if (t.type=="furnish" or t.type=="gardenTend" or t.type=="construct" or t.type=="chop" or t.type=="mine" or t.type=="build" or t.type=="plantTree" or t.type=="sowBerry" or t.type=="excavateVoxel" or t.type=="cwAssist") and Survival.illumination(person)<0.5 and simTick%2==1 then Survival.count("darkWorkDelays"); Survival.noteDarkWork(person); return end
+  if not HKDiag.genesis.enterExact(person,t,simTick) then person.task=nil;Survival.routeStop(person);return end
++ -- Sample only after pre-dispatch checks and exact entry validation.
++ HKDiag.genesis.shadowCall("sample",person,t,simTick)
+  if t.type=="wildlifeHunt" then if HKDiag.huntStep then HKDiag.huntStep(person,t) else person.task=nil end; return end
+  if t.type=="familyDecision" then Survival.familyStep(person,t); return end
+  if t.type=="familyVisit" then Survival.familyVisitStep(person,t,moveTo); return end
+@@ -23164,7 +23166,6 @@
+  Survival.socialReviewIdle(p,p.task)
+  local old=p.task
+  if not Survival.observeTaskMotion(p,old) then
+-  if old then HKDiag.genesis.shadowCall("sample",p,old,simTick) end
+   if HKDiag.routeEvidenceEnabled and old and old.type=="construct" then old.evidencePhase251=nil;old.evidenceDetail251=nil end
+   executeTask(p)
+   if HKDiag.routeEvidenceEnabled and old and old.type=="construct" then
+--- HK281/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
++++ HK282/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
+@@ -327,7 +327,7 @@
+ end
+ function S.sample(p,t,tick)
+  scount('executor_samples')
+- local a=S.active[p];if not a or a.task~=t then return end
++ local a=S.active[p];if not a or a.task~=t or (a.exact and not a.exact.entered) then return end
+  if not a.started then a.started=true;emit('executor_entered',tick,a.scope,{proposal=a.proposal,taskId=a.id}) end
+  local m=p.motionSample;if m and m.task==t then a.motion={travelCommandTicks=m.travelTicks,stationaryCommandTicks=m.stalledTravelTicks,routeWaitTicks=m.routeWaitTicks} end
+  local phase=S.phase(p,t);a.phaseTicks[phase]=(a.phaseTicks[phase] or 0)+1
+@@ -596,6 +596,8 @@
+ function B.receiptOutcome(p,action,success,tick)
+  local t=p.task;local r=t and t.genesisProposal
+  if not r or r.done or r.session~=sessionId or r.action~=action or t.type~=action or p.isPlayer or r.epoch~=(p.controlEpoch or 0) or r.bodyEpoch~=(p.bodyEpoch or 0) then return end
++ -- A pre-entry failure is not an observed result of an exact model choice.
++ if t.genesisExact and not t.genesisExact.entered then return end
+  B.shadowCall("outcome",p,t,success,tick);r.done=true;receipt(p,{kind='outcome',proposal=r.id,action=action,tick=tick,success=success});if B.proposalStatus then pcall(B.proposalStatus,r.id,(success and 'Observed success' or 'Observed failure')..' at tick '..tostring(tick)) end
+ end
+ function B.modelChoice(options,focus)
+--- HK281/host_candidate/HeelKawnWorld.luau
++++ HK282/host_candidate/HeelKawnWorld.luau
+@@ -70,7 +70,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK281-resource-approach-qualification", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK282-outcome-lineage-qualification", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+ Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
+@@ -22847,6 +22847,8 @@
+  if t.cwGroup then local g=Survival.cwMember(person); if not g or g.id~=t.cwGroup then person.task=nil; return end end
+  if (t.type=="furnish" or t.type=="gardenTend" or t.type=="construct" or t.type=="chop" or t.type=="mine" or t.type=="build" or t.type=="plantTree" or t.type=="sowBerry" or t.type=="excavateVoxel" or t.type=="cwAssist") and Survival.illumination(person)<0.5 and simTick%2==1 then Survival.count("darkWorkDelays"); Survival.noteDarkWork(person); return end
+  if not HKDiag.genesis.enterExact(person,t,simTick) then person.task=nil;Survival.routeStop(person);return end
++ -- Sample only after pre-dispatch checks and exact entry validation.
++ HKDiag.genesis.shadowCall("sample",person,t,simTick)
+  if t.type=="wildlifeHunt" then if HKDiag.huntStep then HKDiag.huntStep(person,t) else person.task=nil end; return end
+  if t.type=="familyDecision" then Survival.familyStep(person,t); return end
+  if t.type=="familyVisit" then Survival.familyVisitStep(person,t,moveTo); return end
+@@ -23164,7 +23166,6 @@
+  Survival.socialReviewIdle(p,p.task)
+  local old=p.task
+  if not Survival.observeTaskMotion(p,old) then
+-  if old then HKDiag.genesis.shadowCall("sample",p,old,simTick) end
+   if HKDiag.routeEvidenceEnabled and old and old.type=="construct" then old.evidencePhase251=nil;old.evidenceDetail251=nil end
+   executeTask(p)
+   if HKDiag.routeEvidenceEnabled and old and old.type=="construct" then
+--- HK281/GenesisBrain.luau
++++ HK282/GenesisBrain.luau
+@@ -327,7 +327,7 @@
+ end
+ function S.sample(p,t,tick)
+  scount('executor_samples')
+- local a=S.active[p];if not a or a.task~=t then return end
++ local a=S.active[p];if not a or a.task~=t or (a.exact and not a.exact.entered) then return end
+  if not a.started then a.started=true;emit('executor_entered',tick,a.scope,{proposal=a.proposal,taskId=a.id}) end
+  local m=p.motionSample;if m and m.task==t then a.motion={travelCommandTicks=m.travelTicks,stationaryCommandTicks=m.stalledTravelTicks,routeWaitTicks=m.routeWaitTicks} end
+  local phase=S.phase(p,t);a.phaseTicks[phase]=(a.phaseTicks[phase] or 0)+1
+@@ -596,6 +596,8 @@
+ function B.receiptOutcome(p,action,success,tick)
+  local t=p.task;local r=t and t.genesisProposal
+  if not r or r.done or r.session~=sessionId or r.action~=action or t.type~=action or p.isPlayer or r.epoch~=(p.controlEpoch or 0) or r.bodyEpoch~=(p.bodyEpoch or 0) then return end
++ -- A pre-entry failure is not an observed result of an exact model choice.
++ if t.genesisExact and not t.genesisExact.entered then return end
+  B.shadowCall("outcome",p,t,success,tick);r.done=true;receipt(p,{kind='outcome',proposal=r.id,action=action,tick=tick,success=success});if B.proposalStatus then pcall(B.proposalStatus,r.id,(success and 'Observed success' or 'Observed failure')..' at tick '..tostring(tick)) end
+ end
+ function B.modelChoice(options,focus)
+--- HK281/launch_heelkawn.py
++++ HK282/launch_heelkawn.py
+@@ -4,7 +4,7 @@
+ import model_bridge as b
+ from verify_release import verify
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_281_Qualification.rbxlx'
++WORLD=ROOT/'HeelKawn_282_Qualification.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+@@ -102,7 +102,7 @@
+ 
+ def main():
+     print(f"Release integrity verified: {verify()} files",flush=True)
+-    print("HK281 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.",flush=True)
++    print("HK282 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.",flush=True)
+     if b.hold_path(b.DATA).exists():raise RuntimeError('Prior inference marker present; development review required before starting Ollama or probing')
+     tags=ensure_ollama();names=[x.get('name') for x in tags.get('models',[])];print('Installed models:',', '.join(str(n) for n in names),flush=True)
+     fp=b.installed_digest();b.check_pin(fp)
+@@ -133,7 +133,7 @@
+ 
+ if __name__=='__main__':
+     if not qualification_cli_allowed(sys.argv[1:]):
+-        print('HK281 is held for development qualification. Gameplay is not cleared; no model or Studio was started.',flush=True)
++        print('HK282 is held for development qualification. Gameplay is not cleared; no model or Studio was started.',flush=True)
+         sys.exit(2)
+     try:main()
+     except KeyboardInterrupt:print('Bridge stopped.',flush=True)
+--- HK281/local_checkpoint.py
++++ HK282/local_checkpoint.py
+@@ -75,7 +75,7 @@
+         prior=order;out[k]=decode_wire(val,depth+1)
+     return out
+ 
+-def inspect(raw):
++def inspect_details(raw):
+     if not isinstance(raw,bytes) or not 0<len(raw)<=MAX_BYTES:raise ValueError('checkpoint size')
+     env=strict_json(raw.decode('utf-8'))
+     if not isinstance(env,dict) or set(env)!=FIELDS or env['version']!=2 or type(env['version']) is not int or env['checksumFormat']!='typed-wire-v1' or not integer(env['revision']) or env['revision']<1 or not integer(env['savedAt']) or not isinstance(env['writer'],str) or not env['writer'] or not integer(env['checksum']):raise ValueError('invalid checkpoint envelope')
+@@ -98,7 +98,33 @@
+         if any(not isinstance(x,str) or not re.fullmatch(r'[0-9a-f]{32}',x) for x in parents) or len(set(ids+parents))!=5:raise ValueError('invalid checkpoint parents')
+     if set(line)!=allowed:raise ValueError('invalid checkpoint scope fields')
+     if not isinstance(data['construction'].get('components'),dict):raise ValueError('missing construction components')
++    return t,world,line
++
++def inspect(raw):
++    t,world,_=inspect_details(raw)
+     return t,world
++
++def validate_successor(previous,current):
++    """An ordinary local checkpoint may advance its own run or fork exactly
++    the most recently loaded checkpoint. The caller holds the database writer
++    transaction. This is consistency validation, not authenticated ownership.
++    """
++    if previous is None:
++        if current['origin']!='fresh':raise ValueError('initial checkpoint must be fresh')
++        return
++    if current['world']!=previous['world'] or current['checkpointTick']<=previous['checkpointTick']:
++        raise ValueError('checkpoint world/tick conflict')
++    if current['run']==previous['run']:
++        if {k:v for k,v in current.items() if k!='checkpointTick'}!={k:v for k,v in previous.items() if k!='checkpointTick'}:
++            raise ValueError('checkpoint run lineage changed')
++        return
++    # A restored host receives a new branch and run, linked to the snapshot
++    # that it actually loaded. Never allow a stale sibling to supersede it.
++    used={previous.get(k) for k in ('world','branch','run','parentBranch','parentRun')}
++    if (current['origin']!='fork' or current.get('parentBranch')!=previous['branch']
++            or current.get('parentRun')!=previous['run'] or current.get('restoredTick')!=previous['checkpointTick']
++            or current['branch'] in used or current['run'] in used):
++        raise ValueError('checkpoint fork does not descend from latest generation')
+ 
+ class Store:
+     def __init__(self,path,create=False):
+@@ -115,24 +141,32 @@
+         # Mode rw prevents accidentally opening a replacement empty DB on restart.
+         c=sqlite3.connect(self.path.resolve().as_uri()+'?mode=rw',uri=True,timeout=5)
+         c.execute('PRAGMA synchronous=FULL');return c
+-    def _read(self,c):
+-        rows=c.execute('SELECT generation,tick,world,digest,raw FROM checkpoints ORDER BY generation DESC').fetchall()
++    def _read_state(self,c):
++        rows=c.execute('SELECT generation,tick,world,digest,raw FROM checkpoints ORDER BY generation ASC').fetchall()
+         if len(rows)>2:raise ValueError('unexpected checkpoint generations')
++        prior=None;prior_gen=0
+         for gen,t,w,digest,raw in rows:
+-            if not integer(gen) or gen<1 or hashlib.sha256(raw).hexdigest()!=digest or inspect(raw)!=(t,w):raise ValueError('corrupt checkpoint; explicit recovery required')
+-        if rows and ((len(rows)==1 and rows[0][0]!=1) or len(rows)==2 and (rows[0][0]!=rows[1][0]+1 or rows[0][1]<rows[1][1] or rows[0][2]!=rows[1][2])):raise ValueError('checkpoint history conflict')
+-        return rows[0] if rows else (0,0,None,None,b'')
++            tick,world,line=inspect_details(raw)
++            if not integer(gen) or gen<1 or hashlib.sha256(raw).hexdigest()!=digest or (tick,world)!=(t,w):raise ValueError('corrupt checkpoint; explicit recovery required')
++            if prior is not None:
++                if gen!=prior_gen+1:raise ValueError('checkpoint history conflict')
++                validate_successor(prior,line)
++            elif gen==1:validate_successor(None,line)
++            elif len(rows)!=2:raise ValueError('checkpoint history conflict')
++            prior=line;prior_gen=gen
++        return (rows[-1],prior) if rows else ((0,0,None,None,b''),None)
++    def _read(self,c):return self._read_state(c)[0]
+     def load(self):
+         with closing(self.connect()) as c:return self._read(c)
+     def commit(self,expected,raw):
+         if not integer(expected):raise ValueError('invalid generation')
+-        tick,world=inspect(raw);digest=hashlib.sha256(raw).hexdigest()
++        tick,world,line=inspect_details(raw);digest=hashlib.sha256(raw).hexdigest()
+         with closing(self.connect()) as c:
+             c.execute('BEGIN IMMEDIATE')
+-            gen,oldtick,oldworld,oldhash,old=self._read(c)
++            (gen,oldtick,oldworld,oldhash,old),previous=self._read_state(c)
+             if gen and raw==old and expected in (gen-1,gen):return gen # same bytes only
+             if gen!=expected:raise ValueError('checkpoint generation conflict; writer must stop')
+-            if gen and (world!=oldworld or tick<=oldtick):raise ValueError('checkpoint world/tick conflict')
++            validate_successor(previous,line)
+             c.execute('INSERT INTO checkpoints VALUES (?,?,?,?,?)',(gen+1,tick,world,digest,raw));c.execute('DELETE FROM checkpoints WHERE generation<?',(gen,));c.commit()
+             return gen+1
+ 
+@@ -187,14 +221,14 @@
+     from verify_release import verify
+     verify(ROOT)
+     dest=Path(dest).resolve();dest.mkdir(parents=True,exist_ok=False)
+-    token=secrets.token_hex(32);src=(ROOT/'HeelKawn_281_Qualification.rbxlx').read_text(encoding='utf-8')
++    token=secrets.token_hex(32);src=(ROOT/'HeelKawn_282_Qualification.rbxlx').read_text(encoding='utf-8')
+     anchor='Config.LOCAL_CHECKPOINT_TOKEN = nil'
+     if src.count(anchor)!=1:raise ValueError('world template mismatch')
+     src=src.replace(anchor,'Config.LOCAL_CHECKPOINT_TOKEN = "'+token+'"',1)
+     # Dedicated full-world diagnostic, no published or ordinary player launch.
+     from prepare_native_280 import variant
+     src=variant(src,True)
+-    path=dest/'PRIVATE_HK281_LOCAL_CHECKPOINT_NO_INFERENCE.rbxlx';path.write_text(src,encoding='utf-8')
++    path=dest/'PRIVATE_HK282_LOCAL_CHECKPOINT_NO_INFERENCE.rbxlx';path.write_text(src,encoding='utf-8')
+     Store(dest/'physical.sqlite3',create=True)
+     (dest/'local_checkpoint_token.txt').write_text(token,encoding='ascii')
+     (dest/'README.txt').write_text('PRIVATE isolated development only. Do not share the generated place, token or DB. Run local_checkpoint.py serve with this directory only on qualified developer hardware. No inference starts. This path covers ordinary world/NPC state, not separate player saves. Do not use original private saves.\n')
+--- HK281/prepare_native_280.py
++++ HK282/prepare_native_280.py
+@@ -3,7 +3,7 @@
+ import sys, hashlib, json
+ from verify_release import verify
+ ROOT=Path(__file__).resolve().parent
+-WORLD='HeelKawn_281_Qualification.rbxlx'
++WORLD='HeelKawn_282_Qualification.rbxlx'
+ ANCHOR='local Workspace = game:GetService("Workspace")\nlocal ReplicatedStorage = game:GetService("ReplicatedStorage")\nWorkspace:SetAttribute("HeelKawnStartup", "Loading modules")'
+ 
+ def variant(source,no_inference):
+--- HK281/verify_release.py
++++ HK282/verify_release.py
+@@ -4,7 +4,7 @@
+ ROOT=Path(__file__).resolve().parent
+ 
+ def verify(root=ROOT):
+-    root=Path(root);manifest=json.loads((root/'MANIFEST_281.json').read_text(encoding='utf-8'))
++    root=Path(root);manifest=json.loads((root/'MANIFEST_282.json').read_text(encoding='utf-8'))
+     failures=[]
+     for name,expected in manifest['launch_sha256'].items():
+         path=root/name
+--- /dev/null
++++ HK282/test282.py
+@@ -0,0 +1,84 @@
++"""Actual HK282 source checks: Lua dispatcher prefix/Genesis adapter + SQLite lineage.
++Fixtures are not native physics or model execution. Baseline paths via HK282_BASE.
++"""
++import os, json, hashlib, sqlite3, tempfile, unittest, importlib.util
++from contextlib import closing
++from pathlib import Path
++from lua_test_harness import run,extract
++import test252,test280,test281
++from test253 import trans
++import local_checkpoint as L
++P=Path(__file__).parent
++BASE=Path(os.environ.get('HK282_BASE',P))
++if BASE!=P:
++ spec=importlib.util.spec_from_file_location('baseline_checkpoint',BASE/'local_checkpoint.py');L=importlib.util.module_from_spec(spec);spec.loader.exec_module(L)
++W=(BASE/'host_candidate/HeelKawnWorld.luau').read_text()
++B=(BASE/'GenesisBrain.luau').read_text()
++PRE=test252.PRE.replace(test252.B,B,1)
++PREFIX=extract(W,'local function executeTask(person)',' if t.type=="wildlifeHunt"')+'\n dispatched=dispatched+1\nend\n'
++# Actual dispatch prefix; simulation services after the dispatch boundary are stubbed.
++DISPATCH='''local simTick=12;local dispatched=0;local HKDiag={genesis=B};local dark=false;local pocket=false;local expired=false;local routeStops=0
++local Survival={refugeDeadline=function()return expired end,escapePocket=function()return pocket end,agriculturalActionKey=function()return nil end,illumination=function()return dark and 0 or 1 end,count=function()end,noteDarkWork=function()end,routeStop=function()routeStops=routeStops+1 end}
++'''+PREFIX+'''Survival.releaseGroundSeat=function()end;Survival.socialReviewIdle=function()end;Survival.observeTaskMotion=function()return false end;Survival.finishTaskTransition=function(p,old)if old and old~=p.task then B.shadowCall('transition',p,old,simTick,'cleared',false)end end
++'''+extract(W,'function Survival.executeLivingTask','function Survival.exhaustedStep')+'''local function count(kind)local r=B.shadowReport(true);local n=0;for _,e in ipairs(r.events)do if e.kind==kind then n=n+1 end end;return n end
++'''
++class Outcomes(unittest.TestCase):
++ def test_real_dispatch_emits_entered_once(self):
++  run(PRE+DISPATCH+'''begin();local t=bind(11);Survival.executeLivingTask(p);Survival.executeLivingTask(p);assert(dispatched==2 and count('executor_entered')==1 and B.stats.exactEntered==1)''')
++ def test_dark_delay_no_entry_until_dispatch(self):
++  run(PRE+DISPATCH+'''begin();local t=bind(11);dark=true;simTick=13;Survival.executeLivingTask(p);assert(dispatched==0 and count('executor_entered')==0 and not t.genesisExact.entered);dark=false;simTick=14;Survival.executeLivingTask(p);assert(dispatched==1 and count('executor_entered')==1 and t.genesisExact.entered)''')
++ def test_recovery_bypass_no_entry(self):
++  run(PRE+DISPATCH+'''begin();local t=bind(11);pocket=true;Survival.executeLivingTask(p);assert(dispatched==0 and count('executor_entered')==0 and not t.genesisExact.entered);pocket=false;expired=true;Survival.executeLivingTask(p);assert(dispatched==0 and count('executor_entered')==0)''')
++ def test_invalid_body_no_shadow_entry_even_if_sample_called(self):
++  run(PRE+DISPATCH+'''begin();local t=bind(11);p.bodyEpoch=1;B.shadowCall('sample',p,t,12);executeTask(p);assert(dispatched==0 and count('executor_entered')==0 and not p.task and routeStops==1);B.flushExact();cb();assert(#events==2 and events[1].kind=='bound' and events[2].kind=='interrupted')''')
++ def test_pre_entry_observation_not_credited_to_exact_choice(self):
++  run(PRE+DISPATCH+'''begin();local t=bind(11);B.receiptOutcome(p,t.type,false,12);assert(not t.genesisProposal.done and count('legacy_outcome')==0);executeTask(p);B.receiptOutcome(p,t.type,true,13);assert(t.genesisProposal.done and count('legacy_outcome')==1)''')
++ def test_point_transition_retains_exact_binding_and_unknown_terminal(self):
++  helper=trans(extract(W,'function Survival.nextResourcePoint','function Survival.resourceApproach'))
++  run(PRE+DISPATCH+helper+'''begin();local t=bind(11);executeTask(p);local m=t.genesisExact;local a={choice=1,began=9};t.resourceApproach=a;p.motionSample={task=t,stationary=40,journeyStationary=47};Survival.nextResourcePoint(p,a,'no_contact');assert(p.task==t and t.genesisExact==m and m.entered and not m.terminal and a.choice==2 and not t.genesisProposal.done);assert(count('legacy_outcome')==0);B.shadowCall('transition',p,t,14,'undertaking cleared',false);B.flushExact();cb();assert(#events==3 and events[1].kind=='bound' and events[2].kind=='entered' and events[3].kind=='unknown')''')
++ def test_shadow_sample_at_only_live_dispatch_boundary(self):
++  self.assertEqual(W.count('HKDiag.genesis.shadowCall("sample",'),1)
++  self.assertIn('HKDiag.genesis.shadowCall("sample",person,t,simTick)',PREFIX)
++  self.assertGreater(PREFIX.index('shadowCall("sample"'),PREFIX.index('enterExact'))
++
++def raw(tick=10,**line):
++ d=test280.world(tick);d['hostLineage'].update(line);r=json.loads(test280.raw(tick));r['wire']=test280.wire(d);r['checksum']=L.checksum(r);return json.dumps(r,separators=(',',':')).encode()
++def fork(tick=11,**extra):
++ line=dict(branch='d'*32,run='e'*32,origin='fork',parentBranch='b'*32,parentRun='c'*32,restoredTick=10);line.update(extra);return raw(tick,**line)
++class Lineage(unittest.TestCase):
++ def setUp(self):
++  self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.path=Path(self.tmp.name)/'world.sqlite3';self.s=L.Store(self.path,create=True)
++ def test_normal_same_run_and_exact_fork(self):
++  self.assertEqual(self.s.commit(0,raw()),1);self.assertEqual(self.s.commit(1,fork()),2);self.assertEqual(self.s.commit(2,fork(12)),3);self.assertEqual(L.Store(self.path).load()[-1],fork(12))
++ def test_lost_ack_same_bytes(self):
++  self.s.commit(0,raw());self.s.commit(1,fork());self.assertEqual(self.s.commit(1,fork()),2);self.assertEqual(self.s.commit(2,fork()),2)
++ def test_unrelated_parent_rejected(self):
++  self.s.commit(0,raw());bad=fork(parentBranch='f'*32,parentRun='1'*32)
++  with self.assertRaises(ValueError):self.s.commit(1,bad)
++  self.assertEqual(self.s.load()[0],1)
++ def test_stale_parent_tick_rejected(self):
++  self.s.commit(0,raw());self.s.commit(1,raw(11))
++  with self.assertRaises(ValueError):self.s.commit(2,fork(12))
++  self.assertEqual(self.s.load()[1],11)
++ def test_sibling_cannot_overwrite(self):
++  self.s.commit(0,raw());self.s.commit(1,fork())
++  with self.assertRaises(ValueError):self.s.commit(2,fork(12,branch='f'*32,run='1'*32))
++ def test_same_run_changed_branch_rejected(self):
++  self.s.commit(0,raw())
++  with self.assertRaises(ValueError):self.s.commit(1,raw(11,branch='d'*32))
++ def test_same_run_changed_restored_tick_rejected(self):
++  self.s.commit(0,raw());self.s.commit(1,fork())
++  with self.assertRaises(ValueError):self.s.commit(2,fork(12,restoredTick=9))
++ def test_unrelated_fresh_run_rejected(self):
++  self.s.commit(0,raw())
++  with self.assertRaises(ValueError):self.s.commit(1,raw(11,branch='d'*32,run='e'*32))
++ def test_empty_private_store_requires_fresh(self):
++  with self.assertRaises(ValueError):self.s.commit(0,fork())
++ def test_reopen_detects_validly_encoded_conflicting_history(self):
++  self.s.commit(0,raw());bad=fork(parentBranch='f'*32,parentRun='1'*32)
++  with closing(sqlite3.connect(self.path)) as c:
++   c.execute('INSERT INTO checkpoints VALUES (?,?,?,?,?)',(2,11,'a'*32,hashlib.sha256(bad).hexdigest(),bad));c.commit()
++  with self.assertRaises(ValueError):L.Store(self.path)
++ def test_valid_second_fork_from_latest(self):
++  self.s.commit(0,raw());self.s.commit(1,fork());v=fork(12,branch='f'*32,run='1'*32,parentBranch='d'*32,parentRun='e'*32,restoredTick=11);self.assertEqual(self.s.commit(2,v),3)
++if __name__=='__main__':unittest.main(verbosity=2)
+--- /dev/null
++++ HK282/build282.py
+@@ -0,0 +1,65 @@
++"""Reconstruct HK282 from the exact supplied HK281 archive and staged sources.
++No native launch, model calls or private data. Run from the delivered source tree.
++"""
++from pathlib import Path
++from lxml import etree as E
++import hashlib,zipfile,json,sys,difflib,tempfile
++P=Path(__file__).resolve().parent
++BASE=Path(sys.argv[1]); OUT=Path(sys.argv[2]);OLD='HeelKawn_281_Qualification.rbxlx';NEW='HeelKawn_282_Qualification.rbxlx'; KEY='ServerScriptService/HeelKawnWorld'; BRAIN='ServerStorage/HeelKawn/GenesisBrain'
++sha=lambda b:hashlib.sha256(b).hexdigest()
++def scripts(t):
++ d={}
++ for s in t.xpath('//Item/Properties/ProtectedString[@name="Source"]'):
++  x=s.getparent().getparent();n=[]
++  while x is not None and x.tag=='Item':n.append(x.findtext('Properties/string[@name="Name"]') or x.get('class'));x=x.getparent()
++  k='/'.join(reversed(n));assert k not in d;d[k]=s
++ return d
++with zipfile.ZipFile(BASE) as z:
++ assert sha(BASE.read_bytes())=='2011df66d69cbda712c2a6c3d22eeed69b3a897b3b48bfed8227a0836124c4ca'
++ assert z.testzip() is None and len(z.namelist())==len(set(z.namelist()))==1043
++ for row in z.read('SHA256SUMS.txt').decode().splitlines():
++  h,n=row.split('  ',1);assert sha(z.read(n))==h,n
++ m=json.loads(z.read('MANIFEST_281.json'));raw=z.read(OLD);assert sha(raw)==m['candidate_sha256'];a=E.fromstring(raw);src=scripts(a);old={k:v.text or '' for k,v in src.items()};assert len(old)==46
++ assert all(sha(s.encode())==m['source_sha256'][k] and z.read('Complete_Embedded_Source/'+k+'.luau').decode()==s for k,s in old.items())
++ new={k:(P/'Complete_Embedded_Source'/(k+'.luau')).read_text() for k in src};assert {k for k in old if old[k]!=new[k]}=={KEY,BRAIN};assert (P/'host_candidate/HeelKawnWorld.luau').read_text()==new[KEY];assert (P/'GenesisBrain.luau').read_text()==new[BRAIN]
++ for k in new:src[k].text=E.CDATA(new[k])
++ E.ElementTree(a).write(str(P/NEW),encoding='utf-8',xml_declaration=False)
++ v=E.parse(str(P/NEW));assert {k:s.text or '' for k,s in scripts(v).items()}==new
++ orig=E.fromstring(raw)
++ for q in (orig,v):
++  for s in scripts(q).values():s.text='SOURCE'
++ assert E.tostring(orig,method='c14n')==E.tostring(v,method='c14n')
++ g=json.loads(z.read('GENESIS_SOURCE_MANIFEST.json'))['source_sha256'];assert len(g)==161 and all(sha((P/'Genesis_Source'/k).read_bytes())==h for k,h in g.items());assert (P/'model_bridge.py').read_bytes()==z.read('model_bridge.py')
++ changes=['Complete_Embedded_Source/'+KEY+'.luau','Complete_Embedded_Source/'+BRAIN+'.luau','host_candidate/HeelKawnWorld.luau','GenesisBrain.luau','launch_heelkawn.py','local_checkpoint.py','prepare_native_280.py','verify_release.py','test282.py','build282.py']
++ patch=[]
++ for f in changes:
++  prior=z.read(f).decode().splitlines(True) if f in z.namelist() else []
++  patch.extend(difflib.unified_diff(prior,(P/f).read_text().splitlines(True),fromfile='HK281/'+f if prior else '/dev/null',tofile='HK282/'+f))
++ (P/'CHANGES_282.patch').write_text(''.join(patch))
++ launch={k:sha((P/k).read_bytes()) for k in m['launch_sha256'] if k!=OLD};launch[NEW]=sha((P/NEW).read_bytes());launch.update({k:sha((P/k).read_bytes()) for k in changes})
++ info={**m,'destination':'SEND_TO_EMBODIMENT: development hold, DO NOT PLAY','correspondence':'282','input_archive_sha256':sha(BASE.read_bytes()),'base_sha256':sha(raw),'candidate_sha256':sha((P/NEW).read_bytes()),'changed_scripts':[KEY,BRAIN],'unchanged_scripts':44,'source_sha256':{k:sha(s.encode()) for k,s in new.items()},'selected_integration_tests':472,'new_tests':18,'inherited_integration_tests':454,'native_verified':False,'release_hold':True,'launch_sha256':launch,'active_features':m['active_features']+['HK282: checkpoint writer enforces latest-ancestor lineage and immutable same-run provenance; shadow executor samples after actual dispatch gate; no pre-entry exact legacy attribution.']}
++ for f in ('MANIFEST_282.json','MANIFEST.json'):(P/f).write_text(json.dumps(info,indent=2)+'\n')
++ import prepare_native_280 as prep,local_checkpoint
++ with tempfile.TemporaryDirectory() as td:
++  dest=Path(td)/'variants';out=prep.prepare(P,dest);assert len(out)==2
++  for fname,flag in [('A_full_world_no_inference.rbxlx',True),('B_full_world_mixed_inference.rbxlx',False)]:
++   vv=E.parse(str(dest/fname));ss={k:s.text or '' for k,s in scripts(vv).items()};assert {k for k in new if new[k]!=ss[k]}=={KEY};assert ss[KEY]==prep.variant(new[KEY],flag)
++   for s in scripts(vv).values():s.text='SOURCE'
++   assert E.tostring(vv,method='c14n')==E.tostring(v,method='c14n')
++  private=Path(td)/'private';place=local_checkpoint.prepare(private);vv=E.parse(str(place));ss={k:s.text or '' for k,s in scripts(vv).items()};assert {k for k in new if new[k]!=ss[k]}=={KEY,'ServerStorage/HeelKawn/Config'};assert local_checkpoint.Store(private/'physical.sqlite3').load()[0]==0
++  for s in scripts(vv).values():s.text='SOURCE'
++  assert E.tostring(vv,method='c14n')==E.tostring(v,method='c14n')
++ msg='PASS: exact input archive and checksums; 2 scripts updated, 44 unchanged; non-source XML canonically identical; 161 Genesis sources and model bridge unchanged; developer variants and isolated checkpoint prepared offline. No native execution.'
++ (P/'BUILD_282_RESULTS.txt').write_text(msg+'\n');print(msg)
++ names={n for n in z.namelist() if not n.endswith('/') and n not in (OLD,'SHA256SUMS.txt')}
++ names.update([NEW,'CHANGES_282.patch','MANIFEST_282.json','BUILD_282_RESULTS.txt','START_HERE_282.md','FAMILY_HANDOFF_282.md','OFFICIAL_CORRESPONDENCE_282.md','VERIFICATION_282.md','NATIVE_282_CHECK.md','PROMPT_TO_EMBODIMENT_282.txt','TORRES_INTEGRATION_CONTRACT_282.md','Canon/TORRES_PRINCIPLE_MASTER_HANDOFF_001.md',*changes,*[p.name for p in P.glob('TEST_282_*.txt')]])
++ assert not any('Resident_Minds' in n or '__pycache__' in n or n.endswith('.sqlite3') or n.endswith('local_checkpoint_token.txt') for n in names)
++ (P/'SHA256SUMS.txt').write_text(''.join(f'{sha((P/n).read_bytes())}  {n}\n' for n in sorted(names)));names.add('SHA256SUMS.txt')
++ with zipfile.ZipFile(OUT,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as o:
++  for n in sorted(names):o.write(P/n,n)
++with zipfile.ZipFile(OUT) as z:
++ assert z.testzip() is None and set(z.namelist())==names
++ for row in z.read('SHA256SUMS.txt').decode().splitlines():
++  h,n=row.split('  ',1);assert sha(z.read(n))==h,n
++ assert all(sha(z.read(n))==h for n,h in info['launch_sha256'].items());assert [n for n in z.namelist() if n.endswith('.rbxlx')]==[NEW]
++ print(f'PASS: {OUT.name}, {len(names)} entries, {len(names)-1} checksums, {OUT.stat().st_size:,} bytes')

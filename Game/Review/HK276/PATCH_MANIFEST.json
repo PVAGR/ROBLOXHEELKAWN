@@ -1,0 +1,41 @@
+{
+  "baseline_archive_sha256": "0daea34776883374b721002d9755b4c7873610ec2659c63aac5de8188c8e1ad4",
+  "input_sha256": "cb184b908aa78028e276bdea1080702a5b86643e5b441700c1a60f15c7d1d70a",
+  "changes": {
+    "Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau": {
+      "base": "401ba665476dabe8e96d219ed0bf705e3080409012d883d0b69cf52cea5807ae",
+      "patched": "584a32dba3cb8aa237609a847f347f354f5b6c456c40dee0f2710ca050f74243"
+    },
+    "Complete_Embedded_Source/ServerStorage/HeelKawn/CreatorBoard.luau": {
+      "base": "b0c20747aa6a68351a7e040267f116c207b2b1af927ee575c50a03b77e127c02",
+      "patched": "c3bb6dfd15023a866f4ce2a9c3d8226f50d0e362341b00c4b66ea43cbd94a320"
+    },
+    "Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau": {
+      "base": "ee936dc466eafbcb5a354a100256412670dd4a118a5976cf589feb7040b0a985",
+      "patched": "e9680ecc72c9ccb8d9f2562b59fca50f3035f5630c8e7b7ddc167e08bb9f8f05"
+    },
+    "experience_context.py": {
+      "base": "4de1a22c823041247343f286e1c4ab59141186eef6fa41acfe8a51c5f16f8506",
+      "patched": "bed8e71ecb222bfb3a1b5e1f1a22c16c0663f7135b39fa1d4d8132ecea89b5a0"
+    },
+    "model_bridge.py": {
+      "base": "c1856a6cb090e91c889119a128d62aaae6ea81be771c42044390e0cbf4ec73fa",
+      "patched": "cf40b1541fcb2d23cb4f403b21d43043a49a6bd510fae2db36deedee9ebe7070"
+    },
+    "test264.py": {
+      "base": "3ddba1d671e5b98a4acbe04c78d9e02eba06877e5f5a3a02a3cbc881a4e4249d",
+      "patched": "b9563092dc49fa0f4c186565be3aaccfc3b25b9dd0b6a2ae9c0d1e6bf7a25251"
+    },
+    "test276.py": {
+      "base": null,
+      "patched": "892430df58bd8b3853f373cb8dbb46a07799af78749c7531e2a3719c8d169d1d"
+    }
+  },
+  "preservation": {
+    "genesis_files_verified": 161,
+    "baseline_scripts_verified": 46,
+    "staged_scripts_changed": 3,
+    "other_scripts_unchanged": 43,
+    "original_world_sha256": "b79d1edb4b6097dbbe305063749dda9d0d16066f4c050d3afc8a0a279eaf871f"
+  }
+}

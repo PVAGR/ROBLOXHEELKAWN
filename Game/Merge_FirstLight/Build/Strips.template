@@ -1,0 +1,96 @@
+-- Derived from the shipped WorldGeo, seed 4401. Each block describes exactly
+-- one original WriteVoxels region. Zero is "preserve original" at clipped edges.
+local Strips={}
+local pages=__PAGES__
+local probes=__PROBES__
+local materials={__MATS__}
+local function applyBlock(b,k,terrain)
+ local x,y,z=buffer.readi16(b,k),buffer.readi16(b,k+2),buffer.readi16(b,k+4)
+ local nx,ny,nz,keep=buffer.readu8(b,k+6),buffer.readu8(b,k+7),buffer.readu8(b,k+8),buffer.readu8(b,k+9)
+ assert(nx>0 and nx<=16 and ny>0 and ny<=132 and nz>0 and nz<=64 and y==-112 and keep<=1)
+ local region=Region3.new(Vector3.new(x,y,z),Vector3.new(x+nx*4,y+ny*4,z+nz*4))
+ k=k+10
+ local oldM,oldO
+ if keep==1 then oldM,oldO=terrain:ReadVoxels(region,4) end
+ local M,O=table.create(nx),table.create(nx)
+ for i=1,nx do
+  local sliceM,sliceO=table.create(ny),table.create(ny)
+  for j=1,ny do
+   local rowM,rowO
+   local first=1
+   while first<=nz do
+    local length,code=buffer.readu8(b,k),buffer.readu8(b,k+1)
+    k=k+2
+    local last=first+length-1
+    assert(length>0 and last<=nz and code<48)
+    local id=code%16
+    local occ=code>=16 and 1 or 0
+    if code>=32 then occ=buffer.readf64(b,k); k=k+8 end
+    if id==0 then
+     if not rowM then rowM=table.create(nz);rowO=table.create(nz) end
+     for a=first,last do rowM[a],rowO[a]=oldM[i][j][a],oldO[i][j][a] end
+    else
+     local mat=materials[id]
+     assert(mat and occ>=0 and occ<=1)
+     if not rowM then
+      rowM=table.create(nz,mat);rowO=table.create(nz,occ)
+     else
+      for a=first,last do rowM[a]=mat;rowO[a]=occ end
+     end
+    end
+    first=last+1
+   end
+   sliceM[j]=rowM;sliceO[j]=rowO
+  end
+  M[i]=sliceM;O[i]=sliceO
+ end
+ local start=os.clock()
+ terrain:WriteVoxels(region,4,M,O)
+ return k,nx*ny*nz,(os.clock()-start)*1000
+end
+function Strips.apply(G,terrain,folder,report)
+ if not folder or G.getSeed()~=4401 or G.getWorldSize()~=1200 or G.getSeaLevel()~=40 or
+  terrain:GetAttribute("HeelKawnTerrainRev")~=7 or terrain:GetAttribute("HeelKawnSeed")~=4401 then return nil end
+ for _,v in ipairs(probes) do
+  if math.abs(G.heightAt(v[1],v[2])-v[3])>1e-6 then return nil end
+ end
+ -- An older Studio can use the unmodified procedural generator. Check every
+ -- page before any writes so a decode error cannot leave a partial migration.
+ local ok,decoded=pcall(function()
+  local service=game:GetService("EncodingService")
+  local cache={}
+  for index,page in ipairs(pages) do
+   local obj=folder:FindFirstChild(page[1])
+   assert(obj and #obj.Value==page[4])
+   local d=service:DecompressBuffer(service:Base64Decode(buffer.fromstring(obj.Value)),Enum.CompressionAlgorithm.Zstd)
+   assert(buffer.len(d)==page[3])
+   cache[index]=d
+   if index%8==0 then task.wait() end
+  end
+  return cache
+ end)
+ if not ok then return nil end
+ local e={calls=0,completed=0,voxels=0,totalMs=0,maxMs=0,maxVoxelsPerWrite=0}
+ G.generationWriteEvidence=e
+ for index,page in ipairs(pages) do
+  local b=decoded[index]
+  local cursor=0
+  for _=1,page[2] do
+   e.calls=e.calls+1
+   local nextIndex,volume,ms=applyBlock(b,cursor,terrain)
+   cursor=nextIndex
+   e.completed=e.completed+1;e.voxels=e.voxels+volume
+   e.totalMs=e.totalMs+ms;e.maxMs=math.max(e.maxMs,ms)
+   e.maxVoxelsPerWrite=math.max(e.maxVoxelsPerWrite,volume)
+   if e.completed%16==0 or e.completed==1845 then report(e.completed,1845) end
+   task.wait()
+  end
+  assert(cursor==buffer.len(b))
+  decoded[index]=nil
+ end
+ assert(e.completed==1845 and e.voxels==92641824)
+ terrain.WaterColor=Color3.fromRGB(45,102,110)
+ terrain.WaterWaveSize=.18;terrain.WaterWaveSpeed=14;terrain.WaterTransparency=.72;terrain.WaterReflectance=.35
+ return {seed=4401,landPercent=17,peakHeight=400,columns=1827724}
+end
+return Strips

@@ -1,0 +1,147 @@
+test_existing_paused_project_only_resumes_on_selection (__main__.RenewalCommit.test_existing_paused_project_only_resumes_on_selection) ... FAIL
+test_fresh_review_no_false_resumption (__main__.RenewalCommit.test_fresh_review_no_false_resumption) ... FAIL
+test_mature_harvest_is_proposal (__main__.RenewalCommit.test_mature_harvest_is_proposal) ... FAIL
+test_no_seed_no_invented_failed_project (__main__.RenewalCommit.test_no_seed_no_invented_failed_project) ... FAIL
+test_proposal_no_project_or_event (__main__.RenewalCommit.test_proposal_no_project_or_event) ... FAIL
+test_real_existing_project_blocked (__main__.RenewalCommit.test_real_existing_project_blocked) ... ok
+test_rejected_option_does_not_pause_phantom_project (__main__.RenewalCommit.test_rejected_option_does_not_pause_phantom_project) ... FAIL
+test_selected_starts_project_and_cooldown (__main__.RenewalCommit.test_selected_starts_project_and_cooldown) ... FAIL
+test_stale_barrier_clears_when_mature (__main__.RenewalCommit.test_stale_barrier_clears_when_mature) ... FAIL
+test_pack_guards_and_emergency (__main__.ReviewPriority.test_pack_guards_and_emergency) ... FAIL
+
+======================================================================
+FAIL: test_existing_paused_project_only_resumes_on_selection (__main__.RenewalCommit.test_existing_paused_project_only_resumes_on_selection)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk288work/test288.py", line 17, in test_existing_paused_project_only_resumes_on_selection
+    def test_existing_paused_project_only_resumes_on_selection(self):self.check('local q=p:sparkProject(1,"forestry","existing");p:sparkProjectStatus(2,"forestry","paused","other work");local o={};Survival.renewalDesires(p,o,traits,false);assert(q.status=="paused" and not q.resumptions);Survival.taskFromDesire(p,o[1]);assert(q.status=="active" and q.resumptions==1 and p.spark.projects.forestry==q)')
+                                                                     ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk288work/test288.py", line 13, in check
+    def check(self,s):run(PRE+FOREST+TASK+s)
+                      ~~~^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk288work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "simTick=100;local counts={};local target={};l..."]:134: assertion failed!
+
+======================================================================
+FAIL: test_fresh_review_no_false_resumption (__main__.RenewalCommit.test_fresh_review_no_false_resumption)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk288work/test288.py", line 21, in test_fresh_review_no_false_resumption
+    def test_fresh_review_no_false_resumption(self):self.check('local q=p:sparkProject(1,"forestry","existing");p:sparkProjectStatus(2,"forestry","paused","other work");local o={};Survival.renewalDesires(p,o,traits,false);simTick=101;local fresh={};Survival.renewalDesires(p,fresh,traits,true);assert(#fresh==1 and fresh[1].target==o[1].target and q.status=="paused" and not q.resumptions)')
+                                                    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk288work/test288.py", line 13, in check
+    def check(self,s):run(PRE+FOREST+TASK+s)
+                      ~~~^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk288work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "simTick=100;local counts={};local target={};l..."]:134: assertion failed!
+
+======================================================================
+FAIL: test_mature_harvest_is_proposal (__main__.RenewalCommit.test_mature_harvest_is_proposal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk288work/test288.py", line 18, in test_mature_harvest_is_proposal
+    def test_mature_harvest_is_proposal(self):self.check('mature=target;local o={};Survival.renewalDesires(p,o,traits,false);assert(o[1].type=="chop" and o[1].forestry and not p.spark.projects.forestry);Survival.taskFromDesire(p,o[1]);assert(p.spark.projects.forestry.status=="active")')
+                                              ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk288work/test288.py", line 13, in check
+    def check(self,s):run(PRE+FOREST+TASK+s)
+                      ~~~^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk288work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "simTick=100;local counts={};local target={};l..."]:134: assertion failed!
+
+======================================================================
+FAIL: test_no_seed_no_invented_failed_project (__main__.RenewalCommit.test_no_seed_no_invented_failed_project)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk288work/test288.py", line 19, in test_no_seed_no_invented_failed_project
+    def test_no_seed_no_invented_failed_project(self):self.check('p.inventory.treeSeeds=0;local o={};Survival.renewalDesires(p,o,traits,false);assert(#o==0 and p.spark.forestry.barrier and not p.spark.projects.forestry and #events==0)')
+                                                      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk288work/test288.py", line 13, in check
+    def check(self,s):run(PRE+FOREST+TASK+s)
+                      ~~~^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk288work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "simTick=100;local counts={};local target={};l..."]:134: assertion failed!
+
+======================================================================
+FAIL: test_proposal_no_project_or_event (__main__.RenewalCommit.test_proposal_no_project_or_event)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk288work/test288.py", line 14, in test_proposal_no_project_or_event
+    def test_proposal_no_project_or_event(self):self.check('local o={};Survival.renewalDesires(p,o,traits,false);assert(#o==1 and o[1].type=="plantTree");assert(p.spark.forestry.observation==obs and not p.spark.projects.forestry and #events==0 and p.spark.nextProject==1)')
+                                                ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk288work/test288.py", line 13, in check
+    def check(self,s):run(PRE+FOREST+TASK+s)
+                      ~~~^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk288work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "simTick=100;local counts={};local target={};l..."]:134: assertion failed!
+
+======================================================================
+FAIL: test_rejected_option_does_not_pause_phantom_project (__main__.RenewalCommit.test_rejected_option_does_not_pause_phantom_project)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk288work/test288.py", line 16, in test_rejected_option_does_not_pause_phantom_project
+    def test_rejected_option_does_not_pause_phantom_project(self):self.check('local o={};Survival.renewalDesires(p,o,traits,false);Survival.taskFromDesire(p,{type="roam"});assert(not p.spark.projects.forestry and #events==0)')
+                                                                  ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk288work/test288.py", line 13, in check
+    def check(self,s):run(PRE+FOREST+TASK+s)
+                      ~~~^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk288work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "simTick=100;local counts={};local target={};l..."]:134: assertion failed!
+
+======================================================================
+FAIL: test_selected_starts_project_and_cooldown (__main__.RenewalCommit.test_selected_starts_project_and_cooldown)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk288work/test288.py", line 15, in test_selected_starts_project_and_cooldown
+    def test_selected_starts_project_and_cooldown(self):self.check('local o={};Survival.renewalDesires(p,o,traits,false);assert(not p.spark.projects.forestry);local t=Survival.taskFromDesire(p,o[1]);assert(t.type=="plantTree" and p.spark.projects.forestry.status=="active" and #events==1 and events[1].kind=="projectStarted" and LandWorks.forestryNext.A==120)')
+                                                        ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk288work/test288.py", line 13, in check
+    def check(self,s):run(PRE+FOREST+TASK+s)
+                      ~~~^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk288work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "simTick=100;local counts={};local target={};l..."]:134: assertion failed!
+
+======================================================================
+FAIL: test_stale_barrier_clears_when_mature (__main__.RenewalCommit.test_stale_barrier_clears_when_mature)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk288work/test288.py", line 22, in test_stale_barrier_clears_when_mature
+    def test_stale_barrier_clears_when_mature(self):self.check('p.spark.forestry={barrier="No seed",nextReview=0};mature=target;local o={};Survival.renewalDesires(p,o,traits,false);assert(#o==1 and not p.spark.forestry.barrier)')
+                                                    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk288work/test288.py", line 13, in check
+    def check(self,s):run(PRE+FOREST+TASK+s)
+                      ~~~^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk288work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "simTick=100;local counts={};local target={};l..."]:134: assertion failed!
+
+======================================================================
+FAIL: test_pack_guards_and_emergency (__main__.ReviewPriority.test_pack_guards_and_emergency)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk288work/test288.py", line 27, in test_pack_guards_and_emergency
+    run(pre+a+'assert(not packRecipe and calls==0);modelReview=false;'+a+'assert(packRecipe and calls==1)')
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk288work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "local modelReview=true;local wantsPack=true;l..."]:2: assertion failed!
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.036s
+
+FAILED (failures=9)

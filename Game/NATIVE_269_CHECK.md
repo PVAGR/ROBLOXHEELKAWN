@@ -1,0 +1,2 @@
+# Native status: NOT APPROVED TO RUN
+Do not reproduce the freeze. First obtain HK269_CRASH_EVIDENCE.txt from existing logs, without launching Studio or Ollama. Only after review and confirmation of system stability should a controlled engineer-approved diagnostic be considered. Start with no model, low render load, no terrain migration or gameplay; evaluate each subsystem separately. Native tests not executed in this environment. No user-directed stress test.

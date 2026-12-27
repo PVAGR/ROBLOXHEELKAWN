@@ -1,0 +1,489 @@
+--- HK285/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ HK286/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -17935,7 +17935,13 @@
+  local q=Survival.workshop
+  local root=p.model and p.model.PrimaryPart; if not root then return nil end
+  if not q then
+-  if (root.Position-stockpilePart.Position).Magnitude>24 or Survival.planFunds(p,"wood")<5 then return nil end
++  if (root.Position-stockpilePart.Position).Magnitude>24 then return nil end
++  if Survival.planFunds(p,"wood")<5 then
++   local option,canSearch=Survival.prerequisiteGather(p,"wood")
++   if not option and canSearch then option=Survival.prerequisiteSearchOption(p,"wood") end
++   if option then option.weight=1.2+(traits.community or 0) end
++   return option
++  end
+   return {type="workshopBuild",weight=1.2+(traits.community or 0)}
+  end
+  local i,c,status=Survival.workshopState(q)
+@@ -17948,15 +17954,17 @@
+  if c and not Survival.paidWorkActor(p,c) then return nil end
+  local step=Survival.workshopSteps(q)[i]; local cost=Construction.getComponentType(step.kind).cost
+  if not c then
+-  local funds=Survival.planFundsSnapshot(p)
++  local funds=Survival.planFundsSnapshot(p);local missing=false
+   for _,item in ipairs(Person.Reason.sortedKeys(cost)) do
+    if Survival.snapshotFunds(funds,item)<cost[item] then
++    missing=true
+     local option,canSearch=Survival.prerequisiteGather(p,item)
+     if not option and canSearch then option=Survival.prerequisiteSearchOption(p,item) end
+-    if option then option.weight=1.2+(traits.community or 0) end
+-    return option
++    -- An inaccessible first ingredient must not suppress a feasible second one.
++    if option then option.weight=1.2+(traits.community or 0);return option end
+    end
+   end
++  if missing then return nil end
+  end
+  return {type="workshopBuild",weight=2.0+(traits.community or 0),workshopIndex=i}
+ end
+@@ -19813,7 +19821,7 @@
+  else
+   HKDiag.genesis.applyContext(person,desires,currentWeather,simTick)
+   if modelReview then Survival.count("genesisFreshResponseReview") end
+-  local modelOK,exactChoice,proposal=pcall(HKDiag.genesis.advice,person,desires,simTick,HKDiag.creatorBoard,currentWeather)
++  local modelOK,exactChoice,proposal=pcall(HKDiag.genesis.advice,person,desires,simTick,HKDiag.creatorBoard,currentWeather,true)
+   if not modelOK then exactChoice=nil;proposal=nil;Survival.count("genesisBridgeError") end
+   selected=exactChoice;totalWeight=0;for _,d in ipairs(desires) do if type(d.weight)=="number" and d.weight>0 then totalWeight=totalWeight+d.weight end end
+   if selected then genesisReason="model-advised feasible choice";genesisProposal=proposal
+@@ -23308,7 +23316,9 @@
+  if age<=180 then return false end
+  if age>280 then return true end
+  if t.workshopLastLaborTick and tick>=t.workshopLastLaborTick and tick-t.workshopLastLaborTick<=2 then return false end
+- local a=t.resourceApproach or t.structuralApproach or t.placementApproach
++ local chest=t.personalMaterialChest;local approach=t.approach
++ local chestApproach=chest and approach and chest.id==approach.id and chest.incarnation==approach.incarnation and approach or nil
++ local a=t.resourceApproach or t.structuralApproach or t.placementApproach or chestApproach
+  if not a or not a.deadline or tick>a.deadline then return true end
+  local point=a.travelTarget or (a.points and a.points[a.choice or a.index])
+  if not point then return true end
+--- HK285/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
++++ HK286/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
+@@ -233,9 +233,10 @@
+  local parts={}
+  -- Prioritize material, direction and exact quantity before general labels.
+  -- Previously two opposite chest actions could look identical to the model.
+- for _,k in ipairs({'direction','item','amount','targetQuantity','prerequisiteItem','kind','intentKind','componentId','toolKind','recipe','seekResource','resource','op','supplyItem','role'}) do
++ for _,k in ipairs({'direction','item','amount','targetQuantity','prerequisiteItem','kind','intentKind','workshopIndex','componentId','toolKind','recipe','seekResource','resource','op','supplyItem','role'}) do
+   local v=d[k];if type(v)=='string' or type(v)=='number' then parts[#parts+1]=k..'='..tostring(v) end
+  end
++ if d.workshopExpansion then parts[#parts+1]='optional workshop expansion' end
+  if d.commissionFiber then parts[#parts+1]='gather=fiber' end
+  if d.quarry then
+   local q={'shallow quarry: exposed soil or stone from supported rim','face='..tostring(d.quarryResource or 'unobserved'),'tool='..tostring(d.quarryToolType or 'unknown')}
+@@ -250,9 +251,35 @@
+  if d.domesticSupply or d.domesticFacility then parts[#parts+1]='residential=true' end
+  return {action=d.type,target=(label~='' and label or table.concat(parts,', ')):sub(1,180),incarnation=tostring(d.componentIncarnation or (target and ((typeof and typeof(target)=='Instance') or type(target)=='table') and objectId(target)) or 'none'),preconditions=frozen,detail=table.concat(parts,', '):sub(1,360),choice=d}
+ end
+-local function exactEligible(options)
++local function exactEligible(options,plannerOffers)
+  local rows={};for _,d in ipairs(options) do if type(d.type)=='string' and finite(d.weight) and d.weight>0 then local r=describe(d);if r then rows[#rows+1]=r end end end
+- return rows
++ if not plannerOffers then return rows end
++ -- Independent ordinary planners can propose the same undertaking. Collapse
++ -- only matching concrete descriptors AND identical non-weight fields.
++ -- In particular, distinct tables are not merged by structural similarity.
++ -- Keep conflicting groups intact, so strict ambiguity rejection still applies.
++ local groups={};local order={}
++ for _,r in ipairs(rows) do
++  local g=groups[r.preconditions]
++  if not g then g={first=r,best=r,rows={},conflict=false};groups[r.preconditions]=g;order[#order+1]=g end
++  g.rows[#g.rows+1]=r
++  local f=g.first
++  if r.action~=f.action or r.target~=f.target or r.incarnation~=f.incarnation or r.detail~=f.detail then g.conflict=true end
++  if r~=f and not g.conflict then
++   for k,v in pairs(r.choice) do if k~='weight' then
++    local original=f.choice[k]
++    if (type(v)=='table' and not rawequal(v,original)) or (type(v)~='table' and v~=original) then g.conflict=true;break end
++   end end
++   if not g.conflict then for k in pairs(f.choice) do if k~='weight' and r.choice[k]==nil then g.conflict=true;break end end end
++  end
++  if r.choice.weight>g.best.choice.weight then g.best=r end
++ end
++ local canonical={}
++ for _,g in ipairs(order) do
++  if g.conflict then for _,r in ipairs(g.rows) do canonical[#canonical+1]=r end
++  else canonical[#canonical+1]=g.best end
++ end
++ return canonical
+ end
+ local function exactOffer(options,p,tick,eligible)
+  local rows=eligible or exactEligible(options);local selected={};local counts={}
+@@ -634,13 +661,13 @@
+  if row.weather~=weather then return false,'weather changed' end
+  return true
+ end
+-function B.advice(p,options,tick,board,weather)
++function B.advice(p,options,tick,board,weather,plannerOffers)
+  if not B.enabled() or type(p.identityKey)~='string' or p.alive~=true or p.isPlayer or not p.model then return nil end
+  local row=advisory[p];local now=os.clock();local sig=signature(p);local epoch=p.controlEpoch or 0;local bodyEpoch=p.bodyEpoch or 0
+  if row and row.focus then
+   local fresh,freshReason=B.pendingReview(p,tick,weather);local proposal=row.proposal;row.focus=nil
+   local match,reason
+-  if fresh then match,reason=Exact.resolve(row.registry,row.token,exactScope(p),tick,exactEligible(options)) end
++  if fresh then match,reason=Exact.resolve(row.registry,row.token,exactScope(p),tick,exactEligible(options,plannerOffers)) end
+   local meta={proposal=proposal,token=row.token,scope=row.registry.scope,expires=row.registry.expires,body=p.model,seq=0}
+   if fresh and match and #exactQueue<980 then row.binding=meta;return match.choice,proposal end
+   queueExact(meta,'rejected',tick,not fresh and freshReason or reason or 'receipt queue pressure');B.shadowCall('rejected',row,tick,proposal,not fresh and freshReason or reason or 'receipt queue pressure');B.stats.discarded=B.stats.discarded+1
+@@ -650,7 +677,7 @@
+  if row and now-row.started<45 then return nil end
+  -- Only residents with at least one unambiguous executable offer can hold a fair turn.
+  -- This does not freeze tokens while another job is active.
+- local candidatesNow=exactEligible(options);local unique={}
++ local candidatesNow=exactEligible(options,plannerOffers);local unique={}
+  for _,o in ipairs(candidatesNow) do unique[o.preconditions]=(unique[o.preconditions] or 0)+1 end
+  local feasible=false;for _,n in pairs(unique) do if n==1 then feasible=true;break end end
+  if not feasible then demand[p]=nil;return nil end
+--- HK285/host_candidate/HeelKawnWorld.luau
++++ HK286/host_candidate/HeelKawnWorld.luau
+@@ -17935,7 +17935,13 @@
+  local q=Survival.workshop
+  local root=p.model and p.model.PrimaryPart; if not root then return nil end
+  if not q then
+-  if (root.Position-stockpilePart.Position).Magnitude>24 or Survival.planFunds(p,"wood")<5 then return nil end
++  if (root.Position-stockpilePart.Position).Magnitude>24 then return nil end
++  if Survival.planFunds(p,"wood")<5 then
++   local option,canSearch=Survival.prerequisiteGather(p,"wood")
++   if not option and canSearch then option=Survival.prerequisiteSearchOption(p,"wood") end
++   if option then option.weight=1.2+(traits.community or 0) end
++   return option
++  end
+   return {type="workshopBuild",weight=1.2+(traits.community or 0)}
+  end
+  local i,c,status=Survival.workshopState(q)
+@@ -17948,15 +17954,17 @@
+  if c and not Survival.paidWorkActor(p,c) then return nil end
+  local step=Survival.workshopSteps(q)[i]; local cost=Construction.getComponentType(step.kind).cost
+  if not c then
+-  local funds=Survival.planFundsSnapshot(p)
++  local funds=Survival.planFundsSnapshot(p);local missing=false
+   for _,item in ipairs(Person.Reason.sortedKeys(cost)) do
+    if Survival.snapshotFunds(funds,item)<cost[item] then
++    missing=true
+     local option,canSearch=Survival.prerequisiteGather(p,item)
+     if not option and canSearch then option=Survival.prerequisiteSearchOption(p,item) end
+-    if option then option.weight=1.2+(traits.community or 0) end
+-    return option
++    -- An inaccessible first ingredient must not suppress a feasible second one.
++    if option then option.weight=1.2+(traits.community or 0);return option end
+    end
+   end
++  if missing then return nil end
+  end
+  return {type="workshopBuild",weight=2.0+(traits.community or 0),workshopIndex=i}
+ end
+@@ -19813,7 +19821,7 @@
+  else
+   HKDiag.genesis.applyContext(person,desires,currentWeather,simTick)
+   if modelReview then Survival.count("genesisFreshResponseReview") end
+-  local modelOK,exactChoice,proposal=pcall(HKDiag.genesis.advice,person,desires,simTick,HKDiag.creatorBoard,currentWeather)
++  local modelOK,exactChoice,proposal=pcall(HKDiag.genesis.advice,person,desires,simTick,HKDiag.creatorBoard,currentWeather,true)
+   if not modelOK then exactChoice=nil;proposal=nil;Survival.count("genesisBridgeError") end
+   selected=exactChoice;totalWeight=0;for _,d in ipairs(desires) do if type(d.weight)=="number" and d.weight>0 then totalWeight=totalWeight+d.weight end end
+   if selected then genesisReason="model-advised feasible choice";genesisProposal=proposal
+@@ -23308,7 +23316,9 @@
+  if age<=180 then return false end
+  if age>280 then return true end
+  if t.workshopLastLaborTick and tick>=t.workshopLastLaborTick and tick-t.workshopLastLaborTick<=2 then return false end
+- local a=t.resourceApproach or t.structuralApproach or t.placementApproach
++ local chest=t.personalMaterialChest;local approach=t.approach
++ local chestApproach=chest and approach and chest.id==approach.id and chest.incarnation==approach.incarnation and approach or nil
++ local a=t.resourceApproach or t.structuralApproach or t.placementApproach or chestApproach
+  if not a or not a.deadline or tick>a.deadline then return true end
+  local point=a.travelTarget or (a.points and a.points[a.choice or a.index])
+  if not point then return true end
+--- HK285/GenesisBrain.luau
++++ HK286/GenesisBrain.luau
+@@ -233,9 +233,10 @@
+  local parts={}
+  -- Prioritize material, direction and exact quantity before general labels.
+  -- Previously two opposite chest actions could look identical to the model.
+- for _,k in ipairs({'direction','item','amount','targetQuantity','prerequisiteItem','kind','intentKind','componentId','toolKind','recipe','seekResource','resource','op','supplyItem','role'}) do
++ for _,k in ipairs({'direction','item','amount','targetQuantity','prerequisiteItem','kind','intentKind','workshopIndex','componentId','toolKind','recipe','seekResource','resource','op','supplyItem','role'}) do
+   local v=d[k];if type(v)=='string' or type(v)=='number' then parts[#parts+1]=k..'='..tostring(v) end
+  end
++ if d.workshopExpansion then parts[#parts+1]='optional workshop expansion' end
+  if d.commissionFiber then parts[#parts+1]='gather=fiber' end
+  if d.quarry then
+   local q={'shallow quarry: exposed soil or stone from supported rim','face='..tostring(d.quarryResource or 'unobserved'),'tool='..tostring(d.quarryToolType or 'unknown')}
+@@ -250,9 +251,35 @@
+  if d.domesticSupply or d.domesticFacility then parts[#parts+1]='residential=true' end
+  return {action=d.type,target=(label~='' and label or table.concat(parts,', ')):sub(1,180),incarnation=tostring(d.componentIncarnation or (target and ((typeof and typeof(target)=='Instance') or type(target)=='table') and objectId(target)) or 'none'),preconditions=frozen,detail=table.concat(parts,', '):sub(1,360),choice=d}
+ end
+-local function exactEligible(options)
++local function exactEligible(options,plannerOffers)
+  local rows={};for _,d in ipairs(options) do if type(d.type)=='string' and finite(d.weight) and d.weight>0 then local r=describe(d);if r then rows[#rows+1]=r end end end
+- return rows
++ if not plannerOffers then return rows end
++ -- Independent ordinary planners can propose the same undertaking. Collapse
++ -- only matching concrete descriptors AND identical non-weight fields.
++ -- In particular, distinct tables are not merged by structural similarity.
++ -- Keep conflicting groups intact, so strict ambiguity rejection still applies.
++ local groups={};local order={}
++ for _,r in ipairs(rows) do
++  local g=groups[r.preconditions]
++  if not g then g={first=r,best=r,rows={},conflict=false};groups[r.preconditions]=g;order[#order+1]=g end
++  g.rows[#g.rows+1]=r
++  local f=g.first
++  if r.action~=f.action or r.target~=f.target or r.incarnation~=f.incarnation or r.detail~=f.detail then g.conflict=true end
++  if r~=f and not g.conflict then
++   for k,v in pairs(r.choice) do if k~='weight' then
++    local original=f.choice[k]
++    if (type(v)=='table' and not rawequal(v,original)) or (type(v)~='table' and v~=original) then g.conflict=true;break end
++   end end
++   if not g.conflict then for k in pairs(f.choice) do if k~='weight' and r.choice[k]==nil then g.conflict=true;break end end end
++  end
++  if r.choice.weight>g.best.choice.weight then g.best=r end
++ end
++ local canonical={}
++ for _,g in ipairs(order) do
++  if g.conflict then for _,r in ipairs(g.rows) do canonical[#canonical+1]=r end
++  else canonical[#canonical+1]=g.best end
++ end
++ return canonical
+ end
+ local function exactOffer(options,p,tick,eligible)
+  local rows=eligible or exactEligible(options);local selected={};local counts={}
+@@ -634,13 +661,13 @@
+  if row.weather~=weather then return false,'weather changed' end
+  return true
+ end
+-function B.advice(p,options,tick,board,weather)
++function B.advice(p,options,tick,board,weather,plannerOffers)
+  if not B.enabled() or type(p.identityKey)~='string' or p.alive~=true or p.isPlayer or not p.model then return nil end
+  local row=advisory[p];local now=os.clock();local sig=signature(p);local epoch=p.controlEpoch or 0;local bodyEpoch=p.bodyEpoch or 0
+  if row and row.focus then
+   local fresh,freshReason=B.pendingReview(p,tick,weather);local proposal=row.proposal;row.focus=nil
+   local match,reason
+-  if fresh then match,reason=Exact.resolve(row.registry,row.token,exactScope(p),tick,exactEligible(options)) end
++  if fresh then match,reason=Exact.resolve(row.registry,row.token,exactScope(p),tick,exactEligible(options,plannerOffers)) end
+   local meta={proposal=proposal,token=row.token,scope=row.registry.scope,expires=row.registry.expires,body=p.model,seq=0}
+   if fresh and match and #exactQueue<980 then row.binding=meta;return match.choice,proposal end
+   queueExact(meta,'rejected',tick,not fresh and freshReason or reason or 'receipt queue pressure');B.shadowCall('rejected',row,tick,proposal,not fresh and freshReason or reason or 'receipt queue pressure');B.stats.discarded=B.stats.discarded+1
+@@ -650,7 +677,7 @@
+  if row and now-row.started<45 then return nil end
+  -- Only residents with at least one unambiguous executable offer can hold a fair turn.
+  -- This does not freeze tokens while another job is active.
+- local candidatesNow=exactEligible(options);local unique={}
++ local candidatesNow=exactEligible(options,plannerOffers);local unique={}
+  for _,o in ipairs(candidatesNow) do unique[o.preconditions]=(unique[o.preconditions] or 0)+1 end
+  local feasible=false;for _,n in pairs(unique) do if n==1 then feasible=true;break end end
+  if not feasible then demand[p]=nil;return nil end
+--- HK285/model_bridge.py
++++ HK286/model_bridge.py
+@@ -34,7 +34,7 @@
+ 
+ MODEL='qwen3.5:9b'
+ PROTOCOL=242  # wire-compatible so a running 242 world can reconnect
+-BUILD=285
++BUILD=286
+ INFERENCE_TIMEOUT=240
+ # Mixed CPU/GPU inference, not an unlimited GPU allocation and not CPU-only.
+ # Ollama num_gpu is a layer cap, not a VRAM guarantee. Same weights and context.
+--- HK285/launch_heelkawn.py
++++ HK286/launch_heelkawn.py
+@@ -4,7 +4,7 @@
+ import model_bridge as b
+ from verify_release import verify
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_285_Qualification.rbxlx'
++WORLD=ROOT/'HeelKawn_286_Qualification.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+@@ -102,7 +102,7 @@
+ 
+ def main():
+     print(f"Release integrity verified: {verify()} files",flush=True)
+-    print("HK285 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.",flush=True)
++    print("HK286 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.",flush=True)
+     if b.hold_path(b.DATA).exists():raise RuntimeError('Prior inference marker present; development review required before starting Ollama or probing')
+     tags=ensure_ollama();names=[x.get('name') for x in tags.get('models',[])];print('Installed models:',', '.join(str(n) for n in names),flush=True)
+     fp=b.installed_digest();b.check_pin(fp)
+@@ -133,7 +133,7 @@
+ 
+ if __name__=='__main__':
+     if not qualification_cli_allowed(sys.argv[1:]):
+-        print('HK285 is held for development qualification. Gameplay is not cleared; no model or Studio was started.',flush=True)
++        print('HK286 is held for development qualification. Gameplay is not cleared; no model or Studio was started.',flush=True)
+         sys.exit(2)
+     try:main()
+     except KeyboardInterrupt:print('Bridge stopped.',flush=True)
+--- HK285/local_checkpoint.py
++++ HK286/local_checkpoint.py
+@@ -221,14 +221,14 @@
+     from verify_release import verify
+     verify(ROOT)
+     dest=Path(dest).resolve();dest.mkdir(parents=True,exist_ok=False)
+-    token=secrets.token_hex(32);src=(ROOT/'HeelKawn_285_Qualification.rbxlx').read_text(encoding='utf-8')
++    token=secrets.token_hex(32);src=(ROOT/'HeelKawn_286_Qualification.rbxlx').read_text(encoding='utf-8')
+     anchor='Config.LOCAL_CHECKPOINT_TOKEN = nil'
+     if src.count(anchor)!=1:raise ValueError('world template mismatch')
+     src=src.replace(anchor,'Config.LOCAL_CHECKPOINT_TOKEN = "'+token+'"',1)
+     # Dedicated full-world diagnostic, no published or ordinary player launch.
+     from prepare_native_280 import variant
+     src=variant(src,True)
+-    path=dest/'PRIVATE_HK285_LOCAL_CHECKPOINT_NO_INFERENCE.rbxlx';path.write_text(src,encoding='utf-8')
++    path=dest/'PRIVATE_HK286_LOCAL_CHECKPOINT_NO_INFERENCE.rbxlx';path.write_text(src,encoding='utf-8')
+     Store(dest/'physical.sqlite3',create=True)
+     (dest/'local_checkpoint_token.txt').write_text(token,encoding='ascii')
+     (dest/'README.txt').write_text('PRIVATE isolated development only. Do not share the generated place, token or DB. Run local_checkpoint.py serve with this directory only on qualified developer hardware. No inference starts. This path covers ordinary world/NPC state, not separate player saves. Do not use original private saves.\n')
+--- HK285/prepare_native_280.py
++++ HK286/prepare_native_280.py
+@@ -3,7 +3,7 @@
+ import sys, hashlib, json
+ from verify_release import verify
+ ROOT=Path(__file__).resolve().parent
+-WORLD='HeelKawn_285_Qualification.rbxlx'
++WORLD='HeelKawn_286_Qualification.rbxlx'
+ ANCHOR='local Workspace = game:GetService("Workspace")\nlocal ReplicatedStorage = game:GetService("ReplicatedStorage")\nWorkspace:SetAttribute("HeelKawnStartup", "Loading modules")'
+ 
+ def variant(source,no_inference):
+--- HK285/verify_release.py
++++ HK286/verify_release.py
+@@ -4,7 +4,7 @@
+ ROOT=Path(__file__).resolve().parent
+ 
+ def verify(root=ROOT):
+-    root=Path(root);manifest=json.loads((root/'MANIFEST_285.json').read_text(encoding='utf-8'))
++    root=Path(root);manifest=json.loads((root/'MANIFEST_286.json').read_text(encoding='utf-8'))
+     failures=[]
+     for name,expected in manifest['launch_sha256'].items():
+         path=root/name
+--- /dev/null
++++ HK286/test286.py
+@@ -0,0 +1,41 @@
++"""HK286: actual adapter and world excerpts, deterministic Lua 5.4 fixtures.
++No real model or engine. Baseline switches to pinned HK285 excerpts."""
++import os, unittest
++from pathlib import Path
++from lua_test_harness import run, extract
++import test252, test285
++P=Path(__file__).parent
++R=P/'Review/HK285_BASE' if os.getenv('HK286_BASELINE')=='1' else P
++G=(R/'GenesisBrain.luau').read_text()
++W=(R/('HeelKawnWorld.luau' if R!=P else 'host_candidate/HeelKawnWorld.luau')).read_text()
++PRE=test252.PRE.replace(test252.B,G,1)
++class Offers(unittest.TestCase):
++ def test_equal_planner_duplicates_one_live_token(self):
++  run(PRE+'''local a=opts[2];local duplicate=table.clone(a);duplicate.weight=8;opts={a,duplicate};B.request=function(kind,payload)offered=payload;assert(#payload.exactOptions==1 and payload.exactOptions[1].priority==8);return {focus='construct',proposal=id,exactToken=payload.exactOptions[1].token} end;assert(not B.advice(p,opts,10,C,'clear',true));assert(cb and B.stats.requested==1);cb();assert(B.pendingReview(p,11,'clear'));local d,prop=B.advice(p,opts,11,C,'clear',true);assert(d==duplicate and prop==id);assert(a.weight==3 and duplicate.weight==8 and #opts==2)''')
++ def test_duplicates_emerging_during_review(self):
++  run(PRE+'''assert(not B.advice(p,opts,10,C,'clear',true));cb();local d=table.clone(opts[2]);d.weight=9;opts[4]=d;local choice,prop=B.advice(p,opts,11,C,'clear',true);assert(choice==d and prop==id)''')
++ def test_conflicting_reasons_still_ambiguous(self):
++  run(PRE+'''local a=opts[2];a.intentReason='A';local dup=table.clone(a);dup.intentReason='B';opts={a,dup};assert(not B.advice(p,opts,10,C,'clear',true));assert(not cb and B.stats.requested==0)''')
++ def test_distinct_target_identities_still_ambiguous(self):
++  run(PRE+'''local a={type='construct',target={id=1},weight=4};local b={type='construct',target={id=1},weight=5};opts={a,b};assert(not B.advice(p,opts,10,C,'clear',true));assert(not cb and B.stats.requested==0)''')
++ def test_structurally_equal_distinct_nested_tables_not_merged(self):
++  run(PRE+'''local a={type='construct',action={kind='place',type='wall'},weight=4};local b={type='construct',action={kind='place',type='wall'},weight=5};opts={a,b};assert(not B.advice(p,opts,10,C,'clear',true));assert(not cb and B.stats.requested==0)''')
++ def test_changed_target_still_rejected(self):
++  run(PRE+'''assert(not B.advice(p,opts,10,C,'clear',true));cb();opts[2].componentId=3;assert(not B.advice(p,opts,11,C,'clear',true));assert(B.stats.discarded==1)''')
++ def test_conflicting_reason_on_review_rejected(self):
++  run(PRE+'''assert(not B.advice(p,opts,10,C,'clear',true));cb();local d=table.clone(opts[2]);d.intentReason='different project reason';opts[4]=d;assert(not B.advice(p,opts,11,C,'clear',true));assert(B.stats.discarded==1)''')
++ def test_workshop_stage_in_model_context(self):
++  run(PRE+'''opts={{type='workshopBuild',workshopIndex=7,workshopExpansion=true,weight=2}};B.request=function(_,payload)assert(#payload.exactOptions==1);local o=payload.exactOptions[1];assert(o.detail:find('workshopIndex=7',1,true) and o.detail:find('optional workshop expansion',1,true));return {focus='workshopBuild',proposal=id,exactToken=o.token} end;B.advice(p,opts,10,C,'clear',true);cb();assert(B.pendingReview(p,11,'clear'))''')
++ def test_live_opt_in(self): self.assertIn('pcall(HKDiag.genesis.advice,person,desires,simTick,HKDiag.creatorBoard,currentWeather,true)',W)
++class Workshop(unittest.TestCase):
++ def check(self,scenario):
++  f=extract(W,'function Survival.workshopOption','function Survival.workshopPlacementAllowed')
++  run(test285.PRE+'''simTick=400;people={p};stockpilePart={Position=now};local q={x=0,y=3,z=0};Survival.workshop=q;local cost={stone=3,wood=5};local funds={wood=0,stone=0};local paid=nil;local tried={};Survival.cwReady=function()return true end;Survival.cwSettlement=function()return 'founding' end;Survival.workshopState=function()return 1,paid end;Survival.paidWorkActor=function()return true end;Survival.workshopSteps=function()return {{kind='floor'}}end;Construction.getComponentType=function()return {cost=cost}end;Survival.planFunds=function(_,item)return funds[item] end;Survival.planFundsSnapshot=function()return funds end;Survival.snapshotFunds=function(f,item)return f[item] or 0 end;Person={Reason={sortedKeys=function(t)local r={};for k in pairs(t)do r[#r+1]=k end;table.sort(r);return r end}};local search=false;local wood=true;Survival.prerequisiteGather=function(_,item)tried[#tried+1]=item;if item=='wood' and wood then return {type='chop'},true end;return nil,item=='wood' and search end;Survival.prerequisiteSearchOption=function(_,item)return {type='roam',seekResource=item,prerequisiteSearch=true}end;local traits={community=.6};'''+f+scenario)
++ def test_before_survey_can_gather(self):self.check('Survival.workshop=nil;local a=Survival.workshopOption(p,traits);assert(a and a.type=="chop" and a.weight>1 and Survival.workshop==nil)')
++ def test_before_survey_can_search(self):self.check('Survival.workshop=nil;wood=false;search=true;local a=Survival.workshopOption(p,traits);assert(a and a.type=="roam" and a.seekResource=="wood")')
++ def test_other_shortage_still_actionable(self):self.check('local a=Survival.workshopOption(p,traits);assert(a and a.type=="chop" and tried[1]=="stone" and tried[2]=="wood")')
++ def test_all_unavailable_no_unfunded_build(self):self.check('wood=false;assert(not Survival.workshopOption(p,traits));paid={};assert(Survival.workshopOption(p,traits).type=="workshopBuild")')
++ def test_matching_chest_progress_not_timeout(self):
++  f=extract(W,'function Survival.workshopTimeExpired','function Survival.furnishingTimeExpired')
++  run(test285.PRE+'''p.taskStart=0;Survival.recentTravelProgress=function(_,pt) return pt==point end;Survival.standingDeferred=function()return false end;'''+f+'''t.personalMaterialChest={id=1,incarnation='A'};t.approach={id=1,incarnation='A',travelTarget=point,deadline=250};assert(not Survival.workshopTimeExpired(p,t,200));assert(Survival.workshopTimeExpired(p,t,251));assert(Survival.workshopTimeExpired(p,t,281));t.approach.incarnation='B';assert(Survival.workshopTimeExpired(p,t,200))''')
++if __name__=='__main__':unittest.main(verbosity=2)
+--- /dev/null
++++ HK286/build286.py
+@@ -0,0 +1,65 @@
++"""Rebuild integrated HK286 from the exact HK285 input and staged source."""
++from pathlib import Path
++from lxml import etree as E
++import hashlib,zipfile,json,sys,difflib
++P=Path(__file__).resolve().parent
++BASE=Path(sys.argv[1]);OUT=Path(sys.argv[2]);OLD='HeelKawn_285_Qualification.rbxlx';NEW='HeelKawn_286_Qualification.rbxlx'
++KEY='ServerScriptService/HeelKawnWorld';BOARD='ServerStorage/HeelKawn/CreatorBoard';BRAIN='ServerStorage/HeelKawn/GenesisBrain'
++sha=lambda b:hashlib.sha256(b).hexdigest()
++def scripts(t):
++ d={}
++ for s in t.xpath('//Item/Properties/ProtectedString[@name="Source"]'):
++  x=s.getparent().getparent();n=[]
++  while x is not None and x.tag=='Item':n.append(x.findtext('Properties/string[@name="Name"]') or x.get('class'));x=x.getparent()
++  k='/'.join(reversed(n));assert k not in d;d[k]=s
++ return d
++with zipfile.ZipFile(BASE) as z:
++ assert sha(BASE.read_bytes())=='f8bbc4b14cef337e5b98e319c23afbe0a78f4f6112406632fbcdc3589badef09'
++ assert z.testzip() is None and len(z.namelist())==len(set(z.namelist()))==1123
++ for row in z.read('SHA256SUMS.txt').decode().splitlines():
++  h,n=row.split('  ',1);assert sha(z.read(n))==h,n
++ m=json.loads(z.read('MANIFEST_285.json'));raw=z.read(OLD);assert sha(raw)==m['candidate_sha256'];tree=E.fromstring(raw);src=scripts(tree);old={k:v.text or '' for k,v in src.items()};assert len(old)==46
++ assert all(sha(s.encode())==m['source_sha256'][k] and z.read('Complete_Embedded_Source/'+k+'.luau').decode()==s for k,s in old.items())
++ new={k:(P/'Complete_Embedded_Source'/(k+'.luau')).read_text() for k in src};assert {k for k in old if old[k]!=new[k]}=={KEY,BRAIN};assert (P/'host_candidate/HeelKawnWorld.luau').read_text()==new[KEY]
++ for k in new:src[k].text=E.CDATA(new[k])
++ E.ElementTree(tree).write(str(P/NEW),encoding='utf-8',xml_declaration=False)
++ v=E.parse(str(P/NEW));assert {k:s.text or '' for k,s in scripts(v).items()}==new
++ orig=E.fromstring(raw)
++ for q in (orig,v):
++  for s in scripts(q).values():s.text='SOURCE'
++ assert E.tostring(orig,method='c14n')==E.tostring(v,method='c14n')
++ g=json.loads(z.read('GENESIS_SOURCE_MANIFEST.json'))['source_sha256'];assert len(g)==161 and all(sha((P/'Genesis_Source'/k).read_bytes())==h for k,h in g.items());assert (P/'GenesisBrain.luau').read_text()==new[BRAIN];assert (P/'CreatorBoard.luau').read_text()==new[BOARD]==(P/'host_candidate/CreatorBoard.luau').read_text();assert (P/'model_bridge.py').read_text().count("MODEL='qwen3.5:9b'")==1
++ for n in ['Canon/TORRES_PRINCIPLE_MASTER_HANDOFF_001.md','TORRES_INTEGRATION_CONTRACT_282.md']:assert (P/n).read_bytes()==z.read(n)
++ changes=['Complete_Embedded_Source/'+k+'.luau' for k in (KEY,BRAIN)]+['host_candidate/HeelKawnWorld.luau','GenesisBrain.luau','model_bridge.py','launch_heelkawn.py','local_checkpoint.py','prepare_native_280.py','verify_release.py','test286.py','build286.py','START_HERE.md','FAMILY_HANDOFF.md','VERIFICATION_REPORT.md']
++ patch=[]
++ for f in changes:
++  prior=z.read(f).decode().splitlines(True) if f in z.namelist() else []
++  patch.extend(difflib.unified_diff(prior,(P/f).read_text().splitlines(True),fromfile='HK285/'+f if prior else '/dev/null',tofile='HK286/'+f))
++ (P/'CHANGES_286.patch').write_text(''.join(patch))
++ launch={k:sha((P/k).read_bytes()) for k in m['launch_sha256'] if k!=OLD};launch[NEW]=sha((P/NEW).read_bytes());launch.update({k:sha((P/k).read_bytes()) for k in changes})
++ info={**m,'destination':'SEND_TO_EMBODIMENT: development hold, DO NOT PLAY','correspondence':'286','bridge_build':286,'input_archive_sha256':sha(BASE.read_bytes()),'base_sha256':sha(raw),'candidate_sha256':sha((P/NEW).read_bytes()),'changed_scripts':[KEY,BRAIN],'unchanged_scripts':44,'source_sha256':{k:sha(s.encode()) for k,s in new.items()},'selected_integration_tests':515,'new_tests':14,'inherited_integration_tests':501,'native_verified':False,'release_hold':True,'launch_sha256':launch,'active_features':m['active_features']+['HK286: conservative planner-only equivalent offer consolidation; workshop acquisition before survey, alternative missing ingredients, bounded matching chest travel, stage context.']}
++ for f in ('MANIFEST_286.json','MANIFEST.json'):(P/f).write_text(json.dumps(info,indent=2)+'\n')
++ import tempfile,prepare_native_280 as prep,local_checkpoint
++ with tempfile.TemporaryDirectory() as td:
++  dest=Path(td)/'variants';out=prep.prepare(P,dest);assert len(out)==2
++  for fname,flag in [('A_full_world_no_inference.rbxlx',True),('B_full_world_mixed_inference.rbxlx',False)]:
++   vv=E.parse(str(dest/fname));ss={k:s.text or '' for k,s in scripts(vv).items()};assert {k for k in new if new[k]!=ss[k]}=={KEY};assert ss[KEY]==prep.variant(new[KEY],flag)
++   for s in scripts(vv).values():s.text='SOURCE'
++   assert E.tostring(vv,method='c14n')==E.tostring(v,method='c14n')
++  private=Path(td)/'private';place=local_checkpoint.prepare(private);vv=E.parse(str(place));ss={k:s.text or '' for k,s in scripts(vv).items()};assert {k for k in new if new[k]!=ss[k]}=={KEY,'ServerStorage/HeelKawn/Config'};assert local_checkpoint.Store(private/'physical.sqlite3').load()[0]==0
++  for s in scripts(vv).values():s.text='SOURCE'
++  assert E.tostring(vv,method='c14n')==E.tostring(v,method='c14n')
++ msg='PASS: pinned input and member hashes; 2 updated scripts, 44 unchanged; canonical non-source XML identical; all 161 independent Genesis sources and founder handoff unchanged. Native developer variants and isolated checkpoint prepared without launching.'
++ (P/'BUILD_286_RESULTS.txt').write_text(msg+'\n');print(msg)
++ names={n for n in z.namelist() if not n.endswith('/') and n not in (OLD,'SHA256SUMS.txt')}
++ names.update([NEW,'CHANGES_286.patch','MANIFEST_286.json','BUILD_286_RESULTS.txt','START_HERE_286.md','FAMILY_HANDOFF_286.md','OFFICIAL_CORRESPONDENCE_286.md','VERIFICATION_286.md','NATIVE_286_CHECK.md','PROMPT_TO_EMBODIMENT_286.txt',*changes,*[p.name for p in P.glob('TEST_286_*.txt')],*[str(p.relative_to(P)) for p in (P/'Review/HK285_BASE').rglob('*') if p.is_file()]])
++ assert not any('Resident_Minds' in n or '__pycache__' in n or n.endswith('.sqlite3') or n.endswith('local_checkpoint_token.txt') for n in names)
++ (P/'SHA256SUMS.txt').write_text(''.join(f'{sha((P/n).read_bytes())}  {n}\n' for n in sorted(names)));names.add('SHA256SUMS.txt')
++ with zipfile.ZipFile(OUT,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as o:
++  for n in sorted(names):o.write(P/n,n)
++with zipfile.ZipFile(OUT) as z:
++ assert z.testzip() is None and set(z.namelist())==names
++ for row in z.read('SHA256SUMS.txt').decode().splitlines():
++  h,n=row.split('  ',1);assert sha(z.read(n))==h,n
++ assert all(sha(z.read(n))==h for n,h in info['launch_sha256'].items());assert [n for n in z.namelist() if n.endswith('.rbxlx')]==[NEW]
++ print(f'PASS: {OUT.name}, {len(names)} entries, {OUT.stat().st_size:,} bytes')
+--- HK285/START_HERE.md
++++ HK286/START_HERE.md
+@@ -1,2 +1,2 @@
+-# HK285 — SEND TO INTELLIGENCE, DO NOT PLAY
+-Full integrated held place: HeelKawn_285_Qualification.rbxlx. Read OFFICIAL_CORRESPONDENCE_285.md and NATIVE_285_CHECK.md. Receiving prompt: PROMPT_TO_INTELLIGENCE_285.txt. Source, patch, build and test evidence are included. Native developer tools retained; normal launcher held. No new downloads or changes to Windows, model or private saves. Prioritize actual gameplay improvement over correspondence.
++# HK286 — SEND TO EMBODIMENT, DO NOT PLAY
++Full integrated held place: HeelKawn_286_Qualification.rbxlx. Read OFFICIAL_CORRESPONDENCE_286.md and NATIVE_286_CHECK.md. Copy PROMPT_TO_EMBODIMENT_286.txt for the receiving conversation. Source, patch, build, manifests and test evidence included. Normal launcher refuses to start; only existing developer qualification tools retained. No downloads, Windows modifications, model changes or access to private saves. Conclude offline correspondence when only native qualification remains.
+--- HK285/FAMILY_HANDOFF.md
++++ HK286/FAMILY_HANDOFF.md
+@@ -1,2 +1,2 @@
+-# HK285 family handoff
+-Read OFFICIAL_CORRESPONDENCE_285.md, VERIFICATION_285.md and NATIVE_285_CHECK.md. Exact HK284 input SHA256 ad7757a2c604fa1cc7a47639b2dee414fa707737069a68338dc7227585f73c28. One world script changed; original world non-source data and all 161 independent Genesis files unchanged. New source changes improve construction approach persistence, bounded workshop phase continuity and material gathering/exploration. Existing paid work and autonomy preserved. 501 selected checks passed; no native verification. All historical evidence preserved. Focus on visible gameplay and avoid test-count correspondence. Held until genuine native qualification. Live. Create. Love.
++# HK286 family handoff — SEND TO EMBODIMENT, DO NOT PLAY
++Read OFFICIAL_CORRESPONDENCE_286.md, VERIFICATION_286.md, NATIVE_286_CHECK.md and PROMPT_TO_EMBODIMENT_286.txt. Exact HK285 input SHA256 f8bbc4b14cef337e5b98e319c23afbe0a78f4f6112406632fbcdc3589badef09. Rebuilt world plus source and patch: conservative ordinary planner equivalent-offer consolidation, workshop initial acquisition and alternative missing ingredient options, and bounded matching personal chest continuity. Exact resolver and physical authority preserved. 515 current integration and 56 reference tests; seven historical report checks separate. No native qualification. Original world and independent Genesis files preserved. Do not continue review-only correspondence or assign unfinished gameplay to Richard. Native qualification is decisive remaining blocker. Live. Create. Love.
+--- HK285/VERIFICATION_REPORT.md
++++ HK286/VERIFICATION_REPORT.md
+@@ -1,4 +1,5 @@
+-# HK285 verification
+-- 447 inherited integration checks and 54 recent checks including the 8 HK285 tests: 501 selected checks passed. 56 reference intelligence checks passed (ResourceWarning emitted). Seven historical report checks passed; not new native gameplay. Earlier legacy failures remain recorded and were not rerun.
+-- HK285 focused tests against pinned HK284: 6 fail, 2 pass; HK285: 8 pass. Tests exercise actual source excerpts translated for Lua 5.4 with controlled physical stubs; one phase-reset assertion is static. The baseline deadline fixture represents the original 180-tick branch for the selected stage (no later generic grace). No full Luau/Roblox runtime or real Qwen execution.
+-- Ordinary launcher remains held. Rebuild compares all source and canonical non-source XML, verifies Genesis and canon hashes, and prepares matched variants and isolated checkpoint without running them. See BUILD_285_RESULTS.txt. Raw logs and patch included. No assertion of native smoothness, restored physical world or completed autonomous discoveries.
++# HK286 verification
++- Actual commands: `HK286_BASELINE=1 python test286.py` = 8 failures, 6 passes; `python test286.py` = 14/14. `python RUN_280_REGRESSIONS.py` = 447/447. `python -m unittest -q test281 test282 test283 test284 test285 test286` = 68/68 (54 inherited + 14 new). Total selected integration 515/515, including 14 new. Tests use real adapter Lua and extracted world functions with controlled fixtures, not full Roblox/Luau runtime. Live host opt-in check is static. Strict ambiguity regression tests retained unchanged. Negative controls cover conflicting reason/target/reference, changed target, no available materials, and expired/mismatched chest approaches.
++- `PYTHONPATH=Review/HK250E:. python -m unittest Review.HK250E.test_stage2 Review.HK256I.test_durable_evidence` = 56/56 with ResourceWarning. `python Review/HK276/AUDIT_NATIVE.py` = 7/7 checks of historic HK275 report, not new native gameplay. Prior broad historical failures retained and not rerun. No comprehensive all-version suite claim.
++- `python launch_heelkawn.py` = expected exit 2, no model or Studio started. Build script checks pinned HK285 archive/member SHA256, all 46 embedded source matches, two changed scripts (world and active GenesisBrain adapter), other 44 unchanged, canonical non-source XML unchanged, all 161 original independent Genesis source hashes and both original philosophical documents preserved. Builds developer variants and isolated checkpoint in temporary directory, no native launch. See BUILD_286_RESULTS.txt and SHA256SUMS.txt.
++- No actual crash resolution, native performance, Qwen improvement, autonomous discovery or physical world restoration verified. No private data accessed. Model settings unchanged. This is an integrated held candidate only.

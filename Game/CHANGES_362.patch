@@ -1,0 +1,95 @@
+--- a/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ b/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -15826,6 +15826,31 @@
+  t.workId=id; t.workIncarnation=token
+  return c
+ end
++-- HK362: the current village builder has no legacy shelterSite while saving timber.
++-- Record only a selected housing prerequisite, never a speculative menu option.
++function Survival.noteVillageShelterSupply(p)
++ if p.homeSite or p.isChild or not p.alive or not Survival.stockQuantity(p.inventory.wood or 0) or (p.inventory.wood or 0)>=16 then return end
++ local q=p:sparkState().projects.shelter
++ if q and (q.status=="active" or q.status=="paused" or q.status=="blocked") then
++  if q.nextStep and q.nextStep.kind~="village" then return end
++ else q=p:sparkProject(simTick,"shelter","Settle in the village") end
++ q.nextStep={kind="village",component="House",cost={wood=16}}
++ q.lastTick=simTick
++end
++-- A trade is not construction. Link only a real completed village plan to a
++-- prior received exchange, without claiming fungible timber provenance.
++function Survival.villageShelterTradeCompletion(p,q,rows)
++ if not p.homeSite or type(rows)~="table" or #rows==0 then return end
++ for i=#(p.spark and p.spark.events or {}),1,-1 do
++  local e=p.spark.events[i]; local d=e.data
++  if e.kind=="reportedBarterReceived" and type(d)=="table" and d.projectId==q.id and d.settlement==(p.settlementId or "founding") and type(e.tick)=="number" and e.tick<=simTick and simTick-e.tick<=900 and d.item=="wood" then
++   local pos=p.model and p.model.PrimaryPart and p.model.PrimaryPart.Position
++   WorldMemory.storeMemoryUnit({tick=simTick,type="village_home_after_exchange",category="construction",actor=p:fullName(),actorIdentity=p.identityKey,description="Village house completed after a recorded exchange; exact use of traded timber is not established",success=true,position=pos and {x=pos.X,y=pos.Y,z=pos.Z} or nil,metadata={attempt=d.attempt,otherIdentity=d.other,projectId=q.id,exchangeTick=e.tick,componentCount=#rows,outcome="House installed; occupancy not yet established"}})
++   Survival.count("villageHomeAfterExchange")
++   return
++  end
++ end
++end
+ function Survival.planStep(p,t,kind)
+  local seed=0;local name=tostring(p.identityKey or p.name)
+  for i=1,#name do seed=(seed*31+string.byte(name,i))%997 end
+@@ -15849,6 +15874,7 @@
+   project.nextStep=nil;project.imagination=nil
+   if ok then
+    Survival.abilityResolved(p,"shelter");project.detail=nil;project.blocker=nil
++   Survival.villageShelterTradeCompletion(p,project,approach)
+   else project.nextStep={kind="village",component="House",cost={wood=16}} end
+   p:sparkProjectStatus(simTick,"shelter",ok and "completed" or "paused",note)
+   setConstructStatus(p,ok and "Complete" or "Paused",note)
+@@ -15931,6 +15957,7 @@
+    end
+   end
+  end
++ if d.shelterSupply then Survival.noteVillageShelterSupply(person) end
+  if d.intentKind then
+   local old=person:sparkState().projects[d.intentKind]; local oldStatus=old and old.status
+   local q=person:sparkProject(simTick,d.intentKind,d.intentReason or "local need")
+@@ -19546,8 +19573,14 @@
+ -- Only scalar report evidence is retained; live identity/contact/terms are checked again.
+ function Survival.shelterTradeShortage(p,item)
+  local q=p.spark and p.spark.projects and p.spark.projects.shelter
+- if not q or not p.shelterSite or not (q.status=="active" or q.status=="paused" or q.status=="blocked") then return nil end
+- local cost=q.imagination and q.imagination.pendingCost or q.nextStep and q.nextStep.cost
++ if not q or not (q.status=="active" or q.status=="paused" or q.status=="blocked") then return nil end
++ local village=q.nextStep and q.nextStep.kind=="village"
++ if not village and not p.shelterSite then return nil end
++ local cost
++ if village then
++  if p.homeSite or q.nextStep.component~="House" or type(q.nextStep.cost)~="table" or q.nextStep.cost.wood~=16 or item~="wood" then return nil end
++  cost=q.nextStep.cost
++ else cost=q.imagination and q.imagination.pendingCost or q.nextStep and q.nextStep.cost end
+  local n=type(cost)=="table" and cost[item]; local have=p.inventory and p.inventory[item]
+  if (item~="wood" and item~="stone") or not Survival.stockQuantity(n) or not Survival.stockQuantity(have) or n<=have then return nil end
+  return n-have,q.id
+@@ -19604,6 +19637,9 @@
+  local success=nil;if status~="opened" then success=status=="completed" end
+  local data={other=b.identityKey,attempt=o.reportAttempt,reportTick=o.reportTick,projectId=o.reportProject,status=status,give=o.give,take=o.take,giveAmount=n or 0,takeAmount=m or 0}
+  if status=="opened" then a:sparkEvent(simTick,"reportedBarterOpened",data) else a:sparkEvent(simTick,"reportedBarterOutcome",data) end
++ if status=="completed" then
++  b:sparkEvent(simTick,"reportedBarterReceived",{other=a.identityKey,attempt=o.reportAttempt,projectId=o.reportProject,settlement=b.settlementId or "founding",item=o.give,amount=n,paidItem=o.take,paidAmount=m})
++ end
+  Survival.count("reportedBarter_"..status)
+  local pos=a.model and a.model.PrimaryPart and a.model.PrimaryPart.Position
+  WorldMemory.storeMemoryUnit({tick=simTick,type="reported_barter_"..status,category="logistics",actor=a:fullName(),actorIdentity=a.identityKey,subject=b:fullName(),description=status=="completed" and ("Exchanged "..n.." "..o.give.." for "..m.." "..o.take.." after a shelter report; construction not implied") or ("Shelter-report exchange "..status.."; no materials transferred"),success=success,position=pos and {x=pos.X,y=pos.Y,z=pos.Z} or nil,metadata={otherName=b:fullName(),otherIdentity=b.identityKey,attempt=o.reportAttempt,outcome=status,projectId=o.reportProject,give=o.give,take=o.take,giveAmount=n or 0,takeAmount=m or 0}})
+@@ -20221,7 +20257,7 @@
+ 				if person.profession == "Builder" then w += 0.3 end
+ 				if not person.homeSite and (person.inventory.wood or 0)<16 then
+      local supply=Survival.reservePossessionPlan(person,"wood",16) or Survival.prerequisiteGather(person,"wood") or Survival.prerequisiteSearchOption(person,"wood")
+-     if supply then supply.weight=w;table.insert(desires,supply) end
++     if supply then supply.weight=w;supply.shelterSupply=true;table.insert(desires,supply) end
+     else table.insert(desires, { type = "construct", weight = w }) end
+ 				setConstructStatus(person, "Eligible", "Accessible wood=" .. tostring(wood) .. " stone=" .. tostring(stone))
+ 			else
+@@ -21263,7 +21299,7 @@
+    if type(detail)=="string" and detail~="" then text=text.." Last recorded difficulty: "..detail:sub(1,120) end
+   end
+   local shortage
+-  if projectKind=="shelter" and p.shelterSite and p.inventory then
++  if projectKind=="shelter" and p.inventory and (p.shelterSite or project.nextStep and project.nextStep.kind=="village") then
+    for _,item in ipairs({"wood","stone"}) do
+     local amount=Survival.shelterTradeShortage(p,item)
+     if amount then shortage=shortage or {};shortage[item]=amount;text=text.." I still need "..amount.." "..item.." for my planned step." end

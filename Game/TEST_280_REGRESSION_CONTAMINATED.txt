@@ -1,0 +1,38 @@
+Selected modules: test252 test253 test254 test255 test256 test257 test258 test259 test260 test261 test262 test263 test264 test265 test266 test267 test268 test253f test254g test255h test257j test258k test259l test259l_extra test_debit255h test274.Restoration test275 test276 test277 test278 test279 test280
+.....action | actor | tick 10 | proposal generated | 470e2ed08eb24d2f8ed5b1ac200f53f4 | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.019,"endedUtcEpoch":1797817511.886,"job":"c7515fc689084de8878528e5e4db628c","kind":"action","startedUtcEpoch":1797817511.866,"tick":10,"traceId":"470e2ed08eb24d2f8ed5b1ac200f53f4","unavailable":false,"uncertain":false},"residency":null}
+..................................................................................................................................................................................................................................................................................................................................................[HK279 terrain generation] complete utc=1797817512 calls=0 completed=0 voxels=0 maxHostMs=0.00
+.......................action unavailable: invalid completed JSON | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.012,"endedUtcEpoch":1797817512.838,"job":"e21dff35aff94c939421f2bbf10194a9","kind":"action","startedUtcEpoch":1797817512.826,"tick":10,"traceId":null,"unavailable":true,"uncertain":false},"residency":null}
+action | actor | tick 10 | proposal generated | x | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.001,"endedUtcEpoch":1797817512.843,"job":"3f38b9edcb69454cb7abfd8739d99f74","kind":"action","startedUtcEpoch":1797817512.842,"tick":10,"traceId":"x","unavailable":false,"uncertain":false},"residency":null}
+...action unavailable: socket timed out | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.013,"endedUtcEpoch":1797817512.863,"job":"c3695c44509547fe8bd4f86e7734cd0a","kind":"action","startedUtcEpoch":1797817512.85,"tick":10,"traceId":null,"unavailable":true,"uncertain":true},"residency":null}
+..action | actor | tick 10 | proposal generated | x | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.015,"endedUtcEpoch":1797817512.882,"job":"1f107de73bc94520ac398c156d839f9f","kind":"action","startedUtcEpoch":1797817512.867,"tick":10,"traceId":"x","unavailable":false,"uncertain":false},"residency":null}
+...................Release integrity verified: 1 files
+HK280 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.
+F...........Release integrity verified: 1 files
+HK280 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.
+..action unavailable: audit write failed | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.015,"endedUtcEpoch":1797817516.68,"job":"53e9c12723a745f7aa3a5fd6f256c1ef","kind":"action","startedUtcEpoch":1797817516.665,"tick":10,"traceId":null,"unavailable":true,"uncertain":true},"residency":null}
+.....action | actor | tick 10 | proposal generated | fixture | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.022,"endedUtcEpoch":1797817517.747,"job":"c172b5b6692f4f07804ea5f8ecec04c3","kind":"action","startedUtcEpoch":1797817517.725,"tick":10,"traceId":"fixture","unavailable":false,"uncertain":false},"residency":null}
+......................................
+======================================================================
+FAIL: test_existing_uncertain_bridge_refuses_reuse (test277.Qualification.test_existing_uncertain_bridge_refuses_reuse)
+----------------------------------------------------------------------
+RuntimeError: Prior inference marker present; development review required before starting Ollama or probing
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/mnt/data/hk280work/test277.py", line 26, in test_existing_uncertain_bridge_refuses_reuse
+    with self.assertRaisesRegex(RuntimeError,'uncertain inference'):launch.main()
+         ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: "uncertain inference" does not match "Prior inference marker present; development review required before starting Ollama or probing"
+
+----------------------------------------------------------------------
+Ran 447 tests in 6.122s
+
+FAILED (failures=1)

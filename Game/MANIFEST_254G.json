@@ -1,0 +1,34 @@
+{
+  "input_archive_sha256": "d08bf3198560f2985fd75a0a960b1778aeb0849268f5267ddbb7236035d3747a",
+  "unchanged_world_sha256": "140c04696ac9518164c84c13b2d725a2fcf71521bd5d2b10b5800abb69714480",
+  "embedded_scripts_verified": 46,
+  "genesis_files_verified": 161,
+  "active_files_changed": [
+    "model_bridge.py",
+    "project_reasoning.py"
+  ],
+  "reference_only": [
+    "Review/HK254G/allocation.py",
+    "Review/HK254G/lifecycle.py"
+  ],
+  "selected_tests": 77,
+  "reference_tests": 31,
+  "native_verified": false,
+  "wire_protocol": 242,
+  "bridge_build": 254,
+  "correspondence": "254G",
+  "source_sha256": {
+    "model_bridge.py": "1e80e551a5c77735e6d6e23a3063a64fb16e2af2ff9c550a43c14742125340c3",
+    "project_reasoning.py": "8384d15b937b45064c46e266243fc3f46475120a81418ca66894bd5e1077a10c",
+    "FAMILY_HANDOFF.md": "53b53f692a2675aee7461aa15617eea78be5f2d40e1434a04a4f2963440ecfed",
+    "START_HERE.md": "49098f7ed8f3cf451be47f239d54bedfa6d51f017dbbd6e1db8b38798d5e27ad",
+    "Review/HK254G/__init__.py": "b6ef9483068cc831259136d71d6b4524bacd43714abf6dbe357ec6667d932549",
+    "Review/HK254G/allocation.py": "b383fc20f831ade1f1f54f7e40bf83df7c01b0076b70cce49dce4cae88bc0c54",
+    "Review/HK254G/lifecycle.py": "b0cf221e6673ef1b17fa85bd7d48f0b34ec5725a4024c61a77be353638b194b8",
+    "test254g.py": "a4b8f9bb59bbc97ae2f97c232c68bc2ee86cb132b0ffa6b08946051a10f4163d",
+    "OFFICIAL_CORRESPONDENCE_254G.md": "9847e0ea5227a8905288c382b23b3268db00f295427d953f97b2e6d919e0488d",
+    "FAMILY_HANDOFF_254G.md": "53b53f692a2675aee7461aa15617eea78be5f2d40e1434a04a4f2963440ecfed",
+    "START_HERE_254G.md": "49098f7ed8f3cf451be47f239d54bedfa6d51f017dbbd6e1db8b38798d5e27ad",
+    "NATIVE_254G_CHECK.md": "5e8bf0ddf9eca6e8561b90ad05214622d0a9854265e49de94f34c4e1a2a12ee5"
+  }
+}

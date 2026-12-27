@@ -1,0 +1,3 @@
+# Native acceptance (not executed here)
+
+Check normal launch and genuine model placement in Ollama, then wait for startup to complete; observer must show continuous ticks. Inspect actual eastern Sun Tree island, western Moon Tree island and northern Dreamland after region migration. Confirm scroll zoom does not alter hotbar and numbers/clicks do. Check actual construction, harvesting and quarrying; distinguish model proposal and applied action. No need for user to provide another mandatory diagnostic. Do not deliberately reproduce system-wide freezes or run stress tests. Stop if display glitches or another device error occurs. Previous GPU hang remains unresolved.

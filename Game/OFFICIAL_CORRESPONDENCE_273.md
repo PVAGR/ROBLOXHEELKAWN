@@ -1,0 +1,3 @@
+# HK273 internal engineering correspondence
+
+No response requested from Richard or separate branch. Remove recovery-only duration, typed confirmation and independent Player exclusion, retain model identity, verified CPU isolation, no-GPU-fallback and render/terrain safeguards. User confirms smoother prior recovery boot; no native long-run confirmation. Preserve exact actions/receipts and individual memory. Avoid claiming continuous Qwen availability after real supervisor fault, and avoid claims of durable world saves. Future changes must measure physical progress and actual native graphics stability independently from automated test totals.

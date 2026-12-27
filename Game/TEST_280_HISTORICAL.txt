@@ -1,0 +1,47 @@
+127.0.0.1 - - [21/Dec/2026 01:43:52] "POST /submit HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 01:43:52] "POST /poll HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 01:43:52] "POST /submit HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 01:43:52] "POST /poll HTTP/1.1" 200 -
+letter | a | tick 10 | letter generated (delivery unconfirmed) | f68eeb05c8e84a10becc0335f762e28c | 0.0s
+HK276 inference telemetry {"job":{"actor":"a","dispatchDelaySeconds":0.0,"durationSeconds":0.034,"endedUtcEpoch":1797817432.852,"job":"a31a12254cf64c64ae4d562b78025b9d","kind":"letter","startedUtcEpoch":1797817432.818,"tick":10,"traceId":"f68eeb05c8e84a10becc0335f762e28c","unavailable":false,"uncertain":false},"residency":null}
+127.0.0.1 - - [21/Dec/2026 01:43:52] "POST /poll HTTP/1.1" 200 -
+..E.......FEF..E.F.F.....F..E.........F.FF.E...EEEEEEFFFEFFEFFFF127.0.0.1 - - [21/Dec/2026 01:43:56] "GET /health HTTP/1.1" 401 -
+127.0.0.1 - - [21/Dec/2026 01:43:56] "GET /health HTTP/1.1" 401 -
+127.0.0.1 - - [21/Dec/2026 01:43:56] "POST /submit HTTP/1.1" 401 -
+127.0.0.1 - - [21/Dec/2026 01:43:56] "POST /submit HTTP/1.1" 401 -
+127.0.0.1 - - [21/Dec/2026 01:43:56] "POST /poll HTTP/1.1" 401 -
+127.0.0.1 - - [21/Dec/2026 01:43:56] "POST /poll HTTP/1.1" 401 -
+127.0.0.1 - - [21/Dec/2026 01:43:56] "GET /health HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 01:43:56] "POST /submit HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 01:43:56] "POST /poll HTTP/1.1" 200 -
+127.0.0.1 - - [21/Dec/2026 01:43:56] "POST /poll HTTP/1.1" 200 -
+letter | a | tick 10 | letter generated (delivery unconfirmed) | 80428995bb3f47f5bbc357c5823ba7ac | 0.0s
+HK276 inference telemetry {"job":{"actor":"a","dispatchDelaySeconds":0.0,"durationSeconds":0.027,"endedUtcEpoch":1797817436.547,"job":"d79aaf2ec6d34fcaae83d144ed2622ac","kind":"letter","startedUtcEpoch":1797817436.519,"tick":10,"traceId":"80428995bb3f47f5bbc357c5823ba7ac","unavailable":false,"uncertain":false},"residency":null}
+127.0.0.1 - - [21/Dec/2026 01:43:56] "POST /poll HTTP/1.1" 200 -
+...opening handshake failed
+Traceback (most recent call last):
+  File "/mnt/data/hk280work/vendor/websockets/sync/server.py", line 592, in conn_handler
+    connection.handshake(
+    ~~~~~~~~~~~~~~~~~~~~^
+        process_request,
+        ^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+        deadline.timeout(),
+        ^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/mnt/data/hk280work/vendor/websockets/sync/server.py", line 189, in handshake
+    raise self.protocol.handshake_exc
+  File "/mnt/data/hk280work/vendor/websockets/server.py", line 140, in accept
+    ) = self.process_request(request)
+        ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/mnt/data/hk280work/vendor/websockets/server.py", line 271, in process_request
+    self.origin = self.process_origin(headers)
+                  ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/mnt/data/hk280work/vendor/websockets/server.py", line 309, in process_origin
+    raise InvalidOrigin(origin)
+websockets.exceptions.InvalidOrigin: invalid Origin header: https://example.com
+FEEEEEEFE.EF..E....FFF....E.EEEEEEFE.Eletter unavailable: Chat response lacks explicit terminal completion | 0.1s
+HK276 inference telemetry {"job":{"actor":"a","dispatchDelaySeconds":0.0,"durationSeconds":0.072,"endedUtcEpoch":1797817448.072,"job":"e8c011e8abae4126b1d501ef9d142d8a","kind":"letter","startedUtcEpoch":1797817448.001,"tick":10,"traceId":null,"unavailable":true,"uncertain":true},"residency":null}
+E.FF.F.F..FFFFFFEEEEEEEEEFE.EEEEEEEFE.EEEEEEE.EEEFEE.EEEEEEEFE.E.E..F.F.....EEEEEEE.EE
+Historical run stopped before completion; failures/errors observed; no final count. Not part of selected passing count.

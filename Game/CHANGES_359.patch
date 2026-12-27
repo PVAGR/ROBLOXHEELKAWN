@@ -1,0 +1,144 @@
+--- a/Game/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ b/Game/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -4931,6 +4931,13 @@
+  end
+ end
+ -- An exhausted route is not an exhausted ambition. Review only information the learner actually has.
++-- Direct incarnation and autonomous study share the same remembered refusal boundary.
++function Survival.studyRequestAllowed(study,id,witness)
++ if simTick<(witness.retry or 0) then return false end
++ local prior=study.intent
++ if prior and prior.technique==id and (prior.teacherIdentity and prior.teacherIdentity==witness.teacherIdentity or not prior.teacherIdentity and prior.teacher==witness.teacher) and simTick<(prior.retry or 0) then return false end
++ return true
++end
+ function Survival.studyWitnessAvailable(p,w)
+  if type(w)~="table" or type(w.teacher)~="string" or type(w.tick)~="number" or w.tick>simTick or simTick-w.tick>900 or simTick<(w.retry or 0) or (w.attempts or 0)>=6 then return false end
+  if w.position and w.searchExhaustedTick~=w.tick then return true end
+@@ -9558,6 +9565,7 @@
+      for _,other in ipairs(getNearbyPeople(person,12)) do
+       if other.model==node and (witness.teacherIdentity and other.identityKey==witness.teacherIdentity or not witness.teacherIdentity and Survival.personKey(other)==witness.teacher) then
+        if person.playerLesson then return false,"Finish or leave your current lesson first" end
++       if not Survival.studyRequestAllowed(study,id,witness) then return false,"The teacher is not ready to reconsider instruction yet" end
+        study.intent={technique=id,teacher=witness.teacher,teacherIdentity=witness.teacherIdentity,name=witness.name,since=simTick,witnessTick=witness.tick,status="considering",reason="Requested instruction",attempts=0}; person.playerLesson={requestedTick=simTick}
+        return true,"Requested instruction in "..id..". Stay close to the teacher."
+       end
+@@ -21151,15 +21159,39 @@
+   local practiced=type(rec)=="table" and (rec.lastSuccessfulTick or ((rec.failures or 0)==0 and rec.lastApplied or nil))
+   if type(id)=="string" and type(practiced)=="number" and practiced<=simTick and (tonumber(rec.successes) or 0)>0 and (practiced>latest or (practiced==latest and (not best or id<best))) then best,latest=id,practiced end
+  end
+- local history=p.spark and p.spark.conversationTopics or {}
+- local topics={{kind="ordinary",message="I wanted to spend some time talking.",priority=3}}
++ -- Speak from the person's own recorded circumstances, not the global world state.
++ local spark=p.spark or {}; local history=spark.conversationTopics or {}
++ local topics={{kind="ordinary",message="I wanted to spend some time talking.",priority=5}}
++ local project,projectKind
++ for kind,q in pairs(spark.projects or {}) do
++  if type(kind)=="string" and type(q)=="table" and (q.status=="blocked" or q.status=="paused" or q.status=="active" or q.status=="completed") and type(q.lastTick)=="number" and q.lastTick<=simTick and simTick-q.lastTick<=900 then
++   if not project or q.lastTick>project.lastTick or (q.lastTick==project.lastTick and kind<projectKind) then project,projectKind=q,kind end
++  end
++ end
++ if project then
++  local name=projectKind:sub(1,60)
++  local text
++  if project.status=="completed" then text="I completed my "..name.." project."
++  elseif project.status=="blocked" then text="My "..name.." project is blocked."
++  elseif project.status=="paused" then text="I have paused my "..name.." project."
++  else text="I am working on my "..name.." project." end
++  if project.status=="blocked" or project.status=="paused" then
++   local detail=project.blocker and project.blocker.detail or project.detail
++   if type(detail)=="string" and detail~="" then text=text.." Last recorded difficulty: "..detail:sub(1,120) end
++  end
++  topics[#topics+1]={kind="project",message=text,priority=3,evidence={projectId=project.id,projectKind=projectKind,status=project.status,tick=project.lastTick}}
++ end
++ local needs=p.needs or {}
++ if type(needs.hunger)=="number" and needs.hunger<.70 then topics[#topics+1]={kind="condition",message="I could use something to eat.",priority=4,evidence={need="hunger",value=needs.hunger,tick=simTick}}
++ elseif type(needs.energy)=="number" and needs.energy<.50 then topics[#topics+1]={kind="condition",message="I could use some rest.",priority=4,evidence={need="energy",value=needs.energy,tick=simTick}}
++ elseif type(needs.warmth)=="number" and needs.warmth<.50 then topics[#topics+1]={kind="condition",message="I am feeling cold.",priority=4,evidence={need="warmth",value=needs.warmth,tick=simTick}} end
+  if named then topics[#topics+1]={kind="artistic",message="I named my tool "..named.personalName..".",artifact=named.id,priority=1} end
+  if best then topics[#topics+1]={kind="practice",message="I have successfully practiced "..best..".",technique=best,priority=2} end
+  table.sort(topics,function(a,b)
+   local x,y=history[a.kind] or -math.huge,history[b.kind] or -math.huge
+   if x~=y then return x<y end; return a.priority<b.priority
+  end)
+- local selected=topics[1]; return selected.message,selected.technique,selected.artifact,selected.kind
++ local selected=topics[1]; return selected.message,selected.technique,selected.artifact,selected.kind,selected.evidence
+ end
+ function Survival.socialRespond(p,t)
+  if p.task~=t or t.type~="socialRespond" or simTick<(p.socialVisitRetry or 0) then return false end
+@@ -21167,10 +21199,10 @@
+  if not Survival.socialLive(o) or o.b.actor~=p then return false end
+  local a=o.a.actor
+  local ar,br=Person.relationshipFor(a,p),Person.relationshipFor(p,a)
+- if (ar and (ar.trust or 50)<35) or (br and (br.trust or 50)<35) then return false end
++ if (ar and (ar.trust or 50)<35) or (br and (br.trust or 50)<35) then Survival.socialFinishOffer(o,"trust_changed"); return false end
+  ar=Person.relationshipFor(a,p,true); br=Person.relationshipFor(p,a,true)
+  if not ar or not br then return false end
+- local am,at,ac,ak=Survival.socialTopic(a); local bm,bt,bc,bk=Survival.socialTopic(p)
++ local am,at,ac,ak,ae=Survival.socialTopic(a); local bm,bt,bc,bk,be=Survival.socialTopic(p)
+  -- Consume the offer before recording anything; repeated dispatch cannot replay it.
+  Survival.socialFinishOffer(o,"conversation"); a.task=nil; p.task=nil; p.socialVisitRetry=simTick+150
+  for _,entry in ipairs({{actor=a,kind=ak},{actor=p,kind=bk}}) do
+@@ -21182,8 +21214,8 @@
+  for _,rel in ipairs({ar,br}) do rel.bond=math.min(100,(rel.bond or 0)+(Config.NPC_CHAT_BOND_GAIN or .3)); rel.lastConversationTick=simTick end
+  a:addChat(simTick,p:fullName(),bm); p:addChat(simTick,a:fullName(),am)
+  local pos=a.model.PrimaryPart.Position
+- WorldMemory.storeMemoryUnit({tick=simTick,type="social_conversation",category=(a.gatheringRecent and p.gatheringRecent and Survival.gatheringConversation(a,p)) and "meeting" or "social",actor=a:fullName(),actorIdentity=a.identityKey,subject=p:fullName(),description="Reciprocal conversation with "..p:fullName(),success=true,position={x=pos.X,y=pos.Y,z=pos.Z},metadata={otherName=p:fullName(),otherIdentity=p.identityKey,said=am,reply=bm,attempt=o.id,outcome="Both chose to converse; no agreement or learning implied"}})
+- a:sparkEvent(simTick,"socialConversation",{other=p.identityKey,topic=bt,artifact=bc}); p:sparkEvent(simTick,"socialConversation",{other=a.identityKey,topic=at,artifact=ac})
++ WorldMemory.storeMemoryUnit({tick=simTick,type="social_conversation",category=(a.gatheringRecent and p.gatheringRecent and Survival.gatheringConversation(a,p)) and "meeting" or "social",actor=a:fullName(),actorIdentity=a.identityKey,subject=p:fullName(),description="Reciprocal conversation with "..p:fullName(),success=true,position={x=pos.X,y=pos.Y,z=pos.Z},metadata={otherName=p:fullName(),otherIdentity=p.identityKey,said=am,reply=bm,attempt=o.id,topicKind=ak,replyKind=bk,topicEvidence=ae,replyEvidence=be,outcome="Both chose to converse; no agreement or learning implied"}})
++ a:sparkEvent(simTick,"socialConversation",{other=p.identityKey,topic=bt,artifact=bc,heard=bm,topicKind=bk,report=be,attempt=o.id}); p:sparkEvent(simTick,"socialConversation",{other=a.identityKey,topic=at,artifact=ac,heard=am,topicKind=ak,report=ae,attempt=o.id})
+  Survival.count("socialConversations"); if a.gatheringRecent and p.gatheringRecent and Survival.gatheringConversation(a,p) then Survival.count("gatheringConversations"); if at then Survival.gatheringPracticeReport(p,a,at,o.id) end; if bt then Survival.gatheringPracticeReport(a,p,bt,o.id) end else if at then Survival.practiceReport(p,a,at,o.id,false) end; if bt then Survival.practiceReport(a,p,bt,o.id,false) end end; if at or bt then Survival.count("socialPracticeStories") end; if ac or bc then Survival.count("creativeStoriesShared") end
+  -- The accepted reciprocal conversation can expose a useful alternative to a familiar topic.
+  local atGathering=Survival.gatheringConversation(a,p)
+--- a/Game/TEST_EVOLUTION_306.py
++++ b/Game/TEST_EVOLUTION_306.py
+@@ -36,7 +36,7 @@
+    self.assertFalse((p/'My_World/world.sqlite3').exists())
+    with self.assertRaises(ValueError):worlds.slot(p,'../escape')
+  def test_field_investigation_and_productive_separation(self):
+-  run('table.clone=function(t)local r={} for k,v in pairs(t)do r[k]=v end return r end\nlocal M=(function()\n'+adapt((H/'ResidentMind.luau').read_text())+'''\nend)()
++  run('table.clone=function(t)local r={} for k,v in pairs(t)do r[k]=v end return r end\nlocal script={Parent={Guilds={}}};local Vector3={new=function()end};local CFrame={new=function()end};local Color3={fromRGB=function()end};local guild=(function()\n'+adapt((H/'Guilds.luau').read_text())+'\nend)();local require=function(module)assert(module==script.Parent.Guilds);return guild end\nlocal M=(function()\n'+adapt((H/'ResidentMind.luau').read_text())+'''\nend)()
+ local t={state={works={{},{},{},{},{trials={{kind="Fields",trace="test",started=0,ends=300,count=2,target=4}}}}},R={letters={rows={}},census=function()return {}end},title=tostring}
+ M.review(t,301)
+ assert(M.fieldRecovery(t,1,301,"test") and not M.fieldRecovery(t,4,301))
+@@ -109,9 +109,10 @@
+  def test_lesson_offer_binds_unknown_intent(self):
+   f=chunk(W,'function Survival.studyDesires','function Survival.studyAttempt')+chunk(W,'function Survival.studyStep',' local a=Survival.studyAttempt(p,t,i)')+'end\n'
+   run('''Survival={};simTick=100;local intent={technique="haftedTool",teacherIdentity="teacher",witnessTick=95,status="considering"}
+-local p={spark={study={witnesses={haftedTool={method="conversation_report",tick=95}},intent=intent}}}
++local p={spark={study={witnesses={haftedTool={method="conversation_report",tick=95,teacherIdentity="teacher"}},intent=intent}}}
+ function Survival.studyReady()return true end;function Survival.studyReviewWitnesses()return intent end;function Survival.count()end;function Survival.studyState()return p.spark.study end
+ function Survival.studyCloseAttempt(p,t,outcome)assert(outcome=="intent_changed")end
++function Survival.studyTeacher()return {} end
+ '''+adapt(f)+'''
+ local options={};Survival.studyDesires(p,options,{curiosity=.5});local t=options[1];assert(t.lessonTechnique=="haftedTool" and t.lessonTeacher=="teacher" and t.lessonWitnessTick==95 and t.weight>.8)
+ p.task=t;intent.technique="pack";Survival.studyStep(p,t);assert(not p.task)
+--- /dev/null
++++ b/Game/TEST_HK359.py
+@@ -0,0 +1,27 @@
++"""Actual-source conversation, remembered cooldown, and provenance checks. Lua adaptation, not native Roblox."""
++import unittest,os
++from pathlib import Path
++from lua_test_harness import run,translate,extract
++from TEST_HK357 import memory,src
++base=os.environ.get('HK359_BASELINE')
++W=(Path(base)/'Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau').read_text() if base else src('HeelKawnWorld')
++TOPIC=translate(extract(W,'function Survival.socialTopic','function Survival.socialRespond'))
++RESPONSE=translate(extract(W,'function Survival.socialRespond','function Survival.socialWait'))
++SETUP='''local simTick=100;local Survival={};local p={identityKey='p',spark={projects={shelter={id=7,status='blocked',lastTick=95,blocker={detail='Missing timber'}}}},needs={hunger=.65,energy=.9,warmth=.8}};'''
++class Social(unittest.TestCase):
++ def test_project_comes_from_actual_personal_record(self):
++  run(SETUP+TOPIC+'''local msg,_,_,kind,e=Survival.socialTopic(p);assert(kind=='project' and msg:find('Missing timber',1,true) and e.projectId==7 and e.tick==95 and e.status=='blocked');p.spark.projects.shelter.status='completed';msg=Survival.socialTopic(p);assert(msg:find('completed',1,true) and not msg:find('Missing timber',1,true))''')
++ def test_no_future_or_stale_project_is_presented(self):
++  run(SETUP+TOPIC+'''p.spark.projects.shelter.lastTick=101;local _,_,_,kind,e=Survival.socialTopic(p);assert(kind=='condition' and e.need=='hunger');simTick=1100;p.needs.hunger=.9;local _,_,_,k=Survival.socialTopic(p);assert(k=='ordinary')''')
++ def test_topic_rotation_keeps_existing_practice_and_art(self):
++  run(SETUP+TOPIC+'''p.inventory={tools={{personalName='Star',id='t',namedByIdentity='p',namedTick=60}}};p.craftKnowledge={axe={successes=1,lastSuccessfulTick=90}};local kinds={};p.spark.conversationTopics={};for i=1,5 do local _,_,_,k=Survival.socialTopic(p);assert(not kinds[k]);kinds[k]=true;p.spark.conversationTopics[k]=simTick;simTick=simTick+1 end;assert(kinds.artistic and kinds.practice and kinds.project and kinds.condition and kinds.ordinary)''')
++ def test_tie_order_and_bounded_detail(self):
++  run(SETUP+TOPIC+'''p.spark.projects.alpha={id=8,status='blocked',lastTick=95,detail=string.rep('X',2000)};local msg,_,_,k,e=Survival.socialTopic(p);assert(k=='project' and e.projectId==8 and #msg<320)''')
++ def test_trust_change_consumes_offer_without_false_conversation(self):
++  run('''local simTick=100;local a={};local p={};local o={a={actor=a},b={actor=p}};local t={type='socialRespond',offer=o};p.task=t;local ended=0;local Survival={socialLive=function()return true end,socialFinishOffer=function(x,r)assert(x==o and r=='trust_changed');ended=ended+1 end};local Person={relationshipFor=function()return {trust=20}end};'''+RESPONSE+'''assert(not Survival.socialRespond(p,t));assert(ended==1)''')
++ def test_actual_reciprocal_exchange_records_heard_fact_and_not_completion(self):
++  run(memory()+'''local simTick=100;local WorldMemory=M;local a={identityKey='a',fullName=function()return 'A'end,model={PrimaryPart={Position={X=1,Y=2,Z=3}}},spark={projects={shelter={id=7,status='blocked',lastTick=95,detail='Missing timber'}}},needs={hunger=.9}};local p={identityKey='p',fullName=function()return 'P'end,spark={},needs={energy=.4}};local o={id='offer1',a={actor=a},b={actor=p}};local t={type='socialRespond',offer=o};p.task=t;local rels={[a]={trust=50},[p]={trust=50}};local Person={relationshipFor=function(x)return rels[x] end};local Survival={socialLive=function(x)return not x.outcome end,socialFinishOffer=function(x,r)x.outcome=r;return true end,count=function()end,gatheringConversation=function()return false end,practiceExchange=function()end};local Config={};for _,x in ipairs({a,p})do x.sparkState=function(y)return y.spark end;x.addChat=function()end;x.sparkEvent=function(y,t,k,e)y.heard=e end end;'''+TOPIC+RESPONSE+'''assert(Survival.socialRespond(p,t));assert(p.heard.heard:find('Missing timber',1,true) and p.heard.report.projectId==7 and p.heard.attempt=='offer1');assert(a.heard.report.need=='energy');assert(not Survival.socialRespond(p,t));M.importState(M.exportState());local rows=M.chroniclePage(nil,'offer1').rows;assert(#rows==1 and rows[1].said:find('Missing timber',1,true) and rows[1].outcome:find('no agreement',1,true));local r=M.queryMemory({type='social_conversation'})[1];assert(r.metadata.topicEvidence.projectId==7 and r.metadata.replyEvidence.need=='energy')''')
++ def test_manual_instruction_cooldown(self):
++  f=extract(W,'function Survival.studyRequestAllowed','function Survival.studyWitnessAvailable')
++  run('''local simTick=100;local Survival={};'''+f+'''local w={teacherIdentity='a',retry=120};local s={intent={technique='axe',teacherIdentity='a',retry=125}};assert(not Survival.studyRequestAllowed(s,'axe',w));w.retry=0;assert(not Survival.studyRequestAllowed(s,'axe',w));w.teacherIdentity='b';assert(Survival.studyRequestAllowed(s,'axe',w));w.teacherIdentity='a';simTick=125;assert(Survival.studyRequestAllowed(s,'axe',w));w.retry=130;s.intent=nil;assert(not Survival.studyRequestAllowed(s,'axe',w))''')
++if __name__=='__main__':unittest.main(verbosity=2)

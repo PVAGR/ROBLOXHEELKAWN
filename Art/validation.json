@@ -1,0 +1,164 @@
+[
+  {
+    "file": "01_Tidebell.blend",
+    "lod": "LOD0",
+    "meshes": 13,
+    "triangles": 19950
+  },
+  {
+    "file": "01_Tidebell.blend",
+    "lod": "LOD1",
+    "meshes": 11,
+    "triangles": 5264
+  },
+  {
+    "file": "01_Tidebell.blend",
+    "lod": "Collision",
+    "meshes": 2,
+    "triangles": 56
+  },
+  {
+    "file": "01_Tidebell_LOD0.fbx",
+    "lod": "LOD0",
+    "meshes": 13,
+    "triangles": 19950
+  },
+  {
+    "file": "01_Tidebell_LOD0.glb",
+    "lod": "LOD0",
+    "meshes": 13,
+    "triangles": 19950
+  },
+  {
+    "file": "01_Tidebell_LOD1.fbx",
+    "lod": "LOD1",
+    "meshes": 11,
+    "triangles": 5264
+  },
+  {
+    "file": "01_Tidebell_LOD1.glb",
+    "lod": "LOD1",
+    "meshes": 11,
+    "triangles": 5264
+  },
+  {
+    "file": "01_Tidebell_Collision.fbx",
+    "lod": "Collision",
+    "meshes": 2,
+    "triangles": 56
+  },
+  {
+    "file": "01_Tidebell_Collision.glb",
+    "lod": "Collision",
+    "meshes": 2,
+    "triangles": 56
+  },
+  {
+    "file": "02_Foldshore.blend",
+    "lod": "LOD0",
+    "meshes": 7,
+    "triangles": 7764
+  },
+  {
+    "file": "02_Foldshore.blend",
+    "lod": "LOD1",
+    "meshes": 6,
+    "triangles": 1442
+  },
+  {
+    "file": "02_Foldshore.blend",
+    "lod": "Collision",
+    "meshes": 3,
+    "triangles": 84
+  },
+  {
+    "file": "02_Foldshore_LOD0.fbx",
+    "lod": "LOD0",
+    "meshes": 7,
+    "triangles": 7764
+  },
+  {
+    "file": "02_Foldshore_LOD0.glb",
+    "lod": "LOD0",
+    "meshes": 7,
+    "triangles": 7764
+  },
+  {
+    "file": "02_Foldshore_LOD1.fbx",
+    "lod": "LOD1",
+    "meshes": 6,
+    "triangles": 1442
+  },
+  {
+    "file": "02_Foldshore_LOD1.glb",
+    "lod": "LOD1",
+    "meshes": 6,
+    "triangles": 1442
+  },
+  {
+    "file": "02_Foldshore_Collision.fbx",
+    "lod": "Collision",
+    "meshes": 3,
+    "triangles": 84
+  },
+  {
+    "file": "02_Foldshore_Collision.glb",
+    "lod": "Collision",
+    "meshes": 3,
+    "triangles": 84
+  },
+  {
+    "file": "03_Saltworker.blend",
+    "lod": "LOD0",
+    "meshes": 30,
+    "triangles": 15544
+  },
+  {
+    "file": "03_Saltworker.blend",
+    "lod": "LOD1",
+    "meshes": 30,
+    "triangles": 5854
+  },
+  {
+    "file": "03_Saltworker.blend",
+    "lod": "Collision",
+    "meshes": 1,
+    "triangles": 28
+  },
+  {
+    "file": "03_Saltworker_LOD0.fbx",
+    "lod": "LOD0",
+    "meshes": 30,
+    "triangles": 15544
+  },
+  {
+    "file": "03_Saltworker_LOD0.glb",
+    "lod": "LOD0",
+    "meshes": 30,
+    "triangles": 15544
+  },
+  {
+    "file": "03_Saltworker_LOD1.fbx",
+    "lod": "LOD1",
+    "meshes": 30,
+    "triangles": 5854
+  },
+  {
+    "file": "03_Saltworker_LOD1.glb",
+    "lod": "LOD1",
+    "meshes": 30,
+    "triangles": 5854
+  },
+  {
+    "file": "03_Saltworker_Collision.fbx",
+    "lod": "Collision",
+    "meshes": 1,
+    "triangles": 28
+  },
+  {
+    "file": "03_Saltworker_Collision.glb",
+    "lod": "Collision",
+    "meshes": 1,
+    "triangles": 28
+  }
+]

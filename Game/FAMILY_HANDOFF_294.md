@@ -1,0 +1,9 @@
+# HeelKawn family handoff · 294
+
+Start with READ_ME.txt and VERIFICATION_294.md. The distribution contains one playable template, HeelKawn_294_DeepRoad.rbxlx. The normal launcher stages a private keyed copy. Keep saves, resident traces, tokens, and staged places outside distributions.
+
+Complete_Embedded_Source is the script tree. DeepRoad owns the Varkesh, cave, skiff orders and exchange. Peoples handles F8. The world server checks single-player state and proximity before inventory changes. Inheritance applies the training benefits. The world field deepRoad and player fields ancestry and deepTrade are additive. Older worlds initialize the faction and leave ancestry open. RiverCouncil and CreatorBoard remain responsible for the three communities. The goblin party has a shared decision state and no individual model sessions.
+
+The terrain revision is 13. WorldGeo maps horizontal world coordinates back into the prior geography. Keep the forward and inverse mappings consistent. The wide chart uses seed 4401, sea level 40, a mainland half-width of 2400 and four-stud terrain cells. Regenerate WideTerrain only for geometry changes with BAKE_294.py. Run REBUILD_294.py on a working copy to update the place and manifest after code changes. CHANGES_294.patch is the source diff against HK293. The complete generated chart and place ship in the archive. SHA256SUMS_294.txt is relative to the extracted root.
+
+VERIFY_WORLD.py reads the latest committed generation and checks successfulRun from the local bridge. It distinguishes entry from completion, report delivery from generation and a model preference from a rule vote. Preserve that separation. Next native work should measure cold-start memory, record actual model traces across three villages and test old remote structures before any automatic relocation. Use a separate copy of each save for experiments.

@@ -1,0 +1,462 @@
+--- a/Game/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ b/Game/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -822,7 +822,7 @@
+ Workspace:SetAttribute("HeelKawnStartup","Charting the mainland, outer seas and Amarith")
+ if Workspace.Terrain:GetAttribute("HeelKawnSeed")~=WorldGeo.getSeed() or Workspace.Terrain:GetAttribute("HeelKawnTerrainRev")~=TERRAIN_REV then
+  local loader=require(ServerStorage.HeelKawn.TerrainStrips)
+- Workspace:SetAttribute("HeelKawnTerrainPath","Wide chart")
++ Workspace:SetAttribute("HeelKawnTerrainPath","Wide chart with Amarith palette")
+  local genStats=loader.apply(WorldGeo,Workspace.Terrain,ServerStorage.HK294Terrain,function(n,total)
+   Workspace:SetAttribute("HeelKawnRegionProgress",n/total)
+  end)
+@@ -830,9 +830,23 @@
+ 	print(string.format("[HK279 terrain generation] complete utc=%d calls=%d completed=%d voxels=%d maxHostMs=%.2f",os.time(),evidence.calls or 0,evidence.completed or 0,evidence.voxels or 0,evidence.maxMs or 0))
+ 	Workspace.Terrain:SetAttribute("HeelKawnSeed", WorldGeo.getSeed())
+ 	Workspace.Terrain:SetAttribute("HeelKawnTerrainRev", TERRAIN_REV)
++ Workspace.Terrain:SetAttribute("HKAmarithPalette",1)
+ 	WorldMemory.log(string.format(
+ 		"The land awakens — seed %d raised a continent: %d%% land, peak height %.0f studs",
+ 		genStats.seed, genStats.landPercent, genStats.peakHeight))
++end
++
++-- Keep the existing terrain revision: an older place is not cleared merely
++-- to recolor Amarith. Recorded world edits are replayed later by restoration.
++if Workspace.Terrain:GetAttribute("HKAmarithPalette")~=1 then
++ Workspace:SetAttribute("HeelKawnStartup","Restoring Amarith's living landscape")
++ local result=require(ServerStorage.HeelKawn.TerrainStrips).paintAmarith(WorldGeo,Workspace.Terrain,ServerStorage.HK294Terrain,function(n,total)
++  Workspace:SetAttribute("HeelKawnRegionProgress",n/total)
++ end)
++ Workspace:SetAttribute("HKAmarithRepainted",result.changed)
++ Workspace:SetAttribute("HKAmarithPaintSkipped",result.skipped)
++ Workspace:SetAttribute("HKAmarithPaintWrites",result.writes)
++ Workspace.Terrain:SetAttribute("HKAmarithPalette",1)
+ end
+ 
+ HKDiag.deep=require(ServerStorage.HeelKawn.DeepRoad)
+@@ -29764,7 +29778,7 @@
+   local actor=playerPeople[player]
+   if target==nil then clear(player);return end
+   if not actor or not actor.observerMode or not (game:GetService("RunService"):IsStudio() or (game.CreatorType==Enum.CreatorType.User and player.UserId==game.CreatorId)) then return end
+-  if not LandWorks.finiteVector(target) or math.abs(target.X)>6000 or math.abs(target.Z)>6000 or target.Y< -200 or target.Y>2500 then return end
++  if not LandWorks.finiteVector(target) or not WorldGeo.observerFocusAllowed(target.X,target.Y,target.Z) then return end
+   local now=os.clock();local f=focuses[player]
+   if f and now-f.last<.35 then return end
+   if not f then
+--- a/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/Celestial.luau
++++ b/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/Celestial.luau
+@@ -1219,20 +1219,34 @@
+   local p=group('VetharunCascades');local sea=geo.getSeaLevel()
+   -- Select a descending profile on the existing eastern mountain, within its reserved corridor.
+   local best=nil;local score=-math.huge
+-  for _,xoff in ipairs({245,265,285,305,325,345}) do
++  -- The current chart doubles horizontal geography. Search the actual
++  -- eastern massif first, then the original lower scenic corridor if needed.
++  for _,profile in ipairs({{start=-700,xs={690,760,830},ends={-420,-340,-260},step=5},{start=-325,xs={245,265,285,305,325,345},ends={-225,-185,-145,-105},step=3}}) do
++   if best then break end
++   for _,xoff in ipairs(profile.xs) do
+    task.wait()
+-   for _,endZ in ipairs({-225,-185,-145,-105})do
+-    local pts={};local n=math.ceil((endZ+325)/3)
++   for _,endZ in ipairs(profile.ends)do
++    local pts={};local n=math.ceil((endZ-profile.start)/profile.step)
+     for j=0,n do
+-     local t=j/n;local x=region.x+xoff+5*math.sin(t*math.pi);local z=region.z-325+(endZ+325)*t
++     local t=j/n;local x=region.x+xoff+5*math.sin(t*math.pi);local z=region.z+profile.start+(endZ-profile.start)*t
+      local h=-math.huge
+      for _,dx in ipairs({-10,-5,0,5,10})do for _,dz in ipairs({-1.5,0,1.5})do h=math.max(h,ground(x+dx,z+dz))end end
+      pts[#pts+1]=V(x,h+1.9,z)
+     end
+     local last=pts[#pts];local drop=pts[1].Y-last.Y
++    local corridorClear=true
++    if profile.start==-700 then
++     for _,v in ipairs(pts) do
++      for _,q in ipairs(K.reservations) do if (v.X-q.x)^2+(v.Z-q.z)^2<(q.r+18)^2 then corridorClear=false;break end end
++      if not corridorClear then break end
++      for _,route in ipairs(K.routes) do for _,q in ipairs(route) do if (v.X-q.X)^2+(v.Z-q.Z)^2<24^2 then corridorClear=false;break end end end
++      if not corridorClear then break end
++     end
++     for _,q in ipairs(K.reservations) do if (last.X-q.x)^2+(last.Z+18-q.z)^2<(q.r+30)^2 then corridorClear=false;break end end
++    end
+     -- Reject routes ending in sea or cliff pools, and excessive artificial elevation.
+     local poolHi,poolLo=high(last.X,last.Z+18,30,30)
+-    if poolLo>sea+3 and poolHi-poolLo<18 and drop>25 then
++    if corridorClear and poolLo>sea+3 and poolHi-poolLo<18 and drop>25 then
+      local cost=0;local original={};for j,v in ipairs(pts)do original[j]=v.Y end
+      local terminal=math.max(last.Y,poolHi+2.3);pts[#pts]=V(last.X,terminal,last.Z)
+      for j=#pts-1,1,-1 do local a,b=pts[j],pts[j+1];pts[j]=V(a.X,math.max(a.Y,b.Y+.035),a.Z);cost=cost+pts[j].Y-original[j] end
+@@ -1241,6 +1255,7 @@
+      if rating>score then score=rating;best={points=pts,poolX=last.X,poolZ=last.Z+18} end
+     end
+    end
++  end
+   end
+   if not best then root:SetAttribute('WaterfallStatus','No suitable terrain profile');return end
+   local pts=best.points;local width=19
+@@ -1292,7 +1307,7 @@
+  local observ=K.group('LumathisObservatory');K.rotunda(observ,V(sites[3].x+82,0,sites[3].z+66),22,true,true)
+  K.waterfall(region)
+  K.landscape(region,sites)
+- model:SetAttribute('AmarithArtVersion',42);model:SetAttribute('MaxArchitectureEndpointError',K.maxEndpointError or 0)
++ model:SetAttribute('AmarithArtVersion',43);model:SetAttribute('MaxArchitectureEndpointError',K.maxEndpointError or 0)
+  return K
+ end
+ 
+@@ -1338,9 +1353,11 @@
+   if i%120==0 then task.wait() end
+   local a=rng:NextNumber(0,math.pi*2); local r=math.sqrt(rng:NextNumber())*region.radius*0.90
+   local x,z=region.x+math.cos(a)*r,region.z+math.sin(a)*r
++  -- A real forest around Thalorien, not uniformly scattered individual trees.
++  if i%3==0 then local q=sites[2];local radius=rng:NextNumber(300,630);x=q.x+math.cos(a)*radius;z=q.z+math.sin(a)*radius end
+   local h=Nature.ground(x,z,WorldGeo.heightAt(x,z),WorldGeo.getSeaLevel())
+-  local ht=rng:NextNumber(30,65); local dia=rng:NextNumber(2.1,4.1)
+-  if h and not reservedNature(x,z,24) and math.abs(math.sqrt((x-sites[2].x)^2+(z-sites[2].z)^2)-168)>72 and not WorldGeo.isWater(x,z) and h>WorldGeo.getSeaLevel()+7 and WorldGeo.slopeAt(x,z)<0.52 and separated(x,z,29) then
++  local ht=rng:NextNumber(42,82); local dia=rng:NextNumber(2.8,5.4)
++  if h and WorldGeo.amarithChartContains(x,z) and not reservedNature(x,z,24) and math.abs(math.sqrt((x-sites[2].x)^2+(z-sites[2].z)^2)-235)>55 and not WorldGeo.isWater(x,z) and h>WorldGeo.getSeaLevel()+7 and WorldGeo.slopeAt(x,z)<0.52 and separated(x,z,29) then
+    local roll=rng:NextNumber(); local species=roll<.46 and 1 or roll<.80 and 2 or roll<.95 and 3 or 4
+    Nature.woodlandTree(groves,Vector3.new(x,h-.6,z),ht,dia,rng:NextNumber(0,math.pi*2),species,"Silverwood"..(accepted+1))
+    accepted=accepted+1; treeSites[#treeSites+1]={x=x,z=z}
+@@ -1379,11 +1396,16 @@
+ 
+  -- Thalorien: several castle-sized, branching, violet/turquoise trees.
+  local ancient=Instance.new("Folder");ancient.Name="ThalorienAncientGrove";ancient.Parent=natureRoot
+- for i=1,9 do
+-  local a=i*2.399963;local r=145+(i%3)*23;local x,z=sites[2].x+math.cos(a)*r,sites[2].z+math.sin(a)*r
++ local ancientCount=0;local ancientSites={}
++ for i=1,36 do
++  if ancientCount>=9 then break end
++  local a=i*2.399963;local r=205+(i%4)*19;local x,z=sites[2].x+math.cos(a)*r,sites[2].z+math.sin(a)*r
++  local clear=true
++  for _,q in ipairs(ancientSites) do if (x-q.x)^2+(z-q.z)^2<80^2 then clear=false;break end end
+   local y=Nature.ground(x,z,WorldGeo.heightAt(x,z),WorldGeo.getSeaLevel())
+-  if y and not reservedNature(x,z,23) and separated(x,z,40) and not WorldGeo.isWater(x,z) and y>WorldGeo.getSeaLevel()+8 and WorldGeo.slopeAt(x,z)<.75 then
+-   local h=70+(i%4)*18;local b=Vector3.new(x,y,z);local top=b+Vector3.new(0,h,0)
++  if clear and y and not reservedNature(x,z,23) and separated(x,z,40) and not WorldGeo.isWater(x,z) and y>WorldGeo.getSeaLevel()+8 and WorldGeo.slopeAt(x,z)<.75 then
++   ancientCount=ancientCount+1;ancientSites[#ancientSites+1]={x=x,z=z}
++   local h=90+(i%4)*20;local b=Vector3.new(x,y,z);local top=b+Vector3.new(0,h,0)
+    local trunk=beam(b,top,15,Enum.Material.Wood,Color3.fromRGB(120,107,145),ancient,"EternalTrunk");trunk.CanCollide=true;trunk.CanQuery=true
+    for j=1,7 do
+     local ang=j*2.399963;local tip=top+Vector3.new(math.cos(ang)*32,(j%3)*8,math.sin(ang)*32)
+@@ -1396,14 +1418,15 @@
+    end
+   end
+  end
++ model:SetAttribute("AncientGroveTrees",ancientCount)
+  -- First visual botanical specimens, deliberately NOT inventory resources or
+  -- unlocked abilities. Gameplay ecology requires the existing resource authority.
+  local botany=Instance.new("Folder");botany.Name="AmarithBotanicalSpecimens";botany.Parent=model
+  local function specimen(name,x,z,kind,count)
+   local group=Instance.new("Folder");group.Name=name;group.Parent=botany;group:SetAttribute("SceneryOnly",true)
+   for i=1,count do
+-   local a=i*2.399963;local r=2+math.sqrt(i)*2.4;local px,pz=x+math.cos(a)*r,z+math.sin(a)*r;local y=WorldGeo.heightAt(px,pz)
+-   if y>WorldGeo.getSeaLevel()+3 then
++   local a=i*2.399963;local r=2+math.sqrt(i)*2.4;local px,pz=x+math.cos(a)*r,z+math.sin(a)*r;local y=Nature.ground(px,pz,WorldGeo.heightAt(px,pz),WorldGeo.getSeaLevel())
++   if y and y>WorldGeo.getSeaLevel()+3 then
+     local stem=Vector3.new(px,y,pz)
+     if kind=="fruit" then
+      beam(stem,stem+Vector3.new(0,8,0),1.2,Enum.Material.Wood,wood,group,"AmrathStem")
+@@ -1428,7 +1451,8 @@
+  specimen("Melithar",garden.x-64,garden.z+34,"honey",3)
+  specimen("Ananthia",sites[5].x+65,sites[5].z-35,"eternity",1)
+  local spring=Instance.new("Folder");spring.Name="Aethera";spring.Parent=botany;spring:SetAttribute("SceneryOnly",true)
+- local sx,sz=garden.x-58,garden.z+5;local sy=WorldGeo.heightAt(sx,sz)
++ local sx,sz=garden.x-58,garden.z+5;local sy=Nature.ground(sx,sz,WorldGeo.heightAt(sx,sz),WorldGeo.getSeaLevel())
++ if not sy then spring:SetAttribute("PlacementStatus","No exposed ground");return end
+  makeVerticalCylinder(Vector3.new(sx,sy+.2,sz),.6,17,Enum.Material.Marble,pearl,spring,"SpringBasin",true)
+  local water=makeVerticalCylinder(Vector3.new(sx,sy+.6,sz),.25,14,Enum.Material.Glass,Color3.fromRGB(119,210,231),spring,"AetheraSpringSurface",false);water.Transparency=.2
+ 
+--- a/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/TerrainStrips.luau
++++ b/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/TerrainStrips.luau
+@@ -234,18 +234,45 @@
+ local mats={Enum.Material.Grass,Enum.Material.Sand,Enum.Material.LeafyGrass,Enum.Material.Rock,Enum.Material.Snow,Enum.Material.Ground,Enum.Material.Mud}
+ local rock,air,water=Enum.Material.Rock,Enum.Material.Air,Enum.Material.Water
+ local v=Vector3.new
++-- Read the same fixed-point tile for fresh generation and the material-only
++-- migration. Never derive new heights or alter density from the palette.
++local function tileRows(buf,off,w,d)
++ local heights,original={},{}
++ for a=1,w do
++  heights[a]={};original[a]={}
++  for j=1,d do
++   heights[a][j]=buffer.readi16(buf,off)/256
++   original[a][j]=mats[buffer.readu8(buf,off+2)];off=off+3
++  end
++ end
++ return heights,original,off
++end
++function M.surfaceMaterial(geo,x,z,a,j,w,d,heights,original)
++ local h=heights[a][j];local old=original[a][j]
++ local px,pz=x+(a-.5)*4,z+(j-.5)*4
++ if h<=10 or not geo.amarithChartContains(px,pz) then return old end
++ local dx=math.abs(heights[math.min(a+1,w)][j]-heights[math.max(a-1,1)][j])/(a>1 and a<w and 2 or 1)
++ local dz=math.abs(heights[a][math.min(j+1,d)]-heights[a][math.max(j-1,1)])/(j>1 and j<d and 2 or 1)
++ return geo.amarithChartSurface(px,pz,h*4,math.max(dx,dz),old)
++end
++-- Exposed original cap cells only. A mismatch is evidence of a different
++-- physical surface, not permission to repaint it. Preserve all occupancy.
++function M.paintCell(old,target,actual,occupancy,expected)
++ return old~=target and actual==old and math.abs(occupancy-expected)<=.035
++end
+ local function fill(t,x,y,z,w,h,d,m)
+  if h>0 then t:FillBlock(CFrame.new(x+w/2,y+h/2,z+d/2),v(w,h,d),m) end
+ end
++local function openPage(folder,p)
++ local service=game:GetService("EncodingService")
++ local obj=folder:FindFirstChild(p[1]);assert(obj and #obj.Value==p[3],"Missing chart page "..p[1])
++ local b=service:DecompressBuffer(service:Base64Decode(buffer.fromstring(obj.Value)),Enum.CompressionAlgorithm.Zstd)
++ assert(buffer.len(b)==p[2],"Incomplete chart page")
++ return b
++end
+ function M.apply(geo,t,folder,report)
+  assert(folder and geo.getSeed()==4401 and geo.getSeaLevel()==40 and geo.getWorldSize()==2400,"Wide chart mismatch")
+- local service=game:GetService("EncodingService")
+- local function open(p)
+-  local obj=folder:FindFirstChild(p[1]);assert(obj and #obj.Value==p[3],"Missing chart page "..p[1])
+-  local b=service:DecompressBuffer(service:Base64Decode(buffer.fromstring(obj.Value)),Enum.CompressionAlgorithm.Zstd)
+-  assert(buffer.len(b)==p[2],"Incomplete chart page")
+-  return b
+- end
++ local function open(p) return openPage(folder,p) end
+  local start=os.clock()
+  local function yieldBudget()
+   if os.clock()-start>.016 then task.wait();start=os.clock() end
+@@ -271,14 +298,15 @@
+    off=off+10
+    assert(low>=-28 and high<=104 and w>=1 and d>=1 and w<=48 and d<=48 and high>low)
+    fill(t,x,24,z,w*4,low*4-24,d*4,rock)
++   local heights,original;heights,original,off=tileRows(buf,off,w,d)
+    local depth=high-low
+    local textures,density=table.create(w),table.create(w)
+    for a=1,w do
+     local tex,den=table.create(depth),table.create(depth);textures[a]=tex;density[a]=den
+     for k=1,depth do tex[k]=table.create(d);den[k]=table.create(d) end
+     for j=1,d do
+-     local h=buffer.readi16(buf,off)/256
+-     local m=mats[buffer.readu8(buf,off+2)];off=off+3
++     local h=heights[a][j]
++     local m=M.surfaceMaterial(geo,x,z,a,j,w,d,heights,original)
+      if h>=10 then land=land+1 end
+      for k=1,depth do
+       local y=low+k-1
+@@ -298,4 +326,62 @@
+  geo.generationWriteEvidence={calls=calls,completed=calls,voxels=vox}
+  return {seed=4401,peakHeight=400,landPercent=math.floor(100*land/8387352+.5),columns=cols}
+ end
++-- Existing rev-14 places have a baked terrain grid. Repaint only matching
++-- original exposed cap cells in Amarith, in small batches. No Clear, FillBlock,
++-- occupancy changes or world checkpoint mutations. Retrying is idempotent.
++function M.paintTile(geo,t,x,z,w,d,heights,original,stats,yieldBudget)
++   for a0=1,w,16 do for j0=1,d,16 do
++    local a1,j1=math.min(w,a0+15),math.min(d,j0+15)
++    local candidates={};local lo,hi=math.huge,-math.huge
++    for a=a0,a1 do for j=j0,j1 do
++     local old=original[a][j];local target=M.surfaceMaterial(geo,x,z,a,j,w,d,heights,original)
++     if target~=old then
++      local h=heights[a][j];local top=math.ceil(h)-1
++      local bottom=math.ceil(h-2)
++      candidates[#candidates+1]={a=a-a0+1,j=j-j0+1,h=h,top=top,bottom=bottom,old=old,target=target}
++      lo=math.min(lo,bottom);hi=math.max(hi,top+2)
++     end
++    end end
++    if #candidates>0 then
++     local region=Region3.new(v(x+(a0-1)*4,lo*4,z+(j0-1)*4),v(x+a1*4,hi*4,z+j1*4))
++     local mat,occ=t:ReadVoxels(region,4);local dirty=false
++     for _,c in ipairs(candidates) do
++      local topIndex=c.top-lo+1
++      local topMat,topOcc=mat[c.a][topIndex][c.j],occ[c.a][topIndex][c.j]
++      local exposed=(topMat==c.old or topMat==c.target) and math.abs(topOcc-math.min(1,c.h-c.top))<=.035 and occ[c.a][topIndex+1][c.j]<=.035
++      if not exposed then stats.skipped=stats.skipped+c.top-c.bottom+1 else
++      for y=c.bottom,c.top do
++       local k=y-lo+1;local actual=mat[c.a][k][c.j];local amount=occ[c.a][k][c.j]
++       local expected=math.min(1,c.h-y)
++       if M.paintCell(c.old,c.target,actual,amount,expected) then
++        mat[c.a][k][c.j]=c.target;stats.changed=stats.changed+1;dirty=true
++       elseif actual==c.target and math.abs(amount-expected)<=.035 then stats.alreadyCorrect=stats.alreadyCorrect+1
++       else stats.skipped=stats.skipped+1 end
++      end
++      end
++     end
++     if dirty then t:WriteVoxels(region,4,mat,occ);stats.writes=stats.writes+1 end
++     yieldBudget()
++    end
++   end end
++end
++function M.paintAmarith(geo,t,folder,report)
++ assert(folder and geo.getSeed()==4401 and geo.getSeaLevel()==40 and geo.getWorldSize()==2400,"Wide chart mismatch")
++ local stats={changed=0,alreadyCorrect=0,skipped=0,writes=0}
++ local start=os.clock()
++ local function yieldBudget() if os.clock()-start>.016 then task.wait();start=os.clock() end end
++ local selected={156,159,162,164,165,167,168,170,171,173,174,176,177,179,180,182,183,185,186,188,189,191,192,194,195,197,198,201,204,207,210,213}
++ for n,pageIndex in ipairs(selected) do
++  local buf=openPage(folder,pages[pageIndex]);local off=0
++  while off<buffer.len(buf) do
++   local x,z=buffer.readi16(buf,off),buffer.readi16(buf,off+2)
++   local w,d=buffer.readu8(buf,off+4),buffer.readu8(buf,off+5)
++   off=off+10
++   local heights,original;heights,original,off=tileRows(buf,off,w,d)
++   M.paintTile(geo,t,x,z,w,d,heights,original,stats,yieldBudget)
++  end
++  assert(off==buffer.len(buf));report(n,#selected)
++ end
++ return stats
++end
+ return M
+--- a/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/WorldGeo.luau
++++ b/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/WorldGeo.luau
+@@ -543,9 +543,34 @@
+ -- Dedicated terrain material colors are assigned in Celestial.init.
+ function WorldGeo.amarithSurface(rel, slope, meadow)
+  if rel < 2.5 then return Enum.Material.Sand end
+- if rel > 205 then return Enum.Material.Snow end
+- if slope > .95 or rel > 145 then return meadow>.5 and Enum.Material.Limestone or Enum.Material.Rock end
++ -- Amarith is not a winter biome. Ivory highlands and exposed stone,
++ -- with living grass on gentler lower slopes, even above mortal snowlines.
++ if rel > 130 then return Enum.Material.Limestone end
++ if slope > .85 then return meadow>.36 and Enum.Material.Limestone or Enum.Material.Rock end
+  return meadow>.48 and Enum.Material.LeafyGrass or Enum.Material.Grass
++end
++
++-- The wide chart is a fixed seed height cache. Keep its geometry and use a
++-- deterministic, region-scoped surface policy on both generation and repaint.
++function WorldGeo.amarithChartContains(x,z)
++ return (x-DREAM_CENTER.x*2)^2+(z-DREAM_CENTER.z*2)^2 <= (DREAM_RADIUS*2*1.18)^2
++end
++function WorldGeo.amarithChartSurface(x,z,height,slope,original)
++ if height<=state.seaLevel or not WorldGeo.amarithChartContains(x,z) then return original end
++ local meadow=.5+.25*math.sin(x*.017+math.sin(z*.009))+.25*math.cos(z*.013+x*.004)
++ return WorldGeo.amarithSurface(height-state.seaLevel,slope,meadow)
++end
++-- Rendering focus is not an authority grant. Cover the chart and a modest
++-- camera margin, including the sacred islands and the northern Veil.
++function WorldGeo.observerFocusAllowed(x,y,z)
++ if type(x)~="number" or type(y)~="number" or type(z)~="number" then return false end
++ if x~=x or y~=y or z~=z or y< -200 or y>2500 then return false end
++ local minX,maxX,minZ,maxZ=0,0,0,0
++ for _,r in ipairs(WorldGeo.getGenerationRegions()) do
++  minX=math.min(minX,r.x0);maxX=math.max(maxX,r.x1)
++  minZ=math.min(minZ,r.z0);maxZ=math.max(maxZ,r.z1)
++ end
++ return x>=minX-512 and x<=maxX+512 and z>=minZ-512 and z<=maxZ+512
+ end
+ 
+ function WorldGeo.generateTerrain(terrain, undergroundOnly, regions, clearFirst)
+--- a/Game/START_HERE.md
++++ b/Game/START_HERE.md
+@@ -1,11 +1,11 @@
+-DEVELOPMENT STAGE 1 - not native qualified; retain for continued engineering.
++DEVELOPMENT STAGE 2 - Amarith restoration; not native qualified. Retain for continued engineering.
+ 
+-HEELKAWN 316 - Qwen connection stage    •    Beyond the Veil
++HEELKAWN 317 - Amarith restoration stage    •    Beyond the Veil
+ Richard Torres    /    Private Roblox Studio development build
+ 
+ OPEN THIS COPY ON WINDOWS
+ 
+-1. Stop the older Studio playtest, then close its launcher. Extract the entire ZIP to a new short path such as D:\HK316. Keep Game beside START_HEELKAWN.bat. You can double-click Game\CHECK_RELEASE.bat to verify the installed files.
++1. Stop the older Studio playtest, then close its launcher. Extract the entire ZIP to a new short path such as D:\HK317. Keep Game beside START_HEELKAWN.bat. You can double-click Game\CHECK_RELEASE.bat to verify the installed files.
+ 2. Double-click START_HEELKAWN.bat. Leave its window open. The launcher uses your installed Python 3 and Roblox Studio. It opens a fresh development slot each time. Older saves stay in their own folders.
+ 3. Press Play in Studio. Choose Observe new world for the camera tour or Play new world to walk around. If Studio didn't open, open the generated HeelKawn_PRIVATE.rbxlx in the world folder printed by the launcher.
+ 4. For Qwen, have Ollama and qwen3.5:9b installed locally before starting the launcher. The ZIP does not include model weights. The title screen distinguishes enabled, connecting and connected Qwen. The normal launcher automatically retries safe connection failures. A connected identity is not proof of a completed model response. Directly opening the template in Game gives a temporary local preview without the tutor, local checkpoint or Windows sound mixer.
+--- a/Game/host_candidate/HeelKawnWorld.luau
++++ b/Game/host_candidate/HeelKawnWorld.luau
+@@ -822,7 +822,7 @@
+ Workspace:SetAttribute("HeelKawnStartup","Charting the mainland, outer seas and Amarith")
+ if Workspace.Terrain:GetAttribute("HeelKawnSeed")~=WorldGeo.getSeed() or Workspace.Terrain:GetAttribute("HeelKawnTerrainRev")~=TERRAIN_REV then
+  local loader=require(ServerStorage.HeelKawn.TerrainStrips)
+- Workspace:SetAttribute("HeelKawnTerrainPath","Wide chart")
++ Workspace:SetAttribute("HeelKawnTerrainPath","Wide chart with Amarith palette")
+  local genStats=loader.apply(WorldGeo,Workspace.Terrain,ServerStorage.HK294Terrain,function(n,total)
+   Workspace:SetAttribute("HeelKawnRegionProgress",n/total)
+  end)
+@@ -830,9 +830,23 @@
+ 	print(string.format("[HK279 terrain generation] complete utc=%d calls=%d completed=%d voxels=%d maxHostMs=%.2f",os.time(),evidence.calls or 0,evidence.completed or 0,evidence.voxels or 0,evidence.maxMs or 0))
+ 	Workspace.Terrain:SetAttribute("HeelKawnSeed", WorldGeo.getSeed())
+ 	Workspace.Terrain:SetAttribute("HeelKawnTerrainRev", TERRAIN_REV)
++ Workspace.Terrain:SetAttribute("HKAmarithPalette",1)
+ 	WorldMemory.log(string.format(
+ 		"The land awakens — seed %d raised a continent: %d%% land, peak height %.0f studs",
+ 		genStats.seed, genStats.landPercent, genStats.peakHeight))
++end
++
++-- Keep the existing terrain revision: an older place is not cleared merely
++-- to recolor Amarith. Recorded world edits are replayed later by restoration.
++if Workspace.Terrain:GetAttribute("HKAmarithPalette")~=1 then
++ Workspace:SetAttribute("HeelKawnStartup","Restoring Amarith's living landscape")
++ local result=require(ServerStorage.HeelKawn.TerrainStrips).paintAmarith(WorldGeo,Workspace.Terrain,ServerStorage.HK294Terrain,function(n,total)
++  Workspace:SetAttribute("HeelKawnRegionProgress",n/total)
++ end)
++ Workspace:SetAttribute("HKAmarithRepainted",result.changed)
++ Workspace:SetAttribute("HKAmarithPaintSkipped",result.skipped)
++ Workspace:SetAttribute("HKAmarithPaintWrites",result.writes)
++ Workspace.Terrain:SetAttribute("HKAmarithPalette",1)
+ end
+ 
+ HKDiag.deep=require(ServerStorage.HeelKawn.DeepRoad)
+@@ -29764,7 +29778,7 @@
+   local actor=playerPeople[player]
+   if target==nil then clear(player);return end
+   if not actor or not actor.observerMode or not (game:GetService("RunService"):IsStudio() or (game.CreatorType==Enum.CreatorType.User and player.UserId==game.CreatorId)) then return end
+-  if not LandWorks.finiteVector(target) or math.abs(target.X)>6000 or math.abs(target.Z)>6000 or target.Y< -200 or target.Y>2500 then return end
++  if not LandWorks.finiteVector(target) or not WorldGeo.observerFocusAllowed(target.X,target.Y,target.Z) then return end
+   local now=os.clock();local f=focuses[player]
+   if f and now-f.last<.35 then return end
+   if not f then
+--- a/READ_ME.txt
++++ b/READ_ME.txt
+@@ -1,11 +1,11 @@
+-DEVELOPMENT STAGE 1 - not native qualified; retain for continued engineering.
++DEVELOPMENT STAGE 2 - Amarith restoration; not native qualified. Retain for continued engineering.
+ 
+-HEELKAWN 316 - Qwen connection stage    •    Beyond the Veil
++HEELKAWN 317 - Amarith restoration stage    •    Beyond the Veil
+ Richard Torres    /    Private Roblox Studio development build
+ 
+ OPEN THIS COPY ON WINDOWS
+ 
+-1. Stop the older Studio playtest, then close its launcher. Extract the entire ZIP to a new short path such as D:\HK316. Keep Game beside START_HEELKAWN.bat. You can double-click Game\CHECK_RELEASE.bat to verify the installed files.
++1. Stop the older Studio playtest, then close its launcher. Extract the entire ZIP to a new short path such as D:\HK317. Keep Game beside START_HEELKAWN.bat. You can double-click Game\CHECK_RELEASE.bat to verify the installed files.
+ 2. Double-click START_HEELKAWN.bat. Leave its window open. The launcher uses your installed Python 3 and Roblox Studio. It opens a fresh development slot each time. Older saves stay in their own folders.
+ 3. Press Play in Studio. Choose Observe new world for the camera tour or Play new world to walk around. If Studio didn't open, open the generated HeelKawn_PRIVATE.rbxlx in the world folder printed by the launcher.
+ 4. For Qwen, have Ollama and qwen3.5:9b installed locally before starting the launcher. The ZIP does not include model weights. The title screen distinguishes enabled, connecting and connected Qwen. The normal launcher automatically retries safe connection failures. A connected identity is not proof of a completed model response. Directly opening the template in Game gives a temporary local preview without the tutor, local checkpoint or Windows sound mixer.
+--- a/START_HEELKAWN.bat
++++ b/START_HEELKAWN.bat
+@@ -1,20 +1,20 @@
+-@echo off
+-setlocal
+-title HeelKawn HK316 - Fresh world
+-set "PYTHONUTF8=1"
+-set "PYTHONDONTWRITEBYTECODE=1"
+-cd /d "%~dp0Game"
+-if not exist "launch_unified.py" (
+- echo Extract the complete ZIP, then run START_HEELKAWN.bat from its main folder.
+- pause
+- exit /b 1
+-)
+-where py >nul 2>&1
+-if errorlevel 1 (
+- python -B -u launch_unified.py %*
+-) else (
+- py -3 -B -u launch_unified.py %*
+-)
+-set "HK_EXIT=%ERRORLEVEL%"
+-if not "%HK_EXIT%"=="0" pause
+-exit /b %HK_EXIT%
++@echo off
++setlocal
++title HeelKawn HK317 - Fresh world
++set "PYTHONUTF8=1"
++set "PYTHONDONTWRITEBYTECODE=1"
++cd /d "%~dp0Game"
++if not exist "launch_unified.py" (
++ echo Extract the complete ZIP, then run START_HEELKAWN.bat from its main folder.
++ pause
++ exit /b 1
++)
++where py >nul 2>&1
++if errorlevel 1 (
++ python -B -u launch_unified.py %*
++) else (
++ py -3 -B -u launch_unified.py %*
++)
++set "HK_EXIT=%ERRORLEVEL%"
++if not "%HK_EXIT%"=="0" pause
++exit /b %HK_EXIT%

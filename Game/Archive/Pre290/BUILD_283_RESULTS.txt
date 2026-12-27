@@ -1,0 +1,1 @@
+PASS: pinned input and member hashes; 2 updated scripts, 44 unchanged; canonical non-source XML identical; all 161 independent Genesis sources, adapter, model bridge and founder handoff unchanged. Native developer variants and isolated checkpoint prepared without launching.

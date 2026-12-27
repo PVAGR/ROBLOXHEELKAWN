@@ -1,0 +1,82 @@
+--- a/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/Beasts.luau
++++ b/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/Beasts.luau
+@@ -106,7 +106,7 @@
+  a.prompts={}
+  for i,key in ipairs({{Enum.KeyCode.L,Enum.KeyCode.ButtonX},{Enum.KeyCode.P,Enum.KeyCode.ButtonY}}) do
+   local q=Instance.new("ProximityPrompt");q.KeyboardKeyCode=key[1];q.GamepadKeyCode=key[2];q.MaxActivationDistance=10
+-  q.RequiresLineOfSight=false;q.UIOffset=v(0,(i-1)*-72,0);q.Parent=a.core;a.prompts[i]=q
++  q.RequiresLineOfSight=false;q.UIOffset=Vector2.new(0,(i-1)*-72);q.Parent=a.core;a.prompts[i]=q
+   if q.Triggered then q.Triggered:Connect(function(pl) self:prompted(pl,a,i) end) end
+  end
+  self.actors[row.id]=a
+--- a/Game/TEST_BEASTS_310.py
++++ b/Game/TEST_BEASTS_310.py
+@@ -4,13 +4,21 @@
+ from portable import H,adapt,run
+ mock=r'''
+ local V={} V.__index=function(a,k) if k=='Magnitude' then return math.sqrt(a.X*a.X+a.Y*a.Y+a.Z*a.Z) end end
+-local function vec(x,y,z) return setmetatable({X=x or 0,Y=y or 0,Z=z or 0},V) end
++local function vec(x,y,z) return setmetatable({X=x or 0,Y=y or 0,Z=z or 0,__type='Vector3'},V) end
+ V.__add=function(a,b) return vec(a.X+b.X,a.Y+b.Y,a.Z+b.Z) end
+ V.__sub=function(a,b) return vec(a.X-b.X,a.Y-b.Y,a.Z-b.Z) end
+ local C={} C.__mul=function(a) return a end
+ local function cframe() return setmetatable({},C) end
+-Vector3={new=vec};CFrame={new=cframe,Angles=cframe};Color3={fromRGB=function() return {} end};UDim2={fromOffset=function() return {} end,fromScale=function() return {} end}
+-Instance={new=function() return {} end}
++Vector3={new=vec};Vector2={new=function(x,y) return {X=x or 0,Y=y or 0,__type="Vector2"} end};CFrame={new=cframe,Angles=cframe};Color3={fromRGB=function() return {} end};UDim2={fromOffset=function() return {} end,fromScale=function() return {} end}
++Instance={new=function(kind)
++ local props={ClassName=kind}
++ if kind=="ProximityPrompt" then props.Triggered={Connect=function(_,fn) props.callback=fn end} end
++ return setmetatable({}, {__index=props,__newindex=function(_,k,value)
++  local expected=kind=="ProximityPrompt" and k=="UIOffset" and "Vector2" or kind=="BillboardGui" and k=="StudsOffset" and "Vector3"
++  if expected then assert(type(value)=="table" and value.__type==expected,kind.."."..k..": "..expected.." expected, got "..tostring(type(value)=="table" and value.__type or type(value))) end
++  props[k]=value
++ end})
++end}
+ Enum={Material={},KeyCode={},Font={}}
+ '''
+ test=r'''
+@@ -24,6 +32,14 @@
+ local sys=B.new({state=state,ground=function(x,z) if water(x,z) then return nil end return Vector3.new(x,43,z) end,homes={{x=0,z=0}}})
+ local data=state.beasts
+ assert(#data.list==5,'three horses and two hounds')
++for _,a in pairs(sys.actors) do
++ assert(#a.prompts==2)
++ for i,q in ipairs(a.prompts) do
++  assert(q.UIOffset.__type=='Vector2' and q.UIOffset.X==0 and q.UIOffset.Y==(i-1)*-72)
++  assert(q.Parent==a.core and type(q.callback)=='function')
++ end
++end
++print('PASS all horse and hound prompt offsets and event wiring')
+ local me=person('me',0,0,true)
+ local worst,prev=0,{}
+ local function frames(n)
+--- a/Game/Merge_FirstLight/Tests/engine.lua
++++ b/Game/Merge_FirstLight/Tests/engine.lua
+@@ -36,7 +36,7 @@
+ function vec.__eq(a,b)return a.X==b.X and a.Y==b.Y and a.Z==b.Z end
+ function vec:Lerp(b,f)return self+(b-self)*f end
+ Vector3={new=V,zero=V(),one=V(1,1,1),xAxis=V(1),yAxis=V(0,1),zAxis=V(0,0,1)}
+-Vector2=Vector3
++Vector2={new=function(x,y) local a=V(x,y,0);a.__type="Vector2";return a end}
+ local cf={}
+ cf.__index=cf
+ local function frame(x,y,z)
+@@ -92,7 +92,7 @@
+  return e
+ end
+ local events={}
+-for n in ('Event Changed Heartbeat RenderStepped PreSimulation Stepped Died MessageOut CharacterAdded CharacterRemoving PlayerAdded PlayerRemoving OnServerEvent OnClientEvent InputBegan InputChanged InputEnded Activated MouseClick MouseButton1Click MouseButton1Down MouseButton1Up MouseEnter MouseLeave MouseMoved SelectionGained SelectionLost FocusLost Focused ChildAdded ChildRemoved DescendantAdded DescendantRemoving AncestryChanged Button1Down Button1Up Button2Down Button2Up Move Idled Chatted Running StateChanged Touched'):gmatch('%w+')do events[n]=true end
++for n in ('Event Changed Heartbeat RenderStepped PreSimulation Stepped Died MessageOut CharacterAdded CharacterRemoving PlayerAdded PlayerRemoving OnServerEvent OnClientEvent InputBegan InputChanged InputEnded Activated MouseClick MouseButton1Click MouseButton1Down MouseButton1Up MouseEnter MouseLeave MouseMoved SelectionGained SelectionLost FocusLost Focused ChildAdded ChildRemoved DescendantAdded DescendantRemoving AncestryChanged Button1Down Button1Up Button2Down Button2Up Move Idled Chatted Running StateChanged Touched Triggered'):gmatch('%w+')do events[n]=true end
+ local inst,mt={},{}
+ function mt:__index(k)
+  local v=inst[k] or self._p[k]
+@@ -103,6 +103,8 @@
+ function mt:__newindex(k,v)
+  local p=self._p
+  if k=="MaxDistance" and p.ClassName=="TextLabel" then error("MaxDistance is not a valid member of TextLabel") end
++ if p.ClassName=="ProximityPrompt" and k=="UIOffset" then assert(typeof(v)=="Vector2","ProximityPrompt.UIOffset requires Vector2") end
++ if p.ClassName=="BillboardGui" and k=="StudsOffset" then assert(typeof(v)=="Vector3","BillboardGui.StudsOffset requires Vector3") end
+  if p[k]==v then return end
+  p[k]=v
+  if k=='Parent' and v then

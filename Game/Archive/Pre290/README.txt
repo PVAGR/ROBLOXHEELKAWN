@@ -1,0 +1,1 @@
+170 historical patches and test outputs moved here. No active manifest files moved. Historical scripts may require these files at Game/; copy only the needed historical file back for reproduction. All current source, native evidence and original canon remain in their existing locations.

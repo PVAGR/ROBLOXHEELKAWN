@@ -1,0 +1,23 @@
+PENDING  live bridge has not confirmed a response in this saved run.
+SAVED   generation 13 | tick 669 | run 0000000000 | accounts 1 | residents 10 | pieces 1
+        SQLite, checkpoint digest, typed checksum and retained history verified.
+COUNCIL  The Fork + Emberfell Negotiating | tick 510
+COUNCIL  Emberfell + Lapis Ford Allied | tick 564
+COUNCIL  Lapis Ford + The Fork Negotiating | tick 618
+WARD 5 residents | 1 births | 5 buildings | 3 traditions
+PERSONAL 0 / 15 living residents have a recorded model reply in this save
+WAITING  HeelKawnian1:0, HeelKawnian2:0, HeelKawnian3:0, HeelKawnian4:0, HeelKawnian5:0, HeelKawnian6:0, HeelKawnian7:0, HeelKawnian8:0, Wanderer1:0, Wanderer2:0, varkesh:Kesh, varkesh:Orri, varkesh:Tavik, varkesh:Zurra, varkesh:Isha
+PENDING  The Fork | residents=4 votes=0 qBallots=0 proposals=0 applied=0 letters=0 delivered=0 advice=0 errors=0
+PENDING  Emberfell | residents=3 votes=0 qBallots=0 proposals=0 applied=0 letters=0 delivered=0 advice=0 errors=0
+PENDING  Lapis Ford | residents=3 votes=0 qBallots=0 proposals=0 applied=0 letters=0 delivered=0 advice=0 errors=0
+PENDING  Kesh | plantTerrace / Spore terrace 5 | memories 12 | proposals=0 applied=0 letters=0 delivered=0 advice=0 errors=0
+PENDING  Orri | Returning | memories 1 | proposals=0 applied=0 letters=0 delivered=0 advice=0 errors=0
+PENDING  Tavik | At home | memories 16 | proposals=0 applied=0 letters=0 delivered=0 advice=0 errors=0
+PENDING  Zurra | At home | memories 16 | proposals=0 applied=0 letters=0 delivered=0 advice=0 errors=0
+PENDING  Isha | At home | memories 6 | proposals=0 applied=0 letters=0 delivered=0 advice=0 errors=0
+HALL PENDING  wait for individual actions, letters, and another save.
+PLAYER    Nimari | silver 11 | hull stage 0 | skiffs sold 1
+DEEP ROAD  food 18 | trust 2 | patrol 2 on duty
+Missing evidence. Let play continue, save again and recheck. Silence or proposals alone do not prove delivery.
+Counts cover the latest saved run through its saved tick. Bridge health is live. A saved run can precede the current session.
+PENDING   live Qwen and all communities have not yet been verified together.

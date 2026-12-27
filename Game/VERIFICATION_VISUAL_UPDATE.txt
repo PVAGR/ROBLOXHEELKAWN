@@ -1,0 +1,10 @@
+HK325 visual integration verification
+
+Original archive integrity: passed.
+All 78 embedded source paths synchronized.
+All 1941 MeshPart instances retained from the Studio-edited input.
+Session token removed and canonical connection placeholders restored.
+Both START_HEELKAWN.bat files retained.
+launch_unified.py --check: Verified 855 runtime files.
+python -m unittest TEST_WORLD_MENU_324 TEST_RECOVERY_325: 16 tests passed (2.643s). Includes actual loopback connections and simulated model readiness, not native Qwen generation.
+Native Windows/Roblox, asset permissions, visual rendering and full native save restoration not tested.

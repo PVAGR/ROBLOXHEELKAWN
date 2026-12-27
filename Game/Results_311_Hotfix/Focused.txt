@@ -1,0 +1,27 @@
+test_bare_new (__main__.Tests.test_bare_new) ... Saved worlds: (none)
+Type a world name to resume, or NEW name to create. Enter alone cancels.
+World files: /tmp/tmpzdxce42g/Dev-8025b178aad64fa0aa17632e2fb9f97d | Never deleted on launcher exit.
+Keep this window open while playing. Stop Studio before closing it; saving is optional.
+ok
+test_consequential_gate (__main__.Tests.test_consequential_gate) ... ok
+test_fresh_default_and_explicit_resume (__main__.Tests.test_fresh_default_and_explicit_resume) ... Starting a fresh development world. No previous save is loaded.
+World files: /tmp/tmp6s4vizjj/Dev-fc4bd144f8ef47009135b653b8b23467 | Never deleted on launcher exit.
+Keep this window open while playing. Stop Studio before closing it; saving is optional.
+Starting a fresh development world. No previous save is loaded.
+World files: /tmp/tmp6s4vizjj/Dev-1c8fa7e153154d7cb3b0cd2b5b5704e5 | Never deleted on launcher exit.
+Keep this window open while playing. Stop Studio before closing it; saving is optional.
+Resuming Dev-fc4bd144f8ef47009135b653b8b23467 generation 1 tick 100
+World files: /tmp/tmp6s4vizjj/Dev-fc4bd144f8ef47009135b653b8b23467 | Never deleted on launcher exit.
+Keep this window open while playing. Stop Studio before closing it; saving is optional.
+World files: /tmp/tmp6s4vizjj/Named | Never deleted on launcher exit.
+Keep this window open while playing. Stop Studio before closing it; saving is optional.
+ok
+test_guide_evidence (__main__.Tests.test_guide_evidence) ... ok
+test_living_policy (__main__.Tests.test_living_policy) ... ok
+test_plan_approach_not_completed (__main__.Tests.test_plan_approach_not_completed) ... ok
+test_recovery_retains_evidence (__main__.Tests.test_recovery_retains_evidence) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.017s
+
+OK

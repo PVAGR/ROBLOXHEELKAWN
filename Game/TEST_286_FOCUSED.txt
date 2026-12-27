@@ -1,0 +1,19 @@
+test_changed_target_still_rejected (__main__.Offers.test_changed_target_still_rejected) ... ok
+test_conflicting_reason_on_review_rejected (__main__.Offers.test_conflicting_reason_on_review_rejected) ... ok
+test_conflicting_reasons_still_ambiguous (__main__.Offers.test_conflicting_reasons_still_ambiguous) ... ok
+test_distinct_target_identities_still_ambiguous (__main__.Offers.test_distinct_target_identities_still_ambiguous) ... ok
+test_duplicates_emerging_during_review (__main__.Offers.test_duplicates_emerging_during_review) ... ok
+test_equal_planner_duplicates_one_live_token (__main__.Offers.test_equal_planner_duplicates_one_live_token) ... ok
+test_live_opt_in (__main__.Offers.test_live_opt_in) ... ok
+test_structurally_equal_distinct_nested_tables_not_merged (__main__.Offers.test_structurally_equal_distinct_nested_tables_not_merged) ... ok
+test_workshop_stage_in_model_context (__main__.Offers.test_workshop_stage_in_model_context) ... ok
+test_all_unavailable_no_unfunded_build (__main__.Workshop.test_all_unavailable_no_unfunded_build) ... ok
+test_before_survey_can_gather (__main__.Workshop.test_before_survey_can_gather) ... ok
+test_before_survey_can_search (__main__.Workshop.test_before_survey_can_search) ... ok
+test_matching_chest_progress_not_timeout (__main__.Workshop.test_matching_chest_progress_not_timeout) ... ok
+test_other_shortage_still_actionable (__main__.Workshop.test_other_shortage_still_actionable) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.065s
+
+OK

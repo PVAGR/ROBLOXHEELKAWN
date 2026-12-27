@@ -1,0 +1,184 @@
+"""Portable two-process restart using real world scripts, WS and SQLite. Engine service mocks."""
+import sys,json,tempfile,threading,subprocess,ctypes as ct,os
+from pathlib import Path
+from TEST_HEARTH import T,S,W,C,H,adapt,geo,literal,root
+import lua_test_harness as lh
+import local_checkpoint as cp
+sys.path.insert(0,str(root/'vendor'))
+from websockets.sync.client import connect
+token='7'*64
+class Driver:
+ def __init__(self,url):
+  self.url=url; self.sockets={}; self.serial=0; self.chunks=0
+ def handle(self,msg):
+  op,rest=msg.split('|',1)
+  if op=='decode':return literal(json.loads(rest))
+  if op=='connect':
+   self.serial+=1;self.sockets[self.serial]=connect(self.url,compression=None);return str(self.serial)
+  if op=='close':
+   self.sockets.pop(int(rest)).close();return 'true'
+  key,payload=rest.split('|',1)
+  ws=self.sockets[int(key)]
+  ws.send(payload);self.chunks+=1
+  return ws.recv(timeout=10)
+ def run(self,text):
+  lib=lh.lib;ptr=ct.c_void_p
+  cbtype=ct.CFUNCTYPE(ct.c_int,ptr)
+  lib.lua_pushcclosure.argtypes=[ptr,cbtype,ct.c_int];lib.lua_pushcclosure.restype=None
+  lib.lua_setglobal.argtypes=[ptr,ct.c_char_p];lib.lua_setglobal.restype=None
+  lib.lua_pushlstring.argtypes=[ptr,ct.c_char_p,ct.c_size_t];lib.lua_pushlstring.restype=ptr
+  @cbtype
+  def call(L):
+   try:ans=self.handle(lib.lua_tolstring(L,1,None).decode()).encode()
+   except Exception as e:ans=('BROKEN '+repr(e)).encode()
+   lib.lua_pushlstring(L,ans,len(ans));return 1
+  L=lib.luaL_newstate();lib.luaL_openlibs(L)
+  try:
+   lib.lua_pushcclosure(L,call,0);lib.lua_setglobal(L,b'pipe')
+   status=lib.luaL_loadstring(L,text.encode())
+   if not status:status=lib.lua_pcallk(L,0,0,0,0,None)
+   if status:
+    import re
+    reason=lib.lua_tolstring(L,-1,None).decode(errors='replace')
+    line=re.search(r']:(\d+):',reason)
+    if line:print('Failing line',text.split('\n')[int(line[1])-1][:160])
+    raise AssertionError(reason)
+  finally:
+   lib.lua_close(L)
+   for ws in self.sockets.values():ws.close()
+mock=r"""
+local function json(v)
+ if type(v)=='number' then return string.format('%.17g',v) end
+ if type(v)=='string' then return '"'..v:gsub('[%z\1-\31\\"]',function(c)return string.format('\\u%04x',string.byte(c)) end)..'"' end
+ if type(v)~='table' then return tostring(v) end
+ local z={}
+ if v[1] or next(v)==nil then for i,a in ipairs(v) do z[i]=json(a) end;return '['..table.concat(z,',')..']' end
+ for k,a in pairs(v) do z[#z+1]=json(k)..':'..json(a) end
+ return '{'..table.concat(z,',')..'}'
+end
+function inst:JSONEncode(v)return json(v) end
+function inst:JSONDecode(v)
+ local arr=pipe('decode|'..v)
+ return assert(load('return '..arr,'wire','t',{}))()
+end
+function inst:CreateWebStreamClient(kind,options)
+ assert(options.Url=='ws://localhost:8768')
+ local k=assert(tonumber(pipe('connect|')))
+ local ws={Error=signal('Error'),Closed=signal('Closed'),MessageReceived=signal('message'),ConnectionState=Enum.WebStreamClientState.Open}
+ function ws:Send(raw)self.MessageReceived:Fire(pipe('send|'..k..'|'..raw))end
+ function ws:Close()pipe('close|'..k)end
+ return ws
+end
+local atClose={}
+function game:BindToClose(callback)atClose[#atClose+1]=callback end
+"""
+def vm(folder,mode):
+ db=Path(folder)/'world.sqlite3';store=cp.Store(db,create=mode=='play')
+ srv=cp.start(store,token,0)
+ threading.Thread(target=srv.serve_forever,daemon=True).start()
+ driver=Driver('ws://127.0.0.1:'+str(srv.socket.getsockname()[1]))
+ prev=store.load()
+ parts=[(T/'engine.lua').read_text(),mock]
+ if mode!='play':
+  parts.append('for i=1,'+str(30000 if mode=='rejoin' else 60000)+' do game:GetService("HttpService"):GenerateGUID(false) end')
+  parts.append("local previous=game:GetService('HttpService'):JSONDecode("+literal(prev[4].decode())+")")
+ for f in sorted(S.rglob('*.luau')):
+  path=f.relative_to(S).with_suffix('').as_posix()
+  s=geo() if f==H/'WorldGeo.luau' else adapt(f.read_text())
+  if f==H/'Config.luau':s=s.replace('Config.LOCAL_CHECKPOINT_TOKEN = nil','Config.LOCAL_CHECKPOINT_TOKEN = "'+token+'"')
+  if f==W:
+   anchor='Players.PlayerAdded:Connect(onPlayerAdded)'
+   s=s.replace(anchor,anchor+'\nworldFixture={people=people,players=playerPeople,trees=trees,bushes=bushes,stones=stones,pile=stockpilePart,stock=stockpile,construction=Construction,save=WorldSave,person=Person}')
+  parts.append('source("'+path+'",[=======['+s+']=======])')
+ play=(T/'play.lua').read_text().replace("'FieldBook','Chronicle'","'FieldBook','Origins','Chronicle'")
+ if mode=='play':
+  parts.append(play.split("pump(880)")[0]+r"""
+key('F6');panel('Origins');pump(10)
+assert(packets.hearth)
+remote:FireServer('hearth','rest');pump(12)
+assert(workspace:GetAttribute('HearthResting') and HKDiag.restCommitted)
+click(pg.HKOrigins,'Resume');pump(12)
+assert(not root.Anchored and not workspace:GetAttribute('HearthResting'))
+print('PASS resuming a manual save')
+
+remote:FireServer('hearth','draw',2,player.heritage.serial);pump(28)
+assert(player.heritage.pending and worldFixture.save.localInfo().available)
+key('X');panel('')
+assert(player.firstJourney.placed and player.firstJourney.firstPiece and player.firstJourney.lantern)
+assert(w.pile:FindFirstChild('FoundersLight'))
+remote:FireServer('villageBook');pump(7)
+assert(packets.villageBook.places.home)
+print('PASS third lantern delivered and first build marked in Field book')
+local serial=player.heritage.serial
+for i=1,STRESS do
+ pump(700)
+ local info=worldFixture.save.localInfo()
+ assert(info.available and not info.fenced and not Survival.clockFault and not HKDiag.wildlifeFault and not worldFixture.save.getSaveInfo().lastError,worldFixture.save.getSaveInfo().lastError or tostring(HKDiag.wildlifeFault))
+ print("PLAY seconds",math.floor(os.clock()-10),"generation",info.generation,"VM KB",math.floor(collectgarbage('count')))
+end
+assert(player.heritage.serial==serial)
+body:PivotTo(frame(44,63,28))
+player.needs.energy=.735
+body.Humanoid.Health=83
+worldFixture.people[1].humanoid.Health=71
+key('F6');pump(6);click(pg.HKOrigins,'Save & pause');pump(6)
+assert(workspace:GetAttribute('HearthResting') and HKDiag.restCommitted and root.Anchored)
+assert(pg.HKOrigins.Origins)
+
+local before=worldFixture.save.localInfo().generation
+local tick=serializeWorld().simTick
+pump(100)
+assert(serializeWorld().simTick==tick and worldFixture.save.localInfo().generation==before)
+print("PASS save and pause",tick,before)
+game.Players.PlayerRemoving:Fire(pl)
+for _,f in ipairs(atClose)do f()end
+assert(worldFixture.save.localInfo().generation==before)
+""".replace('STRESS',str(int(os.getenv('HK_STRESS','6')))))
+ else:
+  parts.append(play.split("local function snapshot()")[0]+r"""
+local w=worldFixture
+local old,rev,err=w.save.Continuity.inspect(previous)
+assert(old,err)
+local fresh=serializeWorld()
+local function same(a,b,label)
+ if type(a)~=type(b) then error(label..' type '..type(a)..' vs '..type(b)) end
+ if type(a)=='table' then
+  for k,v in pairs(a)do same(v,b[k],label..'.'..tostring(k))end
+  for k in pairs(b)do assert(a[k]~=nil,label..'.'..tostring(k)..' added') end
+ else assert(a==b,label..' '..tostring(a)..' vs '..tostring(b))end
+end
+local a,b=old.accounts['123'],fresh.accounts['123']
+for _,key in ipairs({'identityKey','profession','alignment','health','position','needs','inventory','skills','craftKnowledge','heritage','hotbar','firstJourney','tutorialSeen','relationships','tutorialRevision','familyLife','appearance','surname','memories','ageTicks','progression'})do same(a[key],b[key],'player.'..key) end
+assert(b.heritage.pending and b.hotbar and b.firstJourney.placed)
+assert(pl:GetAttribute("HearthReturn") and w.pile:FindFirstChild('FoundersLight'))
+assert(w.construction.count()==#old.construction.components)
+assert(fresh.hostLineage.parentRun==old.hostLineage.run and fresh.hostLineage.world==old.hostLineage.world)
+for _,key in ipairs({'simTick','time','stockpile','stage','weather','totalBirths','totalDeaths','resources','landWorks','trenches','construction','familyGraves','wildlife','knowledge','clans','settlements','footpaths','creatorBoard','activeQuests','environment','reasoningRandom','kernel','harmony','custodyDrops'}) do same(old[key],fresh[key],'world.'..key) end
+assert(#fresh.people==#old.people)
+for i,v in ipairs(old.people)do
+ for _,key in ipairs({'name','identityKey','position','health','needs','heritage','skills','inventory','profession','ageTicks','craftKnowledge','relationships','memories','parents','childrenNames','partnerName'})do same(v[key],fresh.people[i][key],'resident.'..key) end
+end
+print('PASS verified restart before advancing time',old.simTick,#old.people,#old.construction.components)
+""")
+  if mode=='rejoin':
+   parts.append(r"""
+body:PivotTo(frame(29,63,21))
+pl.CharacterRemoving:Fire(body)
+body.PrimaryPart=nil
+game.Players.PlayerRemoving:Fire(pl)
+for _,f in ipairs(atClose) do f()end
+assert(HKDiag.accounts['123'].position.x==29)
+print('PASS ordinary leave with avatar already removed')
+""")
+  else:parts.append("assert(root.Position.X==29 and root.Position.Z==21);print('PASS ordinary leave position restored')")
+ try:
+  driver.run('\n'.join(parts))
+  actual=store.load()
+  print('PASS',mode,'generation',actual[0],'tick',actual[1],'bytes',len(actual[4]),'socket requests',driver.chunks)
+  if mode!='return':assert actual[0]>prev[0]
+ finally:srv.shutdown()
+if __name__=='__main__':
+ if len(sys.argv)==3:vm(sys.argv[1],sys.argv[2])
+ else:
+  with tempfile.TemporaryDirectory() as d:
+   for mode in ['play','rejoin','return']:subprocess.run([sys.executable,'-u',__file__,d,mode],check=True)

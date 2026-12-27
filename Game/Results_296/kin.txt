@@ -1,0 +1,10 @@
+PASS new child identity, youth-only exact choice, recorded goal and result, isolated board delivery via mock Ollama
+Tick	800	people	6	lots	6	pantry	21	expecting	0
+Tick	1600	people	10	lots	10	pantry	25	expecting	1
+Tick	2400	people	12	lots	11	pantry	26	expecting	0
+Tick	3200	people	12	lots	11	pantry	17	expecting	0
+Tick	4000	people	12	lots	11	pantry	31	expecting	0
+PASS physical family visits, inherited door seals and stories marked as hearsay	8
+PASS staged construction, reserved food, two generations, lineage exclusions, 12 individual lives, school, terraces and 8 homes
+PASS four distinct traditions through real work, shared adoption, bounded journal and physical reconstruction
+PASS individual learning, different tree, funded cost, hunger guard, expiry and successful retry

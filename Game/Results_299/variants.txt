@@ -1,0 +1,46 @@
+[HeelKawnDuplication] host ready (EntityDuplication + EntityCombat frameworks armed)
+[HeelKawnWorld] Kernel.init done, tick=0
+[EnvironmentAlignment] Grid initialized: 25x25 cells, cellSize=50
+[HeelKawn] Founding biomes: 12 cacti, 12 jungle berries, 10 greatwood, 10 frost berries
+[HeelKawn] Sunlight island: 24 berry bushes, 24 stone nodes
+[HeelKawn] Lunar island: 24 berry bushes, 24 stone nodes
+[HeelKawnWorld] Starting fresh world (no save data)
+[Hearth] Shared world and player autosave active
+PASS server startup	10	135	113	207
+PASS player registered
+PASS heartbeat	Starting simulation	0
+UI	FirstLight
+UI	HeelKawnPlayerUI
+UI	HeelKawnInterface
+UI	HeelKawnOnboarding
+UI	FieldBook
+UI	Origins
+UI	RiverHall
+UI	Peoples
+UI	Chronicle
+UI	CreatorBoardUI
+UI	HeelKawnAmbience
+UI	HeelKawnChatUI
+UI	HeelKawnDreamVeil
+[HeelKawnDuplicateUI] test panel active (Studio only)
+UI	HeelKawnDuplicateUI
+UI	HeelKawnLabels
+UI	HeelKawnObserver
+PASS house	The Fork	1	4	48	32	48
+PASS house	The Fork	1	3	32	32	32
+PASS house	The Fork	1	2	32	16	24
+PASS house	The Fork	1	1	16	16	16
+PASS workshop, garden, hearth	The Fork
+PASS house	Emberfell	2	4	48	32	48
+PASS house	Emberfell	2	3	32	32	32
+PASS house	Emberfell	2	2	32	16	24
+PASS house	Emberfell	2	1	16	16	16
+PASS workshop, garden, hearth	Emberfell
+PASS house	Lapis Ford	3	4	48	32	48
+PASS house	Lapis Ford	3	3	32	32	32
+PASS house	Lapis Ford	3	2	32	16	24
+PASS house	Lapis Ford	3	1	16	16	16
+PASS workshop, garden, hearth	Lapis Ford
+PASS pairwise lot clearance	18
+World committed | generation 1 | bytes 342833
+PASS play generation 1 tick 1 bytes 342833 socket requests 18

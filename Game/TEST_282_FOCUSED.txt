@@ -1,0 +1,23 @@
+test_empty_private_store_requires_fresh (__main__.Lineage.test_empty_private_store_requires_fresh) ... ok
+test_lost_ack_same_bytes (__main__.Lineage.test_lost_ack_same_bytes) ... ok
+test_normal_same_run_and_exact_fork (__main__.Lineage.test_normal_same_run_and_exact_fork) ... ok
+test_reopen_detects_validly_encoded_conflicting_history (__main__.Lineage.test_reopen_detects_validly_encoded_conflicting_history) ... ok
+test_same_run_changed_branch_rejected (__main__.Lineage.test_same_run_changed_branch_rejected) ... ok
+test_same_run_changed_restored_tick_rejected (__main__.Lineage.test_same_run_changed_restored_tick_rejected) ... ok
+test_sibling_cannot_overwrite (__main__.Lineage.test_sibling_cannot_overwrite) ... ok
+test_stale_parent_tick_rejected (__main__.Lineage.test_stale_parent_tick_rejected) ... ok
+test_unrelated_fresh_run_rejected (__main__.Lineage.test_unrelated_fresh_run_rejected) ... ok
+test_unrelated_parent_rejected (__main__.Lineage.test_unrelated_parent_rejected) ... ok
+test_valid_second_fork_from_latest (__main__.Lineage.test_valid_second_fork_from_latest) ... ok
+test_dark_delay_no_entry_until_dispatch (__main__.Outcomes.test_dark_delay_no_entry_until_dispatch) ... ok
+test_invalid_body_no_shadow_entry_even_if_sample_called (__main__.Outcomes.test_invalid_body_no_shadow_entry_even_if_sample_called) ... ok
+test_point_transition_retains_exact_binding_and_unknown_terminal (__main__.Outcomes.test_point_transition_retains_exact_binding_and_unknown_terminal) ... ok
+test_pre_entry_observation_not_credited_to_exact_choice (__main__.Outcomes.test_pre_entry_observation_not_credited_to_exact_choice) ... ok
+test_real_dispatch_emits_entered_once (__main__.Outcomes.test_real_dispatch_emits_entered_once) ... ok
+test_recovery_bypass_no_entry (__main__.Outcomes.test_recovery_bypass_no_entry) ... ok
+test_shadow_sample_at_only_live_dispatch_boundary (__main__.Outcomes.test_shadow_sample_at_only_live_dispatch_boundary) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 0.116s
+
+OK

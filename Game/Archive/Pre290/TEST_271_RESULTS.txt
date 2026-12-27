@@ -1,0 +1,30 @@
+test_cpu_reply_and_guard (test271.Isolation.test_cpu_reply_and_guard) ... ok
+test_existing_port_refused (test271.Isolation.test_existing_port_refused) ... ok
+test_gpu_residency_refuses_reply_and_stops (test271.Isolation.test_gpu_residency_refuses_reply_and_stops) ... ok
+test_inference_timeout_latches_and_stops (test271.Isolation.test_inference_timeout_latches_and_stops) ... ok
+test_listener_parser (test271.Isolation.test_listener_parser) ... ok
+test_owned_process_cpu_flags (test271.Isolation.test_owned_process_cpu_flags) ... ok
+test_qualification_context_cleanup (test271.Isolation.test_qualification_context_cleanup) ... ok
+test_replaced_listener_refused_before_inference (test271.Isolation.test_replaced_listener_refused_before_inference) ... ok
+test_wrong_listener_cleanup (test271.Isolation.test_wrong_listener_cleanup) ... ok
+test_environment_overrides_gpu_and_concurrency (test270.Recovery.test_environment_overrides_gpu_and_concurrency) ... ok
+test_launchers_hold (test270.Recovery.test_launchers_hold) ... ok
+test_no_default_server_or_autostart (test270.Recovery.test_no_default_server_or_autostart) ... ok
+test_payload_preserves_prompt_and_overrides_gpu (test270.Recovery.test_payload_preserves_prompt_and_overrides_gpu) ... ok
+test_real_bridge_http_fixture_cpu_options (test270.Recovery.test_real_bridge_http_fixture_cpu_options) ... ok
+test_snapshot_commands_read_only (test270.Recovery.test_snapshot_commands_read_only) ... ok
+test_unknown_gpu_residency_fails_closed (test270.Recovery.test_unknown_gpu_residency_fails_closed) ... ok
+test_authority_write_refused (test269.Stability.test_authority_write_refused) ... ok
+test_collector_filters_and_redacts (test269.Stability.test_collector_filters_and_redacts) ... ok
+test_collector_read_only_command (test269.Stability.test_collector_read_only_command) ... ok
+test_diagnostic_client_and_model_guards (test269.Stability.test_diagnostic_client_and_model_guards) ... ok
+test_global_weather_not_duplicated_and_lights (test269.Stability.test_global_weather_not_duplicated_and_lights) ... ok
+test_hold_precedes_runtime_modules_and_terrain (test269.Stability.test_hold_precedes_runtime_modules_and_terrain) ... ok
+test_no_automatic_floor_and_path_writes (test269.Stability.test_no_automatic_floor_and_path_writes) ... ok
+test_no_model_or_studio_launcher (test269.Stability.test_no_model_or_studio_launcher) ... ok
+test_quarry_cut_fill_till_no_side_effects (test269.Stability.test_quarry_cut_fill_till_no_side_effects) ... ok
+
+----------------------------------------------------------------------
+Ran 25 tests in 8.088s
+
+OK

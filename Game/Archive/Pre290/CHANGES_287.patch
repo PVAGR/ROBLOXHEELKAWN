@@ -1,0 +1,518 @@
+--- HK286/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ HK287/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -9,6 +9,7 @@
+ local Workspace = game:GetService("Workspace")
+ local ReplicatedStorage = game:GetService("ReplicatedStorage")
+ Workspace:SetAttribute("HeelKawnStartup", "Loading modules")
++assert(game:GetService("RunService"):IsStudio(), "HK287 development preview is Studio-only")
+ Workspace:SetAttribute("HeelKawnStartupError", "")
+ Workspace:SetAttribute("HeelKawnLiveTick", 0)
+ Workspace:SetAttribute("HeelKawnCompletedTick", 0)
+@@ -70,7 +71,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK284-decision-funding-qualification", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK287-living-world-preview", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+ Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
+@@ -15533,9 +15534,17 @@
+  if d.supplyReview then person.lastSupplyVisit=simTick end
+  if d.timberReview then person.lastTimberSearch=simTick end
+  if d.prerequisiteSearch then Survival.notePrerequisiteSearch(person,t) end
++ if d.forestryChoice then
++  Survival.count("forestryTripsSelected")
++  if d.type=="plantTree" then
++   LandWorks.forestryNext=LandWorks.forestryNext or {}
++   LandWorks.forestryNext[person.settlementId or "founding"]=simTick+20
++  end
++ end
++ if d.berryChoice then Survival.count("berryTripsSelected") end
+  if person.spark then
+   for kind,q in pairs(person.spark.projects) do
+-   if q.status=="active" and not (kind=="shelter" and d.type=="construct") and kind~=d.intentKind then
++   if q.status=="active" and not (kind=="shelter" and d.type=="construct") and kind~=d.intentKind and not (kind=="forestry" and d.forestryChoice) then
+     person:sparkProjectStatus(simTick,kind,"paused","Selected "..d.type.." instead")
+    end
+   end
+@@ -16948,9 +16957,9 @@
+  p.task=nil
+ end
+ 
+-function Survival.forestryPlan(p)
++function Survival.forestryPlan(p,modelReview)
+  local state=p:sparkState(); local f=state.forestry
+- if f and simTick<(f.nextReview or 0) then return nil end
++ if f and not modelReview and simTick<(f.nextReview or 0) then return nil end
+  local _,center=Survival.settlementSupply(p); if not center then return nil end
+  local pool=Survival.believedSupply(p)
+  local home=p.homeSite or p.shelterSite
+@@ -16982,8 +16991,27 @@
+  local site=LandWorks.findPlantSite(p,center,f.anchor)
+  if not site and f.anchor then site=LandWorks.findPlantSite(p,center,nil) end
+  if not site then f.barrier="No observed clear woodland site"; p:sparkProjectStatus(simTick,"forestry","blocked",f.barrier); local search=Survival.prerequisiteSearchOption(p,"wood"); if search then return search,"Explore beyond crowded planting area for timber" end; return nil end
+- f.barrier=nil; LandWorks.forestryNext[sid]=simTick+20
++ f.barrier=nil
+  return {type="plantTree",target=site,forestry=true},"Plant renewable timber near settlement"
++end
++
++-- Renewal is a proposal, not a compulsory task. Existing physical executors retain authority.
++function Survival.renewalDesires(person,options,traits,modelReview)
++ local needs=person.needs
++ if person.isChild or needs.energy<.45 or needs.hunger<.55 then return end
++ local inv=person.inventory
++ local forestTask,forestReason=Survival.forestryPlan(person,modelReview)
++ if forestTask and (not person.stallRetry or (person.stallRetry[forestTask.type] or 0)<=simTick) then
++  forestTask.forestryChoice=true; forestTask.forestryReason=forestReason
++  forestTask.weight=.55+.45*(traits.ambition or .5)+.25*(traits.community or .5)
++  options[#options+1]=forestTask
++ end
++ local pool=Survival.believedSupply(person)
++ if (inv.berrySeeds or 0)>=1 and (modelReview or simTick>=(person.berryPlantReview or 0)) and ((inv.berries or 0)<18 or (pool.food or 0)<20) and (not person.stallRetry or (person.stallRetry.sowBerry or 0)<=simTick) then
++  person.berryPlantReview=simTick+80
++  local site=LandWorks.findBerrySite(person)
++  if site then options[#options+1]={type="sowBerry",target=site,berryChoice=true,weight=.55+.5*(traits.community or .5)} end
++ end
+ end
+ 
+ function Survival.cwPlan(p,traits)
+@@ -19454,16 +19482,6 @@
+      lightOptions={}; Survival.lightDesires(person,lightOptions,p,nearestTree); Survival.herbDesires(person,lightOptions,p)
+      -- Household desires are evaluated once in the ordinary elective pool below.
+      if not ordinaryReview then
+-     -- Periodic seed investment competes with other projects before artisan supply trips.
+-     if needs.energy>=0.45 and needs.hunger>=0.55 then
+-      local forestTask,forestReason=Survival.forestryPlan(person)
+-      if forestTask and (not person.stallRetry or (person.stallRetry[forestTask.type] or 0)<=simTick) then person.task=forestTask; Survival.noteEarlyAmbition(person); Survival.count("forestryTripsSelected"); HKDiag.decision(person,"forestry: "..forestReason); return end
+-      if (inv.berrySeeds or 0)>=1 and simTick>=(person.berryPlantReview or 0) and ((inv.berries or 0)<18 or (pool.food or 0)<20) then
+-       person.berryPlantReview=simTick+80
+-       local site=LandWorks.findBerrySite(person)
+-       if site then person.task={type="sowBerry",target=site}; Survival.noteEarlyAmbition(person); Survival.count("berryTripsSelected"); HKDiag.decision(person,"cultivation: invest carried seed in local food supply"); return end
+-      end
+-     end
+      local infrastructure=Survival.infrastructureOpportunity(person,p)
+      if infrastructure then person.task=Survival.taskFromDesire(person,infrastructure); Survival.noteEarlyAmbition(person); HKDiag.decision(person,"elective: settlement infrastructure"); return end
+      local supply=Survival.supplyOpportunity(person,p,pool,belief)
+@@ -19499,6 +19517,7 @@
+ 	-- then roll a weighted random choice. Personality shapes the weights
+ 	-- so each NPC feels like an individual making their own choices.
+ 	local desires = materialOptions
++ Survival.renewalDesires(person,desires,p,modelReview)
+  local trialReturn=LandWorks.trialReturnOption(person,p); if trialReturn then table.insert(desires,trialReturn) end
+  local shed=Survival.supplyShedOption(person,p); if shed then desires[#desires+1]=shed end
+  local workshop=Survival.workshopOption(person,p); if workshop then desires[#desires+1]=workshop end
+--- HK286/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
++++ HK287/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
+@@ -237,6 +237,8 @@
+   local v=d[k];if type(v)=='string' or type(v)=='number' then parts[#parts+1]=k..'='..tostring(v) end
+  end
+  if d.workshopExpansion then parts[#parts+1]='optional workshop expansion' end
++ if d.forestryChoice then parts[#parts+1]=tostring(d.forestryReason or 'renew local timber') end
++ if d.berryChoice then parts[#parts+1]='invest carried seed in local food supply' end
+  if d.commissionFiber then parts[#parts+1]='gather=fiber' end
+  if d.quarry then
+   local q={'shallow quarry: exposed soil or stone from supported rim','face='..tostring(d.quarryResource or 'unobserved'),'tool='..tostring(d.quarryToolType or 'unknown')}
+--- HK286/host_candidate/HeelKawnWorld.luau
++++ HK287/host_candidate/HeelKawnWorld.luau
+@@ -9,6 +9,7 @@
+ local Workspace = game:GetService("Workspace")
+ local ReplicatedStorage = game:GetService("ReplicatedStorage")
+ Workspace:SetAttribute("HeelKawnStartup", "Loading modules")
++assert(game:GetService("RunService"):IsStudio(), "HK287 development preview is Studio-only")
+ Workspace:SetAttribute("HeelKawnStartupError", "")
+ Workspace:SetAttribute("HeelKawnLiveTick", 0)
+ Workspace:SetAttribute("HeelKawnCompletedTick", 0)
+@@ -70,7 +71,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK284-decision-funding-qualification", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK287-living-world-preview", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+ Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
+@@ -15533,9 +15534,17 @@
+  if d.supplyReview then person.lastSupplyVisit=simTick end
+  if d.timberReview then person.lastTimberSearch=simTick end
+  if d.prerequisiteSearch then Survival.notePrerequisiteSearch(person,t) end
++ if d.forestryChoice then
++  Survival.count("forestryTripsSelected")
++  if d.type=="plantTree" then
++   LandWorks.forestryNext=LandWorks.forestryNext or {}
++   LandWorks.forestryNext[person.settlementId or "founding"]=simTick+20
++  end
++ end
++ if d.berryChoice then Survival.count("berryTripsSelected") end
+  if person.spark then
+   for kind,q in pairs(person.spark.projects) do
+-   if q.status=="active" and not (kind=="shelter" and d.type=="construct") and kind~=d.intentKind then
++   if q.status=="active" and not (kind=="shelter" and d.type=="construct") and kind~=d.intentKind and not (kind=="forestry" and d.forestryChoice) then
+     person:sparkProjectStatus(simTick,kind,"paused","Selected "..d.type.." instead")
+    end
+   end
+@@ -16948,9 +16957,9 @@
+  p.task=nil
+ end
+ 
+-function Survival.forestryPlan(p)
++function Survival.forestryPlan(p,modelReview)
+  local state=p:sparkState(); local f=state.forestry
+- if f and simTick<(f.nextReview or 0) then return nil end
++ if f and not modelReview and simTick<(f.nextReview or 0) then return nil end
+  local _,center=Survival.settlementSupply(p); if not center then return nil end
+  local pool=Survival.believedSupply(p)
+  local home=p.homeSite or p.shelterSite
+@@ -16982,8 +16991,27 @@
+  local site=LandWorks.findPlantSite(p,center,f.anchor)
+  if not site and f.anchor then site=LandWorks.findPlantSite(p,center,nil) end
+  if not site then f.barrier="No observed clear woodland site"; p:sparkProjectStatus(simTick,"forestry","blocked",f.barrier); local search=Survival.prerequisiteSearchOption(p,"wood"); if search then return search,"Explore beyond crowded planting area for timber" end; return nil end
+- f.barrier=nil; LandWorks.forestryNext[sid]=simTick+20
++ f.barrier=nil
+  return {type="plantTree",target=site,forestry=true},"Plant renewable timber near settlement"
++end
++
++-- Renewal is a proposal, not a compulsory task. Existing physical executors retain authority.
++function Survival.renewalDesires(person,options,traits,modelReview)
++ local needs=person.needs
++ if person.isChild or needs.energy<.45 or needs.hunger<.55 then return end
++ local inv=person.inventory
++ local forestTask,forestReason=Survival.forestryPlan(person,modelReview)
++ if forestTask and (not person.stallRetry or (person.stallRetry[forestTask.type] or 0)<=simTick) then
++  forestTask.forestryChoice=true; forestTask.forestryReason=forestReason
++  forestTask.weight=.55+.45*(traits.ambition or .5)+.25*(traits.community or .5)
++  options[#options+1]=forestTask
++ end
++ local pool=Survival.believedSupply(person)
++ if (inv.berrySeeds or 0)>=1 and (modelReview or simTick>=(person.berryPlantReview or 0)) and ((inv.berries or 0)<18 or (pool.food or 0)<20) and (not person.stallRetry or (person.stallRetry.sowBerry or 0)<=simTick) then
++  person.berryPlantReview=simTick+80
++  local site=LandWorks.findBerrySite(person)
++  if site then options[#options+1]={type="sowBerry",target=site,berryChoice=true,weight=.55+.5*(traits.community or .5)} end
++ end
+ end
+ 
+ function Survival.cwPlan(p,traits)
+@@ -19454,16 +19482,6 @@
+      lightOptions={}; Survival.lightDesires(person,lightOptions,p,nearestTree); Survival.herbDesires(person,lightOptions,p)
+      -- Household desires are evaluated once in the ordinary elective pool below.
+      if not ordinaryReview then
+-     -- Periodic seed investment competes with other projects before artisan supply trips.
+-     if needs.energy>=0.45 and needs.hunger>=0.55 then
+-      local forestTask,forestReason=Survival.forestryPlan(person)
+-      if forestTask and (not person.stallRetry or (person.stallRetry[forestTask.type] or 0)<=simTick) then person.task=forestTask; Survival.noteEarlyAmbition(person); Survival.count("forestryTripsSelected"); HKDiag.decision(person,"forestry: "..forestReason); return end
+-      if (inv.berrySeeds or 0)>=1 and simTick>=(person.berryPlantReview or 0) and ((inv.berries or 0)<18 or (pool.food or 0)<20) then
+-       person.berryPlantReview=simTick+80
+-       local site=LandWorks.findBerrySite(person)
+-       if site then person.task={type="sowBerry",target=site}; Survival.noteEarlyAmbition(person); Survival.count("berryTripsSelected"); HKDiag.decision(person,"cultivation: invest carried seed in local food supply"); return end
+-      end
+-     end
+      local infrastructure=Survival.infrastructureOpportunity(person,p)
+      if infrastructure then person.task=Survival.taskFromDesire(person,infrastructure); Survival.noteEarlyAmbition(person); HKDiag.decision(person,"elective: settlement infrastructure"); return end
+      local supply=Survival.supplyOpportunity(person,p,pool,belief)
+@@ -19499,6 +19517,7 @@
+ 	-- then roll a weighted random choice. Personality shapes the weights
+ 	-- so each NPC feels like an individual making their own choices.
+ 	local desires = materialOptions
++ Survival.renewalDesires(person,desires,p,modelReview)
+  local trialReturn=LandWorks.trialReturnOption(person,p); if trialReturn then table.insert(desires,trialReturn) end
+  local shed=Survival.supplyShedOption(person,p); if shed then desires[#desires+1]=shed end
+  local workshop=Survival.workshopOption(person,p); if workshop then desires[#desires+1]=workshop end
+--- HK286/GenesisBrain.luau
++++ HK287/GenesisBrain.luau
+@@ -237,6 +237,8 @@
+   local v=d[k];if type(v)=='string' or type(v)=='number' then parts[#parts+1]=k..'='..tostring(v) end
+  end
+  if d.workshopExpansion then parts[#parts+1]='optional workshop expansion' end
++ if d.forestryChoice then parts[#parts+1]=tostring(d.forestryReason or 'renew local timber') end
++ if d.berryChoice then parts[#parts+1]='invest carried seed in local food supply' end
+  if d.commissionFiber then parts[#parts+1]='gather=fiber' end
+  if d.quarry then
+   local q={'shallow quarry: exposed soil or stone from supported rim','face='..tostring(d.quarryResource or 'unobserved'),'tool='..tostring(d.quarryToolType or 'unknown')}
+--- HK286/launch_heelkawn.py
++++ HK287/launch_heelkawn.py
+@@ -4,7 +4,7 @@
+ import model_bridge as b
+ from verify_release import verify
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_286_Qualification.rbxlx'
++WORLD=ROOT/'HeelKawn_287_Qwen_Preview.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+@@ -102,7 +102,7 @@
+ 
+ def main():
+     print(f"Release integrity verified: {verify()} files",flush=True)
+-    print("HK286 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.",flush=True)
++    print("HK287 experimental mixed-inference preview: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.",flush=True)
+     if b.hold_path(b.DATA).exists():raise RuntimeError('Prior inference marker present; development review required before starting Ollama or probing')
+     tags=ensure_ollama();names=[x.get('name') for x in tags.get('models',[])];print('Installed models:',', '.join(str(n) for n in names),flush=True)
+     fp=b.installed_digest();b.check_pin(fp)
+@@ -133,7 +133,7 @@
+ 
+ if __name__=='__main__':
+     if not qualification_cli_allowed(sys.argv[1:]):
+-        print('HK286 is held for development qualification. Gameplay is not cleared; no model or Studio was started.',flush=True)
++        print('HK287 engineering launcher is held for development qualification. Gameplay is not cleared; no model or Studio was started.',flush=True)
+         sys.exit(2)
+     try:main()
+     except KeyboardInterrupt:print('Bridge stopped.',flush=True)
+--- HK286/local_checkpoint.py
++++ HK287/local_checkpoint.py
+@@ -221,14 +221,14 @@
+     from verify_release import verify
+     verify(ROOT)
+     dest=Path(dest).resolve();dest.mkdir(parents=True,exist_ok=False)
+-    token=secrets.token_hex(32);src=(ROOT/'HeelKawn_286_Qualification.rbxlx').read_text(encoding='utf-8')
++    token=secrets.token_hex(32);src=(ROOT/'HeelKawn_287_Qwen_Preview.rbxlx').read_text(encoding='utf-8')
+     anchor='Config.LOCAL_CHECKPOINT_TOKEN = nil'
+     if src.count(anchor)!=1:raise ValueError('world template mismatch')
+     src=src.replace(anchor,'Config.LOCAL_CHECKPOINT_TOKEN = "'+token+'"',1)
+     # Dedicated full-world diagnostic, no published or ordinary player launch.
+     from prepare_native_280 import variant
+     src=variant(src,True)
+-    path=dest/'PRIVATE_HK286_LOCAL_CHECKPOINT_NO_INFERENCE.rbxlx';path.write_text(src,encoding='utf-8')
++    path=dest/'PRIVATE_HK287_LOCAL_CHECKPOINT_NO_INFERENCE.rbxlx';path.write_text(src,encoding='utf-8')
+     Store(dest/'physical.sqlite3',create=True)
+     (dest/'local_checkpoint_token.txt').write_text(token,encoding='ascii')
+     (dest/'README.txt').write_text('PRIVATE isolated development only. Do not share the generated place, token or DB. Run local_checkpoint.py serve with this directory only on qualified developer hardware. No inference starts. This path covers ordinary world/NPC state, not separate player saves. Do not use original private saves.\n')
+--- HK286/prepare_native_280.py
++++ HK287/prepare_native_280.py
+@@ -3,7 +3,7 @@
+ import sys, hashlib, json
+ from verify_release import verify
+ ROOT=Path(__file__).resolve().parent
+-WORLD='HeelKawn_286_Qualification.rbxlx'
++WORLD='HeelKawn_287_Qwen_Preview.rbxlx'
+ ANCHOR='local Workspace = game:GetService("Workspace")\nlocal ReplicatedStorage = game:GetService("ReplicatedStorage")\nWorkspace:SetAttribute("HeelKawnStartup", "Loading modules")'
+ 
+ def variant(source,no_inference):
+--- HK286/verify_release.py
++++ HK287/verify_release.py
+@@ -4,7 +4,7 @@
+ ROOT=Path(__file__).resolve().parent
+ 
+ def verify(root=ROOT):
+-    root=Path(root);manifest=json.loads((root/'MANIFEST_286.json').read_text(encoding='utf-8'))
++    root=Path(root);manifest=json.loads((root/'MANIFEST_287.json').read_text(encoding='utf-8'))
+     failures=[]
+     for name,expected in manifest['launch_sha256'].items():
+         path=root/name
+--- HK286/START_HEELKAWN.bat
++++ HK287/START_HEELKAWN.bat
+@@ -1,9 +1,13 @@
+-@echo off
+-cd /d "%~dp0"
+-where py >nul 2>&1
+-if errorlevel 1 (
+-  python launch_heelkawn.py
+-) else (
+-  py -3 launch_heelkawn.py
+-)
+-pause
++@echo off
++cd /d "%~dp0"
++echo HK287 local Studio preview - no Qwen inference. Native stability not certified.
++if not exist "HeelKawn_287_Local_Preview.rbxlx" (
++  echo World missing. Extract the entire ZIP first.
++  pause
++  exit /b 1
++)
++start "" "%~dp0HeelKawn_287_Local_Preview.rbxlx"
++if errorlevel 1 (
++  echo Open HeelKawn_287_Local_Preview.rbxlx manually in Roblox Studio.
++  pause
++)
+--- HK286/RECONNECT_CURRENT_WORLD.bat
++++ HK287/RECONNECT_CURRENT_WORLD.bat
+@@ -1,9 +1,10 @@
+-@echo off
+-cd /d "%~dp0"
+-where py >nul 2>&1
+-if errorlevel 1 (
+-  python launch_heelkawn.py --bridge-only
+-) else (
+-  py -3 launch_heelkawn.py --bridge-only
+-)
+-pause
++@echo off
++cd /d "%~dp0"
++echo Reconnect the existing local Qwen bridge only. No Studio launch.
++where py >nul 2>&1
++if errorlevel 1 (
++  python launch_heelkawn.py --development-qualification --bridge-only
++) else (
++  py -3 launch_heelkawn.py --development-qualification --bridge-only
++)
++pause
+--- /dev/null
++++ HK287/START_WITH_QWEN.bat
+@@ -0,0 +1,11 @@
++@echo off
++cd /d "%~dp0"
++echo HK287 experimental mixed inference - existing Qwen3.5:9b, 12 GPU layers.
++echo Graphics stability is not qualified. Stop if the display becomes unstable.
++where py >nul 2>&1
++if errorlevel 1 (
++  python launch_preview.py --with-qwen
++) else (
++  py -3 launch_preview.py --with-qwen
++)
++pause
+--- /dev/null
++++ HK287/launch_preview.py
+@@ -0,0 +1,18 @@
++"""Explicit opt-in for the existing local Qwen bridge. No download or OS changes."""
++import sys
++import launch_heelkawn as launch
++
++def main(args):
++    if args != ['--with-qwen']:
++        print('Use START_WITH_QWEN.bat to opt into mixed inference; START_HEELKAWN.bat opens the local preview.')
++        return 2
++    print('Experimental Studio preview; graphics stability is not qualified. Existing Qwen3.5:9b, 12 GPU layers. Stop on display corruption or device reset.',flush=True)
++    try:
++        launch.main()
++    except KeyboardInterrupt:
++        print('Bridge stopped.',flush=True)
++    except Exception as e:
++        print('STARTUP FAILED:',launch.b.safe_error(e),flush=True)
++        return 1
++    return 0
++if __name__=='__main__':sys.exit(main(sys.argv[1:]))
+--- /dev/null
++++ HK287/test287.py
+@@ -0,0 +1,16 @@
++"""Source-excerpt tests: no native Studio, physics or Qwen inference."""
++from pathlib import Path
++import unittest
++from lua_test_harness import run,extract,translate
++W=Path('host_candidate/HeelKawnWorld.luau').read_text()
++F=extract(W,'function Survival.renewalDesires','function Survival.cwPlan')
++T=extract(W,'function Survival.taskFromDesire','-- Plan a backpack')
++PRE='''simTick=100;local calls=0;local counts={};local target={};local p={needs={energy=.8,hunger=.8},inventory={berrySeeds=1,berries=2},settlementId='A',spark={projects={forestry={status='active'},shelter={status='active'}}}};local traits={ambition=.5,community=.5};local review=false;local available=true;local forestType='chop';local paused={};p.sparkProjectStatus=function(_,_,k)paused[k]=true end;Survival={forestryPlan=function(_,r)calls=calls+1;review=r;if available then return {type=forestType,resourceTarget=target},'observed seed shortage' end end,believedSupply=function()return {food=2}end,count=function(k)counts[k]=(counts[k] or 0)+1 end,agriculturalActionKey=function()end};LandWorks={findBerrySite=function()return target end};'''
++class Renewal(unittest.TestCase):
++ def test_options_not_assignments(self):run(PRE+F+'''local o={{type='construct',weight=2}};Survival.renewalDesires(p,o,traits,false);assert(#o==3 and o[1].type=='construct' and o[2].forestryChoice and o[3].berryChoice and not p.task and not next(counts) and not LandWorks.forestryNext);assert(o[2].resourceTarget==target and o[2].weight>0)''')
++ def test_body_needs_and_stalls(self):run(PRE+F+'''local o={};p.needs.hunger=.4;Survival.renewalDesires(p,o,traits);assert(#o==0 and calls==0);p.needs.hunger=.8;p.isChild=true;Survival.renewalDesires(p,o,traits);assert(#o==0 and calls==0);p.isChild=false;p.stallRetry={chop=101,sowBerry=101};Survival.renewalDesires(p,o,traits);assert(#o==0)''')
++ def test_fresh_model_review_recomputes(self):run(PRE+F+'''local o={};p.berryPlantReview=200;Survival.renewalDesires(p,o,traits,true);assert(review and #o==2);available=false;o={};Survival.renewalDesires(p,o,traits,true);assert(#o==1 and o[1].berryChoice)''')
++ def test_selected_only_counts_and_reservation(self):run(PRE+F+T+'''local o={};forestType='plantTree';Survival.renewalDesires(p,o,traits,false);assert(not LandWorks.forestryNext);local t=Survival.taskFromDesire(p,o[1]);assert(t.type=='plantTree' and t.weight==nil and counts.forestryTripsSelected==1 and LandWorks.forestryNext.A==120 and not paused.forestry and paused.shelter);Survival.taskFromDesire(p,o[2]);assert(counts.berryTripsSelected==1 and paused.forestry)''')
++ def test_wiring(self):
++  p=extract(W,'local function pickTask(person)','-- Phase 15: Autonomous Roaming');self.assertIn('Survival.renewalDesires(person,desires,p,modelReview)',p);self.assertNotIn('person.task=forestTask',p);self.assertLess(p.index('Survival.renewalDesires'),p.index('HKDiag.genesis.advice,person,desires'));self.assertNotIn('LandWorks.forestryNext[sid]=simTick+20',W)
++if __name__=='__main__':unittest.main(verbosity=2)
+--- /dev/null
++++ HK287/test287_launch.py
+@@ -0,0 +1,10 @@
++import unittest
++from unittest.mock import patch
++import launch_preview as p
++class Launch(unittest.TestCase):
++ def test_explicit_opt_in(self):
++  with patch.object(p.launch,'main') as m:
++   self.assertEqual(p.main([]),2);m.assert_not_called();self.assertEqual(p.main(['--with-qwen']),0);m.assert_called_once()
++ def test_existing_model(self):
++  self.assertEqual(p.launch.b.MODEL,'qwen3.5:9b');self.assertEqual(p.launch.b.GPU_LAYERS,12)
++if __name__=='__main__':unittest.main()
+--- /dev/null
++++ HK287/build287.py
+@@ -0,0 +1,64 @@
++"""Build HK287 from original HK286 archive plus staged source. No native execution."""
++from pathlib import Path
++from lxml import etree as E
++import hashlib,zipfile,json,sys,difflib,tempfile
++P=Path(__file__).resolve().parent
++BASE=Path(sys.argv[1]);OUT=Path(sys.argv[2]);OLD='HeelKawn_286_Qualification.rbxlx';MIX='HeelKawn_287_Qwen_Preview.rbxlx';LOCAL='HeelKawn_287_Local_Preview.rbxlx'
++KEY='ServerScriptService/HeelKawnWorld';BRAIN='ServerStorage/HeelKawn/GenesisBrain'
++sha=lambda b:hashlib.sha256(b).hexdigest()
++def scripts(t):
++ d={}
++ for s in t.xpath('//Item/Properties/ProtectedString[@name="Source"]'):
++  x=s.getparent().getparent();n=[]
++  while x is not None and x.tag=='Item':n.append(x.findtext('Properties/string[@name="Name"]') or x.get('class'));x=x.getparent()
++  k='/'.join(reversed(n));assert k not in d;d[k]=s
++ return d
++def shape(t):
++ for s in scripts(t).values():s.text='SOURCE'
++ return E.tostring(t,method='c14n')
++with zipfile.ZipFile(BASE) as z:
++ assert z.testzip() is None and len(z.namelist())==len(set(z.namelist()))
++ for row in z.read('SHA256SUMS.txt').decode().splitlines():
++  h,n=row.split('  ',1);assert sha(z.read(n))==h,n
++ m=json.loads(z.read('MANIFEST_286.json'));raw=z.read(OLD);assert sha(raw)==m['candidate_sha256'];tree=E.fromstring(raw);src=scripts(tree);old={k:v.text or '' for k,v in src.items()};assert len(old)==46
++ assert all(sha(s.encode())==m['source_sha256'][k] and z.read('Complete_Embedded_Source/'+k+'.luau').decode()==s for k,s in old.items())
++ new={k:(P/'Complete_Embedded_Source'/(k+'.luau')).read_text() for k in src};assert {k for k in old if old[k]!=new[k]}=={KEY,BRAIN};assert (P/'host_candidate/HeelKawnWorld.luau').read_text()==new[KEY];assert (P/'GenesisBrain.luau').read_text()==new[BRAIN]
++ for k in new:src[k].text=E.CDATA(new[k])
++ E.ElementTree(tree).write(str(P/MIX),encoding='utf-8',xml_declaration=False)
++ from prepare_native_280 import variant
++ (P/LOCAL).write_text(variant((P/MIX).read_text(),True),encoding='utf-8')
++ v=E.parse(str(P/MIX));l=E.parse(str(P/LOCAL));assert {k:s.text or '' for k,s in scripts(v).items()}==new
++ local_sources={k:s.text or '' for k,s in scripts(l).items()};assert {k for k in new if new[k]!=local_sources[k]}=={KEY};assert local_sources[KEY]==variant(new[KEY],True)
++ assert shape(E.fromstring(raw))==shape(v)==shape(l)
++ g=json.loads(z.read('GENESIS_SOURCE_MANIFEST.json'))['source_sha256'];assert len(g)==161 and all(sha((P/'Genesis_Source'/k).read_bytes())==h for k,h in g.items())
++ for n in ['Canon/TORRES_PRINCIPLE_MASTER_HANDOFF_001.md','TORRES_INTEGRATION_CONTRACT_282.md']:assert (P/n).read_bytes()==z.read(n)
++ changes=['Complete_Embedded_Source/'+k+'.luau' for k in (KEY,BRAIN)]+['host_candidate/HeelKawnWorld.luau','GenesisBrain.luau','launch_heelkawn.py','local_checkpoint.py','prepare_native_280.py','verify_release.py','START_HEELKAWN.bat','RECONNECT_CURRENT_WORLD.bat','START_WITH_QWEN.bat','launch_preview.py','test287.py','test287_launch.py','build287.py','START_HERE.md','FAMILY_HANDOFF.md','VERIFICATION_REPORT.md']
++ patch=[]
++ for f in changes:
++  prior=z.read(f).decode().splitlines(True) if f in z.namelist() else []
++  patch.extend(difflib.unified_diff(prior,(P/f).read_bytes().decode().splitlines(True),fromfile='HK286/'+f if prior else '/dev/null',tofile='HK287/'+f))
++ (P/'CHANGES_287.patch').write_text(''.join(patch));(P/'LOCAL_PREVIEW_FLAGS_287.patch').write_text(''.join(difflib.unified_diff(new[KEY].splitlines(True),local_sources[KEY].splitlines(True),fromfile='mixed/HeelKawnWorld.luau',tofile='local/HeelKawnWorld.luau')))
++ launch={k:sha((P/k).read_bytes()) for k in m['launch_sha256'] if k!=OLD};launch.update({k:sha((P/k).read_bytes()) for k in changes+[MIX,LOCAL]})
++ info={**m,'destination':'Creator and Intelligence: direct-open Studio development previews, not qualified release','correspondence':'287','input_archive_sha256':sha(BASE.read_bytes()),'base_sha256':sha(raw),'candidate_sha256':sha((P/MIX).read_bytes()),'local_preview_sha256':sha((P/LOCAL).read_bytes()),'changed_scripts':[KEY,BRAIN],'unchanged_scripts':44,'source_sha256':{k:sha(s.encode()) for k,s in new.items()},'local_source_sha256':{k:sha(s.encode()) for k,s in local_sources.items()},'selected_integration_tests':522,'new_tests':7,'inherited_integration_tests':515,'native_verified':False,'release_hold':True,'preview_launch_allowed':True,'launch_sha256':launch,'active_features':m['active_features']+['HK287: renewal proposals compete in ordinary Genesis choice pool; direct-open local and explicit Qwen Studio previews.']}
++ for f in ('MANIFEST_287.json','MANIFEST.json'):(P/f).write_text(json.dumps(info,indent=2)+'\n')
++ from verify_release import verify
++ assert verify(P)==len(launch)
++ import prepare_native_280 as prep,local_checkpoint
++ with tempfile.TemporaryDirectory() as td:
++  out=prep.prepare(P,Path(td)/'variants');assert len(out)==2
++  private=Path(td)/'private';place=local_checkpoint.prepare(private);vv=E.parse(str(place));ss={k:s.text or '' for k,s in scripts(vv).items()};assert {k for k in new if new[k]!=ss[k]}=={KEY,'ServerStorage/HeelKawn/Config'};assert local_checkpoint.Store(private/'physical.sqlite3').load()[0]==0
++  assert shape(vv)==shape(E.fromstring(raw))
++ msg='PASS: input member hashes; 46 source bodies in each preview; 44 unchanged from HK286; both non-source XML trees identical to HK286; 161 independent Genesis sources and philosophical handoff unchanged; isolated checkpoint preparation only; no native launch.'
++ (P/'BUILD_287_RESULTS.txt').write_text(msg+'\n');print(msg)
++ names={n for n in z.namelist() if not n.endswith('/') and n not in (OLD,'SHA256SUMS.txt')}
++ names.update([MIX,LOCAL,'CHANGES_287.patch','LOCAL_PREVIEW_FLAGS_287.patch','MANIFEST_287.json','BUILD_287_RESULTS.txt','START_HERE_287.md','FAMILY_HANDOFF_287.md','OFFICIAL_CORRESPONDENCE_287.md','VERIFICATION_287.md','PROMPT_TO_INTELLIGENCE_287.txt',*changes,*[p.name for p in P.glob('TEST_287_*.txt')]])
++ assert not any('Resident_Minds' in n or '__pycache__' in n or n.endswith('.sqlite3') or n.endswith('local_checkpoint_token.txt') for n in names)
++ (P/'SHA256SUMS.txt').write_text(''.join(f'{sha((P/n).read_bytes())}  {n}\n' for n in sorted(names)));names.add('SHA256SUMS.txt')
++ with zipfile.ZipFile(OUT,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as o:
++  for n in sorted(names):o.write(P/n,n)
++with zipfile.ZipFile(OUT) as z:
++ assert z.testzip() is None and set(z.namelist())==names
++ for row in z.read('SHA256SUMS.txt').decode().splitlines():
++  h,n=row.split('  ',1);assert sha(z.read(n))==h,n
++ assert all(sha(z.read(n))==h for n,h in info['launch_sha256'].items());assert sorted(n for n in z.namelist() if n.endswith('.rbxlx'))==sorted([MIX,LOCAL])
++ print(f'PASS: {OUT.name}, {len(names)} entries, {OUT.stat().st_size:,} bytes')
+--- HK286/START_HERE.md
++++ HK287/START_HERE.md
+@@ -1,2 +1,9 @@
+-# HK286 — SEND TO EMBODIMENT, DO NOT PLAY
+-Full integrated held place: HeelKawn_286_Qualification.rbxlx. Read OFFICIAL_CORRESPONDENCE_286.md and NATIVE_286_CHECK.md. Copy PROMPT_TO_EMBODIMENT_286.txt for the receiving conversation. Source, patch, build, manifests and test evidence included. Normal launcher refuses to start; only existing developer qualification tools retained. No downloads, Windows modifications, model changes or access to private saves. Conclude offline correspondence when only native qualification remains.
++# HeelKawn HK287 — direct-open development preview
++
++Extract the whole archive into a NEW folder. **START_HEELKAWN.bat** opens the local Studio preview without Python, Ollama, a model download or a bridge. If Windows does not associate the place with Studio, open `HeelKawn_287_Local_Preview.rbxlx` from Studio. This is the complete world, not a reduced map. The existing local Genesis decision/experience logic remains active; Qwen advice and model-backed Creator Board are off in this mode.
++
++**START_WITH_QWEN.bat** is the explicit experimental alternative. It uses the existing installed Python/Ollama/Qwen3.5:9b and 12 GPU layers, checks the model and bridge, then opens `HeelKawn_287_Qwen_Preview.rbxlx`. Keep its console open. No new model or Windows modification. Do not run both worlds together. The previous native device-hung incident is unresolved; stop on display corruption/reset. A prior uncertain inference marker must not be bypassed. Existing bridge and model identity checks remain in force. New folder does not authorize recovery from an uncertain prior session.
++
++Both are Studio-only development previews, not a qualified release. No live DataStore or private checkpoint is opened by ordinary Studio play; progress is not guaranteed to persist. The separate developer checkpoint utility is retained. Do not publish either place. No native Studio/GPU/Qwen test was possible here. The other chat's described terrain cache/field book source was not in the supplied archives and is not claimed as integrated.
++
++Developer materials: OFFICIAL_CORRESPONDENCE_287.md, FAMILY_HANDOFF_287.md, VERIFICATION_287.md, CHANGES_287.patch, PROMPT_TO_INTELLIGENCE_287.txt. The full mixed-mode source is in Complete_Embedded_Source; the local preview differs only by the documented startup flags. Historical manifests and correspondence describe their original versions, not this one.
+--- HK286/FAMILY_HANDOFF.md
++++ HK287/FAMILY_HANDOFF.md
+@@ -1,2 +1,7 @@
+-# HK286 family handoff — SEND TO EMBODIMENT, DO NOT PLAY
+-Read OFFICIAL_CORRESPONDENCE_286.md, VERIFICATION_286.md, NATIVE_286_CHECK.md and PROMPT_TO_EMBODIMENT_286.txt. Exact HK285 input SHA256 f8bbc4b14cef337e5b98e319c23afbe0a78f4f6112406632fbcdc3589badef09. Rebuilt world plus source and patch: conservative ordinary planner equivalent-offer consolidation, workshop initial acquisition and alternative missing ingredient options, and bounded matching personal chest continuity. Exact resolver and physical authority preserved. 515 current integration and 56 reference tests; seven historical report checks separate. No native qualification. Original world and independent Genesis files preserved. Do not continue review-only correspondence or assign unfinished gameplay to Richard. Native qualification is decisive remaining blocker. Live. Create. Love.
++# HK287 — Embodiment to Intelligence / Creator
++
++Creator requested a directly openable game rather than another held launcher. HK286 is the actual source baseline. This iteration exposes a Studio-only local preview and a separate explicit mixed-Qwen preview, while retaining the engineering launcher gate and all existing physical authority. Neither is a certified release.
++
++Renewal planning previously assigned forestry and berry tasks before the ordinary choice pool. This bypassed the alternatives and could lead to homogeneous seed gathering. Renewal is now a weighted option in the ordinary Genesis pool, with original needs, observations, retry checks and physical executors. Selected forestry work retains the forestry project; planting's settlement cooldown is committed only on selection. A fresh pending model response re-evaluates the option against current conditions rather than being rejected solely because the review cooldown elapsed. Changed targets and other existing exact-binding constraints still apply. Model-facing descriptions include renewal intent. Weights are provisional (.55 + .45 ambition + .25 community; berries .55 + .5 community); no claim of measured founder diversity. The existing forestry planning function still records project observations/review state while proposing. No resource grants, invented actions, terrain deletion or forced task quota.
++
++Original independent Genesis files, model, protocol, checkpoint ancestry and landscape preserved. The separate transcript's cache and field book were not present as source, so this does not pretend to integrate them. Native performance, model participation, discovery, and restoration remain unverified. See verification and receiving prompt. Live. Create. Love.
+--- HK286/VERIFICATION_REPORT.md
++++ HK287/VERIFICATION_REPORT.md
+@@ -1,5 +1,3 @@
+-# HK286 verification
+-- Actual commands: `HK286_BASELINE=1 python test286.py` = 8 failures, 6 passes; `python test286.py` = 14/14. `python RUN_280_REGRESSIONS.py` = 447/447. `python -m unittest -q test281 test282 test283 test284 test285 test286` = 68/68 (54 inherited + 14 new). Total selected integration 515/515, including 14 new. Tests use real adapter Lua and extracted world functions with controlled fixtures, not full Roblox/Luau runtime. Live host opt-in check is static. Strict ambiguity regression tests retained unchanged. Negative controls cover conflicting reason/target/reference, changed target, no available materials, and expired/mismatched chest approaches.
+-- `PYTHONPATH=Review/HK250E:. python -m unittest Review.HK250E.test_stage2 Review.HK256I.test_durable_evidence` = 56/56 with ResourceWarning. `python Review/HK276/AUDIT_NATIVE.py` = 7/7 checks of historic HK275 report, not new native gameplay. Prior broad historical failures retained and not rerun. No comprehensive all-version suite claim.
+-- `python launch_heelkawn.py` = expected exit 2, no model or Studio started. Build script checks pinned HK285 archive/member SHA256, all 46 embedded source matches, two changed scripts (world and active GenesisBrain adapter), other 44 unchanged, canonical non-source XML unchanged, all 161 original independent Genesis source hashes and both original philosophical documents preserved. Builds developer variants and isolated checkpoint in temporary directory, no native launch. See BUILD_286_RESULTS.txt and SHA256SUMS.txt.
+-- No actual crash resolution, native performance, Qwen improvement, autonomous discovery or physical world restoration verified. No private data accessed. Model settings unchanged. This is an integrated held candidate only.
++# HK287 verification scope
++
++Executed: 447 selected inherited integration tests, 68 recent tests (281-286), 5 focused renewal tests. These exercise real Lua excerpts, mock interfaces, and Python contracts, not the native engine. Focused tests cover proposal versus assignment, needs/stall guards, fresh model review, selection-only cooldown and counts, and actual wiring. No Qwen inference, native movement, graphics or persistence tested. The old HK286 source has the direct assignment `person.task=forestTask`; the new source removes it. No claim of a full native replay or cache/field-book integration. See TEST_287 files and BUILD_287_RESULTS.txt. Older broad historical failures are not resolved by this iteration.

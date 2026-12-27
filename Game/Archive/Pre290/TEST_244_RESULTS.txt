@@ -1,0 +1,39 @@
+test_departure_discards_unheard_turn_and_unlocks (test244.BoardTests.test_departure_discards_unheard_turn_and_unlocks) ... ok
+test_expiry_discards_late_response (test244.BoardTests.test_expiry_discards_late_response) ... ok
+test_full_meeting_two_contributors_report_original_words (test244.BoardTests.test_full_meeting_two_contributors_report_original_words) ... ok
+test_no_meeting_with_one_person_or_separate_sites (test244.BoardTests.test_no_meeting_with_one_person_or_separate_sites) ... ok
+test_repeat_exact_letter_not_reposted (test244.BoardTests.test_repeat_exact_letter_not_reposted) ... ok
+test_reporter_can_decline_and_other_may_write (test244.BoardTests.test_reporter_can_decline_and_other_may_write) ... ok
+test_silence_no_fabrication (test244.BoardTests.test_silence_no_fabrication) ... ok
+test_snapshot_real_blocker_and_all_inventory_fields (test244.BoardTests.test_snapshot_real_blocker_and_all_inventory_fields) ... ok
+test_empty_lua_turn_object_normalized (test244.BridgeTests.test_empty_lua_turn_object_normalized) ... ok
+test_forged_turn_rejected (test244.BridgeTests.test_forged_turn_rejected) ... ok
+test_meeting_real_trace_and_sequential_shared_contribution (test244.BridgeTests.test_meeting_real_trace_and_sequential_shared_contribution) ... ok
+test_no_old_prose_and_correct_need_polarity (test244.BridgeTests.test_no_old_prose_and_correct_need_polarity) ... ok
+test_no_single_speaker_report_or_duplicate_turn (test244.BridgeTests.test_no_single_speaker_report_or_duplicate_turn) ... ok
+test_hall_cost_reserve_and_duplicate_guard (test244.RecoveryTests.test_hall_cost_reserve_and_duplicate_guard) ... ok
+test_hall_one_paid_component_guard_and_provenance (test244.RecoveryTests.test_hall_one_paid_component_guard_and_provenance) ... ok
+test_manifest_xml_and_ui (test244.RecoveryTests.test_manifest_xml_and_ui) ... ok
+test_moving_rest_and_critical_food_not_canceled (test244.RecoveryTests.test_moving_rest_and_critical_food_not_canceled) ... ok
+test_no_progress_releases_task_and_defers (test244.RecoveryTests.test_no_progress_releases_task_and_defers) ... ok
+test_repeated_observed_failure_backoff_not_per_tick (test244.RecoveryTests.test_repeated_observed_failure_backoff_not_per_tick) ... ok
+test_websocket_meeting_roundtrip (test244.MeetingTransport.test_websocket_meeting_roundtrip) ... letter | a | tick 10 | letter generated (delivery unconfirmed) | f6433cb388084326979c232458d0149a
+letter | b | tick 11 | letter generated (delivery unconfirmed) | 88c693ea9f7b4d78ac9d22f31b375895
+letter | a | tick 12 | letter generated (delivery unconfirmed) | f11d134902cd4bcba343141e98b40dc1
+ok
+test_500_fallback_then_letter (test243.Inference.test_500_fallback_then_letter) ... ok
+test_empty_receipt_object_and_context (test243.Inference.test_empty_receipt_object_and_context) ... ok
+test_invalid_action_then_fail (test243.Inference.test_invalid_action_then_fail) ... ok
+test_length_then_valid_action (test243.Inference.test_length_then_valid_action) ... ok
+test_preflight_pin (test243.Inference.test_preflight_pin) ... ok
+test_real_transport_letter_exact (test243.Inference.test_real_transport_letter_exact) ... ok
+test_real_ws_242_compatibility_and_letter (test243.Inference.test_real_ws_242_compatibility_and_letter) ... letter | a | tick 10 | letter generated (delivery unconfirmed) | 6ed33102e7b84dcd99f667aefa634b88
+ok
+test_silence_not_retried_or_letter (test243.Inference.test_silence_not_retried_or_letter) ... ok
+test_timeout_not_repeated (test243.Inference.test_timeout_not_repeated) ... ok
+test_truncated_letter_never_posted (test243.Inference.test_truncated_letter_never_posted) ... ok
+
+----------------------------------------------------------------------
+Ran 30 tests in 6.969s
+
+OK

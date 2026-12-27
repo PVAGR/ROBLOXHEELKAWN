@@ -1,0 +1,327 @@
+--- HK272/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ HK273/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -17,9 +17,9 @@
+ -- This candidate must not launch an unrestricted simulation following a device hang.
+ Workspace:SetAttribute("HeelKawnStabilityDiagnostic",Config.STABILITY_DIAGNOSTIC==true)
+ if Config.CONTROLLED_PLAY then
+- assert(game:GetService("RunService"):IsStudio(),"HK272 is a local Studio-only recovery candidate")
+- assert(Config.STABILITY_DIAGNOSTIC and Config.STUDIO_SAVE_TEST_NAMESPACE==nil,"HK272 requires reduced effects and isolated saves")
+- assert(Workspace.Terrain:GetAttribute("HeelKawnSeed")==Config.WORLD_SEED and Workspace.Terrain:GetAttribute("HeelKawnTerrainRev")==7,"HK272 requires the unchanged packaged seed and terrain revision 7")
++ assert(game:GetService("RunService"):IsStudio(),"HK273 is a local Studio-only recovery candidate")
++ assert(Config.STABILITY_DIAGNOSTIC and Config.STUDIO_SAVE_TEST_NAMESPACE==nil,"HK273 requires reduced effects and isolated saves")
++ assert(Workspace.Terrain:GetAttribute("HeelKawnSeed")==Config.WORLD_SEED and Workspace.Terrain:GetAttribute("HeelKawnTerrainRev")==7,"HK273 requires the unchanged packaged seed and terrain revision 7")
+  Workspace:SetAttribute("HeelKawnControlledPlay",true)
+  Workspace:SetAttribute("HeelKawnGenesisModel",true)
+  Workspace:SetAttribute("HeelKawnTerrainMigrationDeferred",true)
+@@ -84,7 +84,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK272-controlled-recovery", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK273-continuous-play", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+ Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
+@@ -804,7 +804,7 @@
+ local TERRAIN_REV = 12
+ if Config.CONTROLLED_PLAY then
+  -- Verified at startup: keep revision 7 honest; the distant revision-12 regions are not generated.
+- WorldMemory.log("HK272: using existing seed 4401 terrain revision 7; distant terrain upgrade deferred")
++ WorldMemory.log("HK273: using existing seed 4401 terrain revision 7; distant terrain upgrade deferred")
+ elseif Workspace.Terrain:GetAttribute("HeelKawnSeed") ~= WorldGeo.getSeed()
+ 	or Workspace.Terrain:GetAttribute("HeelKawnTerrainRev") ~= TERRAIN_REV then
+ 	local sameSeed = Workspace.Terrain:GetAttribute("HeelKawnSeed") == WorldGeo.getSeed()
+@@ -26693,19 +26693,9 @@
+  local heartbeat=game:GetService("RunService").Heartbeat
+  local nextFrame=os.clock()+Config.TICK
+  local paused=false
+- local controlledStart=os.clock()
++ -- Normal continuous session: elapsed wall time alone must never halt residents.
++ -- Actual scheduler, physics and user-pause safeguards below remain authoritative.
+  while true do
+-  if Config.CONTROLLED_PLAY and os.clock()-controlledStart>=Config.CONTROLLED_PLAY_SECONDS then
+-   -- This is a session limit, not a graphics watchdog. The Creator must close Studio.
+-   Workspace:SetAttribute("HeelKawnGenesisModel",false)
+-   Workspace:SetAttribute("HeelKawnCreatorBoardDisabled",true)
+-   Workspace:SetAttribute("HeelKawnStartup","Recovery session ended - stop Play and close Studio")
+-   Survival.clockFault=true;Survival.committedSpeed=0
+-   for _,p in ipairs(people) do
+-    if p.alive and (not p.isPlayer or p.observerMode) then pcall(Survival.routeStop,p) end
+-   end
+-   return
+-  end
+   repeat local physicsDt=heartbeat:Wait(); Survival.navigationFrameSample(people,os.clock(),physicsDt) until os.clock()>=nextFrame
+   HKDiag.reviewPhysicsAuthority(people)
+   -- TIME_SPEED is the solo preference, not a temporary mode restriction.
+--- HK272/Complete_Embedded_Source/ServerStorage/HeelKawn/Config.luau
++++ HK273/Complete_Embedded_Source/ServerStorage/HeelKawn/Config.luau
+@@ -2,10 +2,9 @@
+ -- The world is a persistent simulation; these knobs shape its rhythm.
+ local Config = {}
+ 
+--- HK269: diagnostic hold, not a production play release.
++-- HK273: continuous local play, retaining the reduced graphics profile.
+ Config.STABILITY_DIAGNOSTIC = true -- keep HK269 render and terrain-write guards
+-Config.CONTROLLED_PLAY = true -- local Studio-only recovery profile, not unrestricted production
+-Config.CONTROLLED_PLAY_SECONDS = 600
++Config.CONTROLLED_PLAY = true -- local Studio-only, reduced effects; no session duration limit
+ Config.DISTANT_WEATHER_PARTICLES = false
+ 
+ -- Simulation timing
+--- HK272/model_bridge.py
++++ HK273/model_bridge.py
+@@ -35,7 +35,7 @@
+ 
+ MODEL='qwen3.5:9b'
+ PROTOCOL=242  # wire-compatible so a running 242 world can reconnect
+-BUILD=272
++BUILD=273
+ INFERENCE_TIMEOUT=240
+ PIN_PATH=Path(os.environ.get('LOCALAPPDATA',str(ROOT)))/'HeelKawn'/'GenesisBridge'/'model_identity.json'
+ DATA=ROOT/'Resident_Minds'
+--- HK272/verify_release.py
++++ HK273/verify_release.py
+@@ -4,7 +4,7 @@
+ ROOT=Path(__file__).resolve().parent
+ 
+ def verify(root=ROOT):
+-    root=Path(root);manifest=json.loads((root/'MANIFEST_272.json').read_text(encoding='utf-8'))
++    root=Path(root);manifest=json.loads((root/'MANIFEST_273.json').read_text(encoding='utf-8'))
+     failures=[]
+     for name,expected in manifest['launch_sha256'].items():
+         path=root/name
+--- HK272/controlled_launch.py
++++ HK273/controlled_launch.py
+@@ -1,4 +1,4 @@
+-"""HK272 local-only launcher. No downloads, system changes, or external process kills."""
++"""HK273 local-only launcher. No downloads, system changes, or external process kills."""
+ import csv, os, subprocess, threading, time
+ from pathlib import Path
+ import model_bridge as bridge
+@@ -6,7 +6,7 @@
+ from launch_heelkawn import locate_ollama, bridge_status
+ from verify_release import verify
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_272_Controlled_Recovery.rbxlx'
++WORLD=ROOT/'HeelKawn_273_Continuous_Play.rbxlx'
+ STUDIO='robloxstudiobeta.exe'
+ PLAYER='robloxplayerbeta.exe'
+ RUNNER='llama-server.exe'
+@@ -22,7 +22,8 @@
+     return names
+ 
+ def assert_idle(names, *, before_model=True):
+-    conflicting=names & ({STUDIO,PLAYER,RUNNER} if before_model else {STUDIO,PLAYER})
++    # A separate Roblox Player is not an ownership conflict; do not terminate or block it.
++    conflicting=names & ({STUDIO,RUNNER} if before_model else {STUDIO})
+     if conflicting:
+         raise RuntimeError('Close the following applications before starting HeelKawn: '+', '.join(sorted(conflicting))+'. Nothing was terminated by HeelKawn.')
+ 
+@@ -35,19 +36,18 @@
+         try:active=names()
+         except Exception as exc:
+             print('Process monitoring unavailable; ending owned intelligence session:',exc,flush=True);break
+-        if PLAYER in active:
+-            print('Separate Roblox Player detected; ending HeelKawn intelligence. Stop Play and close Studio.',flush=True);break
+         if STUDIO in active:seen=True
+         elif seen or clock()-started>120:break
+         if wait(1):break
+     stop.set()
+ 
+-def launch(*, names=running, session_factory=ManagedCPU, serve=bridge.serve, opener=None, confirm=input):
+-    print('HK272 controlled recovery: unchanged local Qwen, reduced rendering, no terrain changes. This is not a crash-proof release.',flush=True)
+-    if confirm('Save other work first. Type PLAY to start a single controlled session: ').strip()!='PLAY':
+-        print('Cancelled. Nothing launched.',flush=True);return False
++def launch(*, names=running, session_factory=ManagedCPU, serve=bridge.serve, opener=None):
++    print('HK273: continuous local play, CPU-only Qwen, reduced rendering. No session timer. Save other work; native graphics stability is not guaranteed.',flush=True)
+     verify()
+-    assert_idle(names())
++    active=names()
++    assert_idle(active)
++    if PLAYER in active:
++        print('Roblox Player is open. Continuing; simultaneous graphics workload may increase crash risk.',flush=True)
+     if bridge_status() is not None:raise RuntimeError('Existing bridge on port 8766; close its window first')
+     if not WORLD.is_file():raise RuntimeError('Packaged world missing')
+     if opener is None:
+@@ -62,7 +62,7 @@
+             assert_idle(names(),before_model=False)
+             opener(str(WORLD))
+             threading.Thread(target=monitor,args=(stop,),kwargs={'names':names,'healthy':lambda:not session.failed and session.process is not None and session.process.poll() is None},daemon=True).start()
+-            print('Press Play once. Simulation stops after 10 minutes; close Studio then. Stop immediately on any display problem.',flush=True)
++            print('Press Play in Studio as usual. Simulation has no fixed time limit. Keep this window open; stop if display problems occur.',flush=True)
+         try:serve(digest,on_ready=ready,backend=backend,stop_event=stop)
+         finally:stop.set()
+     print('Owned intelligence session ended.',flush=True)
+--- /dev/null
++++ HK273/upgrade273.py
+@@ -0,0 +1,48 @@
++from pathlib import Path
++P=Path(__file__).resolve().parent
++def edit(file, pairs):
++ p=P/file;s=p.read_text()
++ for a,b in pairs:
++  assert s.count(a)==1,(file,a[:100],s.count(a));s=s.replace(a,b,1)
++ p.write_text(s)
++edit('Complete_Embedded_Source/ServerStorage/HeelKawn/Config.luau',[
++ ('-- HK269: diagnostic hold, not a production play release.','-- HK273: continuous local play, retaining the reduced graphics profile.'),
++ ('Config.CONTROLLED_PLAY = true -- local Studio-only recovery profile, not unrestricted production\nConfig.CONTROLLED_PLAY_SECONDS = 600','Config.CONTROLLED_PLAY = true -- local Studio-only, reduced effects; no session duration limit')])
++edit('Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau',[
++ ('HK272 is a local Studio-only recovery candidate','HK273 is a local Studio-only recovery candidate'),('HK272 requires reduced effects and isolated saves','HK273 requires reduced effects and isolated saves'),('HK272 requires the unchanged packaged seed and terrain revision 7','HK273 requires the unchanged packaged seed and terrain revision 7'),('HK272-controlled-recovery','HK273-continuous-play'),('HK272: using existing seed','HK273: using existing seed'),
++ (''' local controlledStart=os.clock()
++ while true do
++  if Config.CONTROLLED_PLAY and os.clock()-controlledStart>=Config.CONTROLLED_PLAY_SECONDS then
++   -- This is a session limit, not a graphics watchdog. The Creator must close Studio.
++   Workspace:SetAttribute("HeelKawnGenesisModel",false)
++   Workspace:SetAttribute("HeelKawnCreatorBoardDisabled",true)
++   Workspace:SetAttribute("HeelKawnStartup","Recovery session ended - stop Play and close Studio")
++   Survival.clockFault=true;Survival.committedSpeed=0
++   for _,p in ipairs(people) do
++    if p.alive and (not p.isPlayer or p.observerMode) then pcall(Survival.routeStop,p) end
++   end
++   return
++  end''',''' -- Normal continuous session: elapsed wall time alone must never halt residents.
++ -- Actual scheduler, physics and user-pause safeguards below remain authoritative.
++ while true do''')])
++edit('controlled_launch.py',[
++ ('HK272 local-only launcher','HK273 local-only launcher'),('HeelKawn_272_Controlled_Recovery.rbxlx','HeelKawn_273_Continuous_Play.rbxlx'),
++ ('conflicting=names & ({STUDIO,PLAYER,RUNNER} if before_model else {STUDIO,PLAYER})','''# A separate Roblox Player is not an ownership conflict; do not terminate or block it.
++    conflicting=names & ({STUDIO,RUNNER} if before_model else {STUDIO})'''),
++ ('''        if PLAYER in active:
++            print('Separate Roblox Player detected; ending HeelKawn intelligence. Stop Play and close Studio.',flush=True);break
++''',''),
++ ('''def launch(*, names=running, session_factory=ManagedCPU, serve=bridge.serve, opener=None, confirm=input):
++    print('HK272 controlled recovery: unchanged local Qwen, reduced rendering, no terrain changes. This is not a crash-proof release.',flush=True)
++    if confirm('Save other work first. Type PLAY to start a single controlled session: ').strip()!='PLAY':
++        print('Cancelled. Nothing launched.',flush=True);return False''','''def launch(*, names=running, session_factory=ManagedCPU, serve=bridge.serve, opener=None):
++    print('HK273: continuous local play, CPU-only Qwen, reduced rendering. No session timer. Save other work; native graphics stability is not guaranteed.',flush=True)'''),
++ ('''    assert_idle(names())
++    if bridge_status()''','''    active=names()
++    assert_idle(active)
++    if PLAYER in active:
++        print('Roblox Player is open. Continuing; simultaneous graphics workload may increase crash risk.',flush=True)
++    if bridge_status()'''),
++ ('''Press Play once. Simulation stops after 10 minutes; close Studio then. Stop immediately on any display problem.''','''Press Play in Studio as usual. Simulation has no fixed time limit. Keep this window open; stop if display problems occur.''')])
++edit('model_bridge.py',[('BUILD=272','BUILD=273')])
++edit('verify_release.py',[('MANIFEST_272.json','MANIFEST_273.json')])
+--- /dev/null
++++ HK273/build273.py
+@@ -0,0 +1,40 @@
++from pathlib import Path
++from lxml import etree as E
++import hashlib,zipfile,json,sys,difflib
++P=Path(__file__).resolve().parent;BASE=Path(sys.argv[1]);OLD='HeelKawn_272_Controlled_Recovery.rbxlx';NEW='HeelKawn_273_Continuous_Play.rbxlx'
++sha=lambda b:hashlib.sha256(b).hexdigest()
++def scripts(t):
++ d={}
++ for s in t.xpath('//Item/Properties/ProtectedString[@name="Source"]'):
++  x=s.getparent().getparent();n=[]
++  while x is not None and x.tag=='Item':n.append(x.findtext('Properties/string[@name="Name"]') or x.get('class'));x=x.getparent()
++  k='/'.join(reversed(n));assert k not in d;d[k]=s
++ return d
++with zipfile.ZipFile(BASE) as z:
++ assert z.testzip() is None
++ for row in z.read('SHA256SUMS.txt').decode().splitlines():
++  h,n=row.split('  ',1);assert sha(z.read(n))==h,n
++ m=json.loads(z.read('MANIFEST_272.json'));raw=z.read(OLD);assert sha(raw)==m['candidate_sha256']
++ a=E.fromstring(raw);src=scripts(a);old={k:v.text or '' for k,v in src.items()};assert len(old)==46
++ assert all(z.read('Complete_Embedded_Source/'+k+'.luau').decode()==s and sha(s.encode())==m['source_sha256'][k] for k,s in old.items())
++ new={k:(P/'Complete_Embedded_Source'/(k+'.luau')).read_text() for k in src}
++ changed={k for k in old if old[k]!=new[k]};assert changed=={'ServerScriptService/HeelKawnWorld','ServerStorage/HeelKawn/Config'},changed
++ for k in changed:src[k].text=E.CDATA(new[k])
++ E.ElementTree(a).write(str(P/NEW),encoding='utf-8',xml_declaration=False)
++ v=E.parse(str(P/NEW));assert {k:s.text or '' for k,s in scripts(v).items()}==new
++ original=E.fromstring(raw)
++ for q in (original,v):
++  for s in scripts(q).values():s.text='SOURCE'
++ assert E.tostring(original,method='c14n')==E.tostring(v,method='c14n'),'Non-source XML was changed'
++ g=json.loads(z.read('GENESIS_SOURCE_MANIFEST.json'))['source_sha256'];assert len(g)==161 and all(sha((P/'Genesis_Source'/k).read_bytes())==h for k,h in g.items())
++ files=['Complete_Embedded_Source/'+k+'.luau' for k in sorted(changed)]+['model_bridge.py','verify_release.py','controlled_launch.py','upgrade273.py','build273.py','test273.py','package273.py']
++ patch=[]
++ for f in files:
++  prior=z.read(f).decode().splitlines(True) if f in z.namelist() else []
++  patch.extend(difflib.unified_diff(prior,(P/f).read_text().splitlines(True),fromfile='HK272/'+f if prior else '/dev/null',tofile='HK273/'+f))
++ (P/'CHANGES_273.patch').write_text(''.join(patch))
++ launch={k:sha((P/k).read_bytes()) for k in m['launch_sha256'] if k!=OLD};launch[NEW]=sha((P/NEW).read_bytes())
++ for k in ('test273.py','upgrade273.py','build273.py','package273.py'):launch[k]=sha((P/k).read_bytes())
++ info={**m,'destination':'Creator: continuous local Studio play candidate','correspondence':'273','input_archive_sha256':sha(BASE.read_bytes()),'base_sha256':sha(raw),'candidate_sha256':sha((P/NEW).read_bytes()),'changed_scripts':sorted(changed),'unchanged_scripts':46-len(changed),'source_sha256':{k:sha(s.encode()) for k,s in new.items()},'bridge_build':273,'native_verified':False,'selected_integration_tests':67,'new_tests':8,'inherited_integration_tests':59,'reference_ledger_tests':0,'reference_durable_tests':0,'launch_sha256':launch,'active_features':['Continuous local Studio simulation without fixed duration, direct batch launch without prompt, separate Roblox Player allowed, CPU-isolated original Qwen, inherited construction/storage/hearth/social systems, terrain revision 7 without migration.'],'not_integrated':['Native long-session stability and simultaneous Roblox sessions unverified; terrain edits, quarrying, path painting, distant terrain migration, celestial scenery, duplication, visual weather, accelerated simulation and live saves remain disabled as in HK272. No crash immunity or unlimited progress guarantee.']}
++ for f in ('MANIFEST_273.json','MANIFEST.json'):(P/f).write_text(json.dumps(info,indent=2)+'\n')
++ print('PASS: 2 changed and 44 unchanged embedded scripts; 161 Genesis files; non-source XML identical including terrain.')
+--- /dev/null
++++ HK273/test273.py
+@@ -0,0 +1,53 @@
++import unittest, threading, contextlib
++from unittest.mock import Mock,patch
++from pathlib import Path
++from lua_test_harness import extract,run
++import controlled_launch as L
++import test272 as old
++P=Path(__file__).parent;S=P/'Complete_Embedded_Source';W=(S/'ServerScriptService/HeelKawnWorld.luau').read_text()
++class Continuous(unittest.TestCase):
++ def test_actual_scheduler_prefix_crosses_old_limit(self):
++  # Run the exact loop prefix, replacing the downstream full engine tick with a test counter.
++  # The former 600s return would prevent reaching the assertion at 1800s.
++  f=extract(W,' local heartbeat=game:GetService("RunService").Heartbeat','  HKDiag.reviewPhysicsAuthority(people)')
++  run('''local now=0;local samples=0;local iterations=0;os.clock=function()return now end;Config={TICK=.4,CONTROLLED_PLAY=true,CONTROLLED_PLAY_SECONDS=600};local hb={Wait=function()now=now+.4;return .4 end};game={GetService=function()return {Heartbeat=hb}end};Survival={navigationFrameSample=function()samples=samples+1 end};people={};local function scheduler()
++'''+f+'''iterations=iterations+1;nextFrame=now+.4;if iterations==4501 then break end
++end
++end
++scheduler();assert(iterations==4501 and now>1800 and samples>=4501)''')
++ def test_actual_fault_protection_kept(self):
++  f=extract(W,'function HKDiag.schedulerFault(err)','Workspace:SetAttribute("HeelKawnStartup", "Starting simulation")')
++  run('''local n=0;local a={};Workspace={SetAttribute=function(_,k,v)a[k]=v end};warn=function()end;simTick=1600;HKDiag={};Survival={routeStop=function()n=n+1 end};people={{alive=true},{alive=true,isPlayer=true}};'''+f+'''HKDiag.schedulerFault('real fault');assert(n==1 and Survival.clockFault and Survival.committedSpeed==0 and a.HeelKawnStartupError=='real fault')''')
++  self.assertIn('local ok,err=xpcall(processTick,debug.traceback)',W);self.assertIn('if speed<=0 then',W)
++ def test_no_fixed_session_cap_in_current_sources(self):
++  self.assertNotIn('CONTROLLED_PLAY_SECONDS',W);self.assertNotIn('CONTROLLED_PLAY_SECONDS',(S/'ServerStorage/HeelKawn/Config.luau').read_text());self.assertNotIn('Recovery session ended',W)
++ def test_player_allowed_at_both_preflights(self):
++  L.assert_idle({L.PLAYER});L.assert_idle({L.PLAYER,L.RUNNER},before_model=False)
++  for names in ({L.STUDIO},{L.RUNNER}):
++   with self.assertRaises(RuntimeError):L.assert_idle(names)
++  with self.assertRaises(RuntimeError):L.assert_idle({L.STUDIO,L.PLAYER},before_model=False)
++ def test_player_opened_mid_session_never_ends_bridge(self):
++  stop=threading.Event();seq=iter([{L.STUDIO},{L.STUDIO,L.PLAYER},{L.STUDIO,L.PLAYER},{L.STUDIO},{L.PLAYER}]);samples=[]
++  def names():
++   row=next(seq);samples.append(row);return row
++  L.monitor(stop,names=names,wait=lambda _:False)
++  self.assertTrue(stop.is_set());self.assertEqual(len(samples),5);self.assertEqual(samples[-1],{L.PLAYER})
++ def test_failed_cpu_still_ends_owned_session(self):
++  stop=threading.Event();L.monitor(stop,names=lambda:{L.STUDIO,L.PLAYER},healthy=lambda:False);self.assertTrue(stop.is_set())
++ def test_one_click_launch_with_player_and_cleanup(self):
++  order=[];session=Mock();session.failed=False;session.process=Mock();session.process.poll.return_value=None;backend=object()
++  @contextlib.contextmanager
++  def qualify():
++   order.append('qualified');yield backend,'digest';order.append('cleanup')
++  session.qualified=qualify
++  def serve(fp,**kw):
++   self.assertEqual(fp,'digest');self.assertIs(kw['backend'],backend);order.append('bound');kw['on_ready']();kw['stop_event'].set()
++  with patch.object(L,'verify'),patch.object(L,'bridge_status',return_value=None),patch.object(L,'locate_ollama',return_value='ollama.exe'),patch.object(L,'WORLD',P/'HeelKawn_273_Continuous_Play.rbxlx'),patch.object(L.threading,'Thread'),patch('builtins.input',side_effect=AssertionError('unexpected prompt')):
++   self.assertTrue(L.launch(names=lambda:{L.PLAYER},session_factory=lambda _:session,serve=serve,opener=lambda _:order.append('opened')))
++  self.assertEqual(order,['qualified','bound','opened','cleanup'])
++ def test_preflight_failure_never_launches(self):
++  session=Mock();session.qualified.side_effect=RuntimeError('not CPU');opener=Mock();serve=Mock()
++  with patch.object(L,'verify'),patch.object(L,'bridge_status',return_value=None),patch.object(L,'locate_ollama',return_value='ollama.exe'),patch.object(L,'WORLD',P/'HeelKawn_273_Continuous_Play.rbxlx'):
++   with self.assertRaises(RuntimeError):L.launch(names=lambda:{L.PLAYER},session_factory=lambda _:session,serve=serve,opener=opener)
++  opener.assert_not_called();serve.assert_not_called()
++if __name__=='__main__':unittest.main(verbosity=2)
+--- /dev/null
++++ HK273/package273.py
+@@ -0,0 +1,20 @@
++from pathlib import Path
++import hashlib,zipfile,json,sys
++from verify_release import verify
++P=Path(__file__).resolve().parent;base=Path(sys.argv[1]);out=Path(sys.argv[2]);old='HeelKawn_272_Controlled_Recovery.rbxlx'
++sha=lambda b:hashlib.sha256(b).hexdigest()
++with zipfile.ZipFile(base) as z:
++ names={n for n in z.namelist() if not n.endswith('/') and n!=old}
++ assert z.testzip() is None
++ names.update(['HeelKawn_273_Continuous_Play.rbxlx','CHANGES_273.patch','MANIFEST_273.json','BUILD_273_RESULTS.txt','START_HERE_273.md','FAMILY_HANDOFF_273.md','OFFICIAL_CORRESPONDENCE_273.md','VERIFICATION_273.md','NATIVE_273_CHECK.md','TEST_273_RESULTS.txt','TEST_273_GAMEPLAY_REGRESSION.txt','test273.py','build273.py','upgrade273.py','package273.py'])
++ print('Verified launch files:',verify(P));names.add('SHA256SUMS.txt')
++ (P/'SHA256SUMS.txt').write_text(''.join(f'{sha((P/n).read_bytes())}  {n}\n' for n in sorted(names-{'SHA256SUMS.txt'})))
++ with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as o:
++  for n in sorted(names):o.write(P/n,n)
++with zipfile.ZipFile(out) as z:
++ assert z.testzip() is None and set(z.namelist())==names
++ checks=z.read('SHA256SUMS.txt').decode().splitlines()
++ for row in checks:
++  h,n=row.split('  ',1);assert sha(z.read(n))==h,n
++ m=json.loads(z.read('MANIFEST_273.json'));assert all(sha(z.read(n))==h for n,h in m['launch_sha256'].items());assert len([n for n in z.namelist() if n.endswith('.rbxlx')])==1
++ print(f'PASS: {out.name}; {len(names)} entries; {len(checks)} SHA-256 checks; CRC verified; {out.stat().st_size:,} bytes')

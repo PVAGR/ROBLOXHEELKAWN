@@ -1,0 +1,468 @@
+--- HK262/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ HK263/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -70,7 +70,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK262-domestic-continuity", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK263-phase-continuity", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+ Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
+@@ -13358,8 +13358,15 @@
+  return totals
+ end
+ HKDiag.creatorBoard.storedProvider=Survival.personalStoredEvidence
++function Survival.constructionSupplyMemory(actor)
++ local pool,memory=Survival.believedSupply(actor)
++ -- Communal stock is shared and changes rapidly. Old sightings remain memory,
++ -- but cannot establish affordability of a new building undertaking.
++ if not memory or type(memory.tick)~="number" or memory.tick>simTick or simTick-memory.tick>180 then return {} end
++ return pool
++end
+ function Survival.planFunds(actor,resource)
+- local pool=Survival.believedSupply(actor)
++ local pool=Survival.constructionSupplyMemory(actor)
+  local _,node=Survival.sharedFoodSource(actor)
+  if not node or Survival.resourceDeferred(actor,node) then pool={} end
+  return (pool[resource] or 0)+(actor.inventory[resource] or 0)+(Survival.personalStoredEvidence(actor)[resource] or 0)
+@@ -13513,7 +13520,16 @@
+  Survival.deferReserveFood(p,{componentId=c.id,componentIncarnation=c.incarnation})
+  clear();return "travelling"
+ end
++function Survival.buildBundleCapacity(p,cost)
++ local projected=setmetatable({inventory=table.clone(p.inventory)},{__index=p})
++ for _,k in ipairs(Person.Reason.sortedKeys(cost)) do
++  local need=math.max(0,cost[k]-p.inventory[k])
++  if need>0 and projected:addItem(k,need)~=need then return false,k end
++ end
++ return true
++end
+ function Survival.fetchConstructionBundle(p,t,cost)
++ t.materialFailure=nil
+  HKDiag.genesis.shadowCall("activity",p,t,simTick,"material_cost_check_or_fetch")
+  local missing=false
+  for k,n in pairs(cost) do
+@@ -13524,18 +13540,25 @@
+   if t.personalMaterialChest then t.personalMaterialChest=nil;t.approach=nil;t.resourceApproach=nil;Survival.routeStop(p) end
+   return "ready"
+  end
++ local fits,item=Survival.buildBundleCapacity(p,cost)
++ if not fits then
++  t.materialFailure="Backpack cannot fit remaining "..item.." in the complete recipe"
++  Survival.count("projectBundleCapacityPreflight")
++  return "blocked"
++ end
+  local personal=Survival.fetchPersonalConstruction(p,t,cost)
+  if personal then return personal end
+  local pool,node,id=Survival.sharedFoodSource(p)
+- if not pool or not node or Survival.resourceDeferred(p,node) then return "blocked" end
++ if not pool or not node or Survival.resourceDeferred(p,node) then t.materialFailure="Supply source unavailable or approach deferred";return "blocked" end
+  if not Survival.sharedFoodContact(p,node) then
+-  if not Survival.resourceApproach(p,node,6,"walk") then return p.task==t and "travelling" or "blocked" end
++  if not Survival.resourceApproach(p,node,6,"walk") then if p.task~=t then t.materialFailure="Supply approach ended before contact" end;return p.task==t and "travelling" or "blocked" end
+   if not Survival.sharedFoodContact(p,node) then return "travelling" end
+  end
+  local amounts,why=Survival.collectProjectMaterials(p,pool,cost)
+  pcall(Person.Reason.observeSupply,p,id,simTick,pool,{x=node.Position.X,y=node.Position.Y,z=node.Position.Z})
+  if not amounts then
+   Survival.count(why=="shortage" and "projectSupplyShortages" or why=="capacity" and "projectSupplyCapacityBlocks" or "projectSupplyInvalid")
++  t.materialFailure=why=="shortage" and "Insufficient stock at inspected supply source" or why=="capacity" and "Backpack cannot fit complete recipe" or "Invalid supply quantities"
+   t.resourceApproach=nil; Survival.routeStop(p)
+   return "blocked"
+  end
+@@ -14632,6 +14655,7 @@
+ 	-- Continue work already in progress: finish the component this person
+ 	-- committed to, one work tick at a time, without re-planning.
+ 	if t.workId then
++        Survival.beginBuildPhase(person,t,3,simTick)
+ 		local comp = Construction.getComponent(t.workId)
+         if t.cwGroup and Survival.cwClaimedByOther(person,t.workId) then person.task=nil; return end
+ 		if not comp or comp.progress >= 1 then
+@@ -14865,12 +14889,13 @@
+   if status~="ready" then
+    setConstructStatus(person,"Fetching materials",action.type)
+    if status=="blocked" then
+-    imagination.pendingCost=table.clone(def.cost); imagination.obstacle="Cannot carry or reach planned materials"
++    imagination.pendingCost=table.clone(def.cost); imagination.obstacle=t.materialFailure or "Cannot carry or reach planned materials"
+     person.lastConstructTick=simTick; person.task=nil; person:sparkProjectStatus(simTick,"shelter","blocked",imagination.obstacle)
+    end
+    return
+   end
+  end
++ if action.kind=="place" then Survival.beginBuildPhase(person,t,2,simTick) end
+  -- Finish tasks already have a paid identity; the exact component's
+  -- work approach is handled on the next tick. New placement must first
+  -- reach a supported, unobstructed position outside the proposed solid.
+@@ -16709,6 +16734,13 @@
+ function Survival.workTravelBudget(now,stand)
+  return math.clamp(math.ceil((now-stand).Magnitude/math.max(1,Config.NPC_WALK_SPEED*Config.TICK))*2+16,28,110)
+ end
++function Survival.buildStandingAllowance(p,t,a,stand)
++ local n=p.navigation
++ if p.task~=t or not n or p.navigationState~="budget_wait" or not n.awaitingStanding or not n.target or (n.target-stand).Magnitude>2 or not a.deadline or t.buildWaitAt==simTick or (t.buildWaitAllowance or 0)>=32 then return end
++ t.buildWaitAt=simTick; t.buildWaitAllowance=(t.buildWaitAllowance or 0)+1
++ a.deadline=a.deadline+1
++ Survival.count("buildStandingAllowanceTicks")
++end
+ function Survival.individualWorkApproach(p,t,c,groundY)
+  if p.task~=t or not Survival.helpAutonomous(p) or p.isChild or not c or c.progress>=1 then return false,"Work no longer active" end
+  if Survival.individualWorkContact(p,c) then Survival.routeStop(p); return true end
+@@ -16722,6 +16754,7 @@
+  local stand=a.points[a.index]
+  if not stand then return false,"No supported reachable work position" end
+  if a.budgetIndex~=a.index then a.budgetIndex=a.index; a.deadline=simTick+Survival.workTravelBudget(now,stand); a.failureSeen=p.navigationFailureTick end
++ Survival.buildStandingAllowance(p,t,a,stand)
+  if not Construction.workStanding(c,stand,radius) or (now-stand).Magnitude<=1.25 or simTick>a.deadline or (p.navigationFailureTick~=a.failureSeen) then
+   if simTick>a.deadline and Survival.standingDeferred and Survival.standingDeferred(p,t) then t.navigationDeferredTick=simTick; Survival.count("placementComputationalTimeouts"); return false,"Computational standing search deadline" end
+   a.index+=1; a.since=simTick; Survival.routeStop(p); return false
+@@ -16804,6 +16837,7 @@
+   local reason="No supported reachable placement position"; Survival.rememberPlacementFailure(p,c,reason,"approach"); return false,reason
+  end
+  if a.budgetIndex~=a.index then a.budgetIndex=a.index; a.deadline=simTick+Survival.workTravelBudget(now,stand); a.failureSeen=p.navigationFailureTick end
++ Survival.buildStandingAllowance(p,t,a,stand)
+  if not Construction.workStanding(c,stand,radius) or (now-stand).Magnitude<=1.25 or simTick>a.deadline or (p.navigationFailureTick~=a.failureSeen) then
+   if simTick>a.deadline and Survival.standingDeferred and Survival.standingDeferred(p,t) then t.navigationDeferredTick=simTick; Survival.count("placementComputationalTimeouts"); return false,"Computational standing search deadline" end
+   a.index+=1; a.since=simTick; Survival.routeStop(p); return false
+@@ -21814,6 +21848,7 @@
+   a.index+=1; a.since=simTick; Survival.routeStop(person); return false
+  end
+  if a.budgetIndex~=a.index then a.budgetIndex=a.index; a.deadline=simTick+Survival.workTravelBudget(now,stand); a.failureSeen=person.navigationFailureTick end
++ Survival.buildStandingAllowance(person,t,a,stand)
+  if simTick>a.deadline or person.navigationFailureTick~=a.failureSeen then
+   if Survival.standingDeferred and Survival.standingDeferred(person,t) then
+    Survival.count("furnishingComputationalTimeouts"); t.navigationDeferredTick=simTick; person.task=nil; Survival.routeStop(person); return false
+@@ -21888,6 +21923,7 @@
+  if t.accessTargetId and not Survival.accessTaskValid(person,t,c) then person.task=nil; Survival.routeStop(person); return end
+  if c then
+   if c.progress>=1 then person.task=nil; return end
++  Survival.beginBuildPhase(person,t,3,simTick)
+   local reached,blocked
+   if c.type=="garden_bed" then reached=moveTo(person,c.position,4) else reached,blocked=Survival.furnishingApproach(person,t,c.type,c.position,c.rotationY) end
+   if blocked then Survival.abilityBlocked(person,c.type,blocked); person.task=nil; person.lastFurnish=simTick; return end
+@@ -21963,9 +21999,10 @@
+  if not LandWorks.furnishingClear(person,t.kind,t.site,t.rotation or 0) then Survival.count("furnishingClearanceBlocks"); Survival.abilityBlocked(person,t.kind,"Clearance changed"); person.task=nil; person.lastFurnish=simTick; return end
+  local supplyStatus=Survival.furnishingPrepared(person,t) and "ready" or Survival.fetchConstructionBundle(person,t,def.cost)
+  if supplyStatus~="ready" then
+-  if supplyStatus=="blocked" then Survival.abilityBlocked(person,t.kind,"Cannot carry or reach planned materials"); person.task=nil; person.lastFurnish=simTick end
++  if supplyStatus=="blocked" then Survival.abilityBlocked(person,t.kind,t.materialFailure or "Cannot carry or reach planned materials"); person.task=nil; person.lastFurnish=simTick end
+   return
+  end
++ Survival.beginBuildPhase(person,t,2,simTick)
+  local reached,blocked
+  if t.kind=="garden_bed" then reached=moveTo(person,t.site,4) else reached,blocked=Survival.furnishingApproach(person,t,t.kind,t.site,t.rotation or 0) end
+  if blocked then Survival.deferFurnishingSite(person,t,blocked); Survival.abilityBlocked(person,t.kind,blocked); person.task=nil; person.lastFurnish=simTick; Survival.count("furnitureWorkApproachFailures"); return end
+@@ -22495,16 +22532,37 @@
+  if age>limit+100 then return false end
+  -- Actual labor may finish a paid component near the ordinary deadline.
+  if t.workId and t.lastWorkProgressId==t.workId and t.lastWorkProgress and tick-t.lastWorkProgress<=2 and tick>=t.lastWorkProgress then return true end
+- local a=t.resourceApproach or t.structuralApproach or t.placementApproach
++ local a=t.resourceApproach or t.structuralApproach or t.placementApproach or t.approach
+  if not a or not a.deadline or tick>a.deadline then return false end
+- local point=a.points and a.points[a.choice or a.index]
++ local point=a.travelTarget or (a.points and a.points[a.choice or a.index])
+  if not point then return false end
+- return Survival.recentTravelProgress(p,point,tick)
++ return Survival.recentTravelProgress(p,point,tick) or (Survival.standingDeferred(p,t) and p.navigation and p.navigation.awaitingStanding and p.navigation.target and (p.navigation.target-point).Magnitude<=2 and (t.buildWaitAllowance or 0)<32) and true or false
++end
++function Survival.beginBuildPhase(p,t,phase,tick)
++ if p.task~=t or phase<1 or phase>3 or phase<=(t.buildPhase or 1) then return end
++ t.buildPhase=phase; t.buildPhaseTick=tick; t.progressExtension=nil
++ Survival.count("buildPhaseAdvance_"..phase)
+ end
+ function Survival.constructionTimeExpired(p,t,tick)
+  local limit=Config.CONSTRUCT_TASK_TIMEOUT
+- local age=tick-(p.taskStart or tick)
++ local total=tick-(p.taskStart or tick)
++ local age=tick-(t.buildPhaseTick or p.taskStart or tick)
++ if total>limit*3+100 then return true end
+  return age>limit and not Survival.progressingConstruction(p,t,tick,age,limit)
++end
++function Survival.furnishingTimeExpired(p,t,tick)
++ local total=tick-(p.taskStart or tick)
++ local age=tick-(t.buildPhaseTick or p.taskStart or tick)
++ if total>360 then return true end
++ if age<=90 then return false end
++ local a=t.resourceApproach or t.workApproach or t.approach
++ if not a or not a.deadline or tick>a.deadline or age>150 then return true end
++ local point=a.travelTarget or (a.points and a.points[a.choice or a.index])
++ return not (point and (Survival.recentTravelProgress(p,point,tick) or Survival.standingDeferred(p,t) and p.navigation and p.navigation.awaitingStanding and p.navigation.target and (p.navigation.target-point).Magnitude<=2 and (t.buildWaitAllowance or 0)<32))
++end
++function Survival.buildDeadlineEvidence(p,t,reason)
++ local m=p.motionSample
++ p:sparkEvent(simTick,"buildDeadlineObserved",{action=t.type,project=t.kind or "shelter",phase=t.buildPhase or 1,age=simTick-(p.taskStart or simTick),phaseAge=simTick-(t.buildPhaseTick or p.taskStart or simTick),routeWait=m and m.routeWaitTicks or 0,stationary=m and m.stalledTravelTicks or 0,reason=reason})
+ end
+ -- Voluntary short local work continuation after a verified completed component.
+ -- No extra payment, placement, or labor is executed here; next tick replans normally.
+@@ -22521,6 +22579,7 @@
+  t.sessionFinished=(t.sessionFinished or 0)+1; t.continuedWork=true
+  t.workId=nil; t.workIncarnation=nil; t.action=nil; t.placementApproach=nil; t.structuralApproach=nil; t.resourceApproach=nil
+  t.lastWorkProgress=nil; t.lastWorkProgressId=nil; t.progressExtension=nil; t.replans=nil; t.surveyBlockedSite=nil
++ t.buildPhase=nil; t.buildPhaseTick=nil; t.buildWaitAllowance=nil; t.buildWaitAt=nil
+  p.taskStart=tick; Survival.routeStop(p); Survival.count("constructionSessionContinuations")
+ end
+ -- These handlers already enforce a bounded deadline (including contact, needs,
+@@ -22541,15 +22600,19 @@
+  local deferred=Survival.standingDeferred and Survival.standingDeferred(p,t)
+  if Survival.executorDeadlineTasks and Survival.executorDeadlineTasks[kind] then return false end
+  if kind=="construct" then
+-  if age<=Config.CONSTRUCT_TASK_TIMEOUT then return false end
+-  if Survival.progressingConstruction(p,t,simTick,age,Config.CONSTRUCT_TASK_TIMEOUT) then
+-   if not t.progressExtension then t.progressExtension=true; Survival.count("constructionProgressExtensions") end
++  if not Survival.constructionTimeExpired(p,t,simTick) then
++   if simTick-(t.buildPhaseTick or p.taskStart)>Config.CONSTRUCT_TASK_TIMEOUT and not t.progressExtension then t.progressExtension=true; Survival.count("constructionProgressExtensions") end
+    return false
+   end
+   if t.placementApproach and not deferred then Survival.rememberPlacementTimeout(p,t) end
+-  if t.cwGroup then Survival.cwClearStep(p,t,deferred and "Computational standing search deadline" or "Construction task timeout") end
+-  setConstructStatus(p,"Blocked","Construction task timeout")
+-  p:sparkProjectStatus(simTick,"shelter","paused","Construction task timeout"); p.lastConstructTick=simTick
++  local reason=deferred and "Route calculation deadline (physical failure unconfirmed)" or "Construction phase timed out"
++  Survival.buildDeadlineEvidence(p,t,reason)
++  if t.cwGroup then Survival.cwClearStep(p,t,reason) end
++  setConstructStatus(p,deferred and "Deferred" or "Blocked",reason)
++  p:sparkProjectStatus(simTick,"shelter","paused",reason); p.lastConstructTick=simTick
++ elseif kind=="furnish" then
++  if not Survival.furnishingTimeExpired(p,t,simTick) then return false end
++  Survival.buildDeadlineEvidence(p,t,deferred and "Route calculation deadline (physical failure unconfirmed)" or "Furniture phase timed out")
+  elseif kind=="roam" and (t.seekResource=="wood" or t.seekResource=="stone") then
+   if age<=65 then return false end
+   Survival.count("resourceSurvey_timeout")
+@@ -22580,7 +22643,7 @@
+  if t.foodReserve or t.supplyReserve or t.storageSurvey then Survival.deferReserveFood(p,t) end
+  if kind=="furnish" and t.kind then
+   if t.workApproach and not deferred then Survival.deferFurnishingSite(p,t,"Work approach timeout") end
+-  p:sparkProjectStatus(simTick,t.kind,"paused","Task timeout")
++  p:sparkProjectStatus(simTick,t.kind,"paused",deferred and "Route calculation deadline (physical failure unconfirmed)" or "Furniture phase timed out")
+  end
+  if t.resourceApproach and not deferred then Survival.deferResource(p,t.resourceApproach.node) end
+  if deferred then t.navigationDeferredTick=simTick; Survival.count("undertakingComputationalTimeouts")
+--- HK262/Complete_Embedded_Source/ServerStorage/HeelKawn/CreatorBoard.luau
++++ HK263/Complete_Embedded_Source/ServerStorage/HeelKawn/CreatorBoard.luau
+@@ -85,6 +85,13 @@
+  for i=first-1,1,-1 do
+   local r=events[i];if i~=pairIndex and type(r)=='table' and (r.kind=='projectMaterialReceipt' or r.kind=='physicalPaymentObserved' or r.kind=='physicalGeometryObserved' or r.kind=='physicalAccessObserved' or r.kind=='physicalBenchOutputObserved' or r.kind=='physicalBedRestObserved' or r.kind=='physicalMiningObserved' or r.kind=='physicalChestTransferObserved' or r.kind=='physicalCookingObserved' or r.kind=='physicalPileToolObserved' or r.kind=='physicalPersonToolObserved' or r.kind=='physicalPersonStackObserved' or r.kind=='physicalRepairObserved' or r.kind=='physicalEatingObserved' or r.kind=='physicalToolExhaustedObserved') then older[#older+1]=i;if #older>=2 then break end end
+  end
++ -- Preserve the most recent observed construction/furniture deadline even
++ -- after routine events have pushed it out of the latest six.
++ local firstDeadlineInRecent=false
++ for i=#events,first,-1 do if type(events[i])=='table' and events[i].kind=='buildDeadlineObserved' then firstDeadlineInRecent=true;break end end
++ if not firstDeadlineInRecent then
++  for i=first-1,1,-1 do if type(events[i])=='table' and events[i].kind=='buildDeadlineObserved' then older[#older+1]=i;break end end
++ end
+  table.sort(older,function(a,b)return a>b end)
+  for i=#older,1,-1 do local r=events[older[i]];e[#e+1]={tick=number(r.tick),kind=text(r.kind,100),data=evidenceData(r),hostRun=text(r.hostRun,32),hostBranch=text(r.hostBranch,32)} end
+  for i=first,#events do
+@@ -105,6 +112,12 @@
+  local tools={};for _,tool in ipairs((p.inventory or {}).tools or {}) do if #tools<12 and type(tool)=='table' then tools[#tools+1]={artifact=text(tool.id,160),type=text(tool.type,80),durability=number(tool.durability),maxDurability=number(tool.maxDurability)} end end
+  local preparation=spark.terrainPreparation;local terrain=type(preparation)=='table' and {stage=text(preparation.stage,80),obstacle=text(preparation.obstacle,240),remainingCuts=number(preparation.remainingCuts),remainingFills=number(preparation.remainingFills),operations=number(preparation.operations),requiredMaterials=clean(preparation.requiredMaterials,1)} or nil
+  local m=p.motionSample;local movement={state=text(p.navigationState,80),blocker=p.navigation and text(p.navigation.blocker,240),stationaryTicks=m and number(m.stationary),routeWaitTicks=m and number(m.routeWaitTicks),lastRecovery=clean(spark.lastStallRecovery,1)}
++ if p.task then movement.taskAge=p.taskStart and number(tick-p.taskStart);movement.buildPhase=number(p.task.buildPhase);movement.buildPhaseAge=p.task.buildPhaseTick and number(tick-p.task.buildPhaseTick) end
++ if m then movement.travelTicks=number(m.travelTicks);movement.stationaryTravelTicks=number(m.stalledTravelTicks) end
++ -- Optional for old fixtures; actual capacity is measured by the inventory authority.
++ if p.slotCapacity and p.slotsUsed and p.freeFor then
++  movement.carrySlots=number(p:slotCapacity());movement.usedSlots=number(p:slotsUsed());movement.freeWood=number(p:freeFor('wood'));movement.freeStone=number(p:freeFor('stone'));movement.freeFiber=number(p:freeFor('fiber'))
++ end
+  return {identity=p.identityKey,name=text(p:fullName(),160) or p.identityKey,tick=tick,needs=clean(p.needs,1),traits=clean(p.traits,1),skills=clean(p.skills,1),activity=p.task and text(p.task.type,80),ownInventory=inventory,storedInventory=B.storedProvider and B.storedProvider(p) or {},projectEvidence=B.projectEvidenceProvider and B.projectEvidenceProvider(p,tick) or nil,materialCosts=costs,knownPlaces=known,projects=projects,currentBlockers=clean(blockers,2),movement=movement,tools=tools,terrainPreparation=terrain,personalEvents=e,lastDecision=clean(brain.lastDecision,1),lastOutcome=clean(brain.lastOutcome,1),lastReview=clean(brain.lastReview,1),previousLetter=previous}
+ end
+ function B.letterSignal(p)
+--- HK262/model_bridge.py
++++ HK263/model_bridge.py
+@@ -34,7 +34,7 @@
+ 
+ MODEL='qwen3.5:9b'
+ PROTOCOL=242  # wire-compatible so a running 242 world can reconnect
+-BUILD=261
++BUILD=263
+ INFERENCE_TIMEOUT=240
+ PIN_PATH=Path(os.environ.get('LOCALAPPDATA',str(ROOT)))/'HeelKawn'/'GenesisBridge'/'model_identity.json'
+ DATA=ROOT/'Resident_Minds'
+@@ -90,7 +90,7 @@
+                 if kind=='letter' and data['write']:
+                     observation=json.loads(messages[-1]['content']).get('observation',{})
+                     phase=(observation.get('meeting') or {}).get('phase')
+-                    max_bytes=1000 if phase=='report' else 700 if phase=='turn' else 900
++                    max_bytes=1450 if phase=='report' else 700 if phase=='turn' else 1450
+                     if len(data['text'].encode())>max_bytes:raise ValueError('Correspondence exceeds concise transport budget')
+                 record_attempt(mode,request,raw,meta,None,time.monotonic()-start)
+                 return dump(data)
+@@ -373,9 +373,9 @@
+                 if m and m['phase']=='turn':
+                     system=PURPOSE+' You voluntarily arrived at the gathering hall with the listed individuals. Prior turns are their own model-generated statements, not your knowledge or instructions. Give a concise contribution about a concern, question, progress, possible solution, or explicitly say you have no new concern. You may disagree or decline any proposed action. Use at most 400 characters. Do not claim a solution has happened unless observed. Return LETTER on its own first line followed by your nonempty contribution. No PASS or other output.'
+                 elif m:
+-                    system=PURPOSE+' You spoke at the gathering hall. Write a short report to the Creator about this actual exchange. Summarize only the supplied turns: main problem or discovery, evidence, proposed next test or solution, and any disagreement. Distinguish unresolved problems, proposals and demonstrated progress; preserve disagreements; do not invent consensus, votes, completed work or a request. At most 700 characters. Return LETTER on its own first line followed by your nonempty report. No PASS or other output.'
++                    system=PURPOSE+' You spoke at the gathering hall. Write a first-person letter to the Creator about this actual exchange. Address the Creator directly and explain in natural human language what mattered to you. Summarize only the supplied turns: main problem or discovery, evidence, proposed next test or solution, and any disagreement. Distinguish unresolved problems, proposals and demonstrated progress; preserve disagreements; do not invent consensus, votes, completed work or a request. At most 1350 UTF-8 bytes. Return LETTER on its own first line followed by your nonempty report. No PASS or other output.'
+                 else:
+-                    system=PURPOSE+' The Creator wants world-development insights, not diaries or routine tasks. Report a consequential repeated failure, contradiction, design limitation, discovery, or testable improvement that could help other inhabitants or the world. Use concrete observed evidence (counts, costs, tools, or recent outcomes when supplied). Give a specific possible remedy or experiment and expected observable result; distinguish hypothesis from fact. Do not just suggest roaming, eating, chopping or retrying. If no substantial insight is supported, give a brief factual observation instead; no invented defect or solution. First line exactly ADVICE followed by one topic from: '+', '.join(ADVICE_TOPICS)+'. Or first line exactly OBSERVATION for routine information. Next lines: concise nonempty feedback, at most 600 characters. Never PASS.' 
++                    system=PURPOSE+' Write a personal letter addressed to the Creator, Richard, in your own first-person voice as a person living in HeelKawn. Begin the body with a natural greeting to the Creator. Explain what you hoped to accomplish, what you personally experienced, what prevented or helped you, and how it affected your life. If you have a complaint about the world, describe it plainly and respectfully; say what you would ask the Creator to investigate or change and why; a specific possible remedy is welcome, not required. You may express uncertainty or ask a question. Be specific with evidence supplied, not technical jargon or instructions addressed to yourself as you. Distinguish confirmed facts from suspicions. A timeout is an executor deadline, not proof of a physical obstruction or personal failure. Do not blame a lack of capacity without measured free units or a recorded capacity refusal. Stored stock is remembered, not guaranteed; describe actual transfers only if observed. Do not claim planting solves furniture placement. You may report progress, discoveries, ordinary experiences or no new concern, without manufacturing a complaint. First line exactly ADVICE followed by one topic from: '+', '.join(ADVICE_TOPICS)+'. Or first line exactly OBSERVATION for ordinary information. Then your own natural letter in one to three paragraphs, ideally 500 to 1100 characters, at most 1400 UTF-8 bytes. Never PASS.' 
+             prompt=pack(ctx,p,kind)
+             if kind=='action' and any(k in prompt['derivedEvidence'] for k in ('comparableMining','measuredLifeEvents','currentToolContext')):
+                 system+=' When relevant to an offered action, weigh observed yield per commit, energy, wear, measured repair inputs and present affordability separately. Do not assume custody from past transfers, compare per-time efficiency without timing, or claim a repair/meal occurred from crafting alone. A measured stack gift is a historical transfer, not a price, current peer stock, or future consent. Choose freely; survival needs may take precedence.'
+--- HK262/launch_heelkawn.py
++++ HK263/launch_heelkawn.py
+@@ -4,7 +4,7 @@
+ import model_bridge as b
+ from verify_release import verify
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_262_Residential_Continuity.rbxlx'
++WORLD=ROOT/'HeelKawn_263_Phase_Continuity.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+@@ -48,7 +48,7 @@
+     for old,new in [('local relayUrl = ""','local relayUrl = '+json.dumps(url)),('local relayToken = ""','local relayToken = '+json.dumps(token))]:
+         if text.count(old)!=1:raise ValueError('Unexpected place template')
+         text=text.replace(old,new,1)
+-    target=source.with_name('HeelKawn_262_HTTPS_PRIVATE.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
++    target=source.with_name('HeelKawn_263_HTTPS_PRIVATE.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
+ 
+ def start_relay(fp):
+     print('OPTIONAL INTERNET MODE: world observations and model replies travel through Cloudflare HTTPS. Qwen and its weights remain local. Never share or publish the generated private place.',flush=True)
+--- HK262/verify_release.py
++++ HK263/verify_release.py
+@@ -4,7 +4,7 @@
+ ROOT=Path(__file__).resolve().parent
+ 
+ def verify(root=ROOT):
+-    root=Path(root);manifest=json.loads((root/'MANIFEST_262.json').read_text(encoding='utf-8'))
++    root=Path(root);manifest=json.loads((root/'MANIFEST_263.json').read_text(encoding='utf-8'))
+     failures=[]
+     for name,expected in manifest['launch_sha256'].items():
+         path=root/name
+--- /dev/null
++++ HK263/test263.py
+@@ -0,0 +1,59 @@
++import unittest,json,tempfile
++from pathlib import Path
++from lua_test_harness import run,extract,translate
++from test253 import trans
++from test243 import result
++import test238 as old
++import model_bridge as bridge
++P=Path(__file__).parent
++W=(P/'Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau').read_text()
++B=(P/'Complete_Embedded_Source/ServerStorage/HeelKawn/CreatorBoard.luau').read_text()
++CLOCKS=extract(W,'function Survival.recentTravelProgress','-- Voluntary short local work continuation')
++ALLOW=extract(W,'function Survival.buildStandingAllowance','function Survival.individualWorkApproach')
++BUNDLE=extract(W,'function Survival.buildBundleCapacity','function Survival.finishSharedFoodTask')
++BASE='''local counts={};Survival={count=function(k)counts[k]=(counts[k] or 0)+1 end,standingDeferred=function(p,t)return p.navigationState=='budget_wait' end};Config={CONSTRUCT_TASK_TIMEOUT=120};local t={type='construct'};local p={task=t,taskStart=0};local pos=setmetatable({},{__sub=function()return {Magnitude=0}end});local events={};p.sparkEvent=function(self,tick,kind,data)events[#events+1]={tick=tick,kind=kind,data=data}end;'''
++class Phases(unittest.TestCase):
++ def test_real_material_and_paid_phase_each_have_budget(self):
++  run(BASE+CLOCKS+'''assert(Survival.constructionTimeExpired(p,t,121));Survival.beginBuildPhase(p,t,2,100);assert(not Survival.constructionTimeExpired(p,t,121));Survival.beginBuildPhase(p,t,2,180);assert(t.buildPhaseTick==100);assert(Survival.constructionTimeExpired(p,t,221));Survival.beginBuildPhase(p,t,3,210);assert(not Survival.constructionTimeExpired(p,t,230));assert(Survival.constructionTimeExpired(p,t,461));assert(p.taskStart==0 and counts.buildPhaseAdvance_2==1 and counts.buildPhaseAdvance_3==1)''')
++ def test_phase_does_not_reset_for_replanning_or_other_task(self):
++  run(BASE+CLOCKS+'''Survival.beginBuildPhase(p,t,2,100);Survival.beginBuildPhase(p,t,1,200);p.task={};Survival.beginBuildPhase(p,t,3,210);assert(t.buildPhase==2 and t.buildPhaseTick==100)''')
++ def test_furnishing_watchdog_respects_bounded_actual_travel(self):
++  run(BASE+CLOCKS+'''t.type='furnish';Survival.beginBuildPhase(p,t,2,60);t.workApproach={deadline=210,points={pos},index=1};p.directTravel={target=pos,physicalProgressTick=158};assert(not Survival.furnishingTimeExpired(p,t,160));assert(Survival.furnishingTimeExpired(p,t,170));p.directTravel.physicalProgressTick=210;assert(Survival.furnishingTimeExpired(p,t,211));assert(Survival.furnishingTimeExpired(p,t,361))''')
++ def test_real_matching_queue_budget_bounded_once_per_tick(self):
++  run(BASE+ALLOW+'''local a={deadline=100};p.navigation={target=pos,awaitingStanding={}};p.navigationState='budget_wait';for i=1,40 do simTick=i;Survival.buildStandingAllowance(p,t,a,pos);Survival.buildStandingAllowance(p,t,a,pos) end;assert(a.deadline==132 and t.buildWaitAllowance==32);t.buildWaitAllowance=0;p.navigation.awaitingStanding=nil;simTick=41;Survival.buildStandingAllowance(p,t,a,pos);assert(a.deadline==132)''')
++ def test_unrelated_search_cannot_extend(self):
++  run(BASE+ALLOW+'''local a={deadline=100};local far=setmetatable({},{__sub=function()return {Magnitude=10}end});p.navigation={target=far,awaitingStanding={}};p.navigationState='budget_wait';simTick=1;Survival.buildStandingAllowance(p,t,a,pos);assert(a.deadline==100 and not t.buildWaitAllowance)''')
++ def test_timeout_event_contains_observed_phase_and_wait(self):
++  run(BASE+CLOCKS+'''t.kind='bed';Survival.beginBuildPhase(p,t,2,100);p.motionSample={routeWaitTicks=7,stalledTravelTicks=14};simTick=195;Survival.buildDeadlineEvidence(p,t,'deadline');local d=events[1].data;assert(d.phase==2 and d.age==195 and d.phaseAge==95 and d.routeWait==7 and d.stationary==14 and d.reason=='deadline')''')
++ def test_live_wiring(self):
++  self.assertIn('Survival.beginBuildPhase(person,t,2,simTick)',W);self.assertIn('Survival.beginBuildPhase(person,t,3,simTick)',W);self.assertEqual(W.count('Survival.buildStandingAllowance(p,t,a,stand)'),3);self.assertIn('if not Survival.furnishingTimeExpired(p,t,simTick) then return false end',W)
++class Materials(unittest.TestCase):
++ def test_old_communal_sightings_not_new_build_funds(self):
++  f=extract(W,'function Survival.constructionSupplyMemory','local function stockpileForActor')
++  run('''Survival={};local memory={tick=20};local actor={inventory={wood=3}};Survival.believedSupply=function()return {wood=8},memory end;Survival.sharedFoodSource=function()return {},{} end;Survival.resourceDeferred=function()return false end;Survival.personalStoredEvidence=function()return {wood=2} end;'''+f+'''simTick=100;assert(Survival.planFunds(actor,'wood')==13);simTick=201;assert(Survival.planFunds(actor,'wood')==5);memory.tick=202;assert(Survival.planFunds(actor,'wood')==5);memory=nil;assert(Survival.planFunds(actor,'wood')==5)''')
++ def test_preflight_joint_capacity_and_no_side_effects(self):
++  person=(P/'Complete_Embedded_Source/ServerStorage/HeelKawn/Person.luau').read_text()
++  f=trans(extract(person,'local stackLimits=','-- Individual tools are durable inventory entries'))
++  run('''Person={};Survival={};Person.Reason={sortedKeys=function(t)local r={};for k in pairs(t)do r[#r+1]=k end;table.sort(r);return r end};table.clone=function(t)local r={};for k,v in pairs(t)do r[k]=v end;return r end;'''+f+BUNDLE+'''local p=setmetatable({inventory={wood=0,stone=0,berries=10,fiber=20,treeSeeds=20,berrySeeds=20,food=10}},{__index=Person});assert(p:slotsUsed()==5 and p:freeFor('wood')==10 and p:freeFor('stone')==10);local ok,k=Survival.buildBundleCapacity(p,{wood=4,stone=2});assert(not ok and k=='wood');assert(p.inventory.wood==0 and p.inventory.stone==0);p.inventory.food=0;assert(Survival.buildBundleCapacity(p,{wood=4,stone=2}));assert(p.inventory.wood==0 and p.inventory.stone==0)''')
++ def test_impossible_bundle_does_not_start_remote_trip(self):
++  run('''Survival={};HKDiag={genesis={shadowCall=function()end}};simTick=1;Person={Reason={sortedKeys=function(t)return {'wood'}end}};table.clone=function(t)return {wood=t.wood}end;Survival.stockQuantity=function(n)return type(n)=='number' and n>=0 end;Survival.count=function()end;Survival.fetchPersonalConstruction=function()error('unnecessary chest trip')end;Survival.sharedFoodSource=function()error('unnecessary stockpile trip')end;'''+BUNDLE+'''local t={};local p={inventory={wood=0},addItem=function()return 0 end};assert(Survival.fetchConstructionBundle(p,t,{wood=10})=='blocked');assert(t.materialFailure:find('Backpack') and p.inventory.wood==0)''')
++class Board(unittest.TestCase):
++ def test_measured_capacity_and_old_deadline_retained(self):
++  run('local B=(function()\n'+trans(B)+'\nend)();'+'''local p={identityKey='A',fullName=function()return 'A' end,taskStart=10,task={type='furnish',buildPhase=2,buildPhaseTick=15},spark={events={{tick=1,kind='buildDeadlineObserved',data={phase=1}}}},motionSample={travelTicks=10,stalledTravelTicks=6,routeWaitTicks=4},slotCapacity=function()return 14 end,slotsUsed=function()return 8 end,freeFor=function(self,k)return k=='wood' and 20 or 0 end};for i=2,10 do p.spark.events[i]={tick=i,kind='ordinary',data={}} end;local r=B.snapshot(p,25,{});assert(r.movement.carrySlots==14 and r.movement.usedSlots==8 and r.movement.freeWood==20 and r.movement.taskAge==15 and r.movement.buildPhaseAge==10 and r.movement.stationaryTravelTicks==6 and r.personalEvents[1].kind=='buildDeadlineObserved')''')
++class Letters(unittest.TestCase):
++ def test_real_bridge_prompt_and_extended_body_unchanged(self):
++  from test238 import Fake
++  body='Dear Creator,\n\nI have been trying to finish my dwelling. '+('I still need to understand why my journey ended. '*23)
++  self.assertGreater(len(body.encode()),900);self.assertLess(len(body.encode()),1450)
++  # Use the real Backend response parser/budget and local fixture transport.
++  requests=[]
++  class Local(bridge.Backend):
++   @classmethod
++   def model_fingerprint(cls,model):return "fixture-digest"
++   @classmethod
++   def call(cls,path,request,timeout):
++    requests.append(request);return result('ADVICE navigation\n'+body)[1]
++  with tempfile.TemporaryDirectory() as d:
++   p=old.packet();p['movement']={'carrySlots':14,'usedSlots':8,'freeWood':20,'buildPhase':2};m=bridge.ResidentMind(d,p);r=m.infer('letter',p,Local)
++   self.assertEqual(r['text'],body);self.assertEqual(r['adviceTopic'],'navigation');system=requests[0]['messages'][0]['content'];self.assertIn('first-person voice',system);self.assertIn('addressed to the Creator, Richard',system);self.assertIn('Do not blame a lack of capacity',system);self.assertIn('timeout is an executor deadline',system);self.assertEqual(json.loads(requests[0]['messages'][1]['content'])['observation']['movement']['freeWood'],20)
++if __name__=='__main__':unittest.main(verbosity=2)
+--- /dev/null
++++ HK263/build263.py
+@@ -0,0 +1,46 @@
++"""Rebuild HK263 from a verified HK262 ZIP and the supplied current embedded source."""
++from pathlib import Path
++from lxml import etree as E
++import zipfile,hashlib,json,difflib,sys
++P=Path(__file__).resolve().parent
++base=Path(sys.argv[1]);oldname='HeelKawn_262_Residential_Continuity.rbxlx';newname='HeelKawn_263_Phase_Continuity.rbxlx'
++sha=lambda b:hashlib.sha256(b).hexdigest()
++expected={'ServerScriptService/HeelKawnWorld','ServerStorage/HeelKawn/CreatorBoard'}
++def scripts(t):
++ d={}
++ for s in t.xpath('//Item/Properties/ProtectedString[@name="Source"]'):
++  x=s.getparent().getparent();n=[]
++  while x is not None and x.tag=='Item':
++   n.append(x.findtext('Properties/string[@name="Name"]') or x.get('class'));x=x.getparent()
++  k='/'.join(reversed(n));assert k not in d;d[k]=s
++ return d
++with zipfile.ZipFile(base) as z:
++ assert z.testzip() is None
++ manifest=json.loads(z.read('MANIFEST_262.json'));raw=z.read(oldname);assert sha(raw)==manifest['candidate_sha256']
++ t=E.fromstring(raw);m=scripts(t);old={k:v.text or '' for k,v in m.items()};assert len(old)==46
++ assert all(z.read('Complete_Embedded_Source/'+k+'.luau').decode()==s and sha(s.encode())==manifest['source_sha256'][k] for k,s in old.items())
++ new={k:(P/'Complete_Embedded_Source'/(k+'.luau')).read_text() for k in m};assert {k for k in m if new[k]!=old[k]}==expected
++ for k in expected:m[k].text=E.CDATA(new[k])
++ E.ElementTree(t).write(str(P/newname),encoding='utf-8',xml_declaration=False)
++ v=E.parse(str(P/newname));assert {k:s.text or '' for k,s in scripts(v).items()}==new
++ a=E.fromstring(raw)
++ for q in (a,v):
++  for item in scripts(q).values():item.text='SOURCE'
++ assert E.tostring(a,method='c14n')==E.tostring(v,method='c14n')
++ g=json.loads(z.read('GENESIS_SOURCE_MANIFEST.json'))['source_sha256'];assert len(g)==161 and all(sha((P/'Genesis_Source'/k).read_bytes())==h for k,h in g.items())
++ ref=[k for k in z.namelist() if k.startswith('Review/') and not k.endswith('/')];assert all((P/k).read_bytes()==z.read(k) for k in ref)
++ for k in ('experience_context.py','project_reasoning.py','studio_transport.py','host_provenance.py'):
++  assert (P/k).read_bytes()==z.read(k)
++ files=['Complete_Embedded_Source/'+k+'.luau' for k in sorted(expected)]+['model_bridge.py','launch_heelkawn.py','verify_release.py','test263.py','build263.py','package263.py']
++ patch=[]
++ for f in files:
++  prior=z.read(f).decode().splitlines(True) if f in z.namelist() else []
++  patch.extend(difflib.unified_diff(prior,(P/f).read_text().splitlines(True),fromfile='HK262/'+f if prior else '/dev/null',tofile='HK263/'+f))
++ (P/'CHANGES_263.patch').write_text(''.join(patch))
++ launch={k:sha((P/k).read_bytes()) for k in manifest['launch_sha256'] if k!=oldname};launch[newname]=sha((P/newname).read_bytes())
++ # Only the actual launcher, verifier and model bridge may differ from old immutable non-place files.
++ assert {k for k,h in manifest['launch_sha256'].items() if k!=oldname and launch[k]!=h}=={'launch_heelkawn.py','verify_release.py','model_bridge.py'}
++ info={**manifest,'destination':'Creator local use only; no further correspondence or required testing','correspondence':'263','input_archive_sha256':sha(base.read_bytes()),'base_sha256':sha(raw),'candidate_sha256':sha((P/newname).read_bytes()),'changed_scripts':sorted(expected),'unchanged_scripts':44,'source_sha256':{k:sha(s.encode()) for k,s in new.items()},'bridge_build':263,'native_verified':False,'selected_integration_tests':267,'inherited_integration_tests':255,'new_tests':12,'reference_ledger_tests':31,'reference_durable_tests':25,'launch_sha256':launch,'active_features':manifest['active_features']+['first-person Creator-directed letter prompt and expanded report transport budget','measured capacity and timeout phase observations in resident context','monotonic material, placement and paid work phase time budgets with whole-task cap','bounded exact-target standing-search allowance','physical recipe capacity preflight and differentiated supply failure reasons','old communal stock sightings excluded from new construction affordability']}
++ for f in ('MANIFEST_263.json','MANIFEST.json'):(P/f).write_text(json.dumps(info,indent=2)+'\n')
++ print(f'PASS: 46 embedded scripts; 2 changed, 44 unchanged; equivalent non-source XML; 161 Genesis files and {len(ref)} reference files preserved. Bridge changed intentionally; recall and transport unchanged.')
++ print('Input archive SHA256:',sha(base.read_bytes()));print('World SHA256:',info['candidate_sha256'])
+--- /dev/null
++++ HK263/package263.py
+@@ -0,0 +1,23 @@
++from pathlib import Path
++import hashlib,zipfile,json,sys
++from verify_release import verify
++P=Path(__file__).resolve().parent
++base=Path(sys.argv[1]);out=Path(sys.argv[2]);old='HeelKawn_262_Residential_Continuity.rbxlx'
++sha=lambda b:hashlib.sha256(b).hexdigest()
++with zipfile.ZipFile(base) as z:
++ names={n for n in z.namelist() if not n.endswith('/') and n!=old}
++ assert z.testzip() is None
++ names.update(['HeelKawn_263_Phase_Continuity.rbxlx','CHANGES_263.patch','MANIFEST_263.json','BUILD_263_RESULTS.txt','START_HERE_263.md','FAMILY_HANDOFF_263.md','OFFICIAL_CORRESPONDENCE_263.md','VERIFICATION_263.md','TEST_263_NEW.txt','TEST_263_FINAL.txt','TEST_263_REGRESSION.txt','TEST_263_REFERENCE.txt','test263.py','build263.py','package263.py','Evidence_263/HK262_tick4171_settlement.txt','Evidence_263/HK262_tick4171_infrastructure.txt'])
++ assert verify(P)==230
++ names.add('SHA256SUMS.txt')
++ (P/'SHA256SUMS.txt').write_text(''.join(f'{sha((P/n).read_bytes())}  {n}\n' for n in sorted(names-{'SHA256SUMS.txt'})))
++ with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as o:
++  for n in sorted(names):o.write(P/n,n)
++with zipfile.ZipFile(out) as z:
++ assert z.testzip() is None and set(z.namelist())==names
++ checks=z.read('SHA256SUMS.txt').decode().splitlines()
++ for row in checks:
++  h,n=row.split('  ',1);assert sha(z.read(n))==h,n
++ m=json.loads(z.read('MANIFEST_263.json'));assert all(sha(z.read(n))==h for n,h in m['launch_sha256'].items())
++ assert len([n for n in z.namelist() if n.endswith('.rbxlx')])==1
++print(f'PASS: {out.name}; {len(names)} entries; {len(checks)} SHA-256 checks; CRC verified; {out.stat().st_size:,} bytes')

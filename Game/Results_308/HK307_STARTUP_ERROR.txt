@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/mnt/data/hk307_work/Game/launch_unified.py", line 49, in main
+    if new:folder.mkdir(exist_ok=False)
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.13/pathlib/_local.py", line 724, in mkdir
+    os.mkdir(self, mode)
+    ~~~~~~~~^^^^^^^^^^^^
+FileExistsError: [Errno 17] File exists: '/tmp/tmpdj2vzojc/First'

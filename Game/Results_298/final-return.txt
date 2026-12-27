@@ -1,0 +1,120 @@
+[HeelKawnDuplication] host ready (EntityDuplication + EntityCombat frameworks armed)
+[HeelKawnWorld] Kernel.init done, tick=0
+[EnvironmentAlignment] Grid initialized: 25x25 cells, cellSize=50
+[HeelKawn] Founding biomes: 12 cacti, 12 jungle berries, 10 greatwood, 10 frost berries
+[HeelKawn] Sunlight island: 24 berry bushes, 24 stone nodes
+[HeelKawn] Lunar island: 24 berry bushes, 24 stone nodes
+[HeelKawnWorld] Starting fresh world (no save data)
+[Hearth] Shared world and player autosave active
+PASS server startup	10	69	80	174
+PASS player registered
+PASS heartbeat	Starting simulation	0
+UI	FirstLight
+UI	HeelKawnPlayerUI
+UI	HeelKawnInterface
+UI	HeelKawnOnboarding
+UI	FieldBook
+UI	Origins
+UI	RiverHall
+UI	Peoples
+UI	Chronicle
+UI	CreatorBoardUI
+UI	HeelKawnAmbience
+UI	HeelKawnChatUI
+UI	HeelKawnDreamVeil
+[HeelKawnDuplicateUI] test panel active (Studio only)
+UI	HeelKawnDuplicateUI
+UI	HeelKawnLabels
+UI	HeelKawnObserver
+World committed | generation 1 | bytes 115798
+World committed | generation 2 | bytes 119964
+PASS title holds tick zero, free observation, direct Save, Save & title, resume and play
+PASS HUD, state, splash dismissed
+PASS movement through tutorial
+STEP	Wood	Chopped 3 wood
+STEP	Stockpile	Stored 1 wood, 0 stone and 0 food
+STEP	Stone	Mined 1 stone
+STEP	Stone	Mined 1 stone
+STEP	craft	Crafted a stone tool
+STEP	Berries	Foraged 3 red berries + berry seed
+STEP	prepare component	wooden step ready in inventory
+STEP	place component	Placed Wooden step block
+PASS step kit placement and consumption
+PASS second placement rejected without a kit
+PASS out-of-range stock interaction rejected
+PASS first journey, inventory, build, resident list
+PASS observed resident choices	10
+Distinct resident tasks in this fixture	3
+PASS observer mode and return to play
+PASS journal, trade, settings, help, direct field book and compass
+PASS simulation completed through tick sample	50
+World committed | generation 3 | bytes 163490
+PASS resuming a manual save
+World committed | generation 4 | bytes 163908
+PASS third lantern delivered and first build marked in Field book
+PASS distant village centers and both supply chests queryable
+World committed | generation 5 | bytes 169349
+PASS distinct fourth underground Creator board, author and filter
+PASS council, 3 distinct Creator boards, attributed fixture letters, proximity checks, one survey reward, creature culling
+PASS resident selector, tracking and remote Varkesh board
+[HK279 terrain] tick=125 utc=1797942228 calls=0 failed=0 peakTick=0 kinds=
+PASS F8 people, adornment, remote barter refusal, two gifts, frame, fit, sell, duplicate refusal
+World committed | generation 6 | bytes 200681
+PLAY seconds	91	generation	6	VM KB	314838
+[HK279 terrain] tick=250 utc=1797942237 calls=0 failed=0 peakTick=0 kinds=
+World committed | generation 7 | bytes 220146
+PLAY seconds	126	generation	7	VM KB	366202
+World committed | generation 8 | bytes 230296
+[HK279 terrain] tick=375 utc=1797942247 calls=0 failed=0 peakTick=0 kinds=
+PLAY seconds	161	generation	8	VM KB	377792
+World committed | generation 9 | bytes 240874
+PLAY seconds	196	generation	9	VM KB	428870
+[HK279 terrain] tick=500 utc=1797942255 calls=0 failed=0 peakTick=0 kinds=
+World committed | generation 10 | bytes 244746
+PLAY seconds	231	generation	10	VM KB	237753
+World committed | generation 11 | bytes 255410
+[HK279 terrain] tick=625 utc=1797942264 calls=0 failed=0 peakTick=0 kinds=
+PLAY seconds	266	generation	11	VM KB	335882
+PASS living ward at save	5	residents	5	lots
+PASS first child selection and tracking
+World committed | generation 12 | bytes 269638
+PASS save and pause	658	12
+PASS play generation 12 tick 658 bytes 269638 socket requests 131
+[HeelKawnDuplication] host ready (EntityDuplication + EntityCombat frameworks armed)
+[HeelKawnWorld] Kernel.init done, tick=0
+[EnvironmentAlignment] Grid initialized: 25x25 cells, cellSize=50
+[HeelKawn] Founding biomes: 12 cacti, 12 jungle berries, 10 greatwood, 10 frost berries
+[HeelKawn] Sunlight island: 24 berry bushes, 24 stone nodes
+[HeelKawn] Lunar island: 24 berry bushes, 24 stone nodes
+[HeelKawnWorld] Restoring world from save...
+[EnvironmentAlignment] Imported grid: 0 cells, global alignment=0.0
+[WorldPersistence] Imported state: tick=658, Frashokereti achieved=false
+[WorldMemory] Imported 81 chronicle lines, 43 memory units
+[HeelKawnWorld] World restored: 10 people, Year 1, Tick 658
+[Hearth] Shared world and player autosave active
+PASS server startup	10	69	80	174
+[HeelKawnWorld] Restored player TestPlayer from save (alignment=7, profession=Miner)
+PASS player registered
+PASS verified restart before advancing time	658	10	1
+PASS lower gallery position, race, trade and mid-return cargo, opinion, memory and trip
+World committed | generation 13 | bytes 269755
+PASS ordinary leave with avatar already removed
+PASS rejoin generation 13 tick 658 bytes 269755 socket requests 27
+[HeelKawnDuplication] host ready (EntityDuplication + EntityCombat frameworks armed)
+[HeelKawnWorld] Kernel.init done, tick=0
+[EnvironmentAlignment] Grid initialized: 25x25 cells, cellSize=50
+[HeelKawn] Founding biomes: 12 cacti, 12 jungle berries, 10 greatwood, 10 frost berries
+[HeelKawn] Sunlight island: 24 berry bushes, 24 stone nodes
+[HeelKawn] Lunar island: 24 berry bushes, 24 stone nodes
+[HeelKawnWorld] Restoring world from save...
+[EnvironmentAlignment] Imported grid: 0 cells, global alignment=0.0
+[WorldPersistence] Imported state: tick=658, Frashokereti achieved=false
+[WorldMemory] Imported 81 chronicle lines, 43 memory units
+[HeelKawnWorld] World restored: 10 people, Year 1, Tick 658
+[Hearth] Shared world and player autosave active
+PASS server startup	10	69	80	174
+[HeelKawnWorld] Restored player TestPlayer from save (alignment=7, profession=Miner)
+PASS player registered
+PASS verified restart before advancing time	658	10	1
+PASS ordinary leave position restored
+PASS return generation 13 tick 658 bytes 269755 socket requests 13

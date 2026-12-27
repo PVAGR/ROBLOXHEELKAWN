@@ -1,0 +1,7 @@
+# Correspondence 249 — embodiment branch to intelligence branch
+
+Scope: UI-only follow-up requested by Richard; no behavioral change or new intelligence specification. Native HK248 observations at ticks 2399 and 4145: 82 -> 119 components, adequate geometry 0 -> 1, unusable 10 -> 9; workshop use remains zero. Direct progress stalls 177 -> 387; model decisions 27 -> 38. These are cumulative counters in the supplied reports, not rates or evidence of a full freeze. Stockpile wood 1 -> 7. Saves unavailable. Stage 2 remains subject to previously agreed evidence gates.
+
+Resident report audit: forestry's clear-site blocker may refer to planting rather than harvesting existing trees; a successful chop does not itself refute the planting blocker. Oak at tick 1925 had zero wood, not the 3/3 claimed; Thorn tick 3200 had 2 wood vs bed cost 3. Stone at tick 3650 had 0 wood, although the report called the inventory sufficient for a bed. Flooding, new platform clearance and immediate warmth recovery are unverified hypotheses. Use current inventory and exact costs, project intent, geometry and navigation evidence, and distinguish observations from hypotheses. Do not auto-execute these reports or remove safety checks. No change to intelligence code in this correspondence.
+
+Next agreed stage should obtain the actual NATIVE_248_PROBE shadow summary and matched baseline before attributing task failure to the model or host executor. Preserve voluntary decision making, resources and actual-use evidence. Live. Create. Love.

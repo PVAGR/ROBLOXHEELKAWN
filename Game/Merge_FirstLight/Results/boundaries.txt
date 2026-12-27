@@ -1,0 +1,16 @@
+PASS	Sightings stay with the observer, expire and keep only four distinct benches
+PASS	No return without material gain. Partial gain offers more gathering
+PASS	Ready return is an elective offer at original cost. No item or stock mutation
+PASS	Return rejected after body, identity, control, bench, progress, distance or time changes
+PASS	Hunger, energy, warmth, child, direct control and existing contracts outrank bench return
+PASS	Seed and generic timber requests share a weight without duplicating the same trip
+PASS	Short approach walks toward target and stops after measured progress, without moving the root directly
+PASS	Obstacle, water gap, pause, path replacement, frame overrun and manual transfer cancel short commands
+PASS	Far, vertical, airborne, replaced body and direct player never gain short-step authority
+PASS	Sharing one wood conserves all quantities and preserves berries and stone
+PASS	Shortage, full stock and invalid reserves never mint or take a unit
+PASS	Guide requires a real two-stone balance or a completed tool
+PASS	Book omits depleted and distant nodes, respects private evidence and never grants resources
+PASS	Workshop opening requires all six actual records. Use counts stay separate from component counts
+PASS	Field book and tutorial fit the available viewport at supported desktop scales
+Boundary groups passed	15

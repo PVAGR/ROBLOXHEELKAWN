@@ -1,0 +1,174 @@
+--- a/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ b/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -14721,7 +14721,13 @@
+  if autonomous and p.spark and p.spark.householdPromises then Survival.promiseReview(p) end
+  if p.manualMealOffer and not Survival.helpOfferValid(p.manualMealOffer.recipient,p.manualMealOffer) then Survival.closeMealOffer(p.manualMealOffer,"withdrawn") end
+  if p.helpOffer and not Survival.helpOfferValid(p,p.helpOffer) then Survival.closeMealOffer(p.helpOffer,"withdrawn") end
+- if autonomous and p.helpOffer and p.helpOffer.domesticGift then Survival.considerMealOffer(p) end
++ -- Reported meals have their own independent response before the ordinary
++ -- hunger threshold; otherwise moderate-need invitations would always expire.
++ if autonomous and p.helpOffer then
++  if p.helpOffer.task and p.helpOffer.task.reportMeal then
++   if Survival.considerMealOffer(p) then return true end
++  elseif p.helpOffer.domesticGift then Survival.considerMealOffer(p) end
++ end
+  -- Carried prepared food is deliberately saved until actual hunger; record the distinction.
+  local meal=p.inventory.food; if type(meal)=="number" and meal>=1 and meal<math.huge and meal%1==0 then Survival.count(p.needs.hunger>=Config.EAT_HUNGER and "preparedMealDeferredTicks" or "preparedMealEligibleTicks") elseif meal~=nil and meal~=0 then Survival.count("preparedMealInvalidActorTicks") end
+  if p.needs.hunger>=Config.EAT_HUNGER then return false end
+@@ -19937,6 +19943,8 @@
+     end
+     -- Consider actual nearby social opportunities at a free task boundary; refusal leaves work available.
+     local modelReview=Workspace:GetAttribute("HeelKawnGenesisDisabled")~=true and HKDiag.genesis.pendingReview(person,simTick,currentWeather)
++    local reportMeal=not modelReview and Survival.reportMealReview(person,p)
++    if reportMeal then person.task=reportMeal; Survival.noteEarlyAmbition(person); HKDiag.decision(person,"elective: meal offer after remembered conversation"); return end
+     local socialChoice=Survival.socialReviewOpportunity(person,p,modelReview)
+     if socialChoice then person.task=socialChoice; Survival.noteEarlyAmbition(person); HKDiag.decision(person,"elective: voluntary conversation"); return end
+     -- Means-end planning: solve carrying and material prerequisites before elective activity.
+@@ -21732,16 +21740,83 @@
+  Survival.count("householdPromisesFulfilled")
+  return true
+ end
++-- HK360: a firsthand conversation may motivate an elective, local meal offer.
++-- Use only the listener's own bounded scalar memory; never scan global history.
++function Survival.reportMealEvidence(p,b)
++ if not b or type(p.identityKey)~="string" or p.identityKey=="" or type(b.identityKey)~="string" or b.identityKey=="" or p.identityKey==b.identityKey then return nil end
++ local events=p.spark and p.spark.events or {}
++ for i=#events,1,-1 do
++  local e=events[i]; local d=type(e)=="table" and e.data
++  if type(d)=="table" and d.other==b.identityKey then
++   if e.kind=="reportedMealOutcome" then return nil end
++   if e.kind=="socialConversation" and d.topicKind=="condition" and type(d.report)=="table" and d.report.need=="hunger" then
++    local r=d.report
++    if type(e.tick)=="number" and e.tick<=simTick and simTick-e.tick<=150 and r.tick==e.tick and type(r.value)=="number" and r.value>=0 and r.value<.70 and type(d.attempt)=="string" and #d.attempt>0 and #d.attempt<=200 then return e end
++    return nil
++   end
++  end
++ end
++end
++function Survival.reportMealItem(p)
++ if not Survival.helpReady(p) or p.needs.hunger<.65 or (p.needs.energy or 0)<.35 then return nil end
++ for _,item in ipairs({"food","berries"}) do if Survival.helpItem(p,item) and p.inventory[item]>=2 then return item end end
++end
++function Survival.reportMealCurrent(p,b,t)
++ if not t or not t.reportMeal or not b or not Survival.helpAutonomous(b) or b.isChild or not Survival.reportMealItem(p) then return false end
++ if p.identityKey~=t.reportHelper or b.identityKey~=t.reportPeer or p.model~=t.reportHelperBody or b.model~=t.reportPeerBody or (p.controlEpoch or 0)~=t.reportHelperEpoch or (b.controlEpoch or 0)~=t.reportPeerEpoch or (p.bodyEpoch or 0)~=t.reportHelperLife or (b.bodyEpoch or 0)~=t.reportPeerLife then return false end
++ local e=Survival.reportMealEvidence(p,b)
++ if not e or e.tick~=t.reportTick or e.data.attempt~=t.reportMeal then return false end
++ if not Survival.helpContact(p,b) then return false end
++ local h=b.needs and b.needs.hunger
++ local rel=Person.relationshipFor(p,b); local peerRel=Person.relationshipFor(b,p)
++ return type(h)=="number" and h>=0 and h<.70 and (not rel or (rel.trust or 50)>=35) and (not peerRel or (peerRel.trust or 50)>=35)
++end
++function Survival.reportMealOption(p,traits)
++ if simTick<(p.helpRetry or 0) or not (p.spark and p.spark.events and #p.spark.events>0) or not Survival.reportMealItem(p) then return nil end
++ -- Direct local contact only. A remembered statement is not remote perception.
++ local best
++ for _,b in ipairs(getNearbyPeople(p,5)) do
++  if b~=p and not b.helpOffer then
++   local e=Survival.reportMealEvidence(p,b)
++   if e then
++    local t={type="help",target=b,reportMeal=e.data.attempt,reportTick=e.tick,reportHelper=p.identityKey,reportPeer=b.identityKey,reportHelperBody=p.model,reportPeerBody=b.model,reportHelperEpoch=p.controlEpoch or 0,reportPeerEpoch=b.controlEpoch or 0,reportHelperLife=p.bodyEpoch or 0,reportPeerLife=b.bodyEpoch or 0,weight=.12+(traits.community or .5)*.35}
++    if Survival.reportMealCurrent(p,b,t) and (not best or t.reportTick>best.reportTick or (t.reportTick==best.reportTick and t.reportPeer<best.reportPeer)) then best=t end
++   end
++  end
++ end
++ return best
++end
++function Survival.reportMealReview(p,traits)
++ if simTick<(p.reportMealReviewAfter or 0) then return nil end
++ p.reportMealReviewAfter=simTick+15
++ local option=Survival.reportMealOption(p,traits)
++ if not option then return nil end
++ local choice=Survival.selectElective({option,{type="continuePlans",weight=.9}},function()return Person.Reason.random(Person.Reason.personOwner(p,"decision"))end)
++ if choice~=option then return nil end
++ Survival.count("reportedMealSelected")
++ return Survival.taskFromDesire(p,option)
++end
++function Survival.reportMealOutcome(offer,status)
++ local t=offer.task; local p,b=offer.helper,offer.recipient
++ if not t or not t.reportMeal or p.identityKey~=t.reportHelper or b.identityKey~=t.reportPeer then return end
++ local data={other=t.reportPeer,attempt=t.reportMeal,reportTick=t.reportTick,status=status,item=offer.item,amount=status=="completed" and 1 or 0,hungerGain=status=="completed" and offer.reportGain or nil}
++ p:sparkEvent(simTick,"reportedMealOutcome",data)
++ Survival.count("reportedMeal_"..status)
++ local pos=p.model and p.model.PrimaryPart and p.model.PrimaryPart.Position
++ WorldMemory.storeMemoryUnit({tick=simTick,type="reported_meal_outcome",category="social",actor=p:fullName(),actorIdentity=p.identityKey,subject=b:fullName(),description="Meal offer following a remembered conversation: "..status..(status=="completed" and ("; consumed one "..offer.item.."; hunger satisfaction +"..string.format("%.2f",data.hungerGain or 0)) or "; no ration transferred"),success=status=="completed",position=pos and {x=pos.X,y=pos.Y,z=pos.Z} or nil,metadata={otherName=b:fullName(),otherIdentity=b.identityKey,attempt=t.reportMeal,outcome=status,item=offer.item,amount=data.amount,hungerGain=data.hungerGain,reportTick=t.reportTick}})
++end
+ function Survival.helpDesires(p,desires,traits)
+  if not Survival.helpReady(p) or simTick<(p.helpRetry or 0) then return end
+  if not Survival.helpItem(p,"food") and not Survival.helpItem(p,"berries") then return end
++ local reported=simTick>=(p.reportMealReviewAfter or 0) and Survival.reportMealOption(p,traits) or nil
++ if reported then desires[#desires+1]=reported end
+  local ordinary=Person.Reason.random(Person.Reason.personOwner(p,"decision"))<(Config.NPC_HELP_CHANCE or .5)
+  local range=Config.NPC_HELP_RANGE or 35
+  local candidates=getNearbyPeople(p,range); local seen={}; local choices={}
+  for _,other in ipairs(candidates) do seen[other]=true end
+  for _,other in pairs(playerPeople) do if not seen[other] then candidates[#candidates+1]=other; seen[other]=true end end
+  for _,other in ipairs(candidates) do
+-  if other~=p and Survival.helpAutonomous(other) and (Survival.careHungry(p,other) or (ordinary and Survival.helpHungry(other))) and not other.helpOffer and Survival.studyVisible(p,other,range) then
++  if other~=p and (not reported or reported.target~=other) and Survival.helpAutonomous(other) and (Survival.careHungry(p,other) or (ordinary and Survival.helpHungry(other))) and not other.helpOffer and Survival.studyVisible(p,other,range) then
+    local rel=Person.relationshipFor(p,other)
+    local trust=math.clamp(rel and rel.trust or Config.TRUST_START or 50,0,100)/100
+    local kin=Survival.helpHousehold(p,other)
+@@ -21952,6 +22027,8 @@
+   if offer.manual or offer.communal or not t or not t.householdPromise or offer.helperKey~=Survival.agricultureKey(helper) or offer.recipientKey~=Survival.agricultureKey(recipient) or not Survival.promiseTerms(helper,recipient) then return false end
+  elseif offer.domesticGift then
+   if offer.manual or offer.communal or offer.item~="food" or not t or not t.domesticGift or offer.helperKey~=Survival.agricultureKey(helper) or offer.recipientKey~=Survival.agricultureKey(recipient) or not Survival.domesticGiftTerms(helper,recipient) then return false end
++ elseif t and t.reportMeal then
++  if offer.manual or offer.communal or not Survival.reportMealCurrent(helper,recipient,t) or not Survival.helpItem(helper,offer.item) or helper.inventory[offer.item]<2 then return false end
+  elseif not offer.communal and not Survival.helpEligible(helper,recipient) then return false end
+  if offer.manual then
+   if not Survival.helpManual(helper) or helper.manualMealOffer~=offer then return false end
+@@ -21974,6 +22051,7 @@
+   if helper.task==offer.task then helper.task=nil; pcall(Survival.routeStop,helper) end
+  end
+  helper.helpRetry=simTick+25
++ if offer.task and offer.task.reportMeal then Survival.reportMealOutcome(offer,status) end
+ end
+ function Survival.helpOffer(helper,recipient,t)
+  if not t or helper.task~=t or t.type~="help" or t.target~=recipient or helper==recipient or not Survival.helpReady(helper) or not Survival.helpContact(helper,recipient) then return false end
+@@ -21982,6 +22060,8 @@
+   if not Survival.promiseTerms(helper,recipient) then return false end
+  elseif t.domesticGift then
+   if not Survival.domesticGiftTerms(helper,recipient) then return false end
++ elseif t.reportMeal then
++  if not Survival.reportMealCurrent(helper,recipient,t) then return false end
+  elseif not Survival.helpEligible(helper,recipient) then return false end
+  local old=recipient.helpOffer
+  if old then
+@@ -21989,7 +22069,7 @@
+   Survival.closeMealOffer(old,"withdrawn")
+  end
+  if helper.task~=t then return false end
+- local item=t.householdPromise and "food" or (Survival.helpItem(helper,"food") and "food" or (Survival.helpItem(helper,"berries") and "berries" or nil))
++ local item=t.reportMeal and Survival.reportMealItem(helper) or (not t.reportMeal and (t.householdPromise and "food" or (Survival.helpItem(helper,"food") and "food" or (Survival.helpItem(helper,"berries") and "berries" or nil))))
+  if not item then return false end
+  local offer={helper=helper,recipient=recipient,task=t,item=item,domesticGift=t.domesticGift==true,householdPromise=t.householdPromise==true,helperKey=Survival.agricultureKey(helper),recipientKey=Survival.agricultureKey(recipient),status="pending",expires=simTick+25,
+   helperBody=helper.model,recipientBody=recipient.model,helperEpoch=helper.controlEpoch or 0,recipientEpoch=recipient.controlEpoch or 0}
+@@ -22068,7 +22148,7 @@
+  local helper=offer.helper; local traits=recipient.personality or {}
+  local rel=Person.relationshipFor(recipient,helper)
+  local trust=math.clamp(rel and rel.trust or Config.TRUST_START or 50,0,100)/100
+- local threshold=offer.communal and (offer.decision=="defend" and .2 or Config.EAT_HUNGER) or (Survival.careParent(helper,recipient) and Config.EAT_HUNGER or .3)
++ local threshold=offer.task and offer.task.reportMeal and .70 or (offer.communal and (offer.decision=="defend" and .2 or Config.EAT_HUNGER) or (Survival.careParent(helper,recipient) and Config.EAT_HUNGER or .3))
+  local need=math.clamp((threshold-recipient.needs.hunger)/threshold,0,1)
+  local willingness=math.clamp(.12+(traits.community or .5)*.25+need*.35+trust*.25+(Survival.helpHousehold(recipient,helper) and .1 or 0),.05,.98)
+  if Person.Reason.random(Person.Reason.personOwner(recipient,"decision"))>=willingness then
+@@ -22083,6 +22163,7 @@
+  recipient.needs.hunger=math.min(1,hunger+(not offer.communal and item=="food" and Config.MEAL_HUNGER_GAIN or .35))
+  local gain=recipient.needs.hunger-hunger
+  if offer.task and offer.task.careAttempt then offer.careGain=gain end
++ if offer.task and offer.task.reportMeal then offer.reportGain=gain end
+  Survival.closeMealOffer(offer,"completed")
+  local t=recipient.task
+  if t and recipient.needs.hunger>=Config.EAT_HUNGER and (t.type=="forage" or t.type=="sharedFood" or t.foodReserve) then
+@@ -22136,6 +22217,10 @@
+  if not t or t.type~="help" then return end
+  if t.offer then
+   if not Survival.helpOfferValid(target,t.offer) then Survival.closeMealOffer(t.offer,"withdrawn") end
++  return
++ end
++ if t.reportMeal then
++  if not Survival.reportMealCurrent(person,target,t) or not Survival.helpOffer(person,target,t) then person.task=nil; person.helpRetry=simTick+25 end
+   return
+  end
+  if t.householdPromise then

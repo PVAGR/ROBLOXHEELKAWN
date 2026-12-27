@@ -1,0 +1,78 @@
+test_500_fallback_then_letter (test243.Inference.test_500_fallback_then_letter) ... ok
+test_empty_receipt_object_and_context (test243.Inference.test_empty_receipt_object_and_context) ... ok
+test_invalid_action_then_fail (test243.Inference.test_invalid_action_then_fail) ... ok
+test_length_then_valid_action (test243.Inference.test_length_then_valid_action) ... ok
+test_preflight_pin (test243.Inference.test_preflight_pin) ... ok
+test_real_transport_letter_exact (test243.Inference.test_real_transport_letter_exact) ... ok
+test_real_ws_242_compatibility_and_letter (test243.Inference.test_real_ws_242_compatibility_and_letter) ... letter | a | tick 10 | letter generated (delivery unconfirmed) | 31ee59368b6941e39d86d746f905eaf7
+ok
+test_silence_not_retried_or_letter (test243.Inference.test_silence_not_retried_or_letter) ... ok
+test_timeout_not_repeated (test243.Inference.test_timeout_not_repeated) ... ok
+test_truncated_letter_never_posted (test243.Inference.test_truncated_letter_never_posted) ... ok
+test_accelerated_advice_still_legal (test243.World.test_accelerated_advice_still_legal) ... ok
+test_accelerated_advice_wrong_weather_rejected (test243.World.test_accelerated_advice_wrong_weather_rejected) ... ok
+test_expired_advice_rejected (test243.World.test_expired_advice_rejected) ... ok
+test_preservation (test243.World.test_preservation) ... ok
+test_async_http_and_busy (test238.Bridge.test_async_http_and_busy) ... 127.0.0.1 - - [18/Dec/2026 20:12:13] "POST /submit HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 20:12:13] "POST /poll HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 20:12:13] "POST /submit HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 20:12:13] "POST /poll HTTP/1.1" 200 -
+letter | a | tick 10 | letter generated (delivery unconfirmed) | f66b658feea74b73a017c79b540d4cb5
+127.0.0.1 - - [18/Dec/2026 20:12:13] "POST /poll HTTP/1.1" 200 -
+ok
+test_invalid_action_no_proposal (test238.Bridge.test_invalid_action_no_proposal) ... ok
+test_letters_exact_silence_and_trace (test238.Bridge.test_letters_exact_silence_and_trace) ... ok
+test_low_priority_choice_not_overridden_and_original_goal (test238.Bridge.test_low_priority_choice_not_overridden_and_original_goal) ... ok
+test_no_fake_letter_on_model_failure (test238.Bridge.test_no_fake_letter_on_model_failure) ... ok
+test_no_unapplied_or_wrong_person_outcome (test238.Bridge.test_no_unapplied_or_wrong_person_outcome) ... ok
+test_original_genesis_actual_modules (test238.Bridge.test_original_genesis_actual_modules) ... ok
+test_receipts_deduplicate_and_recall (test238.Bridge.test_receipts_deduplicate_and_recall) ... ok
+test_rename_same_identity_new_session_separate (test238.Bridge.test_rename_same_identity_new_session_separate) ... ok
+test_validation (test238.Bridge.test_validation) ... ok
+test_actual_async_selection_stale_and_receipts (test238.Lua.test_actual_async_selection_stale_and_receipts) ... ok
+test_board_uses_same_person_and_no_fabrication (test238.Lua.test_board_uses_same_person_and_no_fabrication) ... ok
+test_context_learning_preserved (test238.Lua.test_context_learning_preserved) ... ok
+test_mock_ws_success_and_cleanup (test242.LuaTransport.test_mock_ws_success_and_cleanup) ... ok
+test_no_resubmit_after_websocket_submit_error (test242.LuaTransport.test_no_resubmit_after_websocket_submit_error) ... ok
+test_ws_rejects_browser_origin (test242.NativeTransport.test_ws_rejects_browser_origin) ... opening handshake failed
+Traceback (most recent call last):
+  File "/mnt/data/hk243work/vendor/websockets/sync/server.py", line 592, in conn_handler
+    connection.handshake(
+    ~~~~~~~~~~~~~~~~~~~~^
+        process_request,
+        ^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+        deadline.timeout(),
+        ^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/mnt/data/hk243work/vendor/websockets/sync/server.py", line 189, in handshake
+    raise self.protocol.handshake_exc
+  File "/mnt/data/hk243work/vendor/websockets/server.py", line 140, in accept
+    ) = self.process_request(request)
+        ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/mnt/data/hk243work/vendor/websockets/server.py", line 271, in process_request
+    self.origin = self.process_origin(headers)
+                  ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/mnt/data/hk243work/vendor/websockets/server.py", line 309, in process_origin
+    raise InvalidOrigin(origin)
+websockets.exceptions.InvalidOrigin: invalid Origin header: https://example.com
+ok
+test_http_auth_all_routes (test242.NativeTransport.test_http_auth_all_routes) ... 127.0.0.1 - - [18/Dec/2026 20:12:14] "GET /health HTTP/1.1" 401 -
+127.0.0.1 - - [18/Dec/2026 20:12:14] "GET /health HTTP/1.1" 401 -
+127.0.0.1 - - [18/Dec/2026 20:12:14] "POST /submit HTTP/1.1" 401 -
+127.0.0.1 - - [18/Dec/2026 20:12:14] "POST /submit HTTP/1.1" 401 -
+127.0.0.1 - - [18/Dec/2026 20:12:14] "POST /poll HTTP/1.1" 401 -
+127.0.0.1 - - [18/Dec/2026 20:12:14] "POST /poll HTTP/1.1" 401 -
+127.0.0.1 - - [18/Dec/2026 20:12:14] "GET /health HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 20:12:14] "POST /submit HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 20:12:14] "POST /poll HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 20:12:14] "POST /poll HTTP/1.1" 200 -
+letter | a | tick 10 | letter generated (delivery unconfirmed) | cb5ca1610e7b41d5ad560828d6c4bcce
+127.0.0.1 - - [18/Dec/2026 20:12:14] "POST /poll HTTP/1.1" 200 -
+ok
+
+----------------------------------------------------------------------
+Ran 31 tests in 8.349s
+
+OK

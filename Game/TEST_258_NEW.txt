@@ -1,0 +1,19 @@
+test_bed_measurement_once_and_no_project_required (test258.Host.test_bed_measurement_once_and_no_project_required) ... ok
+test_bed_scope_invalidated (test258.Host.test_bed_scope_invalidated) ... ok
+test_board_preserves_arrays_and_measurements (test258.Host.test_board_preserves_arrays_and_measurements) ... ok
+test_committed_mining_and_sampling (test258.Host.test_committed_mining_and_sampling) ... ok
+test_interruption_measured (test258.Host.test_interruption_measured) ... ok
+test_live_call_sites (test258.Host.test_live_call_sites) ... ok
+test_malformed_mining_not_emitted (test258.Host.test_malformed_mining_not_emitted) ... ok
+test_person_stamps_both (test258.Host.test_person_stamps_both) ... ok
+test_bad_arithmetic (test258.Projection.test_bad_arithmetic) ... ok
+test_bad_bed_measurements (test258.Projection.test_bad_bed_measurements) ... ok
+test_bed_and_mining_separate (test258.Projection.test_bed_and_mining_separate) ... ok
+test_duplicates_and_epoch (test258.Projection.test_duplicates_and_epoch) ... ok
+test_live_bridge_model_input (test258.Projection.test_live_bridge_model_input) ... ok
+test_scope_and_interruption (test258.Projection.test_scope_and_interruption) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.042s
+
+OK

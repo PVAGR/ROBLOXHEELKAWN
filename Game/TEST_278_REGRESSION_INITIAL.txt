@@ -1,0 +1,23 @@
+Selected modules: test252 test253 test254 test255 test256 test257 test258 test259 test260 test261 test262 test263 test264 test265 test266 test267 test268 test253f test254g test255h test257j test258k test259l test259l_extra test_debit255h test274.Restoration test275 test276 test277 test278
+.....action | actor | tick 10 | proposal generated | 79907111a32c4a6691f293dffabacb41 | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.03,"job":"bcce02e0cce44acd85a86a7dfe62dfb2","kind":"action","tick":10,"traceId":"79907111a32c4a6691f293dffabacb41","unavailable":false,"uncertain":false},"residency":null}
+.........................................................................................................................................................................................................................................................................................................................................................................action unavailable: invalid completed JSON | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.034,"job":"c966b7f91ef34131b4536e4dcfa2473b","kind":"action","tick":10,"traceId":null,"unavailable":true,"uncertain":false},"residency":null}
+action | actor | tick 10 | proposal generated | x | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.001,"job":"339fa55ab76648508f98912e296271cf","kind":"action","tick":10,"traceId":"x","unavailable":false,"uncertain":false},"residency":null}
+...action unavailable: socket timed out | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.001,"durationSeconds":0.038,"job":"a83643864ca84498a349229bf5108344","kind":"action","tick":10,"traceId":null,"unavailable":true,"uncertain":true},"residency":null}
+..action | actor | tick 10 | proposal generated | x | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.004,"durationSeconds":0.034,"job":"0dd029ccde974c1d8ec2538873c24619","kind":"action","tick":10,"traceId":"x","unavailable":false,"uncertain":false},"residency":null}
+...................Release integrity verified: 1 files
+HK277 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.
+Installed models: 
+.............action unavailable: audit write failed | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.025,"job":"2e5b0eb5491e452aa98cee2126195229","kind":"action","tick":10,"traceId":null,"unavailable":true,"uncertain":true},"residency":null}
+....action | actor | tick 10 | proposal generated | fixture | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.017,"job":"1a1ce5cd95714c769e6d99b3e4f8c431","kind":"action","tick":10,"traceId":"fixture","unavailable":false,"uncertain":false},"residency":null}
+.......
+----------------------------------------------------------------------
+Ran 414 tests in 6.187s
+
+OK

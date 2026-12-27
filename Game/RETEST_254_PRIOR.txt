@@ -1,0 +1,5 @@
+action | actor | tick 10 | proposal generated | 7c39a93d171042c1a9e48dd2db5338fc | 0.0s
+----------------------------------------------------------------------
+Ran 45 tests in 0.376s
+
+OK

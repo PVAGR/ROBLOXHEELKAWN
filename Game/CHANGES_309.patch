@@ -1,0 +1,321 @@
+--- HK308/Game/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ HK309/Game/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -14,7 +14,7 @@
+ Workspace:SetAttribute("HearthInferenceAfter",1e12)
+ Workspace:SetAttribute("HeelKawnGenesisConnection","World loading")
+ assert(game:GetService("RunService"):IsStudio(), "HK304 development preview is Studio-only")
+-Workspace:SetAttribute("HeelKawnBuild","HK307")
++Workspace:SetAttribute("HeelKawnBuild","HK309")
+ if Workspace:GetAttribute("HeelKawnGenesisModel")==nil then Workspace:SetAttribute("HeelKawnGenesisModel",true) end
+ Workspace:SetAttribute("HeelKawnStartupError", "")
+ Workspace:SetAttribute("HeelKawnLiveTick", 0)
+@@ -87,7 +87,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK307-CommonGround", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK309-CommonGround", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.atTitle=HKDiag.enabled
+ Workspace:SetAttribute("HK304Direct",not WorldSave.localEnabled())
+ Workspace:SetAttribute("HKTitle",HKDiag.atTitle)
+@@ -8337,6 +8337,21 @@
+  local inv=p.inventory or {}; local r=Survival.deliveryReserve(p)
+  r.wood=math.max(8,r.wood);r.stone=math.max(6,r.stone)
+  return ((inv.wood or 0)>r.wood and (pool.wood or 0)<cap) or ((inv.stone or 0)>r.stone and (pool.stone or 0)<cap) or ((inv.berries or 0)>10 and (pool.food or 0)<cap)
++end
++-- A full store is not a useful destination. Use recent firsthand stock
++-- observations; unknown or stale capacity permits a bounded new survey trip.
++function Survival.deliveryWorthReview(p)
++ if simTick-(p.lastFullDelivery or -999)<=40 then return false end
++ local reserve=Survival.deliveryReserve(p);local inv=p.inventory
++ local surplus=(inv.wood or 0)>math.max(8,reserve.wood) or (inv.stone or 0)>math.max(6,reserve.stone) or (inv.berries or 0)>10
++ if not surplus then return false end
++ local _,node=Survival.sharedFoodSource(p)
++ if not node or Survival.resourceDeferred(p,node) then return false end
++ local pool,seen=Survival.believedSupply(p)
++ if type(seen)=="table" and type(seen.tick)=="number" and seen.tick<=simTick and simTick-seen.tick<=180 then
++  return Survival.deliveryAvailable(p,pool,Survival.stockCapacityFor(p),false)
++ end
++ return true
+ end
+ function Survival.commitDelivery(person,pool,cap,berryReserve,materialReserve)
+  local inv=person and person.inventory
+@@ -13665,7 +13680,7 @@
+    if supplyItem then Survival.count("supplyDeliveriesCompleted"); Survival.count("supplyUnitsDelivered",w+s+b) end
+   elseif supplyItem then Survival.count("supplyDeliveryNoTransfer") end
+   if w==nil then Survival.count("invalidDeliveryQuantities"); person.task=nil; return end
+-  if w==0 and s==0 and b==0 then person.lastFullDelivery=simTick; person.task=nil; return end
++  if w==0 and s==0 and b==0 then person.lastFullDelivery=simTick; person.task=nil; Survival.routeStop(person); return end
+   -- Clear the committed task before non-authoritative callbacks can fail.
+   person.task=nil
+   if w > 0 then
+@@ -18504,6 +18519,12 @@
+  if not c then return end
+  local seen=r.observations[p.identityKey..":"..c.id..":"..c.incarnation]
+  if seen and simTick-seen.tick<300 then
++  -- A personally inspected bench can also repair or upgrade worn equipment.
++  -- The existing care planner and executor validate the artifact and payment.
++  if (seen.cause=="material" or seen.cause=="ready") and p:hasTool() then
++   local care=Survival.toolCareOption(p,traits,c)
++   if care then care.weight=math.max(care.weight or 0,1.1);return care end
++  end
+   -- An actual tool need, not the mandate alone, justifies obtaining materials.
+   if (seen.cause=="material" or seen.cause=="ready") and not p:hasTool() and simTick-seen.tick<=300 and simTick-(p.lastBenchExperiment or -999)>=60 then
+    local cost={wood=1,stone=2,fiber=1};local affordable=true
+@@ -18541,6 +18562,9 @@
+    local reserve=Survival.reservePossessionPlan(p,item,n)
+    if not reserve then local c=Survival.ownedChestSurvey(p);if c then reserve={type="personalStorage",componentId=c.id,componentIncarnation=c.incarnation,direction="refresh",storageSurvey=true} end end
+    reserve=reserve or Survival.communalMaterialOption(p,item,n)
++   -- A local stockpile visit can discover existing supplies instead of
++   -- repeatedly gathering from distant deposits with stale stock memory.
++   reserve=reserve or Survival.communalSurveyOption(p,item)
+    if reserve then reserve.weight=weight; reserve.productionKind=kind; reserve.productionCost=cost; return reserve end
+    local gather,canGather=Survival.prerequisiteGather(p,item)
+    if gather then gather.weight=weight; gather.productionKind=kind; gather.productionCost=cost; return gather end
+@@ -19585,7 +19609,7 @@
+  do
+   local inv=person.inventory
+   if person:slotsUsed()>=person:slotCapacity() then
+-   if (inv.wood or 0)>0 or (inv.stone or 0)>0 or (inv.berries or 0)>0 then table.insert(desires,{type="deliver",weight=0.5}) end
++   if Survival.deliveryWorthReview(person) then table.insert(desires,{type="deliver",weight=0.5}) end
+    -- Surplus disposal is reserved for survival/carrying prerequisites.
+   end
+   if #(inv.tools or {})>0 then
+@@ -19658,7 +19682,7 @@
+ 	end
+ 
+ 	-- Delivery competes with private use; no terrain-alignment penalty for carrying.
+-	if (person.inventory.wood > 0 or (person:hasTool() and person.inventory.stone > 0)) and simTick-(person.lastFullDelivery or -999)>40 and (person.inventory.backpack or person.inventory.wood<4 or person.inventory.wood>7) then
++	if Survival.deliveryWorthReview(person) and (person.inventory.backpack or person.inventory.wood<4 or person.inventory.wood>7) then
+ 		local carriedNow = (person.inventory.wood or 0) + (person.inventory.stone or 0)
+ 		local weight = 0.1 + p.community * 0.35 + carriedNow * 0.1
+ 		if communityLaws.noHoarding then weight += 0.2 end
+@@ -21626,7 +21650,7 @@
+   local a=anchors["facility:"..c.id]
+   if mode=="diagnose" then
+    local town=HKDiag.town;local recovery=town.mind.fieldRecovery(town,town.index(person),simTick)
+-   return recovery and not (a and a.fieldDiagnosisTrace==recovery.trace and a.fieldDiagnosisIncarnation==c.incarnation and a.fieldDiagnosisTick and simTick-a.fieldDiagnosisTick<180) and not Survival.gardenAccessDeferred(a,c,simTick)
++   return recovery and not (a and a.fieldDiagnosisTrace==recovery.trace and a.fieldDiagnosisIncarnation==c.incarnation and a.fieldDiagnosisTick and simTick-a.fieldDiagnosisTick<300) and not Survival.gardenAccessDeferred(a,c,simTick)
+   end
+   -- Visible growth stage is observable; soil reserves require contact.
+   local g=visible and Survival.gardens[c.id] or nil
+@@ -22811,7 +22835,10 @@
+  local bench=Construction.getComponent(t.componentId)
+  local function finish(ok)
+   Survival.count(ok and (t.upgradeRecipe and "toolUpgradeSuccess" or "toolRepairSuccess") or "toolCareRefused")
+-  if ok then person.productionReserve=nil end
++  if ok then
++   person.productionReserve=nil
++   HKDiag.town.steward.advance(HKDiag.town.index(person),"repairTool",simTick,person.identityKey)
++  end
+   person.toolCareRetry=simTick+60; person.task=nil; Survival.routeStop(person)
+  end
+  if not Survival.helpAutonomous(person) or person.isChild or person.needs.energy<.25 or person.needs.hunger<.45 or not bench or bench.type~="workbench" or bench.progress<1 or not Construction.validIncarnation(t.componentIncarnation) or bench.incarnation~=t.componentIncarnation or simTick-(person.taskStart or simTick)>140 then finish(false); return end
+--- HK308/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/DeepRoad.luau
++++ HK309/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/DeepRoad.luau
+@@ -391,12 +391,17 @@
+ end
+ function D.housing()
+  local s=D.state;local out={unhoused=0,damaged=0,vacant=0,reserved=0,moving=0}
++ local claimed={}
+  for _,r in ipairs(s.folk) do
+   if not r.home then out.unhoused+=1;if r.trip and r.trip.kind=="settleHome" then out.moving+=1 end
+   elseif D.ruin and D.ruin(r.home) then out.damaged+=1 end
+- end
++  if r.home then claimed[r.home]=true end
++  if r.trip and r.trip.kind=="settleHome" and r.trip.house then claimed[r.trip.house]=true end
++ end
++ -- One pass over the population and one over the lots, rather than a
++ -- population scan for every vacant candidate on every council review.
+  for _,q in ipairs(s.ward.lots) do
+-  if homeAvailable(q) then out.vacant+=1
++  if q.stage==3 and q.kind=="raiseHome" and not q.owner and not q.child and not q.due and not claimed[q.index] and not (D.ruin and D.ruin(q.index)) then out.vacant+=1
+   elseif q.kind=="raiseHome" and q.due then out.reserved+=1 end
+  end
+  return out
+@@ -442,12 +447,18 @@
+ local function terraceDemand(s)
+  return math.max(1,math.ceil((#s.folk+s.ward.expected+1)/3))
+ end
++-- Existing residents have first claim on the available housing stock. A
++-- move-in already reserves its chamber, so it is not counted twice.
++local function spareFamilyHome()
++ local h=D.housing()
++ return h.vacant>math.max(0,h.unhoused-h.moving)
++end
+ local function canPlan(r,tick)
+  local s=D.state;local o=r.partner and s.folk[r.partner]
+  return o and o.adult and r.adult and o.partner and s.folk[o.partner]==r and not related(r,o)
+   and not r.expecting and not o.expecting and tick>=r.retry and tick>=o.retry
+   and tick>=(r.holdUntil or 0) and tick>=(o.holdUntil or 0)
+-  and s.food>=foodReserve(s)+3 and vacant()~=nil
++  and s.food>=foodReserve(s)+3 and spareFamilyHome()
+ end
+ local function planChild(p,tick)
+  local s=D.state;local r=p.soul
+@@ -561,7 +572,10 @@
+   local function propose(kind,priority)
+    options[#options+1]={type=kind,kind=plans[kind].." "..(#w.lots+1),item="two salt blocks",weight=priority}
+   end
+-  if not vacant() then propose("raiseHome",5) end
++  local housing=D.housing()
++  local need=math.max(0,housing.unhoused-housing.moving)
++  if housing.vacant<need then propose("raiseHome",7)
++  elseif need==0 and housing.vacant==0 then propose("raiseHome",5) end
+   if buildingCount("plantTerrace")<terraceDemand(s) then
+    propose("plantTerrace",s.food<foodReserve(s)+3 and #s.folk>4 and 6 or 4)
+   end
+--- HK308/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/ResidentMind.luau
++++ HK309/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/ResidentMind.luau
+@@ -4,7 +4,7 @@
+ local pending=setmetatable({},{__mode="k"})
+ local topics={"Fields","Homes","Works","Repairs"}
+ local craft={Farmer="Fields",Miner="Works",Woodcutter="Homes",Builder="Homes",Smith="Works"}
+-local family={garden_bed="Fields",gardenTend="Fields",plantTerrace="Fields",tendGarden="Fields",forage="Fields",forageGrove="Fields",shelter="Homes",raiseHome="Homes",settleHome="Homes",bed="Homes",chest="Homes",hearth="Homes",construct="Homes",workbench="Works",openSchool="Works",benchCraft="Works",mine="Works",chop="Works",quarrySalt="Works",tradeSalt="Works",repair="Repairs"}
++local family={garden_bed="Fields",gardenTend="Fields",plantTerrace="Fields",tendGarden="Fields",forage="Fields",forageGrove="Fields",shelter="Homes",raiseHome="Homes",settleHome="Homes",bed="Homes",chest="Homes",hearth="Homes",construct="Homes",workbench="Works",openSchool="Works",benchCraft="Works",repairTool="Works",mine="Works",chop="Works",quarrySalt="Works",tradeSalt="Works",repair="Repairs"}
+ local function memory(p)
+  local s=p:sparkState()
+  s.genesis=s.genesis or {}
+@@ -111,6 +111,7 @@
+  local review=b.review
+  if area=="Fields" and b.fieldInvestigation and b.fieldInvestigation.active~=false then
+   local c=b.fieldInvestigation.causes or {}
++  if (c.route or 0)>0 then return "inspect alternative field approaches before sending more gardeners" end
+   if (c.seed or 0)>0 and (b.fieldInvestigation.seedsAcquired or 0)==0 then return "seek berry seeds for the inspected empty beds" end
+   if (c.permission or 0)>0 then return "ask the rightful gardeners to cooperate or inspect other accessible beds" end
+   if (c.soil or 0)>0 or (c.decomposition or 0)>0 then return "recheck soil recovery and tend a different suitable bed" end
+@@ -136,7 +137,8 @@
+ local function speak(p,m,b)
+  local d=memory(p);local n=b.residents or 0;local h=b.homes or 0;local f=b.farms or 0;local w=b.workshops or 0;local damage=b.damage or 0;local food=math.floor(b.sharedFood or 0)
+  local area=craft[p.profession] or (p.soul and ({"Works","Fields","Works","Homes"})[p.soul.craft]) or d.area or "Works"
+- local scores={Fields=(f==0 and 5 or 1)+(food<n and 4 or 0),Homes=h<n and 5 or 1,Works=w==0 and 4 or 2,Repairs=damage>0 and 9 or -10}
++ local housingNeed=b.housing and math.max(0,(b.housing.unhoused or 0)-(b.housing.moving or 0)) or math.max(0,n-h)
++ local scores={Fields=(f==0 and 5 or 1)+(food<n and 4 or 0),Homes=housingNeed>0 and 5 or 1,Works=w==0 and 4 or 2,Repairs=damage>0 and 9 or -10}
+  scores[area]=scores[area]+1.7
+  -- A surplus of finished homes is not proof of good rest, but it is evidence against automatic expansion.
+  if n>0 and h>=n and damage==0 and (not b.housing or (b.housing.unhoused or 0)==0 and (b.housing.damaged or 0)==0) then scores.Homes=scores.Homes-2.5 end
+@@ -239,8 +241,13 @@
+  local a=M.fieldRecovery(t,i,tick,trace);if not a then return false end
+  local key=tostring(actor)..":"..tostring(id)..":"..tostring(incarnation)
+  a.observations=a.observations or {};a.causes=a.causes or {}
+- if a.observations[key] then return false end
+- local n=0;for _ in pairs(a.observations) do n+=1 end;if n>=32 then return false end
++ local old=a.observations[key]
++ if old then
++  if tick-old.tick<300 then return false end
++  a.causes[old.cause]=math.max(0,(a.causes[old.cause] or 0)-1)
++ else
++  local n=0;for _ in pairs(a.observations) do n+=1 end;if n>=32 then return false end
++ end
+  a.observations[key]={actor=actor,id=id,incarnation=incarnation,cause=cause,tick=tick}
+  a.causes[cause]=(a.causes[cause] or 0)+1
+  return true
+@@ -289,9 +296,12 @@
+    for j=1,4 do
+     if j==i or i==5 then
+      local loc=t.state.works[j];loc.feedback=table.clone(a)
+-     if a.kind=="Fields" and not a.met and j<4 then
+-      loc.fieldRecovery={trace=a.trace,started=tick,ends=tick+900,observations={},causes={},productive=0}
+-     elseif a.kind=="Fields" and a.met then loc.fieldRecovery=nil end
++     if a.kind=="Fields" and j<4 then
++      local localCount=(a.bySite and a.bySite[t.title(j)]) or 0
++      if not a.met or (i==5 and localCount==0) then
++       loc.fieldRecovery={trace=a.trace,started=tick,ends=tick+900,observations={},causes={},productive=0}
++      else loc.fieldRecovery=nil end
++     end
+      if j<4 and (a.kind=="Homes" or a.kind=="Works") then
+       loc.workRecovery=loc.workRecovery or {}
+       -- A successful global tally does not establish that every settlement participated.
+--- HK308/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/Stewardship.luau
++++ HK309/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/Stewardship.luau
+@@ -16,7 +16,7 @@
+  setLamp(l,workspace:GetAttribute("HeelKawnVisualClock") or 12)
+ end
+ local rgb,cf,v=Color3.fromRGB,CFrame.new,Vector3.new
+-local priorities={garden_bed="Fields",gardenTend="Fields",tendGarden="Fields",plantTerrace="Fields",House="Homes",shelter="Homes",raiseHome="Homes",settleHome="Homes",bed="Homes",chest="Homes",hearth="Homes",construct="Homes",Workshop="Works",workbench="Works",quarrySalt="Works",tradeSalt="Works",openSchool="Works",benchCraft="Works",repair="Repairs",mine="Works",chop="Works"}
++local priorities={garden_bed="Fields",gardenTend="Fields",tendGarden="Fields",plantTerrace="Fields",House="Homes",shelter="Homes",raiseHome="Homes",settleHome="Homes",bed="Homes",chest="Homes",hearth="Homes",construct="Homes",Workshop="Works",workbench="Works",quarrySalt="Works",tradeSalt="Works",openSchool="Works",benchCraft="Works",repairTool="Works",repair="Repairs",mine="Works",chop="Works"}
+ local function order(i,tick)
+  local a=t.state.works[i].directive
+  if a and tick<=a.expires then return a end
+@@ -234,7 +234,8 @@
+   out.sownSinceUpgrade=h.sown or 0;out.harvestsSinceUpgrade=h.reaped or 0
+   for _,q in ipairs(t.state.buildings) do
+    if q.town==i and t.C.getComponent(q.roof) then
+-    if q.kind=="Workshop" then out.workshops+=1 else out.homes+=1 end
++    -- Lodges and storage shelters are not residences.
++    if q.kind=="Workshop" then out.workshops+=1 elseif q.kind=="House" then out.homes+=1 end
+    end
+   end
+   for _,c in ipairs(t.C.getAllComponents()) do
+--- HK308/Game/launch_heelkawn.py
++++ HK309/Game/launch_heelkawn.py
+@@ -4,7 +4,7 @@
+ import model_bridge as b
+ from verify_release import verify
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_308_CommonGround.rbxlx'
++WORLD=ROOT/'HeelKawn_309_CommonGround.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+@@ -57,7 +57,7 @@
+         from named_worlds import validate
+         validate(session)
+     if bridge_status() is not None:
+-        raise RuntimeError('A HeelKawn bridge is already open. Close its Studio test and launcher, then start HK308 again.')
++        raise RuntimeError('A HeelKawn bridge is already open. Close its Studio test and launcher, then start HK309 again.')
+     b.DATA=session/'Resident_Minds'
+     hearth.tutor=False
+     try:
+@@ -70,7 +70,7 @@
+     else:
+         hearth.tutor=True
+         print('Optional tutor verified:',b.MODEL,'| 12 GPU layers. Council voices default to Resident.',flush=True)
+-    source=ROOT/'HeelKawn_308_CommonGround.rbxlx'
++    source=ROOT/'HeelKawn_309_CommonGround.rbxlx'
+     WORLD=hearth.boot(session,source)
+     print('World ready. Opening Studio. Press Play, then choose the available world entry.',flush=True)
+     if hearth.tutor:
+--- HK308/START_HEELKAWN.bat
++++ HK309/START_HEELKAWN.bat
+@@ -1,20 +1,20 @@
+-@echo off
+-setlocal
+-title HeelKawn HK308 - Named worlds
+-set "PYTHONUTF8=1"
+-set "PYTHONDONTWRITEBYTECODE=1"
+-cd /d "%~dp0Game"
+-if not exist "launch_unified.py" (
+- echo Extract the complete ZIP, then run START_HEELKAWN.bat from its main folder.
+- pause
+- exit /b 1
+-)
+-where py >nul 2>&1
+-if errorlevel 1 (
+- python -B -u launch_unified.py %*
+-) else (
+- py -3 -B -u launch_unified.py %*
+-)
+-set "HK_EXIT=%ERRORLEVEL%"
+-if not "%HK_EXIT%"=="0" pause
+-exit /b %HK_EXIT%
++@echo off
++setlocal
++title HeelKawn HK309 - Named worlds
++set "PYTHONUTF8=1"
++set "PYTHONDONTWRITEBYTECODE=1"
++cd /d "%~dp0Game"
++if not exist "launch_unified.py" (
++ echo Extract the complete ZIP, then run START_HEELKAWN.bat from its main folder.
++ pause
++ exit /b 1
++)
++where py >nul 2>&1
++if errorlevel 1 (
++ python -B -u launch_unified.py %*
++) else (
++ py -3 -B -u launch_unified.py %*
++)
++set "HK_EXIT=%ERRORLEVEL%"
++if not "%HK_EXIT%"=="0" pause
++exit /b %HK_EXIT%

@@ -1,0 +1,9 @@
+# HK288 unified delivery — Embodiment to Intelligence
+
+Richard explicitly requested a single game and Qwen-enabled launcher, replacing the two distributed Studio previews. Retain HK288 as the engineering baseline. No HK289 game revision is manufactured. The canonical mixed place is byte-identical to the supplied HK288 Qwen preview; the full original Genesis source and all embedded scripts are unchanged. This is a launch and feedback integration correction, not a new simulation feature or native qualification.
+
+The ordinary launcher now starts the existing model/bridge and opens the one place. It checks the configured 12 layers and refuses reuse of a bridge with a different or unidentified resident ledger directory. The bridge health endpoint reports a path-derived identifier rather than the directory itself. This avoids silently writing observations into another package's ledger. Existing uncertain-inference holds, model identity pinning, exact decision receipts, physical authority, and developer-only checkpoint tools are retained. No private data copied or merged. Optional authenticated HTTPS is accessible via the same launcher only with an existing executable and explicit consent; no public multiplayer or publication support is claimed. Read-only feedback export is available through the same entry point.
+
+Keep the Torres Principle, Truman Principle and Ouroboros of Knowledge operational contract unchanged. The next engineering action should be driven by real evidence of a resident's selected decision, physical accomplishment and subsequent application, or a reproduced defect. Do not send routine acknowledgment packages. Native graphics stability, performance, real model inference and physical restore remain unresolved. No further version is justified by the present offline evidence alone.
+
+Live. Create. Love.

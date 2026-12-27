@@ -1,0 +1,13 @@
+[HeelKawnDuplication] host ready (EntityDuplication + EntityCombat frameworks armed)
+WARN	[WorldSave] DataStore not available (Studio without API access, or service error)
+[HeelKawnWorld] Kernel.init done, tick=0
+[EnvironmentAlignment] Grid initialized: 25x25 cells, cellSize=50
+[HeelKawn] Founding biomes: 12 cacti, 12 jungle berries, 10 greatwood, 10 frost berries
+[HeelKawn] Sunlight island: 24 berry bushes, 24 stone nodes
+[HeelKawn] Lunar island: 24 berry bushes, 24 stone nodes
+[HeelKawnWorld] No save loaded: DataStore not available
+WARN	[WorldSave] Auto-save disabled — DataStore not available
+[HK286] Session only. Stop ends this world. Live storage is isolated.
+PASS server startup	10	135	113	207
+PASS player registered
+PASS startup animal models and typed prompts	9	6	30

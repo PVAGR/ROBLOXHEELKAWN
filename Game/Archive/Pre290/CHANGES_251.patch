@@ -1,0 +1,311 @@
+--- 250/ServerScriptService/HeelKawnWorld
++++ 251/ServerScriptService/HeelKawnWorld
+@@ -70,7 +70,9 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK250-evidence-integration", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK251-executor-evidence", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
++Construction.revisionEvidenceEnabled=HKDiag.routeEvidenceEnabled
+ HKDiag.wildlifeState = require(ServerStorage.HeelKawn.WildlifeState)
+ HKDiag.wildlifeEcology = require(ServerStorage.HeelKawn.WildlifeEcology)
+ HKDiag.wildlifeActivity = require(ServerStorage.HeelKawn.WildlifeActivity)
+@@ -909,7 +911,7 @@
+ 			Vector3.new(S, Config.TRENCH_DEPTH + 1, S),
+ 			Enum.Material.Air
+ 		)
+-		if LandWorks then LandWorks.terrainRevision=(LandWorks.terrainRevision or 0)+1 end
++		if LandWorks then LandWorks.terrainRevision=(LandWorks.terrainRevision or 0)+1; if HKDiag.routeEvidenceEnabled then Construction.recordRevisionEvidence("terrain",LandWorks.terrainRevision,"trench_carve",nil,{minX=cell.x-(S/2),maxX=cell.x+(S/2),minZ=cell.z-(S/2),maxZ=cell.z+(S/2)}) end end
+ 		if cell.wet then
+ 			terrain:FillBlock(
+ 				CFrame.new(cell.x, cell.groundY - Config.TRENCH_DEPTH + Config.TRENCH_WATER_DEPTH / 2, cell.z),
+@@ -927,7 +929,7 @@
+ 			Vector3.new(S, Config.TRENCH_DEPTH + 1, S),
+ 			cell.wet and Enum.Material.Mud or Enum.Material.Ground
+ 		)
+-		if LandWorks then LandWorks.terrainRevision=(LandWorks.terrainRevision or 0)+1 end
++		if LandWorks then LandWorks.terrainRevision=(LandWorks.terrainRevision or 0)+1; if HKDiag.routeEvidenceEnabled then Construction.recordRevisionEvidence("terrain",LandWorks.terrainRevision,"trench_fill",nil,{minX=cell.x-(S/2),maxX=cell.x+(S/2),minZ=cell.z-(S/2),maxZ=cell.z+(S/2)}) end end
+ 	end
+ 
+ 	-- Darken the soil along the banks of a wet channel cell. A thin ring
+@@ -942,7 +944,7 @@
+ 			Vector3.new(S, 1.5, band),
+ 			Enum.Material.Mud
+ 		)
+-		if LandWorks then LandWorks.terrainRevision=(LandWorks.terrainRevision or 0)+1 end
++		if LandWorks then LandWorks.terrainRevision=(LandWorks.terrainRevision or 0)+1; if HKDiag.routeEvidenceEnabled then Construction.recordRevisionEvidence("terrain",LandWorks.terrainRevision,"trench_banks",nil,{minX=cell.x-(S/2+band),maxX=cell.x+(S/2+band),minZ=cell.z-(S/2+band),maxZ=cell.z+(S/2+band)}) end end
+ 		terrain:FillBlock(
+ 			CFrame.new(cell.x, y, cell.z - half - band / 2),
+ 			Vector3.new(S, 1.5, band),
+@@ -2293,6 +2295,7 @@
+ function LandWorks.write(x,y,z,material,occupancy)
+ 	Workspace.Terrain:WriteVoxels(LandWorks.region(x,y,z),4,{{{material}}},{{{occupancy}}})
+  LandWorks.terrainRevision=(LandWorks.terrainRevision or 0)+1
++ if HKDiag.routeEvidenceEnabled then Construction.recordRevisionEvidence("terrain",LandWorks.terrainRevision,"voxel_write",nil,{minX=x*4,maxX=x*4+4,minZ=z*4,maxZ=z*4+4,minY=y*4,maxY=y*4+4}) end
+ end
+ -- Rainfall only modifies exposed, already-excavated, enclosed depressions.
+ -- The ledger owns rainwater, never the generated sea, cave water or rivers.
+@@ -10318,8 +10321,35 @@
+  if simTick-r.lastPoll>80 or simTick-r.created>160 then return false,"expired" end
+  return true
+ end
++-- HK251: cancellation accounting uses sampled query bounds, NOT a proof of local independence.
++function Survival.standingEvidence(r,why)
++ if not HKDiag.routeEvidenceEnabled then return end
++ local s=Survival.standingWork
++ local e=s.evidence or {admitted=0,consumed=0,cancelled=0,byReason={},byLane={},geometry={intersects=0,outsideSample=0,unknown=0},recent={},omitted=0};s.evidence=e
++ if why=="admitted" then e.admitted=e.admitted+1;return end
++ if why=="consumed" then e.consumed=e.consumed+1;return end
++ e.cancelled=e.cancelled+1;e.byReason[why]=(e.byReason[why] or 0)+1;e.byLane[r.lane]=(e.byLane[r.lane] or 0)+1
++ local old={construction=r.rev,terrain=r.terrain,doors=r.doors,collider=r.collider}
++ local rev,terrain,doors,collider=Survival.standingDependencies();local new={construction=rev,terrain=terrain,doors=doors,collider=collider}
++ local bounds=r.job and r.job.sampledBounds or r.sampledBounds
++ local row={tick=simTick,actor=r.actor.identityKey or r.actor.name,body=r.bodyEpoch,control=r.controlEpoch,lane=r.lane,caller=r.caller,task=r.task and r.task.type,age=simTick-r.created,work=r.job and r.job.total or r.workUnits,done=r.done==true,reason=why,old=old,new=new,radius=r.radius,origin={x=r.a.X,y=r.a.Y,z=r.a.Z},target={x=r.b.X,y=r.b.Y,z=r.b.Z},sampledBounds=bounds,changes={},missing=0,omittedChanges=0}
++ if why=="geometry_changed" then
++  local hit=false;local unknown=not bounds
++  for _,k in ipairs({"construction","terrain","doors","collider"}) do
++   local changes,missing=Construction.revisionEvidenceBetween(k,old[k],new[k]);row.missing=row.missing+missing
++   for _,change in ipairs(changes) do
++    local b=change.box;if not b then unknown=true elseif bounds and b.maxX>=bounds.minX and b.minX<=bounds.maxX and b.maxZ>=bounds.minZ and b.minZ<=bounds.maxZ then hit=true end
++    if #row.changes<12 then row.changes[#row.changes+1]={kind=k,serial=change.serial,operation=change.operation,id=change.id,incarnation=change.incarnation,componentType=change.componentType,box=b} else row.omittedChanges=row.omittedChanges+1 end
++   end
++  end
++  row.classification=hit and "intersects" or ((unknown or row.missing>0) and "unknown" or "outsideSample")
++  e.geometry[row.classification]=e.geometry[row.classification]+1
++ end
++ if #e.recent>=64 then table.remove(e.recent,1);e.omitted=e.omitted+1 end;e.recent[#e.recent+1]=row
++end
+ function Survival.standingRemove(r,why)
+  local s=Survival.standingWork
++ Survival.standingEvidence(r,why or "consumed")
+  for i=#s.rows,1,-1 do if s.rows[i]==r then table.remove(s.rows,i); break end end
+  for i=#s.queue,1,-1 do if s.queue[i]==r then table.remove(s.queue,i); break end end
+  if why then
+@@ -10347,7 +10377,7 @@
+    left=left-used; s.stats.units=s.stats.units+used; s.stats.slices=s.stats.slices+1
+    s.byCaller=s.byCaller or {}; local q=s.byCaller[r.caller] or {slices=0,units=0,totalMs=0,maxMs=0,completed=0}; s.byCaller[r.caller]=q
+    q.slices=q.slices+1; q.units=q.units+used; q.totalMs=q.totalMs+ms; q.maxMs=math.max(q.maxMs,ms)
+-   if done then r.done=true; r.path=path; r.why=reason; r.job=nil; s.stats.completed=s.stats.completed+1; q.completed=q.completed+1
++   if done then r.done=true; r.path=path; r.why=reason; r.sampledBounds=r.job.sampledBounds;r.workUnits=r.job.total;r.job=nil; s.stats.completed=s.stats.completed+1; q.completed=q.completed+1
+    else s.queue[#s.queue+1]=r end
+   end
+  end
+@@ -10380,7 +10410,7 @@
+  local caller=lane; local scope=HKDiag and HKDiag.planScope
+  if scope then caller=scope.parentName and scope.parentName.."/"..scope.name or scope.name end
+  row={actor=p,owner=owner,task=p.task,lane=lane,caller=caller,a=a,b=b,range=range,radius=radius,root=p.model.PrimaryPart,body=p.model,bodyEpoch=p.bodyEpoch,controlEpoch=p.controlEpoch,rev=rev,terrain=terrain,doors=doors,collider=collider,created=simTick,lastPoll=simTick,job=Construction.beginStandingSearch(a,b,range,radius)}
+- s.rows[#s.rows+1]=row; s.queue[#s.queue+1]=row; s.stats.maxQueued=math.max(s.stats.maxQueued,#s.queue)
++ s.rows[#s.rows+1]=row; s.queue[#s.queue+1]=row; Survival.standingEvidence(row,"admitted"); s.stats.maxQueued=math.max(s.stats.maxQueued,#s.queue)
+  return nil,"Computational route pending"
+ end
+ function Survival.executionStandingRoute(p,n,a,b,range,radius)
+@@ -13275,7 +13305,10 @@
+ -- Server-side diagnostics, visible in Studio Explorer on each NPC model.
+ -- These attributes are presentation only, not simulation inputs.
+ function setConstructStatus(person, status, detail)
+-	HKDiag.construct(person, status, detail)
++ if HKDiag.routeEvidenceEnabled and person.task and person.task.type=="construct" then
++  person.task.evidencePhase251=status;person.task.evidenceDetail251=detail
++ end
++ HKDiag.construct(person, status, detail)
+ 	if person.model then
+ 		person.model:SetAttribute("ConstructionStatus", status)
+ 		person.model:SetAttribute("ConstructionDetail", detail or "")
+@@ -21788,6 +21821,15 @@
+  if travelled then m.pos=pos; m.stationary=0; m.journeyStationary=0
+  elseif moving then m.stationary+=1; m.journeyStationary=(m.journeyStationary or 0)+1
+  elseif not waiting then m.stationary=0 end
++ if HKDiag.routeEvidenceEnabled then
++  local e=HKDiag.motionEvidence251 or {samples=0,commanded=0,commandedWithoutSampledDisplacement=0,computationWait=0,retryWait=0,blockerWithoutCommand=0,other=0};HKDiag.motionEvidence251=e
++  e.samples=e.samples+1
++  if p.navigationState=="budget_wait" then e.computationWait=e.computationWait+1
++  elseif p.navigationState=="retry_wait" then e.retryWait=e.retryWait+1
++  elseif p.moveTarget~=nil then e.commanded=e.commanded+1;if not travelled then e.commandedWithoutSampledDisplacement=e.commandedWithoutSampledDisplacement+1 end
++  elseif p.navigation and p.navigation.blocker~=nil then e.blockerWithoutCommand=e.blockerWithoutCommand+1
++  else e.other=e.other+1 end
++ end
+  m.tick=simTick
+  if waiting then m.routeWaitTicks=(m.routeWaitTicks or 0)+1 end
+  if moving then m.travelTicks+=1; if not travelled then m.stalledTravelTicks+=1 end end
+@@ -21809,7 +21851,14 @@
+  local old=p.task
+  if not Survival.observeTaskMotion(p,old) then
+   if old then HKDiag.genesis.shadowCall("sample",p,old,simTick) end
++  if HKDiag.routeEvidenceEnabled and old and old.type=="construct" then old.evidencePhase251=nil;old.evidenceDetail251=nil end
+   executeTask(p)
++  if HKDiag.routeEvidenceEnabled and old and old.type=="construct" then
++   local e=HKDiag.constructionEvidence251 or {samples=0,byPhase={},taskCleared=0};HKDiag.constructionEvidence251=e
++   local phase=old.evidencePhase251 or "no_status_observed"
++   e.samples=e.samples+1;e.byPhase[phase]=(e.byPhase[phase] or 0)+1
++   if p.task~=old then e.taskCleared=e.taskCleared+1 end
++  end
+  end
+  if old and old.careProvision then Survival.careAfterProvision(p,old) end
+  Survival.finishTaskTransition(p,old)
+@@ -26740,13 +26789,22 @@
+   local export=Instance.new("BindableFunction");export.Name="HeelKawnIntegrationEvidence250";export.OnInvoke=HKDiag.integrationEvidence250;export.Parent=ServerStorage
+  end)
+ end
++function HKDiag.routeEvidence251(includeRows)
++ local s=Survival.standingWork;local e=s.evidence
++ local out={schema="heelkawn.route.evidence/1",build=HKDiag.version,tick=simTick,seed=WorldGeo.getSeed(),enabled=HKDiag.routeEvidenceEnabled,active=#s.rows,queued=#s.queue,stats=table.clone(s.stats),motion=HKDiag.motionEvidence251,constructionPhases=HKDiag.constructionEvidence251,note="Sampled bounds are not a dependency proof. All original cancellation and collision rules remain active. Commanded samples describe existing moveTarget, not actual physics authority."}
++ if e then out.admitted=e.admitted;out.consumed=e.consumed;out.cancelled=e.cancelled;out.byReason=e.byReason;out.byLane=e.byLane;out.geometry=e.geometry;out.omitted=e.omitted;out.retained=#e.recent;if includeRows then out.recent=e.recent end end
++ return out
++end
++if HKDiag.enabled then
++ pcall(function() local export=Instance.new("BindableFunction");export.Name="HeelKawnRouteEvidence251";export.OnInvoke=HKDiag.routeEvidence251;export.Parent=ServerStorage end)
++end
+ function HKDiag.settlementReport()
+  local http=game:GetService("HttpService")
+  local report={schema="heelkawn.settlement.v1",build=HKDiag.version,tick=simTick,seed=WorldGeo.getSeed(),weather=currentWeather,year=worldYear,day=worldDay,season=worldSeason,mode=HKDiag.residents and "canonical-preview" or "legacy",stockpile=table.clone(stockpile),stockpilePosition=stockpilePart.Position,spawnObstructionsRemoved=HKDiag.foundingSpawnObstructionsRemoved or 0,people={},components={},groups={},counts=table.clone(Survival.counts),warnings={},trend={},habitation={adequate=0,provisional=0,unusable=0,unassigned=0,note="Adequate means complete residence geometry; not verified occupancy or physical traversal."},omissions={people=0,components=0,groups=0},save=WorldSave.getSaveInfo(),componentStats=Construction.getStats(),timing={requested=Config.TIME_SPEED,achieved=Survival.achievedSpeed,maxTickMs=HKDiag.maxMs}}
+  -- Compact, bounded evidence accompanies the usual report; no separate shadow command needed for counts.
+  if HKDiag.enabled then
+   local ok,e=pcall(HKDiag.integrationEvidence250)
+-  if ok then report.integration={schema=e.schema,shadow=e.shadow,floorAudit={floorCount=e.floorAudit.floorCount,overlapPairs=e.floorAudit.overlapPairs,missingIndex=e.floorAudit.missingIndex},note="Detailed pairs and actor motion: HeelKawnIntegrationEvidence250"}
++  if ok then report.integration={routeEvidence=HKDiag.routeEvidence251(false),schema=e.schema,shadow=e.shadow,floorAudit={floorCount=e.floorAudit.floorCount,overlapPairs=e.floorAudit.overlapPairs,missingIndex=e.floorAudit.missingIndex},note="Detailed pairs and actor motion: HeelKawnIntegrationEvidence250"}
+   else report.integration={error=tostring(e):sub(1,240)} end
+  end
+  report.supplyYard={site=HKDiag.supplyYard,structure=HKDiag.supplyShed,capacity=Survival.stockCapacity(stockpile),blocker=HKDiag.supplyYardError,note="Founding communal pool; no additional material ledger or ownership transfer"}
+--- 250/ServerStorage/HeelKawn/Construction
++++ 251/ServerStorage/HeelKawn/Construction
+@@ -96,6 +96,28 @@
+ local CELL=16
+ local buckets,recordCells,typeIds={}, {}, {}
+ local componentCount,revision=0,0
++-- HK251 Studio-only bounded change journal. Diagnostic, never route authority.
++Construction.revisionEvidenceEnabled=false
++Construction.revisionEvidence={}
++function Construction.recordRevisionEvidence(kind,serial,operation,record,box)
++ if not Construction.revisionEvidenceEnabled then return end
++ local lane=Construction.revisionEvidence[kind]
++ if not lane then lane={};Construction.revisionEvidence[kind]=lane end
++ lane[serial%128]={serial=serial,operation=operation,id=record and record.id,incarnation=record and record.incarnation,componentType=record and record.type,box=box}
++end
++function Construction.revisionEvidenceBetween(kind,old,new)
++ local rows={};local lane=Construction.revisionEvidence[kind] or {};local missing=0
++ if new<old then return rows,1 end
++ local first=math.max(old+1,new-127);missing=first-old-1
++ for serial=first,new do local row=lane[serial%128];if row and row.serial==serial then rows[#rows+1]=row else missing=missing+1 end end
++ return rows,missing
++end
++function Construction.observeStandingFootprint(memo,minX,maxX,minZ,maxZ)
++ if not memo or not memo.diagnosticJob then return end
++ local job=memo.diagnosticJob;local b=job.sampledBounds
++ if not b then job.sampledBounds={minX=minX,maxX=maxX,minZ=minZ,maxZ=maxZ};return end
++ b.minX=math.min(b.minX,minX);b.maxX=math.max(b.maxX,maxX);b.minZ=math.min(b.minZ,minZ);b.maxZ=math.max(b.maxZ,maxZ)
++end
+ local function indexKeys(box,pad)
+  local keys={}; pad=pad or 0
+  for x=math.floor((box.minX-pad)/CELL),math.floor((box.maxX+pad)/CELL) do
+@@ -108,12 +130,14 @@
+  for _,key in ipairs(keys) do local b=buckets[key]; b[id]=nil; if next(b)==nil then buckets[key]=nil end end
+  local rec=components[id]; if rec and typeIds[rec.type] then typeIds[rec.type][id]=nil end
+  recordCells[id]=nil; componentCount-=1; revision+=1
++ if Construction.revisionEvidenceEnabled then Construction.recordRevisionEvidence("construction",revision,"remove",rec,rec and aabb(rec)) end
+ end
+ local function indexAdd(rec)
+  local keys=indexKeys(aabb(rec)); recordCells[rec.id]=keys
+  for _,key in ipairs(keys) do buckets[key]=buckets[key] or {}; buckets[key][rec.id]=rec end
+  typeIds[rec.type]=typeIds[rec.type] or {}; typeIds[rec.type][rec.id]=rec
+  componentCount+=1; revision+=1
++ if Construction.revisionEvidenceEnabled then Construction.recordRevisionEvidence("construction",revision,"add",rec,aabb(rec)) end
+ end
+ local function localRecords(box,pad)
+  local out={}
+@@ -275,6 +299,9 @@
+ function Construction.navigationBoxes(a,b,radius,doorsOpen,memo)
+  local query={minX=math.min(a.X,b.X),maxX=math.max(a.X,b.X),minZ=math.min(a.Z,b.Z),maxZ=math.max(a.Z,b.Z)}
+  local key,cache
++ if memo and memo.diagnosticJob then
++  Construction.observeStandingFootprint(memo,math.floor((query.minX-12)/CELL)*CELL,(math.floor((query.maxX+12)/CELL)+1)*CELL,math.floor((query.minZ-12)/CELL)*CELL,(math.floor((query.maxZ+12)/CELL)+1)*CELL)
++ end
+  if memo then
+   -- localRecords depends on the exact cell rectangle, not the segment endpoints.
+   -- Height, radius and door policy still participate in the exact box projection.
+@@ -650,6 +677,7 @@
+ -- and facility contact remain required by the executor.
+ local STAND_STEP=1.2
+ local function standSurface(x,z,foot,highest,memo)
++ if memo and memo.diagnosticJob then Construction.observeStandingFootprint(memo,x-4,x+4,z-4,z+4) end
+  local key,cache
+  if memo then
+   local xs=memo.surfaces[x]; if not xs then xs={}; memo.surfaces[x]=xs end
+@@ -926,7 +954,7 @@
+ -- Caller MUST check dependency revisions before every resume and before consumption.
+ function Construction.beginStandingSearch(a,target,range,radius)
+  local job={used=0,total=0,done=false}
+- local memo={boxes={},surfaces={}}
++ local memo={boxes={},surfaces={},diagnosticJob=Construction.revisionEvidenceEnabled and job or nil}
+  memo.work=function()
+   while job.used>=job.limit do coroutine.yield() end
+   job.used=job.used+1; job.total=job.total+1
+@@ -1074,6 +1102,7 @@
+  if record.doorEvidenceOpen~=(record.doorOpen==true) or record.doorEvidenceSolid~=solid then
+   Construction.doorMotionSerial=(Construction.doorMotionSerial or 0)+1
+   record.doorEvidenceSerial=Construction.doorMotionSerial
++  if Construction.revisionEvidenceEnabled then Construction.recordRevisionEvidence("doors",record.doorEvidenceSerial,"door_state",record,aabb(record)) end
+   local previousOpen,previousSolid=record.doorEvidenceOpen,record.doorEvidenceSolid
+   record.doorEvidenceOpen=record.doorOpen==true; record.doorEvidenceSolid=solid
+   local rows=record.doorEvidenceTransitions or {}; record.doorEvidenceTransitions=rows
+@@ -1143,6 +1172,7 @@
+  if before~=part.CanCollide or oldDoor~=part:GetAttribute("DoorSolidReady") then
+   Construction.colliderMotionSerial=(Construction.colliderMotionSerial or 0)+1
+   record.colliderEvidenceSerial=Construction.colliderMotionSerial
++  if Construction.revisionEvidenceEnabled then Construction.recordRevisionEvidence("collider",record.colliderEvidenceSerial,"solid_state",record,aabb(record)) end
+  end
+ end
+ function Construction.setGardenStage(id,stage)
+@@ -1956,7 +1986,7 @@
+   pcall(refreshVisual,record)
+   return {success=false,reason="Construction presentation failed; work progress retained",detail=tostring(err)}
+  end
+- if not wasComplete and record.progress>=1 then revision+=1; if Construction.autoContactJoints then local linked,err=pcall(Construction.linkCompletedContacts,id); if not linked then warn("[Construction] Completed component retained; contact pass failed: "..tostring(err)) end end; if Construction.onCompleted then pcall(Construction.onCompleted,record) end end
++ if not wasComplete and record.progress>=1 then revision+=1; if Construction.revisionEvidenceEnabled then Construction.recordRevisionEvidence("construction",revision,"complete",record,aabb(record)) end; if Construction.autoContactJoints then local linked,err=pcall(Construction.linkCompletedContacts,id); if not linked then warn("[Construction] Completed component retained; contact pass failed: "..tostring(err)) end end; if Construction.onCompleted then pcall(Construction.onCompleted,record) end end
+ 	return { success = true, id = id, progress = record.progress }
+ end
+ 
+@@ -2492,12 +2522,15 @@
+   local abandoned=visuals
+   components,visuals,buckets,recordCells,typeIds,pendingSolid=previous.components,previous.visuals,previous.buckets,previous.recordCells,previous.typeIds,previous.pending
+   componentCount,revision,nextId,visualFolder=previous.count,previous.revision,previous.nextId,previous.folder
++  Construction.revisionEvidence={}
+   -- A visual can fail before being parented; clean it explicitly as well.
+   for _,part in pairs(abandoned) do pcall(function() part:Destroy() end) end
+   pcall(function() folder:Destroy() end)
+   return {restored=0,skipped=0,success=false,reason=tostring(result)}
+  end
+  revision=math.max(revision,previous.revision+1)
++ -- Imports can reuse revision numbers after rollback; discard ambiguous journal history.
++ Construction.revisionEvidence={}
+  -- All new state has been committed; discard only the previous visuals.
+  for _,part in pairs(previous.visuals) do part:Destroy() end
+  if previous.folder then previous.folder:Destroy() end
+@@ -2512,6 +2545,7 @@
+ 	components = {}
+ 	buckets,recordCells,typeIds={}, {}, {}
+ 	componentCount=0; revision+=1
++ Construction.revisionEvidence={}
+ 	visuals = {}
+ 	nextId = 1
+ 	if visualFolder and visualFolder.Parent then
+--- 250/launch_heelkawn.py
++++ 251/launch_heelkawn.py
+@@ -3,7 +3,7 @@
+ from pathlib import Path
+ import model_bridge as b
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_250_Evidence_Integration.rbxlx'
++WORLD=ROOT/'HeelKawn_251_Executor_Evidence.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+@@ -47,7 +47,7 @@
+     for old,new in [('local relayUrl = ""','local relayUrl = '+json.dumps(url)),('local relayToken = ""','local relayToken = '+json.dumps(token))]:
+         if text.count(old)!=1:raise ValueError('Unexpected place template')
+         text=text.replace(old,new,1)
+-    target=source.with_name('HeelKawn_250_HTTPS_PRIVATE.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
++    target=source.with_name('HeelKawn_251_HTTPS_PRIVATE.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
+ 
+ def start_relay(fp):
+     print('OPTIONAL INTERNET MODE: world observations and model replies travel through Cloudflare HTTPS. Qwen and its weights remain local. Never share or publish the generated private place.',flush=True)

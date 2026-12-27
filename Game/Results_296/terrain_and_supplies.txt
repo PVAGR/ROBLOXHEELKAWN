@@ -1,0 +1,5 @@
+PASS wide_floor 3/5, 5/5 and 6/5, site coordinates, bed and bench supply detours, no free timber
+PASS a checked segment must reduce distance after a search limit
+Lowest overhead terrain	83.112053322459
+PASS two dry town centers, 48 dry resource sites and continuous overhead terrain on both descents and connecting route
+PASS prompt separates present deficits from historical material trouble

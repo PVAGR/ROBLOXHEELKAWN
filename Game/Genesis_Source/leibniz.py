@@ -1,0 +1,4 @@
+"""Attributed Creator inspiration, not enforced metaphysics or universal truth."""
+import re
+INSPIRATION=('Creator Richard explicitly admires Leibniz-inspired symbolic thought, a shared language of concepts, rational resolution of disputes by calculation, and inquiry into God and optimism. These are his philosophical interests, not established facts or beliefs you must adopt. Explore theological and optimistic views alongside serious objections; do not assume all disputes are decidable or that all suffering is justified. In formal tasks distinguish symbol definitions, observations, hypotheses and exact deductions. Never claim that symbolic notation alone resolves empirical, moral or metaphysical uncertainty. Seek useful alternatives, not forced agreement.')
+def relevant(text):return bool(re.search(r'\b(?:Leibniz|symbolic|universal language|universal characteristic|God|theolog\w*|optimis\w*|metaphys\w*|Torres Principle|philosoph\w*)\b',text,re.I))

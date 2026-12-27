@@ -1,0 +1,880 @@
+--- a/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ b/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -75,5 +75,5 @@
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK290-UnifiedFirstLight", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK291-Hearth", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+@@ -1944,7 +1944,26 @@
+ end
+ 
++HKDiag.destiny=require(ServerStorage.HeelKawn.Inheritance)
++HKDiag.accounts={}
++function HKDiag.accountRow(p)
++ local row=serializePerson(p)
++ row.alive=true
++ if p.returnState then
++  row.position=p.returnState.position
++  row.needs=p.returnState.needs
++  row.health=p.returnState.health
++ end
++ return row
++end
++function HKDiag.captureAccounts()
++ if not WorldSave.localEnabled() then return nil end
++ local rows=table.clone(HKDiag.accounts)
++ for pl,p in pairs(playerPeople) do rows[tostring(pl.UserId)]=HKDiag.accountRow(p) end
++ return rows
++end
+ local function createPerson(name, birthTick, parents, origin, account, displayName, founderTravelGround, birthGround)
+ 	local person = Person.new(name, birthTick)
+-	person.origin=origin or (parents and "born" or "legacy")
++	HKDiag.destiny.ensure(person)
++ person.origin=origin or (parents and "born" or "legacy")
+  if origin=="founder" or origin=="arrival" then person.lineage="root"; person.parentIds={} end
+  if displayName then person.displayName=displayName end
+@@ -2091,5 +2110,7 @@
+ local function createPlayerPerson(player)
+ 	-- Try to load saved player data for persistence across sessions
+-	local savedData, loadError = WorldSave.loadPlayerData(player.UserId)
++	local savedData, loadError
++ if WorldSave.localEnabled() then savedData=HKDiag.accounts[tostring(player.UserId)]
++ else savedData,loadError=WorldSave.loadPlayerData(player.UserId) end
+  if player.Parent~=Players then return nil end
+  if loadError and not (HKDiag.enabled and not WorldSave.isAvailable() and Config.IDENTITY_EPHEMERAL_STUDIO==true and Config.STUDIO_SAVE_TEST_NAMESPACE==nil) then
+@@ -2102,4 +2123,10 @@
+ 		person = Person.new(player.Name, savedData.birthTick or simTick, savedData.surname)
+         person:restoreIdentity(savedData)
++        if WorldSave.localEnabled() then
++         for _,key in ipairs({"heritage","personality","progression","interfaceSettings","tutorialSeen","tutorialRevision","familyLife","waterSurvey","clanRole","clanContributions","communityRole","harmonyContribution","bestowed","lineage","parentIds","childIds","personId","teachCooldown","mediateCooldown","contemplationCooldown"}) do
++          if savedData[key]~=nil then person[key]=savedData[key] end
++         end
++         person.returnState={needs=savedData.needs,position=savedData.position,health=savedData.health,starving=savedData.starving}
++        end
+ 		person.ageYears = savedData.ageYears or Person.Reason.random("founders",16, 35)
+ 		person.ageTicks = savedData.ageTicks or person.ageYears * Config.TICKS_PER_DAY * Config.DAYS_PER_YEAR
+@@ -2151,5 +2178,6 @@
+ 	end
+ 
+-	person.isPlayer = true
++	HKDiag.destiny.ensure(person)
++ person.isPlayer = true
+ 	person.player = player
+ 	person.observerMode = false
+@@ -2202,5 +2230,20 @@
+ 	person.task = nil
+ 
+-	-- Re-add to people array if not present (e.g. after death/respawn)
++	if person.returnState then
++  local r=person.returnState
++  person.returnState=nil
++  person.needs=r.needs or person.needs
++  person.starving=r.starving or 0
++  if r.health and r.health>0 then humanoid.Health=math.min(humanoid.MaxHealth,r.health) end
++  local pos=r.position
++  if pos and pos.y>-2000 and math.abs(pos.x)<100000 and math.abs(pos.z)<100000 then
++   local floor=groundPos(pos.x,pos.z)
++   if floor and pos.y>=floor.Y-1 and pos.y<=floor.Y+60 then
++    character:PivotTo(CFrame.new(pos.x,math.max(pos.y,floor.Y+3),pos.z))
++    root.AssemblyLinearVelocity=Vector3.zero
++   end
++  end
++ end
++ -- Re-add to people array if not present (e.g. after death/respawn)
+ 	local inArray = false
+ 	for _, p in ipairs(people) do
+@@ -2292,11 +2335,16 @@
+ 	local person = playerPeople[player]
+ 	if person then
+-		-- Save player data for persistence across sessions
++		if WorldSave.localEnabled() then
++   HKDiag.accounts[tostring(player.UserId)]=HKDiag.accountRow(person)
++   if HKDiag.requestSave then task.defer(HKDiag.requestSave) end
++  end
++  -- Save player data for persistence across sessions
+ 		if WorldSave.isAvailable() then
+ 			WorldSave.captureAndSave(function() assert(not Survival.clockFault and not HKDiag.residentError,"Faulted world: player save refused"); return serializePerson(person) end,player.UserId,WorldSave.savePlayerData)
+ 		end
+ 
+-		person.alive = false
+-		for i, p in ipairs(people) do
++		if WorldSave.localEnabled() then person.boundCharacter=nil;person.player=nil
++  else person.alive=false end
++  for i, p in ipairs(people) do
+ 			if p == person then table.remove(people, i) break end
+ 		end
+@@ -4745,4 +4793,11 @@
+   local consent,why=Survival.studyConsent(teacher,p)
+   if not consent then
++   -- Allow one nearby work handoff without clearing the teacher's job or overruling consent.
++   if why=="busy" and not p.isPlayer and not t.parentInvitation then
++    t.waitForTeacher=t.waitForTeacher or simTick
++    if simTick-t.waitForTeacher<4 then
++     i.status="approaching";a.phase="waiting_for_teacher";Survival.count("lessonNearbyWait");return
++    end
++   end
+    if why=="declined" then Survival.count("lessonRefusals") end
+    Survival.studyPause(p,why=="declined" and "Teacher declined instruction" or "Teacher not available for instruction",why or "teacher_unavailable"); return
+@@ -23942,4 +23997,5 @@
+  local child=createPerson(name,simTick,{a.name,b.name},'born',nil,nil,nil,site)
+  if not child or not Survival.helpLiving(child) or not HKDiag.physicsAuthority(child) or child.physicsAuthorityReady~=true then if child and child.model then child.model:Destroy() end; return nil end
++ HKDiag.destiny.birth(child,a,b)
+  child.familyLife={version=1,parents={a.identityKey,b.identityKey},children={},retry=0}; child.profession='Untrained'
+  child.lineage='born'; child.inventory={wood=0,berries=0,stone=0,food=0,tools={}}; child.craftKnowledge={}
+@@ -24242,4 +24298,5 @@
+ 	local row = {
+ 		name = person.name,
++        heritage=person.heritage,
+ 		surname = person.surname,
+ 		birthTick = person.birthTick,
+@@ -24333,4 +24390,6 @@
+ 	local person = Person.new(data.name, data.birthTick, data.surname)
+     person:restoreIdentity(data)
++ person.heritage=data.heritage
++ if not HKDiag.canonicalRestore then HKDiag.destiny.ensure(person) end
+  person.personId=data.personId; person.lineage=data.lineage; person.parentIds=data.parentIds; person.childIds=data.childIds; person.personality=data.personality
+ 	person.shelterSite = data.shelterSite; person.homeSite=data.homeSite; person.furnishGoal=data.furnishGoal; person.lastHomeRest=data.lastHomeRest
+@@ -24934,4 +24993,5 @@
+ 
+ 	local snapshot = {
++        accounts=HKDiag.captureAccounts(),
+         wildlife=HKDiag.wildlifeExport(),
+         reasoningRandom=Person.Reason.randomState,
+@@ -24995,4 +25055,5 @@
+ 	}
+  snapshot.creatorBoard=HKDiag.creatorBoard.export(HKDiag.creatorLetters)
++ if WorldSave.localEnabled() and snapshot.creatorBoard==nil then snapshot.creatorBoard={hk291Absent=true} end
+  snapshot.hostLineage=HKDiag.genesis.hostCheckpoint(simTick)
+  if HKDiag.residents then assert(not HKDiag.residentError,HKDiag.residentError); assert(not HKDiag.residentTickActive,'checkpoint during tick'); return assert(Person.Residents.snapshot(HKDiag.residents,snapshot)) end
+@@ -25002,4 +25063,12 @@
+ -- Restores the full world state from saved data.
+ function deserializeWorld(data)
++ if type(data.creatorBoard)=="table" and data.creatorBoard.hk291Absent==true and next(data.creatorBoard,"hk291Absent")==nil then data.creatorBoard=nil end
++ if WorldSave.localEnabled() then
++  assert(type(data.accounts)=="table","Missing player registry")
++  for key,row in pairs(data.accounts) do
++   assert(type(key)=="string" and type(row)=="table" and type(row.inventory)=="table" and type(row.heritage)=="table" and row.heritage.version==1 and type(row.heritage.genes)=="table" and #row.heritage.genes==4,"Invalid saved player")
++  end
++  HKDiag.accounts=data.accounts
++ end
+  assert(HKDiag.creatorBoard.restore(HKDiag.creatorLetters,data.creatorBoard),"Invalid Creator correspondence archive")
+  -- Missing section means an older save; an empty valid section is NOT missing.
+@@ -28422,5 +28491,29 @@
+ -- Start auto-save loop (never register legacy persistence in resident preview)
+ if WorldSave.localEnabled() then
+- WorldSave.startLocalAutoSave(Config.AUTOSAVE_INTERVAL,serializeWorld)
++ Workspace:SetAttribute("HearthStatus","Ready  /  save "..WorldSave.localInfo().generation)
++ function HKDiag.requestSave()
++  if HKDiag.saving then HKDiag.pendingSave=true;return end
++  HKDiag.saving=true
++  repeat
++   HKDiag.pendingSave=false
++   Workspace:SetAttribute("HearthStatus","Saving...")
++   local ok,result=WorldSave.saveLocalCheckpoint(serializeWorld)
++   if ok then
++    Workspace:SetAttribute("HearthStatus","Saved  /  "..WorldSave.localInfo().generation.."  /  tick "..result)
++   else
++    Workspace:SetAttribute("HearthStatus",WorldSave.localInfo().fenced and "Save blocked. Reopen launcher." or "Unsaved. Try again.")
++    warn("[Hearth] "..tostring(result))
++   end
++  until not HKDiag.pendingSave or WorldSave.localInfo().fenced
++  HKDiag.saving=false
++ end
++ task.spawn(function()
++  task.wait(12)
++  while not WorldSave.localInfo().fenced do HKDiag.requestSave();task.wait(60) end
++ end)
++ game:BindToClose(function()
++  if HKDiag.saving then HKDiag.pendingSave=true;while HKDiag.saving do task.wait(.05) end
++  else HKDiag.requestSave() end
++ end)
+ elseif not Config.RESIDENT_PREVIEW then
+ WorldSave.startAutoSave(Config.AUTOSAVE_INTERVAL, function()
+@@ -28435,5 +28528,5 @@
+ 
+ if WorldSave.localEnabled() then
+- print("[HK280 local checkpoint] isolated physical autosave enabled; separate player saves not included")
++ print("[Hearth] Shared world and player autosave active")
+ elseif WorldSave.isAvailable() then
+ 	print("[HeelKawnWorld] Auto-save every " .. Config.AUTOSAVE_INTERVAL .. "s, BindToClose registered")
+@@ -29318,4 +29411,26 @@
+         player:SetAttribute("HeelKawnClientReady",true)
+         return
++    elseif action=="hearth" then
++     local p=playerPeople[player]
++     if not HKDiag.enabled or not p or not p.alive then return end
++     if os.clock()-(p.hearthPacket or -100)<.12 then return end
++     p.hearthPacket=os.clock()
++     local cmd,i,serial=...
++     local message=nil
++     if cmd~="view" then
++      if not WorldSave.localEnabled() or not WorldSave.localInfo().available or not HKDiag.requestSave then message="Start with START_HEELKAWN.bat to save and draw."
++      elseif HKDiag.saving or os.clock()-(p.hearthLast or -100)<1 then message="Wait for the save to finish."
++      elseif cmd=="save" then
++       p.hearthLast=os.clock();task.spawn(HKDiag.requestSave)
++      elseif p.boundCharacter==player.Character and not p.observerMode and not Survival.clockFault then
++       local ok,why=HKDiag.destiny.choose(p,cmd,i,serial)
++       message=why
++       if ok then p.hearthLast=os.clock();task.spawn(HKDiag.requestSave) end
++      end
++     elseif os.clock()-(p.hearthView or -100)<.18 then return
++     else p.hearthView=os.clock() end
++     local v=HKDiag.destiny.view(p);v.message=message
++     civDataEvent:FireClient(player,v)
++     return
+     elseif action=="villageBook" then
+         local actor=playerPeople[player];local now=os.clock()
+--- a/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
++++ b/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
+@@ -579,4 +579,11 @@
+   task.wait(1)
+   local r,e=post('poll',{job=start.job})
++  if not r and transport and relayUrl=="" then
++   -- Recover a lost response by polling the same job. Never submit a second inference.
++   transport.close();transport=nil
++   note("Reconnecting to the pending Qwen job")
++   transport,wsError=studioSocket(http)
++   r,e=post("poll",{job=start.job})
++  end
+   if not r then return fail(e) end
+   if r.pending~=true then
+--- a/Complete_Embedded_Source/ServerStorage/HeelKawn/Inheritance.luau
++++ b/Complete_Embedded_Source/ServerStorage/HeelKawn/Inheritance.luau
+@@ -0,0 +1,100 @@
++-- Hearth | private server genome. The next draw is determined by this world's saved seed and personal draw cursor.
++local D={}
++local names={"Common","Uncommon","Rare","Epic","Legendary","Mythical","Divine","Primordial"}
++local weights={6000,2500,1000,350,110,32,7,1}
++local slots={"Body","Mind","Heart","Gift"}
++local styles={{"Oak","Reed"},{"Cartographer","Artisan"},{"Steward","Keeper"},{"Sunforge","Moonwell"}}
++local roles={{"woodcutting","foraging"},{"building","tooling"},{"trading","farming"},{"building","farming"}}
++local odds={}
++for i,w in ipairs(weights) do odds[i]=names[i].." "..tostring(w/100).."%" end
++local function nextInt(g,n)
++ g.cursor=(g.cursor*48271)%2147483647
++ return 1+math.floor(g.cursor*n/2147483647)
++end
++local function allele(g,i)
++ local roll=nextInt(g,10000)
++ for rank,w in ipairs(weights) do
++  roll=roll-w
++  if roll<=0 then return {rank=rank,style=nextInt(g,#styles[i])} end
++ end
++ error("Incomplete rarity table")
++end
++local function draw(g,i)
++ local a=allele(g,i)
++ return {a=a,b=allele(g,i)}
++end
++function D.ensure(p)
++ if not p.heritage then
++  local id=game:GetService("HttpService"):GenerateGUID(false)
++  local seed=1
++  for k=1,#id do seed=(seed*131+string.byte(id,k))%2147483646 end
++  local g={version=1,cursor=seed+1,genes={},practice=0,credits=2,serial=0,worked={},builds=0}
++  for i=1,4 do g.genes[i]=draw(g,i) end
++  p.heritage=g
++ end
++ return p.heritage
++end
++function D.birth(child,left,right)
++ local g=D.ensure(child)
++ local a,b=D.ensure(left),D.ensure(right)
++ g.line={left.name,right.name};g.mutations=0
++ for i=1,4 do
++  local function inherit(from)
++   if nextInt(g,100)==1 then g.mutations=g.mutations+1;return allele(g,i) end
++   local key=nextInt(g,2)==1 and "a" or "b"
++   return table.clone(from.genes[i][key])
++  end
++  local l,r=inherit(a),inherit(b)
++  if nextInt(g,2)==1 then l,r=r,l end
++  g.genes[i]={a=l,b=r}
++ end
++end
++function D.train(p,skill,n)
++ local g=p.heritage
++ if not g or n<=0 then return n end
++ local mult=100
++ for i,pair in ipairs(g.genes) do
++  local v=pair.a
++  if roles[i][v.style]==skill and (i~=4 or g.builds>=3) then mult=mult+4+2*v.rank end
++ end
++ if skill=="building" then g.builds=math.min(3,g.builds+1) end
++ -- A cycle requires real building and two distinct supporting disciplines.
++ if skill=="building" or skill=="tooling" or skill=="woodcutting" or skill=="foraging" or skill=="farming" then
++  if not g.worked[skill] then g.worked[skill]=true;g.practice=g.practice+1 end
++  if g.worked.building and g.practice>=3 and g.credits<5 then
++   g.credits=g.credits+1;g.worked={};g.practice=0
++  end
++ end
++ return n*mult/100
++end
++function D.choose(p,cmd,index,serial)
++ local g=D.ensure(p)
++ if serial~=g.serial then return false,"Refresh your lineage first." end
++ if cmd=="draw" then
++  if g.pending or g.credits<1 or type(index)~="number" or index%1~=0 or index<0 or index>4 then return false,"Resolve your preview or earn another chance." end
++  local preview={}
++  for i=1,4 do preview[i]=(index==0 or index==i) and draw(g,i) or {a=table.clone(g.genes[i].a),b=table.clone(g.genes[i].b)} end
++  g.pending=preview;g.credits=g.credits-1
++ elseif g.pending and (cmd=="keep" or cmd=="accept") then
++  if cmd=="accept" then g.genes=g.pending end
++  g.pending=nil
++ else return false,"No matching preview." end
++ g.serial=g.serial+1
++ return true
++end
++function D.view(p)
++ local g=D.ensure(p)
++ local function rows(set)
++  if not set then return nil end
++  local t={}
++  for i,pair in ipairs(set) do
++   local v=pair.a
++   t[i]=styles[i][v.style].."  /  "..names[v.rank].."\n+"..(4+2*v.rank).."% "..roles[i][v.style].." practice"..(i==4 and g.builds<3 and " (latent)" or "")
++  end
++  return t
++ end
++ local worked={}
++ for _,k in ipairs({"building","woodcutting","foraging","tooling","farming"}) do if g.worked[k] then table.insert(worked,k) end end
++ return {type="hearth",serial=g.serial,current=rows(g.genes),preview=rows(g.pending),credits=g.credits,odds=table.concat(odds,"   "),work=table.concat(worked,", "),builds=g.builds}
++end
++return D
+--- a/Complete_Embedded_Source/ServerStorage/HeelKawn/Person.luau
++++ b/Complete_Embedded_Source/ServerStorage/HeelKawn/Person.luau
+@@ -329,4 +329,5 @@
+ end
+ 
++local heritageTraining=require(script.Parent.Inheritance)
+ function Person:gainSkill(skill, amount)
+ 	-- People grow faster at their own trade.
+@@ -341,5 +342,5 @@
+ 	if self.isChild then amount = math.floor(amount * 0.5) end
+ 	if self.isElder then amount = math.floor(amount * 0.7) end
+-	self.skills[skill] = (self.skills[skill] or 0) + amount
++	self.skills[skill] = (self.skills[skill] or 0) + heritageTraining.train(self,skill,amount)
+ end
+ 
+--- a/Complete_Embedded_Source/ServerStorage/HeelKawn/WorldSave.luau
++++ b/Complete_Embedded_Source/ServerStorage/HeelKawn/WorldSave.luau
+@@ -62,5 +62,5 @@
+ if not storeAvailable then
+ 	initError = "DataStore not available (Studio without API access, or service error)"
+-	warn("[WorldSave] " .. initError)
++	if not cfg.LOCAL_CHECKPOINT_TOKEN then warn("[WorldSave] " .. initError) end
+ end
+ 
+@@ -605,4 +605,30 @@
+   return result.data,result.data~=nil,nil
+  end
++ local function exactJSON(env)
++  local http=game:GetService("HttpService")
++  local bytes=http:JSONEncode(env)
++  local check=http:JSONDecode(bytes)
++  if check.checksum==computeChecksum(check) then return bytes end
++  -- Some JSON implementations round floating point values. Emit the sealed data with 17 significant digits.
++  local cache={}
++  local function emit(t)
++   if type(t)=="number" then return string.format("%.17g",t) end
++   if type(t)~="table" then
++    if not cache[t] then cache[t]=http:JSONEncode(t) end
++    return cache[t]
++   end
++   local a={}
++   if t[1]~=nil or next(t)==nil then
++    for i,v in ipairs(t) do a[i]=emit(v) end
++    return "["..table.concat(a,",").."]"
++   end
++   for k,v in pairs(t) do a[#a+1]=emit(k)..":"..emit(v) end
++   return "{"..table.concat(a,",").."}"
++  end
++  bytes=emit(env)
++  check=http:JSONDecode(bytes)
++  assert(check.checksum==computeChecksum(check),"Local JSON precision loss")
++  return bytes
++ end
+  function WorldSave.saveLocalCheckpoint(getSaveDataFunc)
+   if not token or generation==nil or fenced or busy then return false,'Local checkpoint unavailable, fenced or busy' end
+@@ -612,8 +638,8 @@
+   local captured,raw,tick=pcall(function()
+    local data=getSaveDataFunc();assert(type(data)=='table' and int(data.simTick) and not data.continuity,'Invalid isolated world projection')
+-   if loadedTick~=nil and data.simTick<=loadedTick then return nil,data.simTick end
++   if loadedTick~=nil and data.simTick<loadedTick then return nil,data.simTick end
+    local env=WorldSave.Continuity.fixture(data);local validated,rev,why=WorldSave.Continuity.inspect(env)
+    assert(validated and rev and not why and validated.simTick==data.simTick,'Checkpoint projection validation failed')
+-   local bytes=game:GetService('HttpService'):JSONEncode(env);assert(#bytes>0 and #bytes<=limit,'Checkpoint exceeds bounded local transfer size')
++   local bytes=exactJSON(env);assert(#bytes>0 and #bytes<=limit,'Checkpoint exceeds bounded local transfer size')
+    return bytes,data.simTick
+   end)
+--- a/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/FirstLight.luau
++++ b/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/FirstLight.luau
+@@ -49,5 +49,5 @@
+ local progress=box(rail,UDim2.fromScale(.02,1),UDim2.new(),gold)
+ local foot=text(335,"Each resident makes their own choices. Press F to watch.",15,sage)
+-local byline=text(390,"RICHARD TORRES     /     SOLO STUDIO     /     SESSION ONLY",11,sage)
++local byline=text(390,"RICHARD TORRES     /     SOLO STUDIO     /     HEARTH",11,sage)
+ local start=os.clock()
+ local control=game:GetService("ContextActionService")
+--- a/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/HeelKawnInterface.luau
++++ b/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/HeelKawnInterface.luau
+@@ -63,5 +63,5 @@
+ local settingsButton=button(header,"Settings",function() nav:Fire("Settings") end)
+ local headerScale=Instance.new("UIScale");headerScale.Parent=header
+-local mainItems={{"FieldBook","Field book [N]"},{"Inventory","Inventory [I]"},{"Craft","Craft [C]"},{"Build","Build [B]"},{"Trade","Trade [K]"},{"Journal","Journal [M]"},{"World","World"},{"Chronicle","Chronicle"},{"Inspector","Inspector"},{"Guide","Guide [H]"},{"FreeObserver","Free camera [V]"}}
++local mainItems={{"Origins","Origins [F6]"}, {"FieldBook","Field book [N]"},{"Inventory","Inventory [I]"},{"Craft","Craft [C]"},{"Build","Build [B]"},{"Trade","Trade [K]"},{"Journal","Journal [M]"},{"World","World"},{"Chronicle","Chronicle"},{"Inspector","Inspector"},{"Guide","Guide [H]"},{"FreeObserver","Free camera [V]"}}
+ if RunService:IsStudio() then
+  if workspace:GetAttribute("HeelKawnGenesisModel")==true then table.insert(mainItems,{"CreatorBoard","Creator's Board"}) end
+@@ -206,5 +206,5 @@
+ end
+ adopt()
+-local modalNames={FieldBook="FieldBook",PersonalPack="Inventory",ExperimentBench="Craft",BuildPalette="Build",LocalMaterialExchange="Trade",WorldOverview="World",LiveInspector="Inspector",ChronicleFrame="Chronicle",GuideWindow="Guide",CreatorBoardWindow="CreatorBoard",RelationshipWindow="Relationships"}
++local modalNames={Origins="Origins",FieldBook="FieldBook",PersonalPack="Inventory",ExperimentBench="Craft",BuildPalette="Build",LocalMaterialExchange="Trade",WorldOverview="World",LiveInspector="Inspector",ChronicleFrame="Chronicle",GuideWindow="Guide",CreatorBoardWindow="CreatorBoard",RelationshipWindow="Relationships"}
+ local entries={};local current=nil;local changing=false
+ local layout=P.layout(math.max(1,root.AbsoluteSize.X),math.max(1,root.AbsoluteSize.Y),true,preferences)
+@@ -286,4 +286,6 @@
+  local relation=pg:FindFirstChild("HeelKawnFriendship")
+  if relation then local f=relation:FindFirstChild("RelationshipWindow");if f then observeEntry("Relationships",f);relation:SetAttribute("ManagedByInterface",true) end end
++ local heritage=pg:FindFirstChild("HKOrigins")
++ if heritage and heritage:FindFirstChild("Origins") then observeEntry("Origins",heritage.Origins) end
+  local book=pg:FindFirstChild("HKFieldBook")
+  if book and book:FindFirstChild("FieldBook") then observeEntry("FieldBook",book.FieldBook) end
+@@ -320,5 +322,5 @@
+  for i,v in ipairs(mainItems) do local b=buttons[v[1]];local c=(i-1)%layout.columns;local r=math.floor((i-1)/layout.columns);b.Position=UDim2.new(c/layout.columns,4,0,layout.buttonTop+r*layout.rowStep);b.Size=UDim2.new(1/layout.columns,-8,0,layout.buttonHeight);b.TextSize=preferences.toolbarDensity=="compact" and 11 or 12;b.Visible=expanded end
+  sizeFor(journal,752,470)
+- local fixed={FieldBook={724,448},Inventory={528,440},Craft={454,538},Build={490,432},Trade={474,498},World={780,550},Inspector={310,420},Chronicle={580,430},Guide={620,456},Settings={620,664},Relationships={420,460}}
++ local fixed={Origins={724,492},FieldBook={724,448},Inventory={528,440},Craft={454,538},Build={490,432},Trade={474,498},World={780,550},Inspector={310,420},Chronicle={580,430},Guide={620,456},Settings={620,664},Relationships={420,460}}
+  for k,d in pairs(fixed) do local e=entries[k];if e and e.node.Parent then
+   local o=e.node;o.Size=UDim2.fromOffset(d[1],d[2]);sizeFor(o,d[1],d[2])
+--- a/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/HeelKawnOnboarding.luau
++++ b/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/HeelKawnOnboarding.luau
+@@ -36,5 +36,5 @@
+ The first journey points you toward real supplies. Pick Later to skip a step. Open the field book with N to find a different destination. You can also explore freely and come back here with H.
+ 
+-Solo Studio play lasts until you stop the session. Your other worlds and saved minds stay separate.]=]},
++Open Origins with F6 to preview inherited gifts or save. Wait for Saved before stopping. Use the same launcher to return.
+  {name="Controls",body=[=[WASD  Walk                 Shift  Sprint
+ E  Context interaction     1–8  Select hotbar
+--- a/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/Origins.luau
++++ b/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/Origins.luau
+@@ -0,0 +1,96 @@
++-- Player-owned view. Only the server may draw and settle a preview.
++local Players=game:GetService("Players")
++local RS=game:GetService("RunService")
++local Input=game:GetService("UserInputService")
++local store=game:GetService("ReplicatedStorage")
++local me=Players.LocalPlayer
++local pg=me:WaitForChild("PlayerGui")
++local core=pg:WaitForChild("HeelKawnPlayerUI")
++local nav=pg:WaitForChild("HeelKawnUINavigation")
++local actions=store:WaitForChild("HeelKawnPlayerAction")
++local data=store:WaitForChild("HeelKawnCivData")
++local gui=Instance.new("ScreenGui");gui.Name="HKOrigins";gui.ResetOnSpawn=false;gui.DisplayOrder=23;gui.Parent=pg
++local ink=Color3.fromRGB(245,239,221)
++local gold=Color3.fromRGB(232,193,126)
++local pale=Color3.fromRGB(178,201,189)
++local pine=Color3.fromRGB(23,37,36)
++local card=Color3.fromRGB(39,57,51)
++local green=Color3.fromRGB(70,102,79)
++local function item(parent,kind,x,y,w,h,bg)
++ local o=Instance.new(kind);o.Size=UDim2.fromOffset(w,h);o.Position=UDim2.fromOffset(x,y)
++ o.BackgroundTransparency=bg and 0 or 1;o.BorderSizePixel=0
++ if bg then o.BackgroundColor3=bg;local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,8);c.Parent=o end
++ o.Parent=parent;return o
++end
++local function text(parent,x,y,w,h,s,n,c)
++ local o=item(parent,"TextLabel",x,y,w,h);o.Text=s;o.TextXAlignment=Enum.TextXAlignment.Left;o.TextWrapped=true
++ o.TextSize=n;o.TextColor3=c or ink;o.Font=Enum.Font.GothamMedium;return o
++end
++local function button(parent,x,y,w,h,s,handler)
++ local b=item(parent,"TextButton",x,y,w,h,card);b.Text=s;b.TextColor3=ink;b.TextSize=14;b.Font=Enum.Font.GothamMedium;b.TextWrapped=true;b.Activated:Connect(handler);return b
++end
++
++local frame=item(gui,"Frame",0,0,724,492,pine)
++frame.Name="Origins";frame.AnchorPoint=Vector2.new(.5,.5);frame.Position=UDim2.fromScale(.5,.5);frame.Visible=false;frame.Active=true
++local model
++local bridge=text(frame,20,474,685,16,"",11,pale)
++local function connection()
++ bridge.Text="Genesis   /   "..tostring(workspace:GetAttribute("HeelKawnGenesisConnection") or "Waiting for a resident request")
++end
++workspace:GetAttributeChangedSignal("HeelKawnGenesisConnection"):Connect(connection)
++connection()
++local function ask(cmd,index)
++ actions:FireServer("hearth",cmd,index or 0,model and model.serial or -1)
++end
++text(frame,20,9,208,34,"Origins",24,gold)
++local status=text(frame,217,9,274,34,"",14,pale)
++button(frame,496,10,120,32,"Save world",function() ask("save") end)
++button(frame,624,10,80,32,"Close",function() frame.Visible=false end)
++local function update()
++ status.Text=workspace:GetAttribute("HearthStatus") or "Unsaved session"
++end
++workspace:GetAttributeChangedSignal("HearthStatus"):Connect(update)
++update()
++local balance=text(frame,20,49,678,27,"Reading your lineage...",15,ink)
++text(frame,20,78,116,22,"TRAIT",12,pale)
++text(frame,145,78,240,22,"YOUR PATH",12,pale)
++text(frame,418,78,260,22,"POSSIBLE PATH",12,gold)
++local current,candidate,choices={},{},{}
++for i,name in ipairs({"Body","Mind","Heart","Gift"}) do
++ local y=104+(i-1)*49
++ local index=i
++ choices[i]=button(frame,18,y,110,44,name,function() ask("draw",index) end)
++ current[i]=text(frame,145,y,265,44,"",14,ink)
++ candidate[i]=text(frame,418,y,288,44,"",14,gold)
++end
++local all=button(frame,18,304,205,36,"Preview all four",function() ask("draw",0) end)
++local keep=button(frame,230,304,215,36,"Keep current",function() ask("keep") end)
++local accept=button(frame,452,304,254,36,"Accept preview",function() ask("accept") end)
++accept.BackgroundColor3=green
++local hint=text(frame,20,346,683,38,"",14,gold)
++local work=text(frame,20,387,685,38,"",14,ink)
++local odds=text(frame,20,426,685,45,"",13,pale)
++local function render(v)
++ model=v
++ balance.Text=tostring(v.credits).." chances    /    Gift awakens after 3 building practices    /    "..v.builds.." of 3"
++ for i,name in ipairs({"Body","Mind","Heart","Gift"}) do
++  current[i].Text=v.current[i]
++  candidate[i].Text=v.preview and v.preview[i] or "—"
++  choices[i].Text=v.preview and name or name.."   ↻"
++  choices[i].Active=not v.preview
++ end
++ all.Visible=not v.preview;keep.Visible=v.preview~=nil;accept.Visible=v.preview~=nil
++ hint.Text=v.message or (v.preview and "Your preview stays until you decide. Keeping your old traits still spends the chance." or "Choose one trait or all four. Each preview costs one chance up front. Your learned skills stay.")
++ work.Text="Earn one by practicing building and two of woodcutting, foraging, tooling or farming. Cap 5.\nThis cycle  ·  "..(v.work~="" and v.work or "Start with a harvest")
++ odds.Text="Per trait draw  ·  "..v.odds
++end
++data.OnClientEvent:Connect(function(v) if type(v)=="table" and v.type=="hearth" then render(v) end end)
++frame:GetPropertyChangedSignal("Visible"):Connect(function() if frame.Visible then ask("view");update() end end)
++Input.InputBegan:Connect(function(input,processed)
++ if not processed and input.KeyCode==Enum.KeyCode.F6 then nav:Fire("Origins") end
++end)
++task.spawn(function() while gui.Parent do task.wait(4);if frame.Visible then ask("view") end end end)
++nav.Event:Connect(function(cmd)
++ if cmd=="Origins" then frame.Visible=not frame.Visible
++ elseif cmd=="Close" then frame.Visible=false end
++end)
+--- a/launch_heelkawn.py
++++ b/launch_heelkawn.py
+@@ -5,5 +5,5 @@
+ from verify_release import verify
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_290_Unified_FirstLight.rbxlx'
++WORLD=ROOT/'HeelKawn_291_Hearth.rbxlx'
+ 
+ def get(url,timeout=3):
+@@ -89,5 +89,5 @@
+             time.sleep(1)
+         else:raise RuntimeError('Public HTTPS authenticated health check failed')
+-        target=relay_world(url,token);print('Authenticated HTTPS route verified. Opening private Studio place. Keep this window open.',flush=True);open_world(target)
++        target=relay_world(url,token,WORLD);print('Authenticated HTTPS route verified. Opening private Studio place. Keep this window open.',flush=True);open_world(target)
+         while proc.poll() is None:time.sleep(1)
+         raise RuntimeError('HTTPS tunnel stopped')
+@@ -102,6 +102,8 @@
+ 
+ def main():
++    global WORLD
++    import hearth
+     print(f"Release integrity verified: {verify()} files",flush=True)
+-    print("HK290 experimental mixed-inference preview: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.",flush=True)
++    print("HK291 experimental mixed-inference preview: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.",flush=True)
+     if b.hold_path(b.DATA).exists():raise RuntimeError('Prior inference marker present; development review required before starting Ollama or probing')
+     tags=ensure_ollama();names=[x.get('name') for x in tags.get('models',[])];print('Installed models:',', '.join(str(n) for n in names),flush=True)
+@@ -114,7 +116,5 @@
+         if existing.get('dataRootId')!=b.data_root_id(b.DATA):raise RuntimeError('Existing bridge uses another or unidentified Resident_Minds directory. Close its console normally before starting this package; no ledger was moved.')
+         if existing.get('inferenceTelemetry',{}).get('configuredGpuLayers')!=b.GPU_LAYERS:raise RuntimeError('Existing bridge is not configured for the requested 12 GPU layers. Close its console normally before restarting.')
+-        print('Verified bridge already running; reusing it.',flush=True)
+-        if '--bridge-only' not in sys.argv:open_world()
+-        return
++        raise RuntimeError('This world already has an active bridge. Use the open Studio window or close the other launcher first.')
+     print('Checking real Qwen structured inference (no letter will be created)...',flush=True)
+     stop=threading.Event()
+@@ -127,4 +127,5 @@
+     print('Live exact decisions and receipt ledger enabled by default.',flush=True)
+     # Do not open the place before the listening socket has been bound.
++    WORLD=hearth.boot(ROOT,WORLD)
+     if '--https' in sys.argv:start_relay(verified)
+     else:b.serve(verified,on_ready=None if '--bridge-only' in sys.argv else open_world)
+@@ -136,5 +137,5 @@
+ if __name__=='__main__':
+     if not qualification_cli_allowed(sys.argv[1:]):
+-        print('HK290 engineering launcher is held for development qualification. Gameplay is not cleared; no model or Studio was started.',flush=True)
++        print('HK291 engineering launcher is held for development qualification. Gameplay is not cleared; no model or Studio was started.',flush=True)
+         sys.exit(2)
+     try:main()
+--- a/launch_unified.py
++++ b/launch_unified.py
+@@ -1,3 +1,3 @@
+-"""One user entry point for HK290; same world and existing Qwen in all routes."""
++"""One user entry point for HK291; same world and existing Qwen in all routes."""
+ import argparse
+ import os
+@@ -9,5 +9,5 @@
+ 
+ def main(args=None):
+-    parser=argparse.ArgumentParser(description='HeelKawn HK290 unified development preview')
++    parser=argparse.ArgumentParser(description='HeelKawn HK291 unified development preview')
+     modes=parser.add_mutually_exclusive_group()
+     modes.add_argument('--https',action='store_true',help='Optional authenticated Studio relay; requires existing cloudflared and explicit consent')
+@@ -21,5 +21,5 @@
+             launch.verify()
+             report=qualify(launch.b.DATA)
+-            path=launch.ROOT/'HK290_NATIVE_EVIDENCE.json'
++            path=launch.ROOT/'HK291_NATIVE_EVIDENCE.json'
+             tmp=path.with_suffix('.tmp')
+             tmp.write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding='utf-8')
+@@ -36,6 +36,6 @@
+         if launch.b.hold_path(launch.b.DATA).exists():
+             raise RuntimeError('Prior inference marker present. Preserve the existing ledger and marker; no model or Studio started.')
+-        print('HK290 unified world | Qwen3.5:9b | 12 GPU layers | Studio development preview',flush=True)
+-        print('Keep this folder and console for resident evidence. No physical save guarantee.',flush=True)
++        print('HK291 unified world | Qwen3.5:9b | 12 GPU layers | Studio development preview',flush=True)
++        print('Keep this folder and console for resident evidence. Use Origins to save before stopping Studio.',flush=True)
+         previous=sys.argv
+         try:
+--- a/local_checkpoint.py
++++ b/local_checkpoint.py
+@@ -113,5 +113,5 @@
+         if current['origin']!='fresh':raise ValueError('initial checkpoint must be fresh')
+         return
+-    if current['world']!=previous['world'] or current['checkpointTick']<=previous['checkpointTick']:
++    if current['world']!=previous['world'] or current['checkpointTick']<previous['checkpointTick']:
+         raise ValueError('checkpoint world/tick conflict')
+     if current['run']==previous['run']:
+@@ -222,5 +222,5 @@
+     verify(ROOT)
+     dest=Path(dest).resolve();dest.mkdir(parents=True,exist_ok=False)
+-    token=secrets.token_hex(32);src=(ROOT/'HeelKawn_290_Unified_FirstLight.rbxlx').read_text(encoding='utf-8')
++    token=secrets.token_hex(32);src=(ROOT/'HeelKawn_291_Hearth.rbxlx').read_text(encoding='utf-8')
+     anchor='Config.LOCAL_CHECKPOINT_TOKEN = nil'
+     if src.count(anchor)!=1:raise ValueError('world template mismatch')
+@@ -229,5 +229,5 @@
+     from prepare_native_280 import variant
+     src=variant(src,True)
+-    path=dest/'PRIVATE_HK290_LOCAL_CHECKPOINT_NO_INFERENCE.rbxlx';path.write_text(src,encoding='utf-8')
++    path=dest/'PRIVATE_HK291_LOCAL_CHECKPOINT_NO_INFERENCE.rbxlx';path.write_text(src,encoding='utf-8')
+     Store(dest/'physical.sqlite3',create=True)
+     (dest/'local_checkpoint_token.txt').write_text(token,encoding='ascii')
+--- a/hearth.py
++++ b/hearth.py
+@@ -0,0 +1,32 @@
++"""One private local world per extracted installation. No public storage access."""
++from pathlib import Path
++import os,secrets,threading
++from local_checkpoint import Store,start
++def prepare(root,source):
++    home=Path(root)/'My_World'
++    fresh=False
++    try:
++        home.mkdir(mode=0o700)
++        fresh=True
++    except FileExistsError:pass
++    store=Store(home/'world.sqlite3',create=fresh)
++    tokenfile=home/'local.key'
++    if fresh:
++        with tokenfile.open('x',encoding='ascii') as f:f.write(secrets.token_hex(32))
++    token=tokenfile.read_text(encoding='ascii')
++    if len(token)!=64 or any(c not in '0123456789abcdef' for c in token):raise ValueError('My_World key missing or damaged. Restore a matching backup.')
++    text=source.read_text(encoding='utf-8')
++    anchor='Config.LOCAL_CHECKPOINT_TOKEN = nil'
++    if text.count(anchor)!=1:raise ValueError('Private world template mismatch')
++    target=home/'HeelKawn_PRIVATE.rbxlx'
++    temp=target.with_suffix('.tmp')
++    temp.write_text(text.replace(anchor,'Config.LOCAL_CHECKPOINT_TOKEN = "'+token+'"'),encoding='utf-8')
++    temp.replace(target)
++    return store,token,target
++def boot(root,source):
++    store,token,target=prepare(root,source)
++    server=start(store,token)
++    threading.Thread(target=server.serve_forever,daemon=True).start()
++    gen,tick=store.load()[:2]
++    print('My_World ready | generation',gen,'| tick',tick,'| keep this console open through Studio Stop',flush=True)
++    return target
+--- a/TEST_HEARTH.py
++++ b/TEST_HEARTH.py
+@@ -0,0 +1,102 @@
++from pathlib import Path
++import sys, tempfile,subprocess,json
++root=Path(__file__).resolve().parent
++sys.path.insert(0,str(root/'Merge_FirstLight'/'Tests'))
++from smoke import *
++import local_checkpoint as cp
++def literal(v):
++ if isinstance(v,dict):return '{'+','.join('['+literal(k)+']='+literal(value) for k,value in v.items())+'}'
++ if isinstance(v,list):return '{'+','.join(map(literal,v))+'}'
++ if isinstance(v,str):return '"'+''.join(chr(b) if 32<=b<127 and b not in [34,92] else chr(92)+str(b).zfill(3) for b in v.encode())+'"'
++ return json.dumps(v)
++def test(portablefile,restore=None):
++ parts=[(T/'engine.lua').read_text()]
++ for f in sorted(S.rglob('*.luau')):
++  path=f.relative_to(S).with_suffix('').as_posix()
++  s=geo() if f==H/'WorldGeo.luau' else adapt(f.read_text())
++  if f==W:
++   anchor='Players.PlayerAdded:Connect(onPlayerAdded)'
++   s=s.replace(anchor,anchor+'\nworldFixture={people=people,players=playerPeople,trees=trees,bushes=bushes,stones=stones,pile=stockpilePart,stock=stockpile,construction=Construction,save=WorldSave,person=Person}')
++  if restore and f==W:
++   s=s.replace('local savedData, didLoad, loadErr','local savedData, didLoad, loadErr\n WorldSave.localEnabled=function()return true end; WorldSave.loadLocalCheckpoint=function()local row,rev,err=WorldSave.Continuity.inspect(restoredRaw);assert(row,err);return row,true,nil end')
++   s=s.replace('game:BindToClose(function()', 'if game.BindToClose then game:BindToClose(function()').replace('end)\nelseif not Config.RESIDENT_PREVIEW then','end) end\nelseif not Config.RESIDENT_PREVIEW then')
++  parts.append('source("'+path+'",[=======['+s+']=======])')
++ play=(T/'play.lua').read_text().replace("'FieldBook','Chronicle'","'FieldBook','Origins','Chronicle'")
++ play=play.split('pump(880)')[0]
++ parts.append(play)
++ parts.append(r"""
++local d=HKDiag.destiny
++local g=d.ensure(player)
++print("Earned in play",g.credits);assert(g.credits>=2 and #g.genes==4);g.credits=2;g.worked={};g.practice=0
++local last=g.genes[2].a.rank
++assert(d.choose(player,'draw',1,0))
++assert(g.pending[2].a.rank==last and g.credits==1)
++assert(not d.choose(player,'draw',0,1))
++assert(not d.choose(player,'accept',0,0))
++assert(d.choose(player,'keep',0,1))
++assert(d.choose(player,'draw',0,2))
++assert(d.choose(player,'accept',0,3))
++assert(not d.choose(player,'draw',1,4))
++player:gainSkill('building',1);player:gainSkill('tooling',1);player:gainSkill('foraging',1)
++assert(g.credits>=1 and d.choose(player,'draw',4,4))
++local kid={}
++d.birth(kid,player,worldFixture.people[1])
++assert(kid.heritage.line[1]==player.name and #kid.heritage.genes==4)
++print('PASS selective and full previews, stale refusal, accept, keep, credit and inheritance')
++remote:FireServer('hearth','view')
++assert(packets.hearth and packets.hearth.preview)
++print('PASS private lineage response')
++local save=worldFixture.save
++save.localEnabled=function()return true end
++local before=HKDiag.genesis.hostCheckpoint;HKDiag.genesis.hostCheckpoint=function(t) local line=before(t);line.snapshotStorage="available_not_verified";return line end
++local snapshot=serializeWorld()
++assert(snapshot.accounts['123'].heritage.pending)
++local env=save.Continuity.fixture(snapshot)
++local frozen=assert(save.Continuity.inspect(env))
++assert(frozen.accounts['123'].heritage.serial==5)
++print('PASS world projection incl pending draw',frozen.simTick)
++local function json(v)
++ if type(v)=='number' then return string.format('%.17g',v) end
++ if type(v)=='string' then return '"'..v:gsub('[%z\1-\31\\"]',function(c)return string.format('\\u%04x',string.byte(c)) end)..'"' end
++ if type(v)~='table' then return tostring(v) end
++ local z={}
++ if v[1] or next(v)==nil then for i,a in ipairs(v) do z[i]=json(a) end;return '['..table.concat(z,',')..']' end
++ for k,a in pairs(v) do z[#z+1]=json(k)..':'..json(a) end
++ return '{'..table.concat(z,',')..'}'
++end
++local out=assert(io.open('OUTFILE','wb'));out:write(json(env));out:close()
++""".replace("OUTFILE",portablefile.as_posix()))
++ src='\n'.join(parts)
++ import re
++ try:run(src)
++ except AssertionError as e:
++  m=re.search(r']:(\d+):',str(e))
++  if m:print('FAILED LINE',src.split('\n')[int(m[1])-1][:160])
++  raise
++if __name__=='__main__':
++ with tempfile.TemporaryDirectory() as td:
++  path=Path(td)/'world.json'
++  test(path)
++  raw=path.read_bytes();d=cp.decode_wire(json.loads(raw)['wire']);print('ABSENT',sorted(cp.PHYSICAL-d.keys()),'BAD',[k for k in cp.PHYSICAL if not isinstance(d.get(k),dict)],'KEYS',sorted(d));print('Captured bytes',len(raw))
++  db=Path(td)/'world.sqlite3';service=cp.Store(db,True);assert service.commit(0,raw)==1
++  assert service.commit(0,raw)==1
++  env=json.loads(raw)
++  env['savedAt']+=1;env['checksum']=cp.checksum(env)
++  different=json.dumps(env,separators=(',',':')).encode()
++  def mustfail(fn):
++   try:fn()
++   except ValueError:return
++   raise AssertionError('Expected rejection')
++  mustfail(lambda:service.commit(0,different))
++  assert service.commit(1,different)==2
++  bad=env.copy();bad['checksum']+=1
++  mustfail(lambda:service.commit(2,json.dumps(bad).encode()))
++  a=d['hostLineage']
++  mustfail(lambda:cp.validate_successor(a,dict(a,branch='a'*32)))
++  mustfail(lambda:cp.validate_successor(a,dict(a,checkpointTick=0)))
++  assert service.load()[0]==2
++  path.write_bytes(different)
++  print("PASS duplicate, stale writer, same-tick change, damaged checksum, branch and rollback guards")
++  subprocess.run([sys.executable,'-c','import local_checkpoint as cp,sys;from pathlib import Path;assert cp.Store(sys.argv[1]).load()[4]==Path(sys.argv[2]).read_bytes()',str(db),str(path)],cwd=root,check=True)
++  print('PASS new Python process reopened exact physical checkpoint')
++  test(path,json.loads(service.load()[4]))
+--- a/TEST_LOCAL_291.py
++++ b/TEST_LOCAL_291.py
+@@ -0,0 +1,26 @@
++from pathlib import Path
++import tempfile, json,threading,sys,sqlite3
++import hearth,local_checkpoint as cp
++root=Path(__file__).resolve().parent
++with tempfile.TemporaryDirectory() as tmp:
++ folder=Path(tmp)
++ store,token,p=hearth.prepare(folder,root/'HeelKawn_291_Hearth.rbxlx')
++ assert token in p.read_text(encoding='utf-8')
++ assert hearth.prepare(folder,root/'HeelKawn_291_Hearth.rbxlx')[1]==token
++ server=cp.start(store,token,0)
++ thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
++ from websockets.sync.client import connect
++ with connect('ws://127.0.0.1:'+str(server.socket.getsockname()[1])) as ws:
++  for key in ['bad',token]:
++   ws.send(json.dumps(dict(op='load',token=key,id='1')))
++   r=json.loads(ws.recv())['result']
++   if key==token:assert r['generation']==0
++   else:assert 'error' in r
++ server.shutdown()
++ print("PASS launcher staging, same key, real loopback WebSocket handshake, wrong-key refusal")
++ path=store.path
++ path.rename(path.with_suffix('.saved'))
++ try:hearth.prepare(folder,root/'HeelKawn_291_Hearth.rbxlx')
++ except FileNotFoundError:pass
++ else:raise AssertionError('Missing world replaced')
++ print("PASS missing existing database cannot be replaced by launcher")
+--- a/REBUILD_291.py
++++ b/REBUILD_291.py
+@@ -0,0 +1,49 @@
++"""Run on an extracted HK291 release to synchronize its only place with source."""
++from pathlib import Path
++from lxml import etree as E
++import hashlib,uuid,shutil,json
++root=Path(__file__).resolve().parent
++source=root/'Complete_Embedded_Source'
++place=root/'HeelKawn_291_Hearth.rbxlx'
++prior=root/'HeelKawn_290_Unified_FirstLight.rbxlx'
++if not place.exists():prior.rename(place)
++def index(t):
++ d={}
++ for e in t.iter('Item'):
++  names=[];v=e
++  while v is not None and v.tag=='Item':
++   names.append(v.findtext('Properties/string[@name="Name"]') or v.get('class'));v=v.getparent()
++  d['/'.join(names[::-1])]=e
++ return d
++t=E.parse(str(place),E.XMLParser(huge_tree=True));items=index(t)
++sources={}
++for f in sorted(source.rglob('*.luau')):
++ k=f.relative_to(source).with_suffix('').as_posix()
++ if k not in items:
++  assert k.endswith(('/Inheritance','/Origins'))
++  kind='LocalScript' if k.endswith('/Origins') else 'ModuleScript'
++  guid=uuid.uuid5(uuid.NAMESPACE_URL,'urn:heelkawn:291:'+k)
++  obj=E.SubElement(items[k.rsplit('/',1)[0]],'Item',{'class':kind,'referent':'RBX'+guid.hex.upper()})
++  props=E.SubElement(obj,'Properties')
++  for tag,name,value in [('string','Name',f.stem),('string','ScriptGuid','{'+str(guid).upper()+'}'),('ProtectedString','Source','')]:
++   E.SubElement(props,tag,{'name':name}).text=value
++  if kind=='LocalScript':E.SubElement(props,'bool',{'name':'Disabled'}).text='false'
++  items[k]=obj
++ body=f.read_text(encoding='utf-8')
++ items[k].find('Properties/ProtectedString[@name="Source"]').text=E.CDATA(body)
++ sources[k]=hashlib.sha256(body.encode()).hexdigest()
++ if (root/'host_candidate'/f.name).is_file():shutil.copyfile(f,root/'host_candidate'/f.name)
++ if (root/f.name).is_file():shutil.copyfile(f,root/f.name)
++t.write(str(place),encoding='utf-8',xml_declaration=False)
++check=index(E.parse(str(place),E.XMLParser(huge_tree=True)))
++assert all(hashlib.sha256(check[k].findtext('Properties/ProtectedString[@name="Source"]').encode()).hexdigest()==v for k,v in sources.items())
++assert len(list(place.parent.rglob('*.rbxlx')))==1
++assert len([x for x in check.values() if x.get('class') in ['LocalScript','ModuleScript','Script']])==len(sources)
++manifest=root/'MANIFEST_UNIFIED.json'
++old=json.loads(manifest.read_text())
++paths={k for k in old['launch_sha256'] if not k.endswith('.rbxlx')}|{place.name,'hearth.py','TEST_HEARTH.py','TEST_LOCAL_291.py','REBUILD_291.py','local_checkpoint.py'}
++paths.update(f.relative_to(root).as_posix() for f in source.rglob('*.luau'))
++sha=lambda path:hashlib.sha256(path.read_bytes()).hexdigest()
++info=dict(correspondence=291,canonical_place=place.name,normal_launcher='START_HEELKAWN.bat',native_verified=False,source_sha256=sources,launch_sha256={k:sha(root/k) for k in sorted(paths)},candidate_sha256=sha(place),bridge_disabled=False,prior_manifest='MANIFEST_290.json')
++manifest.write_text(json.dumps(info,indent=2))
++print('PASS',len(sources),'embedded scripts identical, one place, source and runtime hashes')

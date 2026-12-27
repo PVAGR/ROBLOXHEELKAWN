@@ -1,0 +1,426 @@
+--- a/StarterPlayer/StarterPlayerScripts/InterfacePolicy.luau
++++ b/StarterPlayer/StarterPlayerScripts/InterfacePolicy.luau
+@@ -3,7 +3,7 @@
+ local function finite(n) return type(n)=="number" and n==n and n>-math.huge and n<math.huge end
+ local function snap(n,default)
+  if not finite(n) then return default end
+- return math.max(.8,math.min(1.2,math.floor(n*10+.5)/10))
++ return math.max(.5,math.min(1.4,math.floor(n*10+.5)/10))
+ end
+ local function sound(n)
+  if not finite(n) then return 1 end
+@@ -53,6 +53,9 @@
+   soundLevel=sound(value.soundLevel),
+   reducedMotion=value.reducedMotion==true,
+   showNotices=value.showNotices~=false,
++  showHUD=value.showHUD~=false,
++  showTracker=value.showTracker~=false,
++  toolbarScale=snap(value.toolbarScale,1),
+  }
+ end
+ function P.samePreferences(a,b)
+@@ -66,22 +69,28 @@
+ function P.previewResponseCurrent(generation,received,blocked)
+  return generation==received and not blocked
+ end
+-function P.layout(w,h,keepHUD,rawPreferences)
++function P.layout(w,h,keepHUD,rawPreferences,itemCount,expanded)
+  w=math.max(1,w);h=math.max(1,h)
+  local preferences=P.preferences(rawPreferences)
+- local columns=w<860 and 5 or 9
+- local rows=math.ceil(9/columns)
+- local dense=preferences.toolbarDensity=="compact" or w<580
+- local buttonHeight=dense and 25 or 29
+- local buttonTop=dense and 28 or 32
++ itemCount=math.max(1,math.floor(tonumber(itemCount) or 9))
++ local toolbarScale=math.min(preferences.toolbarScale,math.max(.2,(w-12)/420))
++ local logicalWidth=math.max(1,(w-12)/toolbarScale)
++ local deckWidth=math.min(logicalWidth,1040)
++ local columns=math.max(1,math.min(itemCount,math.floor(deckWidth/102)))
++ local rows=expanded==false and 0 or math.ceil(itemCount/columns)
++ local dense=preferences.toolbarDensity=="compact" or logicalWidth<580
++ local buttonHeight=dense and 25 or 31
++ local buttonTop=38
+  local rowStep=buttonHeight+4
+- local header=buttonTop+rows*rowStep+6
+- local deckWidth=math.max(1,math.min(w-24,1040))
++ local header=buttonTop+rows*rowStep+4
+  local hotScale=math.min(preferences.hudScale*(w>=860 and .84 or 1),math.max(0.1,(w-24)/636))
+- local bottom=keepHUD==false and 18 or 12+58*hotScale+12+42*hotScale+10
+- local top=header+18
++ local bottom=(keepHUD==false or not preferences.showHUD) and 18 or 12+58*hotScale+12+42*hotScale+10
++ local top=header*toolbarScale+16
+  local available=math.max(1,h-top-bottom-8)
+- return {columns=columns,rows=rows,deckWidth=deckWidth,header=header,buttonHeight=buttonHeight,buttonTop=buttonTop,rowStep=rowStep,hotScale=hotScale,top=top,bottom=bottom,modalWidth=math.max(1,w-24),modalHeight=available,centerY=top+available/2,preferences=preferences}
++ return {columns=columns,rows=rows,deckWidth=deckWidth,header=header,headerPixels=header*toolbarScale,toolbarScale=toolbarScale,buttonHeight=buttonHeight,buttonTop=buttonTop,rowStep=rowStep,hotScale=hotScale,top=top,bottom=bottom,modalWidth=math.max(1,w-24),modalHeight=available,centerY=top+available/2,preferences=preferences}
++end
++function P.hudVisible(preferences,panel)
++ return P.preferences(preferences).showHUD and (panel==nil or panel=="" or panel=="Inventory")
+ end
+ function P.fit(l,w,h,requested)
+  requested=snap(requested,1)
+--- a/StarterPlayer/StarterPlayerScripts/HeelKawnInterface.luau
++++ b/StarterPlayer/StarterPlayerScripts/HeelKawnInterface.luau
+@@ -56,12 +56,22 @@
+ local sky="";local clock=label(header,"",13);clock.TextColor3=muted;clock.TextXAlignment=Enum.TextXAlignment.Right
+ local mode=button(header,"Play / Observe [F]",function() nav:Fire("Close");remote:FireServer("toggleMode") end)
+ local close=button(header,"Close [X]",function() nav:Fire("Close") end)
+-local mainItems={{"Inventory","Inventory [I]"},{"Craft","Craft [C]"},{"Build","Build [B]"},{"Trade","Trade [K]"},{"Journal","Journal [M]"},{"World","World"},{"Chronicle","Chronicle"},{"Guide","Guide [H]"},{"Settings","Interface [O]"}}
++local resize
++local expanded=false
++local menu=button(header,"Menu",function() expanded=not expanded;if resize then resize() end end)
++local settingsButton=button(header,"Settings",function() nav:Fire("Settings") end)
++local headerScale=Instance.new("UIScale");headerScale.Parent=header
++local mainItems={{"Inventory","Inventory [I]"},{"Craft","Craft [C]"},{"Build","Build [B]"},{"Trade","Trade [K]"},{"Journal","Journal [M]"},{"World","World"},{"Chronicle","Chronicle"},{"Inspector","Inspector"},{"Guide","Guide [H]"},{"Relationships","Relationships"},{"FreeObserver","Free camera [V]"}}
++if RunService:IsStudio() then
++ table.insert(mainItems,{"CreatorBoard","Creator's Board"})
++ table.insert(mainItems,{"Creator","Diagnostics"})
++ table.insert(mainItems,{"Companions","Companions"})
++end
+ local buttons={}
+ for _,v in ipairs(mainItems) do
+  local key=v[1];buttons[key]=button(header,v[2],function() nav:Fire(key) end)
+ end
+-local resize
++buttons.Settings=settingsButton
+ local journal=frame(root,"Journal");journal.Visible=false;journal.AnchorPoint=Vector2.new(.5,.5);journal.Size=UDim2.fromOffset(752,470)
+ local jt=label(journal,"JOURNAL",19);jt.TextColor3=gold;jt.Position=UDim2.fromOffset(16,8);jt.Size=UDim2.fromOffset(600,30)
+ local jc=button(journal,"Close",function() journal.Visible=false end);jc.Position=UDim2.fromOffset(632,8);jc.Size=UDim2.fromOffset(104,32)
+@@ -106,7 +116,7 @@
+  exploreButton("Companions, combat, magic and material lab · Studio only","Companions")
+  exploreButton("Creator diagnostics [F10]","Creator")
+ end
+-local settings=frame(root,"InterfaceSettings");settings.Visible=false;settings.Size=UDim2.fromOffset(620,520)
++local settings=frame(root,"InterfaceSettings");settings.Visible=false;settings.Size=UDim2.fromOffset(620,664)
+ local settingsTitle=label(settings,"INTERFACE & COMFORT",20);settingsTitle.TextColor3=gold;settingsTitle.Position=UDim2.fromOffset(18,10);settingsTitle.Size=UDim2.fromOffset(460,32)
+ local settingsClose=button(settings,"Close",function() settings.Visible=false end);settingsClose.Position=UDim2.fromOffset(506,10);settingsClose.Size=UDim2.fromOffset(96,32)
+ local settingsIntro=label(settings,"Tune the layout, sound and visual activity. Preferences are bounded to safe values and saved with this resident.",14);settingsIntro.TextColor3=muted;settingsIntro.TextWrapped=true;settingsIntro.TextTruncate=Enum.TextTruncate.None;settingsIntro.Position=UDim2.fromOffset(18,52);settingsIntro.Size=UDim2.fromOffset(584,48)
+@@ -140,9 +150,16 @@
+ local motion=button(settings,"Change",function() preferences.reducedMotion=not preferences.reducedMotion;savePreferences() end);motion.Position=UDim2.fromOffset(432,352);motion.Size=UDim2.fromOffset(110,30)
+ local noticeValue=settingsRow("World notices",396)
+ local noticesButton=button(settings,"Change",function() preferences.showNotices=not preferences.showNotices;savePreferences() end);noticesButton.Position=UDim2.fromOffset(432,400);noticesButton.Size=UDim2.fromOffset(110,30)
+-local resetSettings=button(settings,"Reset interface",function() preferences=P.preferences(nil);savePreferences() end);resetSettings.Position=UDim2.fromOffset(18,446);resetSettings.Size=UDim2.fromOffset(280,42)
+-local openGuide=button(settings,"Open help and tutorial",function() settings.Visible=false;nav:Fire("Guide") end);openGuide.Position=UDim2.fromOffset(322,446);openGuide.Size=UDim2.fromOffset(280,42)
+-local settingsFoot=label(settings,"O opens this screen · automatic fitting still keeps every window inside the viewport.",12);settingsFoot.TextColor3=muted;settingsFoot.TextWrapped=true;settingsFoot.TextTruncate=Enum.TextTruncate.None;settingsFoot.Position=UDim2.fromOffset(18,492);settingsFoot.Size=UDim2.fromOffset(584,22)
++local toolbarValue=settingsRow("Menu size",444)
++local toolbarMinus=button(settings,"−",function() preferences.toolbarScale-=.1;savePreferences() end);toolbarMinus.Position=UDim2.fromOffset(258,448);toolbarMinus.Size=UDim2.fromOffset(46,30)
++local toolbarPlus=button(settings,"+",function() preferences.toolbarScale+=.1;savePreferences() end);toolbarPlus.Position=UDim2.fromOffset(432,448);toolbarPlus.Size=UDim2.fromOffset(46,30)
++local visibilityValue=settingsRow("Survival HUD",492)
++local visibilityButton=button(settings,"Change",function() preferences.showHUD=not preferences.showHUD;savePreferences() end);visibilityButton.Position=UDim2.fromOffset(432,496);visibilityButton.Size=UDim2.fromOffset(110,30)
++local trackerValue=settingsRow("Tutorial tracker",540)
++local trackerButton=button(settings,"Change",function() preferences.showTracker=not preferences.showTracker;savePreferences() end);trackerButton.Position=UDim2.fromOffset(432,544);trackerButton.Size=UDim2.fromOffset(110,30)
++local resetSettings=button(settings,"Reset interface",function() preferences=P.preferences(nil);savePreferences() end);resetSettings.Position=UDim2.fromOffset(18,588);resetSettings.Size=UDim2.fromOffset(280,42)
++local openGuide=button(settings,"Open help and tutorial",function() settings.Visible=false;nav:Fire("Guide") end);openGuide.Position=UDim2.fromOffset(322,588);openGuide.Size=UDim2.fromOffset(280,42)
++local settingsFoot=label(settings,"O opens this screen · automatic fitting still keeps every window inside the viewport.",12);settingsFoot.TextColor3=muted;settingsFoot.TextWrapped=true;settingsFoot.TextTruncate=Enum.TextTruncate.None;settingsFoot.Position=UDim2.fromOffset(18,634);settingsFoot.Size=UDim2.fromOffset(584,22)
+ local function renderSettings()
+  windowValue.Text=math.floor(preferences.windowScale*100+.5).."%"
+  hudValue.Text=math.floor(preferences.hudScale*100+.5).."%"
+@@ -151,6 +168,9 @@
+  soundValue.Text=math.floor(preferences.soundLevel*100+.5).."%"
+  motionValue.Text=preferences.reducedMotion and "Reduced" or "Standard"
+  noticeValue.Text=preferences.showNotices and "Shown" or "Hidden"
++ toolbarValue.Text=math.floor(preferences.toolbarScale*100+.5).."%"
++ visibilityValue.Text=preferences.showHUD and "Shown" or "Hidden"
++ trackerValue.Text=preferences.showTracker and "Shown" or "Hidden"
+ end
+ renderSettings()
+ local legacy={}
+@@ -184,7 +204,7 @@
+  end
+ end
+ adopt()
+-local modalNames={PersonalPack="Inventory",ExperimentBench="Craft",BuildPalette="Build",LocalMaterialExchange="Trade",WorldOverview="World",LiveInspector="Inspector",ChronicleFrame="Chronicle",GuideWindow="Guide"}
++local modalNames={PersonalPack="Inventory",ExperimentBench="Craft",BuildPalette="Build",LocalMaterialExchange="Trade",WorldOverview="World",LiveInspector="Inspector",ChronicleFrame="Chronicle",GuideWindow="Guide",CreatorBoardWindow="CreatorBoard",RelationshipWindow="Relationships"}
+ local entries={};local current=nil;local changing=false
+ local layout=P.layout(math.max(1,root.AbsoluteSize.X),math.max(1,root.AbsoluteSize.Y),true,preferences)
+ local function isOpen(e)
+@@ -220,10 +240,10 @@
+  changing=false
+ end
+ local function observeEntry(key,node,property)
+- if entries[key] then return end
++ if entries[key] and entries[key].node==node then return end
+  local e={node=node,property=property or "Visible"};entries[key]=e
+  node:GetPropertyChangedSignal(e.property):Connect(function()
+-  if changing then return end
++  if changing or entries[key]~=e then return end
+   if isOpen(e) then closeAll(key);current=key
+   elseif current==key then current=nil end
+   status()
+@@ -247,6 +267,10 @@
+   local b=chron:FindFirstChild("ChronicleButton");if b then b.Visible=false end
+   local f=chron:FindFirstChild("ChronicleFrame");if f then observeEntry("Chronicle",f) end
+  end
++ local board=pg:FindFirstChild("HeelKawnCreatorBoard")
++ if board then local f=board:FindFirstChild("CreatorBoardWindow");if f then observeEntry("CreatorBoard",f);board:SetAttribute("ManagedByInterface",true) end end
++ local relation=pg:FindFirstChild("HeelKawnFriendship")
++ if relation then local f=relation:FindFirstChild("RelationshipWindow");if f then observeEntry("Relationships",f);relation:SetAttribute("ManagedByInterface",true) end end
+  local guide=pg:FindFirstChild("HeelKawnOnboarding")
+  if guide then local f=guide:FindFirstChild("GuideWindow");if f then observeEntry("Guide",f) end end
+  local dev=pg:FindFirstChild("HeelKawnObserver");if dev then observeEntry("Creator",dev,"Enabled") end
+@@ -262,16 +286,22 @@
+ selectPage("Life")
+ resize=function()
+  local w,h=root.AbsoluteSize.X,root.AbsoluteSize.Y;if w<10 or h<10 then return end
+- layout=P.layout(w,h,current==nil or current=="Inventory",preferences)
++ layout=P.layout(w,h,current==nil or current=="Inventory",preferences,#mainItems,expanded)
++ headerScale.Scale=layout.toolbarScale
+  header.Size=UDim2.fromOffset(layout.deckWidth,layout.header)
+- local compact=layout.columns<9
+- identity.Position=UDim2.fromOffset(12,2);identity.Size=UDim2.new(compact and .48 or .44,-14,0,24);identity.TextSize=14
+- clock.Position=UDim2.new(.44,0,0,2);clock.Size=UDim2.new(.25,-10,0,24);clock.Visible=not compact
+- mode.Position=UDim2.new(compact and .50 or .70,0,0,2);mode.Size=UDim2.new(compact and .29 or .17,-6,0,24);mode.TextSize=12
+- close.Position=UDim2.new(compact and .79 or .87,0,0,2);close.Size=UDim2.new(compact and .21 or .13,-8,0,24);close.TextSize=12
+- for i,v in ipairs(mainItems) do local b=buttons[v[1]];local c=(i-1)%layout.columns;local r=math.floor((i-1)/layout.columns);b.Position=UDim2.new(c/layout.columns,6,0,layout.buttonTop+r*layout.rowStep);b.Size=UDim2.new(1/layout.columns,-12,0,layout.buttonHeight);b.TextSize=preferences.toolbarDensity=="compact" and 11 or 12 end
++ identity.Position=UDim2.fromOffset(9,3);identity.Size=UDim2.new(.31,-12,0,30);identity.TextSize=13
++ clock.Visible=layout.deckWidth>=760
++ if clock.Visible then identity.Size=UDim2.new(.23,-10,0,30) end
++ clock.Position=UDim2.new(.23,0,0,3);clock.Size=UDim2.new(.15,-5,0,30)
++ local start=clock.Visible and .39 or .32
++ local remaining=1-start
++ for i,b in ipairs({menu,mode,settingsButton,close}) do
++  b.Position=UDim2.new(start+(i-1)*remaining/4,2,0,4);b.Size=UDim2.new(remaining/4,-4,0,30);b.TextSize=12
++ end
++ menu.Text=expanded and "Hide menu" or "Menu"
++ for i,v in ipairs(mainItems) do local b=buttons[v[1]];local c=(i-1)%layout.columns;local r=math.floor((i-1)/layout.columns);b.Position=UDim2.new(c/layout.columns,4,0,layout.buttonTop+r*layout.rowStep);b.Size=UDim2.new(1/layout.columns,-8,0,layout.buttonHeight);b.TextSize=preferences.toolbarDensity=="compact" and 11 or 12;b.Visible=expanded end
+  sizeFor(journal,752,470)
+- local fixed={Inventory={528,440},Craft={454,538},Build={490,432},Trade={474,498},World={780,550},Inspector={310,420},Chronicle={580,430},Guide={620,456},Settings={620,520}}
++ local fixed={Inventory={528,440},Craft={454,538},Build={490,432},Trade={474,498},World={780,550},Inspector={310,420},Chronicle={580,430},Guide={620,456},Settings={620,664},CreatorBoard={860,620},Relationships={420,460}}
+  for k,d in pairs(fixed) do local e=entries[k];if e and e.node.Parent then
+   local o=e.node;o.Size=UDim2.fromOffset(d[1],d[2]);sizeFor(o,d[1],d[2])
+  end end
+@@ -283,16 +313,18 @@
+  if labWindow then sizeFor(labWindow,510,450) end
+  renderSettings()
+  message.AnchorPoint=Vector2.new(.5,1);message.Position=UDim2.new(.5,0,1,-layout.bottom-68);message.Size=UDim2.fromOffset(math.min(480,w-24),44)
++ local chron=pg:FindFirstChild("HeelKawnChronicle");local event=chron and chron:FindFirstChild("ChronicleLatestEvent")
++ if event then local sc=event:FindFirstChild("InterfaceScale") or Instance.new("UIScale");sc.Name="InterfaceScale";sc.Scale=math.min(preferences.hudScale,math.max(.1,(w-24)/340));sc.Parent=event;event.Position=UDim2.new(.5,0,1,-layout.bottom-8) end
+  local startup=core:FindFirstChild("HeelKawnStartupStatus");if startup then startup.Position=UDim2.new(.5,0,0,layout.top);startup.Size=UDim2.fromOffset(math.min(390,w-24),56) end
+  local bar=core:FindFirstChild("SurvivalHotbar");local hud=core:FindFirstChild("SurvivalNeeds")
+  for _,o in pairs({bar=bar,hud=hud}) do local s=o:FindFirstChild("InterfaceScale") or Instance.new("UIScale");s.Name="InterfaceScale";s.Scale=layout.hotScale;s.Parent=o;o.AnchorPoint=Vector2.new(.5,1) end
+- if bar then bar.Visible=current==nil or current=="Inventory";bar.Position=UDim2.new(.5,0,1,-12) end
+- if hud then hud.Visible=current==nil or current=="Inventory";hud.Position=UDim2.new(.5,0,1,-(24+58*layout.hotScale)) end
++ if bar then bar.Visible=P.hudVisible(preferences,current);bar.Position=UDim2.new(.5,0,1,-12) end
++ if hud then hud.Visible=P.hudVisible(preferences,current);hud.Position=UDim2.new(.5,0,1,-(24+58*layout.hotScale)) end
+  local prompt=core:FindFirstChild("InteractionPrompt")
+  if prompt then prompt.Size=UDim2.fromOffset(math.min(600,w-24),64);prompt.Position=UDim2.new(.5,0,1,-layout.bottom) end
+  local notices=core:FindFirstChild("NoticeStack");if notices then notices.Position=UDim2.new(1,-14,0,layout.top);notices.Size=UDim2.fromOffset(math.min(280,math.floor(w*.44)),156);notices.Visible=preferences.showNotices and current==nil and w>=700 end
+ 
+- gui:SetAttribute("HeaderHeight",layout.header+18)
++ gui:SetAttribute("HeaderHeight",layout.top)
+  gui:SetAttribute("BottomReserve",layout.bottom)
+  core:SetAttribute("InterfaceWindowScale",preferences.windowScale)
+  core:SetAttribute("InterfaceHUDScale",preferences.hudScale)
+@@ -301,6 +333,8 @@
+  core:SetAttribute("InterfaceSoundLevel",preferences.soundLevel)
+  core:SetAttribute("InterfaceReducedMotion",preferences.reducedMotion)
+  core:SetAttribute("InterfaceShowNotices",preferences.showNotices)
++ core:SetAttribute("InterfaceShowHUD",preferences.showHUD)
++ core:SetAttribute("InterfaceShowTracker",preferences.showTracker)
+ end
+ -- The toolbar never sends a simulated gameplay success. It only routes UI.
+ nav.Event:Connect(function(command)
+@@ -309,6 +343,9 @@
+  elseif command=="PlayUnavailable" then notify("Return to direct play with F to use that action.")
+  elseif command=="Close" then closeAll();current=nil;status()
+  elseif command=="Settings" then settings.Visible=not settings.Visible
++ elseif command=="CreatorBoard" and (not entries.CreatorBoard or #Players:GetPlayers()~=1) then notify("Creator's Board is available in solo Studio.")
++ elseif command=="Relationships" and (not entries.Relationships or not entries.Relationships.node.Parent.Enabled) then notify("Relationship choices are available only in the resident preview during direct play.")
++ elseif command=="Inspector" and not entries.Inspector then notify("Inspector is not ready.")
+  elseif command=="Journal" then
+   if journal.Visible then journal.Visible=false else selectPage(currentPage);journal.Visible=true end
+  elseif command:sub(1,8)=="Journal:" then selectPage(command:sub(9));journal.Visible=true
+@@ -335,7 +372,7 @@
+ end
+ -- Wait for actual client widgets; they may arrive in a different order.
+ task.spawn(function()
+- for _=1,40 do refresh();if core:GetAttribute("HUDReady") and entries.World and entries.Chronicle and entries.Guide and entries.Trade then break end;task.wait(.25) end
++ for _=1,40 do refresh();if core:GetAttribute("HUDReady") and entries.World and entries.Chronicle and entries.Guide and entries.Trade and (not RunService:IsStudio() or entries.CreatorBoard) then break end;task.wait(.25) end
+ end)
+ pg.ChildAdded:Connect(function() task.defer(refresh) end)
+ core.ChildAdded:Connect(function(o) if modalNames[o.Name] or legacy[o.Name] or hidden[o.Name] or o.Name=="SurvivalHotbar" or o.Name=="SurvivalNeeds" then task.defer(refresh) end end)
+--- a/StarterPlayer/StarterPlayerScripts/CreatorBoardUI.luau
++++ b/StarterPlayer/StarterPlayerScripts/CreatorBoardUI.luau
+@@ -14,7 +14,8 @@
+  local l=Instance.new('TextLabel');l.Text=txt;l.Position=pos;l.Size=size;l.BackgroundTransparency=1;l.TextColor3=pale;l.Font=Enum.Font.Gotham;l.TextSize=13;l.TextWrapped=true;l.Parent=parent;return l
+ end
+ local open=button(gui,'Creator\'s Board',UDim2.new(0,10,1,-70),UDim2.fromOffset(126,28))
+-local frame=Instance.new('Frame');frame.AnchorPoint=Vector2.new(.5,.5);frame.Position=UDim2.fromScale(.5,.5);frame.Size=UDim2.fromScale(.86,.78);frame.BackgroundColor3=dark;frame.BorderColor3=gold;frame.Visible=false;frame.Parent=gui
++open.Name='CreatorBoardToggle'
++local frame=Instance.new('Frame');frame.Name='CreatorBoardWindow';frame.Active=true;frame.AnchorPoint=Vector2.new(.5,.5);frame.Position=UDim2.fromScale(.5,.5);frame.Size=UDim2.fromScale(.86,.78);frame.BackgroundColor3=dark;frame.BorderColor3=gold;frame.Visible=false;frame.Parent=gui
+ local constraint=Instance.new('UISizeConstraint');constraint.MaxSize=Vector2.new(860,620);constraint.Parent=frame
+ local title=label(frame,'CREATOR\'S BOARD',UDim2.fromOffset(12,6),UDim2.new(1,-64,0,32));title.TextColor3=gold;title.TextSize=20
+ local close=button(frame,'X',UDim2.new(1,-42,0,8),UDim2.fromOffset(32,28))
+@@ -48,15 +49,29 @@
+  end
+  if not choice and #data.rows>0 then show(data.rows[1]) elseif #data.rows==0 then selected=nil;body.Text='No letters received. Silence is valid. If the local model is unavailable, no substitute text is generated.' end
+ end)
+-open.Activated:Connect(function() frame.Visible=not frame.Visible;if frame.Visible then pending=false;last=-100;request(nil) else pending=false;requestId=requestId+1 end end)
+-close.Activated:Connect(function() frame.Visible=false;pending=false;requestId=requestId+1 end)
++local function toggle()
++ if #Players:GetPlayers()~=1 then return end
++ frame.Visible=not frame.Visible
++end
++frame:GetPropertyChangedSignal('Visible'):Connect(function()
++ pending=false;requestId=requestId+1
++ if frame.Visible then last=-100;request(nil) end
++end)
++open.Activated:Connect(toggle)
++close.Activated:Connect(function() frame.Visible=false end)
++local function syncLauncher() open.Visible=#Players:GetPlayers()==1 and not gui:GetAttribute('ManagedByInterface') end
++gui:GetAttributeChangedSignal('ManagedByInterface'):Connect(syncLauncher);syncLauncher()
++task.spawn(function()
++ local nav=gui.Parent:WaitForChild('HeelKawnUINavigation',60)
++ if nav then nav.Event:Connect(function(c) if c=='CreatorBoard' then toggle() end end) end
++end)
+ latest.Activated:Connect(function()request(nil)end)
+ older.Activated:Connect(function()if nextBefore then selected=nil;request(nextBefore)end end)
+ task.spawn(function()
+  while gui.Parent do
+   task.wait(4)
+   local allowed=#Players:GetPlayers()==1
+-  open.Visible=allowed
++  syncLauncher()
+   if not allowed then frame.Visible=false;pending=false;body.Text='';selected=nil
+   elseif frame.Visible and pageBefore==nil then request(nil) end
+  end
+--- a/StarterPlayer/StarterPlayerScripts/HeelKawnAmbience.luau
++++ b/StarterPlayer/StarterPlayerScripts/HeelKawnAmbience.luau
+@@ -261,7 +261,7 @@
+   local b=Instance.new('TextButton'); b.Size=size; b.Position=pos; b.Text=text; b.TextSize=14; b.TextWrapped=true; b.Font=Enum.Font.Gotham; b.BackgroundColor3=Color3.fromRGB(48,57,68); b.TextColor3=Color3.fromRGB(240,240,240); b.Parent=parent; return b
+  end
+  local toggle=button(gui,'Relationships',UDim2.fromOffset(146,38),UDim2.new(1,-156,.38,0))
+- local panel=Instance.new('Frame'); panel.AnchorPoint=Vector2.new(1,.5); panel.Position=UDim2.new(1,-10,.5,0); panel.Size=UDim2.new(.85,0,.65,0); panel.BackgroundColor3=Color3.fromRGB(24,27,31); panel.Visible=false; panel.Parent=gui
++ local panel=Instance.new('Frame'); panel.Name='RelationshipWindow'; panel.Active=true; panel.AnchorPoint=Vector2.new(1,.5); panel.Position=UDim2.new(1,-10,.5,0); panel.Size=UDim2.new(.85,0,.65,0); panel.BackgroundColor3=Color3.fromRGB(24,27,31); panel.Visible=false; panel.Parent=gui
+  local constraint=Instance.new('UISizeConstraint'); constraint.MaxSize=Vector2.new(420,460); constraint.Parent=panel
+  local heading=Instance.new('TextLabel'); heading.Size=UDim2.new(1,-110,0,42); heading.Text='Relationship decisions'; heading.Font=Enum.Font.GothamBold; heading.TextSize=16; heading.TextColor3=Color3.fromRGB(240,240,240); heading.BackgroundTransparency=1; heading.Parent=panel
+  local close=button(panel,'Close',UDim2.fromOffset(96,36),UDim2.new(1,-102,0,3))
+@@ -292,11 +292,16 @@
+    end)
+   end
+  end
+- toggle.Activated:Connect(function() panel.Visible=true; toggle.Visible=false; refresh() end)
+- close.Activated:Connect(function() panel.Visible=false; toggle.Visible=true end)
++ local function syncLauncher() toggle.Visible=not panel.Visible and not gui:GetAttribute('ManagedByInterface') end
++ local function togglePanel() if available() then panel.Visible=not panel.Visible end end
++ panel:GetPropertyChangedSignal('Visible'):Connect(function() syncLauncher();if panel.Visible then task.spawn(refresh) end end)
++ gui:GetAttributeChangedSignal('ManagedByInterface'):Connect(syncLauncher)
++ toggle.Activated:Connect(togglePanel)
++ close.Activated:Connect(function() panel.Visible=false end)
++ task.spawn(function() local nav=pg:WaitForChild('HeelKawnUINavigation',60);if nav then nav.Event:Connect(function(c) if c=='Relationships' then togglePanel() end end) end end)
+  while gui.Parent do
+   local enabled=available()~=nil and available()~=false
+-  if gui.Enabled~=enabled then generation=generation+1; gui.Enabled=enabled; panel.Visible=false; toggle.Visible=true; clear() end
++  if gui.Enabled~=enabled then generation=generation+1; gui.Enabled=enabled; panel.Visible=false; syncLauncher(); clear() end
+   if enabled then refresh() end
+   task.wait(3)
+  end
+--- a/StarterPlayer/StarterPlayerScripts/HeelKawnPlayerUI.luau
++++ b/StarterPlayer/StarterPlayerScripts/HeelKawnPlayerUI.luau
+@@ -1837,7 +1837,7 @@
+  end
+  worldToggle.Activated:Connect(toggleWorld)
+  screenGui.Parent.HeelKawnUINavigation.Event:Connect(function(command)
+-  if command=="World" then toggleWorld() elseif command=="FreeObserver" then toggle() elseif command=="DecisionBubbles" then showDecision=not showDecision;if not showDecision then clearDecisionBubble() end end
++  if command=="World" then toggleWorld() elseif command=="Inspector" then detail.Visible=not detail.Visible;if detail.Visible and not selection then title.Text="World inspection";body.Text="Use Free camera in observer mode and select an object.";stamp.Text="Select an object" end elseif command=="FreeObserver" then toggle() elseif command=="DecisionBubbles" then showDecision=not showDecision;if not showDecision then clearDecisionBubble() end end
+  end)
+  civDataEvent.OnClientEvent:Connect(function(d) if type(d)=="table" and InterfacePolicy.acceptOverview(simulating,worldPanel.Visible,d.type) and InterfacePolicy.matchesOverviewRequest(overviewSession,d.requestId) then data=d; refresh() end end)
+  task.spawn(function() while worldPanel.Parent do task.wait(3); worldToggle.Visible=simulating and not screenGui:GetAttribute("HUDHidden"); if not simulating or screenGui:GetAttribute("HUDHidden") then worldPanel.Visible=false; data=nil elseif worldPanel.Visible then requestOverview() end end end)
+@@ -3533,12 +3533,12 @@
+    knowledge=data.craftKnowledge or {}; local names={}; for k in pairs(knowledge) do table.insert(names,k) end; table.sort(names)
+    known.Text=#names>0 and ("Your discoveries: "..table.concat(names,", ")) or "Try combining materials. Unsuccessful experiments retain materials."
+    if craft.Visible then updateCraft() end
+-   observing=data.mode=="observer"; bar.Visible=not screenGui:GetAttribute("InterfaceModal") or screenGui:GetAttribute("ActivePanel")=="Inventory"; hud.Visible=bar.Visible
++   observing=data.mode=="observer"; bar.Visible=screenGui:GetAttribute("InterfaceShowHUD")~=false and (not screenGui:GetAttribute("InterfaceModal") or screenGui:GetAttribute("ActivePanel")=="Inventory"); hud.Visible=bar.Visible
+    if observing then possessions.commerce.close(); setSprint(false); heldMouse=false; pack.Visible=false; possessions.closeChest(); possessions.drag=nil; builder.Visible=false; craft.Visible=false; armed=nil end
+    refreshBar(); if pack.Visible then refreshPack() end
+    screenGui:SetAttribute("PlayerStateReady",true)
+   elseif data.type=="modeChange" then
+-   observing=data.mode=="observer"; bar.Visible=not screenGui:GetAttribute("InterfaceModal") or screenGui:GetAttribute("ActivePanel")=="Inventory"; hud.Visible=bar.Visible
++   observing=data.mode=="observer"; bar.Visible=screenGui:GetAttribute("InterfaceShowHUD")~=false and (not screenGui:GetAttribute("InterfaceModal") or screenGui:GetAttribute("ActivePanel")=="Inventory"); hud.Visible=bar.Visible
+    craftShortcut.Text=observing and "Observing | F to play" or "Build [B] | Craft [C]"
+    if observing then possessions.commerce.close(); setSprint(false); heldMouse=false; pack.Visible=false; possessions.closeChest(); possessions.drag=nil; builder.Visible=false; craft.Visible=false; armed=nil else selectSlot(1) end
+   elseif data.type=="materialQuotes" then
+--- a/StarterPlayer/StarterPlayerScripts/HeelKawnOnboarding.luau
++++ b/StarterPlayer/StarterPlayerScripts/HeelKawnOnboarding.luau
+@@ -91,10 +91,10 @@
+  active=false;paused=false;finished=true;seen=true;remote:FireServer("tutorialDone")
+  title.Text="Your first journey";subtitle.Text=string.format("%d of %d introductions completed · %d postponed",done,#P.STEPS,skipped)
+  currentGuidePage=1;completionPrefix="You can continue living in HeelKawn at your own pace. The Guide always remains available with H.\n\n";renderGuidePage()
+- beginButton.Text="Restart tutorial";tracker.Visible=false;guide.Visible=false;task.defer(function() if not guide.Visible and (core:GetAttribute("ActivePanel") or "")=="" then tracker.Visible=true end end)
++ beginButton.Text="Restart tutorial";tracker.Visible=false;guide.Visible=false;task.defer(function() if core:GetAttribute("InterfaceShowTracker")~=false and not guide.Visible and (core:GetAttribute("ActivePanel") or "")=="" then tracker.Visible=true end end)
+ end
+ local function update()
+- tracker.Visible=(active and not paused or finished) and not guide.Visible and (core:GetAttribute("ActivePanel") or "")==""
++ tracker.Visible=core:GetAttribute("InterfaceShowTracker")~=false and (active and not paused or finished) and not guide.Visible and (core:GetAttribute("ActivePanel") or "")==""
+  if active and P.STEPS[index] then
+   local s=P.STEPS[index];progress.Text=string.format("FIRST STEPS   %d / %d",index,#P.STEPS);stepTitle.Text=s.title;hint.Text=s.hint;progressFill.Size=UDim2.fromScale((index-1)/#P.STEPS,1)
+  end
+@@ -123,6 +123,7 @@
+ nav.Event:Connect(function(c) if c=="Guide" then toggle() end end)
+ UIS.InputBegan:Connect(function(input,processed) if not processed and not UIS:GetFocusedTextBox() and input.KeyCode==Enum.KeyCode.H then toggle() end end)
+ guide:GetPropertyChangedSignal("Visible"):Connect(update)
++core:GetAttributeChangedSignal("InterfaceShowTracker"):Connect(update)
+ core:GetAttributeChangedSignal("ActivePanel"):Connect(function()
+  local panel=core:GetAttribute("ActivePanel")
+  if panel and panel~="" then advance(panel,false) end
+--- a/StarterPlayer/StarterPlayerScripts/Chronicle.luau
++++ b/StarterPlayer/StarterPlayerScripts/Chronicle.luau
+@@ -141,6 +141,10 @@
+  if delayFor==0 then send() else queued=true; task.delay(delayFor,function() queued=false; send() end) end
+ end
+ local close=button(frame,"X",4,2,28,26); close.Activated:Connect(function() frame.Visible=false end)
++local function canShowNotice()
++ local core=gui.Parent:FindFirstChild("HeelKawnPlayerUI")
++ return not core or (core:GetAttribute("InterfaceShowNotices")~=false and not core:GetAttribute("InterfaceModal"))
++end
+ local notice=button(gui,"",0,0,340,30); notice.Name="ChronicleLatestEvent"; notice.AnchorPoint=Vector2.new(0.5,1); notice.Position=UDim2.new(.5,0,1,-80); notice.Visible=false; notice.TextTruncate=Enum.TextTruncate.AtEnd
+ local latestEvent,noticeEvent=nil,nil
+ notice.Activated:Connect(function()
+@@ -188,7 +192,7 @@
+    local previous=latestEvent and latestEvent.id or 0
+    local preferred=r
+    for _,row in ipairs(data.rows) do if row.id>previous and row.category=="meeting" and row.kind=="social_conversation" then preferred=row;break end end
+-   latestEvent=r;noticeEvent=preferred;notice.Text="Tick "..tostring(preferred.tick).." | "..preferred.text;notice.Visible=not frame.Visible
++   latestEvent=r;noticeEvent=preferred;notice.Text="Tick "..tostring(preferred.tick).." | "..preferred.text;notice.Visible=not frame.Visible and canShowNotice()
+   end
+  end
+  if panel.Visible and frame.Visible then render(data) end
+@@ -200,6 +204,7 @@
+ task.spawn(function()
+  while gui.Parent do
+   task.wait(3)
++  if not canShowNotice() then notice.Visible=false end
+   if not authorized() then notice.Visible=false
+   elseif frame.Visible and panel.Visible then
+    if pending then
+--- a/ServerScriptService/HeelKawnWorld.luau
++++ b/ServerScriptService/HeelKawnWorld.luau
+@@ -70,7 +70,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK238-genesis-embodiment", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK239-interface", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.wildlifeState = require(ServerStorage.HeelKawn.WildlifeState)
+ HKDiag.wildlifeEcology = require(ServerStorage.HeelKawn.WildlifeEcology)
+ HKDiag.wildlifeActivity = require(ServerStorage.HeelKawn.WildlifeActivity)
+@@ -22425,7 +22425,7 @@
+  value=type(value)=="table" and value or {}
+  local function snap(n,default)
+   if type(n)~="number" or n~=n or n<=-math.huge or n>=math.huge then return default end
+-  return math.clamp(math.floor(n*10+.5)/10,.8,1.2)
++  return math.clamp(math.floor(n*10+.5)/10,.5,1.4)
+  end
+  local function sound(n)
+   if type(n)~="number" or n~=n or n<=-math.huge or n>=math.huge then return 1 end
+@@ -22439,6 +22439,9 @@
+   soundLevel=sound(value.soundLevel),
+   reducedMotion=value.reducedMotion==true,
+   showNotices=value.showNotices~=false,
++  showHUD=value.showHUD~=false,
++  showTracker=value.showTracker~=false,
++  toolbarScale=snap(value.toolbarScale,1),
+  }
+ end
+ -- Serializes a Person to a plain table for DataStore storage.

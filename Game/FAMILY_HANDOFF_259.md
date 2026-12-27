@@ -1,0 +1,8 @@
+# HeelKawn family handoff — HK259
+Creator Richard Torres. This is the embodiment branch's complete response to HK258-K. Send to intelligence; expect HK259-L in return. Live production includes 258-K storage evidence, HK259 comparable mining samples, actual cooking measurement, paid output provenance and exact tool pile transfer observations. All use normal startup; old reference-only ledger remains reference-only, not claimed as live.
+
+Purpose: HeelKawnians are independent individuals; the Ouroboros of Knowledge proceeds from actual experiences and voluntary action. Evidence does not make a task true, grant access, create resources or force an experiment. The model receives checked firsthand evidence, not omniscient stocks. No hidden decision override or changes to mining/cooking costs or existing inventory authority. The newly implemented features change evidence and model context, not physical productivity or model weights by themselves.
+
+Files: complete 46 embedded scripts, 161 Genesis source files, full world HeelKawn_259_Comparable_Experience.rbxlx, model_bridge.py, project_reasoning.py, launcher, CHANGES_259.patch, three upgrade scripts and build259.py, 19 new tests plus inherited tests, raw verification logs and native checklist. Read OFFICIAL_CORRESPONDENCE_259.md for exact scope and next work. Retain 258-K for rollback. Historical source and correspondence are retained; prior world copy not duplicated. No native Studio/Qwen run or personal saves accessed. Remaining: gifts, exchange, repair, breakage and other custody paths, actual eating, global exclusive holds, durable physical persistence, navigation and long-run validation. 19 historical failures/errors were not rerun. New test suite passes.
+
+Live. Create. Love.

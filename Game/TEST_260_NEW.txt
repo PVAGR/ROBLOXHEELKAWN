@@ -1,0 +1,17 @@
+test_missing (test260.Export.test_missing) ... ok
+test_real_fixture_join_prune_and_read_only (test260.Export.test_real_fixture_join_prune_and_read_only) ... ok
+test_board_scope (test260.Host.test_board_scope) ... ok
+test_callback_isolation (test260.Host.test_callback_isolation) ... ok
+test_full_gift (test260.Host.test_full_gift) ... ok
+test_partial_gift (test260.Host.test_partial_gift) ... ok
+test_refusal (test260.Host.test_refusal) ... ok
+test_scope_and_conservation (test260.Host.test_scope_and_conservation) ... ok
+test_invalid (test260.Projection.test_invalid) ... ok
+test_model_context (test260.Projection.test_model_context) ... ok
+test_receive_and_conflict (test260.Projection.test_receive_and_conflict) ... ok
+test_valid (test260.Projection.test_valid) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.083s
+
+OK

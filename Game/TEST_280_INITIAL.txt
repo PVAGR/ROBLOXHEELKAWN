@@ -1,0 +1,128 @@
+Selected modules: test252 test253 test254 test255 test256 test257 test258 test259 test260 test261 test262 test263 test264 test265 test266 test267 test268 test253f test254g test255h test257j test258k test259l test259l_extra test_debit255h test274.Restoration test275 test276 test277 test278 test279
+.....action | actor | tick 10 | proposal generated | 8cce6e697a3e4740b1e98ae4cb2520d4 | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.026,"job":"6e268b71a1104ef2831e5c08dc3fea7f","kind":"action","tick":10,"traceId":"8cce6e697a3e4740b1e98ae4cb2520d4","unavailable":false,"uncertain":false},"residency":null}
+..................................................................................................................................................................................F.........FF.....F..F................F..........................................................................................................................[HK279 terrain generation] complete calls=0 completed=0 voxels=0 maxHostMs=0.00
+....................F..action unavailable: invalid completed JSON | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.012,"job":"b0b5c8216c12485aa7079dcee71e9785","kind":"action","tick":10,"traceId":null,"unavailable":true,"uncertain":false},"residency":null}
+action | actor | tick 10 | proposal generated | x | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.001,"job":"aad574e48e7b4a8b9bc7103dab57ff19","kind":"action","tick":10,"traceId":"x","unavailable":false,"uncertain":false},"residency":null}
+...action unavailable: socket timed out | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.015,"job":"014652bfafaf431aa466e1be49e74642","kind":"action","tick":10,"traceId":null,"unavailable":true,"uncertain":true},"residency":null}
+..action | actor | tick 10 | proposal generated | x | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.014,"job":"08f50c3a73214bf4ac44f364489f570c","kind":"action","tick":10,"traceId":"x","unavailable":false,"uncertain":false},"residency":null}
+...................Release integrity verified: 1 files
+HK280 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.
+Installed models: 
+............Release integrity verified: 1 files
+HK280 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.
+..action unavailable: audit write failed | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.015,"job":"b2d1c8567f42483faf3648e2b5437a05","kind":"action","tick":10,"traceId":null,"unavailable":true,"uncertain":true},"residency":null}
+.....action | actor | tick 10 | proposal generated | fixture | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.013,"job":"54b4e248e29345008a7f1e64d7d95a83","kind":"action","tick":10,"traceId":"fixture","unavailable":false,"uncertain":false},"residency":null}
+............F..
+======================================================================
+FAIL: test_busy_does_not_report_output_or_abandon (test265.Quarry.test_busy_does_not_report_output_or_abandon)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk280work/test265.py", line 19, in test_busy_does_not_report_output_or_abandon
+    def test_busy_does_not_report_output_or_abandon(self):self.check('local t=Survival.quarryOption(p);p.task=t;result=false;Survival.quarryStep(p,t);assert(p.task==t and p.inventory.earth==0 and not counts.quarryEarthRecovered and #events==0);result=true;Survival.quarryStep(p,t);assert(p.inventory.earth==1 and p.task==nil)')
+                                                          ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk280work/test265.py", line 12, in check
+    def check(self,body):run(PRE+Q+body)
+                         ~~~^^^^^^^^^^^^
+  File "/mnt/data/hk280work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "simTick=100;local V={};V.__index=function(v,k..."]:119: attempt to call a nil value (field 'terrainDeferred')
+
+======================================================================
+FAIL: test_refusal_preserves_inventory_and_backoff (test265.Quarry.test_refusal_preserves_inventory_and_backoff)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk280work/test265.py", line 20, in test_refusal_preserves_inventory_and_backoff
+    def test_refusal_preserves_inventory_and_backoff(self):self.check('local t=Survival.quarryOption(p);p.task=t;result=false;refusal="Protected ground";Survival.quarryStep(p,t);assert(p.inventory.earth==0 and p.task==nil and p.quarryRetry>simTick and events[1].reason==refusal and not Survival.quarryOption(p))')
+                                                           ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk280work/test265.py", line 12, in check
+    def check(self,body):run(PRE+Q+body)
+                         ~~~^^^^^^^^^^^^
+  File "/mnt/data/hk280work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "simTick=100;local V={};V.__index=function(v,k..."]:119: attempt to call a nil value (field 'terrainDeferred')
+
+======================================================================
+FAIL: test_real_voxel_commit_busy_and_rollback (test265.Transaction.test_real_voxel_commit_busy_and_rollback)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk280work/test265.py", line 30, in test_real_voxel_commit_busy_and_rollback
+    run(pre+f+"""assert(LandWorks.excavate(p,{}));assert(p.inventory.stone==1 and mat=='Air' and occ==0 and writes==1 and LandWorks.edits['1,2,3']);simTick=101;local ok,why=LandWorks.excavate(p,{});assert(not ok and why=='Terrain work is busy; retry shortly' and writes==1);clock=101;LandWorks.edits={};reject=true;ok,why=LandWorks.excavate(p,{});assert(not ok and why=='Inventory transaction failed; cell restored' and p.inventory.stone==1 and mat==m and occ==1 and not next(LandWorks.edits) and writes==3)""")
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk280work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "local clock=100;os.clock=function()return clo..."]:17: attempt to call a nil value (field 'foregroundTurn')
+
+======================================================================
+FAIL: test_batch_busy_preserves_progress (test266.Quarry.test_batch_busy_preserves_progress)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk280work/test266.py", line 19, in test_batch_busy_preserves_progress
+    def test_batch_busy_preserves_progress(self):run(PRE+Q+'''local t=Survival.quarryOption(p);t.quarryBatch=true;p.task=t;Survival.quarryStep(p,t);assert(t.quarryCuts==1);result=false;simTick=101;Survival.quarryStep(p,t);assert(p.task==t and t.quarryCuts==1 and p.inventory.earth==1)''')
+                                                 ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk280work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "simTick=100;local V={};V.__index=function(v,k..."]:119: attempt to call a nil value (field 'terrainDeferred')
+
+======================================================================
+FAIL: test_reject_site_backoff (test266.Quarry.test_reject_site_backoff)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk280work/test266.py", line 20, in test_reject_site_backoff
+    def test_reject_site_backoff(self):run(PRE+Q+'''local t=Survival.quarryOption(p);p.task=t;result=false;refusal='Protected ground';Survival.quarryStep(p,t);assert(not p.quarrySite and p.quarryRejected[t.quarrySite.x..':'..t.quarrySite.z]>simTick)''')
+                                       ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk280work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "simTick=100;local V={};V.__index=function(v,k..."]:119: attempt to call a nil value (field 'terrainDeferred')
+
+======================================================================
+FAIL: test_stale_response_skips_offer_encoding (test267.Offers.test_stale_response_skips_offer_encoding)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk280work/test267.py", line 30, in test_stale_response_skips_offer_encoding
+    run(E+"begin();now=121;B.fairTurn=function()return false end;opts[1]=setmetatable({type='construct',weight=1},{__pairs=function()error('should not inspect stale offer')end});assert(not B.advice(p,opts,11,C,'clear'))")
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk280work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "table.clone=function(t)local q={};for k,v in ..."]:680: should not inspect stale offer
+
+======================================================================
+FAIL: test_rain_only_one_mutation_and_backoff (test275.Terrain.test_rain_only_one_mutation_and_backoff)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk280work/test275.py", line 30, in test_rain_only_one_mutation_and_backoff
+    run('''local now=100;os.clock=function()return now end;local writes=0;local a={x=1,y=2,z=1};local c={x=2,y=2,z=1};LandWorks={edits={a=a,b=c},rainCells={},rainCursor=0,rainStats={samples=0,filled=0,drained=0,evaporated=0,errors=0},rainBasin=function(e,seen)return {a,c},true end,rainNext=function(o)return math.min(1,o+.25)end,key=function(x,y,z)return x..','..y..','..z end,center=function()return setmetatable({},{__add=function(a,b)return a end})end,read=function()return 'Air',0 end,write=function()writes=writes+1 end};Enum={Material={Air='Air',Water='Water'},RaycastFilterType={Exclude='Exclude'}};RaycastParams={new=function()return {}end};Vector3={new=function()return {}end};Workspace={Raycast=function()return nil end};'''+script+'''LandWorks.rainStep('rain','Spring');assert(writes==1 and LandWorks.rainStats.filled==1);LandWorks.rainStep('rain','Spring');assert(writes==1);now=101.1;LandWorks.lastExcavateWall=101;LandWorks.rainStep('rain','Spring');assert(writes==1);now=102.2;LandWorks.rainStep('rain','Spring');assert(writes==2)''')
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk280work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "local now=100;os.clock=function()return now e..."]:45: assertion failed!
+
+======================================================================
+FAIL: test_rain_draw_busy_does_not_debit (test279.Terrain.test_rain_draw_busy_does_not_debit)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk280work/test279.py", line 29, in test_rain_draw_busy_does_not_debit
+    run('''local now=100;os.clock=function()return now end;local pos=setmetatable({X=4,Y=4,Z=4},{__sub=function(a,b)return a end});local norm=setmetatable({},{__mul=function(a,b)return a end});Workspace={Terrain={}};Enum={Material={Water='Water',Air='Air'}};LandWorks={lastRuntimeWriteWall=99.9,rainCells={k=.5},edits={k={x=1,y=1,z=1}},key=function()return 'k'end};Survival={};local p={inventory={water=0},freeFor=function()error('busy must precede inventory')end};'''+draw+'''local ok,why=Survival.drawRain(p,{Instance=Workspace.Terrain,Material='Water',Position=pos,Normal=norm});assert(not ok and why:find('busy') and p.inventory.water==0 and LandWorks.rainCells.k==.5)''')
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk280work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "local now=100;os.clock=function()return now e..."]:11: attempt to call a nil value (field 'foregroundTurn')
+
+----------------------------------------------------------------------
+Ran 424 tests in 6.551s
+
+FAILED (failures=8)

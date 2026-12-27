@@ -1,0 +1,20 @@
+test_actual_genesis_http_schema_pin_and_letter (test241.Integration.test_actual_genesis_http_schema_pin_and_letter) ... ok
+test_bad_letter_reports_error_no_fake_post (test241.Integration.test_bad_letter_reports_error_no_fake_post) ... letter unavailable: invalid letter
+ok
+test_bridge_health_and_request_error (test241.Integration.test_bridge_health_and_request_error) ... 127.0.0.1 - - [18/Dec/2026 18:05:01] "GET /health HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 18:05:01] "POST /submit HTTP/1.1" 400 -
+ok
+test_invalid_preflight_does_not_pin (test241.Integration.test_invalid_preflight_does_not_pin) ... ok
+test_pin_refuses_changed_weights (test241.Integration.test_pin_refuses_changed_weights) ... ok
+test_current_world_wiring (test241.Transport.test_current_world_wiring) ... ok
+test_http_400_detail (test241.Transport.test_http_400_detail) ... ok
+test_http_disabled_error_visible (test241.Transport.test_http_disabled_error_visible) ... ok
+test_no_ambiguous_submit_retry (test241.Transport.test_no_ambiguous_submit_retry) ... ok
+test_saved_http_property_and_manifest (test241.Transport.test_saved_http_property_and_manifest) ... ok
+test_timeout_budget_consistent (test241.Transport.test_timeout_budget_consistent) ... ok
+test_trust_fallback_and_long_poll (test241.Transport.test_trust_fallback_and_long_poll) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 4.074s
+
+OK

@@ -1,0 +1,4 @@
+PASS six scoped preferences and invalid response rejection
+PASS stock-conserving trade, paid joint work and bilateral alliance
+PASS majority raid, food transfer, truce and beacon defence
+PASS Qwen preference fixture, expiry and bounded village histories

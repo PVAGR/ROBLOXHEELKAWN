@@ -1,0 +1,1 @@
+Native checks outstanding: start via primary launcher, select New World, observe console Qwen ready, send a guardian question and verify trace; if old model epoch remains active, exit Ollama once and observe automatic reconnect. Check center mountains and sacred sea rocks in new world, then load an existing save and verify unchanged geography. No native results claimed.

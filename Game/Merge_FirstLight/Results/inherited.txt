@@ -1,0 +1,33 @@
+Historical fixture + HK286 staged sources | RUN_280_REGRESSIONS.py
+Selected modules: test252 test253 test254 test255 test256 test257 test258 test259 test260 test261 test262 test263 test264 test265 test266 test267 test268 test253f test254g test255h test257j test258k test259l test259l_extra test_debit255h test274.Restoration test275 test276 test277 test278 test279 test280
+.....action | actor | tick 10 | proposal generated | ad954f83b8994a468f26bd9ce470f568 | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.001,"durationSeconds":0.018,"endedUtcEpoch":1797865169.468,"job":"312e0a92cec241789558c2e4795ffa0c","kind":"action","startedUtcEpoch":1797865169.45,"tick":10,"traceId":"ad954f83b8994a468f26bd9ce470f568","unavailable":false,"uncertain":false},"residency":null}
+..................................................................................................................................................................................................................................................................................................................................................[HK279 terrain generation] complete utc=1797865170 calls=0 completed=0 voxels=0 maxHostMs=0.00
+.......................action unavailable: invalid completed JSON | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.001,"durationSeconds":0.005,"endedUtcEpoch":1797865170.89,"job":"fbe2f4329df54c9ea472d0392b7c082d","kind":"action","startedUtcEpoch":1797865170.885,"tick":10,"traceId":null,"unavailable":true,"uncertain":false},"residency":null}
+action | actor | tick 10 | proposal generated | x | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.001,"durationSeconds":0.003,"endedUtcEpoch":1797865170.895,"job":"400e1eed715044a5a5290a9d69375893","kind":"action","startedUtcEpoch":1797865170.892,"tick":10,"traceId":"x","unavailable":false,"uncertain":false},"residency":null}
+...action unavailable: socket timed out | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.001,"durationSeconds":0.003,"endedUtcEpoch":1797865170.906,"job":"296587d7da6440c5a658c2c1c8b088bd","kind":"action","startedUtcEpoch":1797865170.903,"tick":10,"traceId":null,"unavailable":true,"uncertain":true},"residency":null}
+..action | actor | tick 10 | proposal generated | x | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.001,"durationSeconds":0.004,"endedUtcEpoch":1797865170.919,"job":"14049b36797444678223b5da0411aab4","kind":"action","startedUtcEpoch":1797865170.915,"tick":10,"traceId":"x","unavailable":false,"uncertain":false},"residency":null}
+...................Release integrity verified: 1 files
+HK285 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.
+Installed models: 
+............Release integrity verified: 1 files
+HK285 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.
+..action unavailable: audit write failed | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.001,"durationSeconds":0.004,"endedUtcEpoch":1797865173.015,"job":"3c73e83728c749b9ab5e2d33d2a35fe9","kind":"action","startedUtcEpoch":1797865173.011,"tick":10,"traceId":null,"unavailable":true,"uncertain":true},"residency":null}
+.....action | actor | tick 10 | proposal generated | fixture | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.013,"endedUtcEpoch":1797865173.463,"job":"66056b2908cd48858fc7db0b68b2dddc","kind":"action","startedUtcEpoch":1797865173.45,"tick":10,"traceId":"fixture","unavailable":false,"uncertain":false},"residency":null}
+......................................
+----------------------------------------------------------------------
+Ran 447 tests in 4.977s
+
+OK
+Historical fixture + HK286 staged sources | -m unittest test281 test282 test283 test284 test285
+......................................................
+----------------------------------------------------------------------
+Ran 54 tests in 10.512s
+
+OK

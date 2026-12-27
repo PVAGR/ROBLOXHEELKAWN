@@ -1,0 +1,590 @@
+--- a/model_bridge.py
++++ b/model_bridge.py
+@@ -34,7 +34,7 @@
+ 
+ MODEL='qwen3.5:9b'
+ PROTOCOL=242  # wire-compatible so a running 242 world can reconnect
+-BUILD=323
++BUILD=325
+ INFERENCE_TIMEOUT=240
+ # Mixed CPU/GPU inference, not an unlimited GPU allocation and not CPU-only.
+ # Ollama num_gpu is a layer cap, not a VRAM guarantee. Same weights and context.
+@@ -821,20 +821,20 @@
+ class Service:
+     def __init__(self,root=DATA,backend=Backend,verified_digest=None,require_verified=False,startup_error=None):
+         self.root=root;self.backend=backend;self.lock=threading.Lock();self.jobs={};self.active=None;self.verified_digest=verified_digest;self.last_error=startup_error;self.retry_after=0.0;self.uncertain=hold_path(root).exists();self.busy_refusals=0;self.last_success_run=None;self.last_job=None;self.residency=None;self.failure_counts={}
+-        self.require_verified=require_verified;self.expected_digest=verified_digest;self.connection_error=startup_error
++        self.require_verified=require_verified;self.expected_digest=verified_digest;self.connection_error=startup_error;self.external_hold=False
+     def connection_status(self):
+         with self.lock:
+-            held=self.uncertain or (not self.active and hold_path(self.root).exists())
++            held=self.external_hold or self.uncertain or (not self.active and hold_path(self.root).exists())
+             return {'modelReady':self.verified_digest is not None and not held,'connectionState':'hold' if held else 'connecting' if self.verified_digest is None else 'ready','connectionError':self.connection_error}
+     def refresh_connection(self,probe):
+         # Metadata only. No inference and no replay of a failed request.
+         with self.lock:
+-            if self.active or self.uncertain or hold_path(self.root).exists() or self.verified_digest is not None:return False
++            if self.active or self.external_hold or self.uncertain or hold_path(self.root).exists() or self.verified_digest is not None:return False
+         try:
+             fp=probe()
+             if not isinstance(fp,str) or not fp:raise ValueError('Missing model identity')
+             with self.lock:
+-                if self.active or self.uncertain or hold_path(self.root).exists():return False
++                if self.active or self.external_hold or self.uncertain or hold_path(self.root).exists():return False
+                 if self.expected_digest is not None and fp!=self.expected_digest:raise ValueError('Installed Qwen identity changed; no automatic replacement')
+                 self.expected_digest=fp;self.verified_digest=fp;self.connection_error=None;self.last_error=None
+             print('Qwen connection restored; model identity verified. No failed turn replayed.',flush=True)
+@@ -856,14 +856,14 @@
+     def status(self):
+         with self.lock:
+             row=self.jobs.get(self.active) if self.active else None
+-            return {'successfulRun':self.last_success_run,'queueDepth':0,'configuredGpuLayers':gpu_layers(),'activeKind':row.get('kind') if row else None,'activeAgeSeconds':round(time.monotonic()-row['time'],3) if row else None,'busyRefusals':self.busy_refusals,'uncertainHold':self.uncertain or (not self.active and hold_path(self.root).exists()),'retryAfterSeconds':max(0,round(self.retry_after-time.monotonic(),3)),'lastJob':self.last_job,'runnerResidency':self.residency,'failureCounts':dict(self.failure_counts)}
++            return {'successfulRun':self.last_success_run,'queueDepth':0,'configuredGpuLayers':gpu_layers(),'activeKind':row.get('kind') if row else None,'activeAgeSeconds':round(time.monotonic()-row['time'],3) if row else None,'busyRefusals':self.busy_refusals,'uncertainHold':self.external_hold or self.uncertain or (not self.active and hold_path(self.root).exists()),'retryAfterSeconds':max(0,round(self.retry_after-time.monotonic(),3)),'lastJob':self.last_job,'runnerResidency':self.residency,'failureCounts':dict(self.failure_counts)}
+     def submit(self,kind,p):
+         try:validate(kind,p)
+         except (ValueError,TypeError,KeyError) as e:
+             with self.lock:self.record_failure('validation',safe_error(e))
+             raise
+         with self.lock:
+-            if self.uncertain:return {'unavailable':True,'error':'Qwen on hold. Resident decisions remain available. '+str(self.last_error or 'Earlier completion uncertain')[:130]}
++            if self.external_hold or self.uncertain:return {'unavailable':True,'error':'Qwen on hold. '+str(self.connection_error or self.last_error or 'Earlier completion uncertain')[:180]}
+             if self.require_verified and self.verified_digest is None:
+                 return {'unavailable':True,'error':'Qwen connecting; automatic retry. '+str(self.connection_error or 'Checking installed model')[:150]}
+             if self.active or time.monotonic()<self.retry_after:
+--- a/launch_unified.py
++++ b/launch_unified.py
+@@ -119,9 +119,8 @@
+                 print('Starting a fresh development world. No previous save is loaded.',flush=True)
+             if name is None and not options.choose:
+                 launch.verify()
+-                hold=not reconcile(base,worlds.names(base),launch.b)
+                 from world_menu import run
+-                run(base,launch,allow_tutor=not hold)
++                run(base,launch,allow_tutor=True)
+                 return 0
+             if name is None:
+                 name,new=pick(base)
+--- a/world_menu.py
++++ b/world_menu.py
+@@ -65,31 +65,39 @@
+             if r.get('op')=='menu_select':return self.select(r.get('mode'),r.get('name'))
+             raise ValueError('Invalid menu operation')
+ 
+-def run(base,launch,allow_tutor):
+-    """Open the neutral private place, then bind checkpoint and model to the chosen slot."""
++def run(base,launch,allow_tutor=True):
++    """Open Studio only after all three local services have bound their ports."""
+     import local_checkpoint as cp
+-    if launch.bridge_status() is not None:raise RuntimeError('Close the other HeelKawn launcher first.')
+-    token=secrets.token_hex(32); menu=WorldMenu(base,token)
++    from session_bridge_325 import endpoints,refresh,legacy_clear
++    if not legacy_clear():raise RuntimeError('Close the older HeelKawn launcher and Studio first; a legacy service is still listening.')
++    token=secrets.token_hex(32);menu=WorldMenu(base,token)
+     source=launch.ROOT/'HeelKawn_315_BeyondTheVeil.rbxlx'
+-    text=source.read_text(encoding='utf-8')
+-    for old,new in [('Config.LOCAL_CHECKPOINT_TOKEN = nil','Config.LOCAL_CHECKPOINT_TOKEN = "'+token+'"'),('Config.LOCAL_WORLD_MENU = false','Config.LOCAL_WORLD_MENU = true'),('Config.HK304_TUTOR = false','Config.HK304_TUTOR = '+('true' if allow_tutor else 'false'))]:
+-        if text.count(old)!=1:raise ValueError('World menu template mismatch')
+-        text=text.replace(old,new,1)
+-    with tempfile.TemporaryDirectory(prefix='HeelKawn-Menu-') as tmp:
++    with tempfile.TemporaryDirectory(prefix='HeelKawn-Menu-') as tmp, cp.start(None,token,port=0,menu=menu) as server, endpoints(launch.b) as (proxy,http_port,actor_port):
++        text=source.read_text(encoding='utf-8')
++        for old,new,count in [('Config.LOCAL_CHECKPOINT_TOKEN = nil','Config.LOCAL_CHECKPOINT_TOKEN = "'+token+'"',1),('Config.LOCAL_WORLD_MENU = false','Config.LOCAL_WORLD_MENU = true',1),('Config.HK304_TUTOR = false','Config.HK304_TUTOR = true',1),('ws://localhost:8767','ws://localhost:'+str(actor_port),1),('http://127.0.0.1:8766','http://127.0.0.1:'+str(http_port),1),('ws://localhost:8768','ws://localhost:'+str(server.socket.getsockname()[1]),2)]:
++            if text.count(old)!=count:raise ValueError('World menu template mismatch: '+old)
++            text=text.replace(old,new)
+         target=Path(tmp)/'HeelKawn_PRIVATE.rbxlx';target.write_text(text,encoding='utf-8')
+-        with cp.start(None,token,menu=menu) as server:
+-            worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
+-            try:
+-                print('Opening HeelKawn. Press Play in Studio; choose New World or Load World inside the game.',flush=True)
+-                launch.open_world(target)
+-                menu.ready.wait()
+-                launch.b.DATA=menu.folder/'Resident_Minds'
+-                print('World selected:',menu.folder.name,'| saves retained after exit',flush=True)
+-                if allow_tutor and not launch.b.hold_path(launch.b.DATA).exists():
+-                    fp=None;error=None
+-                    try:fp=launch.verify_model()
+-                    except (OSError,RuntimeError,ValueError,KeyError,TypeError) as exc:error=launch.b.safe_error(exc)
+-                    launch.b.serve(fp,readiness_probe=launch.verify_model,startup_error=error)
+-                else:launch.wait_for_close()
+-            finally:
+-                server.shutdown();worker.join(5)
++        worker=threading.Thread(target=server.serve_forever,daemon=True);worker.start()
++        try:
++            print('Opening HeelKawn. Press Play; choose New World or Load World in game. Qwen connects automatically.',flush=True)
++            launch.open_world(target);menu.ready.wait()
++            launch.b.DATA=menu.folder/'Resident_Minds'
++            service=launch.b.Service(root=launch.b.DATA,require_verified=True,startup_error='Checking installed Qwen')
++            service.external_hold=True;proxy.service=service
++            # Discovery is read-only metadata for the existing VERIFY_WORLD tool.
++            live=menu.folder/'Resident_Minds'/'HK325_live_bridge.json'
++            live.parent.mkdir(parents=True,exist_ok=True)
++            import json
++            live.write_text(json.dumps(dict(port=http_port,pid=os.getpid())),encoding='utf-8')
++            print('World selected:',menu.folder.name,'| saves retained after exit',flush=True)
++            previous=None
++            while True:
++                refresh(service,base,launch)
++                state=service.connection_status();message=(state['connectionState'],state['connectionError'])
++                if message!=previous:print('Qwen:',*message,flush=True);previous=message
++                threading.Event().wait(10)
++        finally:
++            if menu.folder is not None:
++                (menu.folder/'Resident_Minds'/'HK325_live_bridge.json').unlink(missing_ok=True)
++            server.shutdown();worker.join(5)
+--- a/VERIFY_WORLD.py
++++ b/VERIFY_WORLD.py
+@@ -19,6 +19,10 @@
+ 
+ def health(minds,port=8766):
+     try:
++        live=Path(minds)/"HK325_live_bridge.json"
++        if live.is_file():
++            candidate=json.loads(live.read_text(encoding="utf-8"))["port"]
++            if type(candidate) is int and 1024<=candidate<=65535:port=candidate
+         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(f'http://127.0.0.1:{port}/health',timeout=2) as req:
+             h=json.load(req)
+         require(h['dataRootId']==data_root_id(minds),'bridge belongs to another installation')
+--- /dev/null
++++ b/recovery_325.py
+@@ -0,0 +1,67 @@
++"""Live recovery: no exclusive bind on ports owned by this session, no replay.
++Windows process birth evidence must prove the old model epoch has ended.
++"""
++import os, time, json, re, stat, socket, ctypes, csv, io, subprocess
++from pathlib import Path
++from ctypes import wintypes as wt
++from recovery_315 import _prior_session
++
++def listening(port):
++    try:
++        with socket.create_connection(('127.0.0.1',port),timeout=.3):return True
++    except OSError:return False
++
++def legacy_clear():
++    return not any(listening(p) for p in (8766,8767,8768))
++
++def process_birth(pid):
++    k=ctypes.WinDLL('kernel32',use_last_error=True)
++    k.OpenProcess.argtypes=[wt.DWORD,wt.BOOL,wt.DWORD];k.OpenProcess.restype=wt.HANDLE
++    k.CloseHandle.argtypes=[wt.HANDLE]
++    k.GetProcessTimes.argtypes=[wt.HANDLE]+[ctypes.POINTER(wt.FILETIME)]*4
++    h=k.OpenProcess(0x1000,False,pid)
++    if not h:return None
++    try:
++        t=[wt.FILETIME() for _ in range(4)]
++        if not k.GetProcessTimes(h,*[ctypes.byref(x) for x in t]):return None
++        return (t[0].dwLowDateTime+t[0].dwHighDateTime*2**32)/1e7-11644473600
++    finally:k.CloseHandle(h)
++
++def model_epoch_ended(stamp):
++    if os.name!='nt':return False
++    exe=Path(os.environ['SystemRoot'])/'System32'/'tasklist.exe'
++    raw=subprocess.run([str(exe),'/FO','CSV','/NH'],capture_output=True,check=True,timeout=10).stdout
++    rows=list(csv.reader(io.StringIO(raw.decode('mbcs',errors='replace'))))
++    if not rows or not all(len(r)>=5 and r[1].isdecimal() for r in rows):return False
++    pids=[int(r[1]) for r in rows if any(w in r[0].casefold() for w in ('ollama','llama-server','llama_server'))]
++    if not pids:return not listening(11434)
++    births=[process_birth(p) for p in pids]
++    return all(t is not None and t>stamp+2 for t in births)
++
++def recover(base,names,bridge,own_idle=False):
++    """Caller holds collection lock; own_idle only while no inference worker is active."""
++    errors=[]
++    for name in names:
++        path=bridge.hold_path(base/name/'Resident_Minds')
++        try:
++            try:st=path.lstat()
++            except FileNotFoundError:continue
++            if os.name!='nt':raise ValueError('Windows process evidence unavailable')
++            if any(getattr(x.lstat(),'st_file_attributes',0)&stat.FILE_ATTRIBUTE_REPARSE_POINT for x in (path.parent.parent,path.parent,path)):
++                raise ValueError('Linked marker requires review')
++            if not stat.S_ISREG(st.st_mode) or st.st_size>4096:raise ValueError('Unexpected marker format')
++            raw=path.read_bytes();m=json.loads(raw)
++            if (not isinstance(m,dict) or set(m)!={'token','time','kind','pid'} or not re.fullmatch('[0-9a-f]{32}',str(m['token'])) or type(m['pid']) is not int or not 0<m['pid']<2**32 or not isinstance(m['kind'],str) or not m['kind'] or type(m['time']) not in (int,float) or not 0<m['time']<=time.time()):raise ValueError('Invalid marker; retained')
++            stamp=max(m['time'],st.st_mtime)
++            reason='idle current bridge' if own_idle and m['pid']==os.getpid() else _prior_session(m['pid'],stamp)
++            if not reason:raise ValueError('Previous inference owner may still be active')
++            if reason!='earlier Windows boot' and not model_epoch_ended(stamp):raise ValueError('Previous Ollama epoch may still be active. Exit Ollama once; HeelKawn reconnects automatically.')
++            if not legacy_clear():raise ValueError('An older HeelKawn service is still listening')
++            after=path.lstat()
++            if not os.path.samestat(st,after) or after.st_mtime_ns!=st.st_mtime_ns or path.read_bytes()!=raw:raise ValueError('Marker changed during review')
++            archive=path.with_name('HK325_uncertain_'+m['token']+'.archived')
++            if archive.exists():raise ValueError('Archive already exists')
++            path.rename(archive)
++            print('Archived uncertain turn in',name,'|',reason,'| no replay',flush=True)
++        except (ValueError,OSError,TypeError,KeyError,subprocess.SubprocessError) as e:errors.append(name+': '+str(e)[:180])
++    return errors
+--- /dev/null
++++ b/session_bridge_325.py
+@@ -0,0 +1,61 @@
++"""Reserve private ephemeral endpoints before opening Studio; bind only selected world."""
++import threading
++from contextlib import contextmanager
++from recovery_325 import recover,legacy_clear
++import named_worlds as worlds
++
++class Deferred:
++    def __init__(self):self.service=None
++    def connection_status(self):
++        return self.service.connection_status() if self.service else dict(modelReady=False,connectionState='connecting',connectionError='Choose a world first')
++    def submit(self,*a):return self.service.submit(*a) if self.service else {'unavailable':True,'error':'Choose a world first'}
++    def poll(self,*a):return self.service.poll(*a) if self.service else {'unavailable':True}
++    def receipt(self,*a):return self.service.receipt(*a) if self.service else {'unavailable':True,'error':'Choose a world first'}
++
++@contextmanager
++def endpoints(b):
++    from studio_transport import start
++    # HTTP fallback uses the same deferred service. No fixed port can collide.
++    proxy=Deferred()
++    class Handler(b.Handler):
++        def do_GET(self):
++            if self.path!='/health':return self.send_json(404,{'error':'endpoint'})
++            state=proxy.connection_status();svc=proxy.service
++            self.send_json(200,{'protocol':b.PROTOCOL,'bridgeBuild':b.BUILD,'ready':state['modelReady'],'model':b.MODEL,'digest':svc.verified_digest if svc else None,'dataRootId':b.data_root_id(svc.root) if svc else None,'busy':bool(svc and svc.active),'lastError':svc.last_error if svc else None,'inferenceTelemetry':svc.status() if svc else {},**state})
++        def do_POST(self):
++            # Existing Handler uses module SERVICE; set once to the proxy for this session.
++            super().do_POST()
++    old,auth=b.SERVICE,b.AUTH_TOKEN;b.SERVICE=proxy;b.AUTH_TOKEN=None
++    try:
++        with b.ThreadingHTTPServer(('127.0.0.1',0),Handler) as http:
++            ws=start(proxy,port=0)
++            worker=threading.Thread(target=http.serve_forever,daemon=True);worker.start()
++            try:yield proxy,http.server_address[1],ws.socket.getsockname()[1]
++            finally:http.shutdown();worker.join(5);ws.shutdown()
++    finally:b.SERVICE=old;b.AUTH_TOKEN=auth
++
++def refresh(service,base,launch):
++    # This gate is checked while the Service lock is held, so no new inference
++    # can start during marker recovery. A running worker is never interrupted.
++    with service.lock:
++        if service.active:return False
++        had_marker=launch.b.hold_path(service.root).exists()
++        errors=recover(base,worlds.names(base),launch.b,own_idle=True)
++        if errors:
++            service.external_hold=True;service.connection_error=errors[0];return False
++        if service.external_hold:service.verified_digest=None
++        service.external_hold=False
++        if service.uncertain and had_marker and not launch.b.hold_path(service.root).exists():
++            service.uncertain=False;service.verified_digest=None
++    # Check a previously ready server while idle, too. No chat is dispatched.
++    with service.lock:
++        if service.active or service.uncertain:return False
++        if service.verified_digest is not None:
++            try:
++                fp=launch.verify_model()
++                if fp!=service.verified_digest:raise ValueError('Installed Qwen identity changed')
++                return True
++            except Exception as e:
++                service.verified_digest=None;service.connection_error=launch.b.safe_error(e)
++                return False
++    return service.refresh_connection(launch.verify_model)
+--- /dev/null
++++ b/TEST_RECOVERY_325.py
+@@ -0,0 +1,54 @@
++import tempfile,unittest,json,os,socket
++from pathlib import Path
++from unittest.mock import patch,Mock
++import model_bridge as b, recovery_325 as r, session_bridge_325 as sb, launch_heelkawn as l
++from websockets.sync.client import connect
++import TEST_GEOGRAPHY_321 as geography
++class Recovery(unittest.TestCase):
++ def setUp(self):
++  self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.base=Path(self.tmp.name);self.root=self.base/'Old'/'Resident_Minds';self.root.mkdir(parents=True)
++ def test_old_epoch_never_bypassed(self):
++  b.claim_inference(self.root,'watch');p=b.hold_path(self.root)
++  with patch.object(b,'hold_path',return_value=self.root/'HK276_inference_uncertain.json'),patch.object(r.os,'name','nt'),patch.object(r,'_prior_session',return_value='owner exited'),patch.object(r,'model_epoch_ended',return_value=False),patch.object(r,'legacy_clear',return_value=True):
++   self.assertTrue(r.recover(self.base,['Old'],b));self.assertTrue(p.exists())
++  with patch.object(b,'hold_path',return_value=self.root/'HK276_inference_uncertain.json'),patch.object(r.os,'name','nt'),patch.object(r,'_prior_session',return_value='owner exited'),patch.object(r,'model_epoch_ended',return_value=True),patch.object(r,'legacy_clear',return_value=True):
++   self.assertEqual(r.recover(self.base,['Old'],b),[]);self.assertFalse(p.exists());self.assertEqual(len(list(self.root.glob('*.archived'))),1)
++ def test_live_owner_never_archived(self):
++  b.claim_inference(self.root,'watch')
++  with patch.object(b,'hold_path',return_value=self.root/'HK276_inference_uncertain.json'),patch.object(r.os,'name','nt'),patch.object(r,'_prior_session',return_value=None),patch.object(r,'model_epoch_ended',return_value=True):self.assertTrue(r.recover(self.base,['Old'],b));self.assertTrue(b.hold_path(self.root).exists())
++ def test_cross_world_hold_then_recovery(self):
++  new=self.base/'New'/'Resident_Minds';new.mkdir(parents=True);s=b.Service(new,require_verified=True);s.external_hold=True
++  with patch.object(sb,'recover',side_effect=[['old hold'],[]]),patch.object(l,'verify_model',return_value='digest') as probe,patch.object(b,'validate'):
++   self.assertFalse(sb.refresh(s,self.base,l));self.assertTrue(s.submit('watch',{})['unavailable']);probe.assert_not_called()
++   self.assertTrue(sb.refresh(s,self.base,l));self.assertTrue(s.connection_status()['modelReady']);probe.assert_called_once()
++ def test_own_uncertain_requires_archive(self):
++  b.claim_inference(self.root,'watch');s=b.Service(self.root,require_verified=True)
++  with patch.object(sb,'recover',return_value=[]),patch.object(l,'verify_model') as probe:
++   self.assertFalse(sb.refresh(s,self.base,l));probe.assert_not_called()
++  def archive(*a,**kw):b.hold_path(self.root).rename(self.root/'archived');return []
++  with patch.object(sb,'recover',side_effect=archive),patch.object(l,'verify_model',return_value='digest'):
++   self.assertTrue(sb.refresh(s,self.base,l));self.assertFalse(s.uncertain)
++ def test_idle_model_disconnect_and_reconnect(self):
++  s=b.Service(self.root,verified_digest='digest',require_verified=True)
++  with patch.object(sb,'recover',return_value=[]),patch.object(l,'verify_model',side_effect=[OSError('offline'),'digest']):
++   self.assertFalse(sb.refresh(s,self.base,l));self.assertFalse(s.connection_status()['modelReady']);self.assertTrue(sb.refresh(s,self.base,l));self.assertTrue(s.connection_status()['modelReady'])
++ def test_real_socket_deferred_and_selected(self):
++  with sb.endpoints(b) as (proxy,http,wsport):
++   self.assertNotEqual(http,wsport)
++   with connect('ws://127.0.0.1:'+str(wsport),compression=None) as ws:
++    def hello():ws.send(json.dumps({'id':'x','path':'hello','data':{}}));return json.loads(ws.recv())['result']
++    self.assertFalse(hello()['modelReady']);proxy.service=b.Service(self.root,verified_digest='digest',require_verified=True);self.assertTrue(hello()['modelReady']);self.assertEqual(l.get('http://127.0.0.1:'+str(http)+'/health')['dataRootId'],b.data_root_id(self.root))
++class Placement(unittest.TestCase):
++ def test_central_profile_and_old_world(self):
++  geography.Geography().range('''assert(G.layout(nil,false)==325);assert(G.layout({rangeProfile=321},true)==321);assert(G.layout({rangeProfile=325},true)==325);G.setExpanded(true,321);assert(G.height(-480,100,42)==42);G.setExpanded(true,325);assert(G.height(-480,100,42)>200);assert(G.height(610,250,42)>200);assert(G.height(0,-290,56)==56);assert(G.height(8,516,28)==28);assert(G.height(6700,0,390)==390);assert(G.height(0,-8620,90)==90)''')
++ def test_reef_distribution(self):
++  geography.Geography().range('''local rows=G.reefSites(2400,{{x=-6700,z=0,radius=1300},{x=6700,z=0,radius=1300}},{x=0,z=-8620,radius=1840});local west,east,north,outer=0,0,0,0;for _,r in ipairs(rows) do if r.x<-2700 and r.x>-5300 then west=west+1 end;if r.x>2700 and r.x<5300 then east=east+1 end;if r.z<-2700 and r.z>-6700 and math.abs(r.x)<1500 then north=north+1 end;if r.z<-8620 then outer=outer+1 end end;assert(west>40 and east>40 and north>50 and outer>20 and #rows<440)''')
++ def test_actual_world_water_and_lanes(self):
++  from TEST_AMARITH_317 import PREFIX
++  from portable import geo,adapt,run
++  from TEST_GEOGRAPHY_321 import H
++  code=PREFIX+"\nCFrame={new=function()end,Angles=function()end}\nlocal R=(function()\n"+adapt((H/'GreatRange.luau').read_text())+"\nend)()\nrequire=function()return R end\nlocal W=(function()\n"+geo()+"\nend)()\n"
++  run(code+'''W.init(4401,{worldSize=2400});R.setExpanded(true,325);local rows=R.reefSites(W.getWorldSize(),W.getCelestialMountains(),W.getDreamRegion());local west,east,north,outer=0,0,0,0;local count=0
++for _,r in ipairs(rows) do local x,z=r.x,r.z;local clear=not W.amarithLane(x,z) and not(math.abs(x+4300)<260 and math.abs(z+920)<260);for k=0,7 do local a=k*math.pi/4;local xx,zz=x+math.cos(a)*42,z+math.sin(a)*42;if not W.isWater(xx,zz) or W.amarithLane(xx,zz) then clear=false;break end end;if clear and W.isWater(x,z) then count=count+1;if x<-2700 and x>-5300 then west=west+1 end;if x>2700 and x<5300 then east=east+1 end;if z<-2700 and z>-6700 and math.abs(x)<1500 then north=north+1 end;if z<-8620 then outer=outer+1 end end end
++print("Eligible reef placements",count,west,east,north,outer);assert(count>220 and count<440 and west>35 and east>35 and north>35 and outer>15)''')
++if __name__=='__main__':unittest.main(verbosity=2)
+--- a/TEST_WORLD_MENU_324.py
++++ b/TEST_WORLD_MENU_324.py
+@@ -45,21 +45,22 @@
+    self.assertEqual(ui.main([]),0);run.assert_called_once_with(self.base,ui.launch,allow_tutor=True)
+   self.assertEqual(worlds.names(self.base),['OldWorld'])
+  def test_launch_neutral_then_bind(self):
+-  from types import SimpleNamespace
+   from unittest.mock import Mock
+-  orig=cp.start;ports={};calls=[]
+-  def start(*args,**kw):
+-   s=orig(*args,**kw,port=0);ports['save']=s.socket.getsockname()[1];return s
++  import re,session_bridge_325 as sb,model_bridge as b
++  seen=[]
+   def opened(path):
+    text=path.read_text();self.assertIn('Config.LOCAL_WORLD_MENU = true',text);self.assertIn('Config.HK304_TUTOR = true',text)
+-   import re
+    token=re.search(r'Config.LOCAL_CHECKPOINT_TOKEN = "([a-f0-9]{64})"',text)[1]
++   save=int(re.search(r'ws://localhost:(\d+)/sounds',text)[1]);actor=next(int(p) for p in re.findall(r"ws://localhost:(\d+)'",text) if int(p)!=save);http=int(re.search(r'http://127.0.0.1:(\d+)',text)[1])
++   self.assertEqual(len({save,actor,http}),3);self.assertTrue(all(p not in (8766,8767,8768) for p in (save,actor,http)))
++   with connect('ws://127.0.0.1:%s'%actor,compression=None) as ws:
++    ws.send(json.dumps(dict(id='1',path='hello',data={})));self.assertFalse(json.loads(ws.recv())['result']['modelReady'])
+    self.assertEqual(worlds.names(self.base),['OldWorld'])
+-   with connect('ws://127.0.0.1:%s'%ports['save'],compression=None) as ws:
++   with connect('ws://127.0.0.1:%s'%save,compression=None) as ws:
+     ws.send(json.dumps(dict(id='1',op='menu_select',token=token,mode='load',name='OldWorld')));self.assertTrue(json.loads(ws.recv())['result']['selected'])
+-  def serve(*a,**kw):calls.append(bridge.DATA)
+-  bridge=SimpleNamespace(hold_path=lambda root:root/'hold',serve=serve)
+-  launch=SimpleNamespace(ROOT=Path(__file__).resolve().parent,bridge_status=lambda:None,open_world=opened,b=bridge,verify_model=lambda:'fixture')
+-  with patch.object(cp,'start',start):wm.run(self.base,launch,True)
+-  self.assertEqual(calls,[self.minds]);self.assertEqual(self.store.load()[4],raw())
++  def refresh(service,base,launch):
++   seen.append(service.root);raise KeyboardInterrupt
++  with patch.object(sb,'legacy_clear',return_value=True),patch.object(sb,'refresh',side_effect=refresh),patch.object(ui.launch,'open_world',side_effect=opened),patch.object(b,'DATA',self.minds):
++   with self.assertRaises(KeyboardInterrupt):wm.run(self.base,ui.launch,True)
++  self.assertEqual(seen,[self.minds]);self.assertEqual(self.store.load()[4],raw())
+ if __name__=='__main__':unittest.main(verbosity=2)
+--- a/TEST_GEOGRAPHY_321.py
++++ b/TEST_GEOGRAPHY_321.py
+@@ -41,5 +41,5 @@
+  def test_contact_before_new_cut(self):self.deep('''local u={cuts=20,after=0,ore=0,artifacts=0,records={},orders={}};local d={state={food=20,salt=0,folk={}},charter={state={works={[4]={labor=24}}},veil={advice=function()end},life={note=function()end}}};up(X.offer,'u',u);up(X.offer,'d',d);local r={adult=true,next=0,home=1,gifts={0,0,0,0,0,0,0},legacy={0,0,0,0,0,0,0},parents={}};local p={index=1,name='Miner',soul=r,needs={hunger=1,energy=1},model={PrimaryPart={Position=vec(8,12,654)}}};assert(X.offer(p,100,vec(8,12,654)));local q=r.dig;q.index=#q.path;q.x=-572;q.y=-108;q.z=654;q.wait=10;X.walk(p,101);assert(u.cuts==20 and #writes==0);p.model.PrimaryPart.Position=vec(-572,-108,654);X.walk(p,102);assert(u.cuts==21 and #writes==1 and q.dir==-1 and q.load>=1 and u.ore==0)''')
+  def test_rebuild_only_earned_segments(self):self.deep('''local u={cuts=24,after=0,ore=0,artifacts=0,records={},orders={}};X.init({state={under=u,folk={}},root={}});local cuts,rooms=0,0;for _,p in ipairs(parts)do if p.name=='Downcast' then cuts=cuts+1 elseif p.name=='Deep promenade' then rooms=rooms+1 end end;assert(cuts==24 and rooms==1 and waits==6 and u.cuts==24);assert(not X.safeDepth(-1052,654,-225));local ok=pcall(X.init,{state={under={cuts=41},folk={}},root={}});assert(not ok)''')
+  def test_source_wiring(self):
+-  w=(H.parent.parent/'ServerScriptService/HeelKawnWorld.luau').read_text();self.assertLess(w.index('.setExpanded(HKDiag.rangeProfile)'),w.index('WorldGeo.init(Config.WORLD_SEED'));self.assertIn('snapshot.rangeProfile=HKDiag.rangeProfile and 321 or 315',w);self.assertIn('not HKDiag.deep.safeDepth(root.Position.X,root.Position.Z,root.Position.Y)',w)
++  w=(H.parent.parent/'ServerScriptService/HeelKawnWorld.luau').read_text();self.assertLess(w.index('.setExpanded(HKDiag.rangeProfile,HKDiag.rangeLayout)'),w.index('WorldGeo.init(Config.WORLD_SEED'));self.assertIn('snapshot.rangeProfile=HKDiag.rangeLayout',w);self.assertIn('not HKDiag.deep.safeDepth(root.Position.X,root.Position.Z,root.Position.Y)',w)
+ if __name__=='__main__':unittest.main(verbosity=2)
+--- a/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ b/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -14,7 +14,7 @@
+ Workspace:SetAttribute("HearthInferenceAfter",1e12)
+ Workspace:SetAttribute("HeelKawnGenesisConnection","World loading")
+ assert(game:GetService("RunService"):IsStudio(), "HK304 development preview is Studio-only")
+-Workspace:SetAttribute("HeelKawnBuild","HK324")
++Workspace:SetAttribute("HeelKawnBuild","HK325")
+ if Workspace:GetAttribute("HeelKawnGenesisModel")==nil then Workspace:SetAttribute("HeelKawnGenesisModel",true) end
+ Workspace:SetAttribute("HeelKawnStartupError", "")
+ Workspace:SetAttribute("HeelKawnLiveTick", 0)
+@@ -111,7 +111,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK324-WorldMenu", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK325-ConnectedWorld", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.atTitle=HKDiag.enabled
+ Workspace:SetAttribute("HK304Direct",not WorldSave.localEnabled())
+ Workspace:SetAttribute("HKTitle",HKDiag.atTitle)
+@@ -825,8 +825,9 @@
+ -- The new mountain/sea profile is persisted with the physical checkpoint.
+ -- Unknown or old worlds never receive an unrequested surface migration.
+ HKDiag.rangeProfile=require(ServerStorage.HeelKawn.GreatRange).profile(WorldSave.preloaded and WorldSave.preloaded.data,WorldSave.preloaded and WorldSave.preloaded.found)
+-require(ServerStorage.HeelKawn.GreatRange).setExpanded(HKDiag.rangeProfile)
+-Workspace:SetAttribute("HKRangeProfile",HKDiag.rangeProfile and 321 or 315)
++HKDiag.rangeLayout=require(ServerStorage.HeelKawn.GreatRange).layout(WorldSave.preloaded and WorldSave.preloaded.data,WorldSave.preloaded and WorldSave.preloaded.found)
++require(ServerStorage.HeelKawn.GreatRange).setExpanded(HKDiag.rangeProfile,HKDiag.rangeLayout)
++Workspace:SetAttribute("HKRangeProfile",HKDiag.rangeLayout)
+ WorldGeo.init(Config.WORLD_SEED, { worldSize = Config.WORLD_SIZE })
+ do
+  local dream=WorldGeo.getDreamRegion()
+@@ -25287,7 +25288,7 @@
+ 		consequenceChains = consequenceChains,
+ 	}
+  if HKDiag.river then snapshot.riverCouncil=HKDiag.river.state;snapshot.deepRoad=HKDiag.deep.state end
+- snapshot.rangeProfile=HKDiag.rangeProfile and 321 or 315
++ snapshot.rangeProfile=HKDiag.rangeLayout
+  snapshot.creatorBoard=HKDiag.creatorBoard.export(HKDiag.creatorLetters)
+  if WorldSave.localEnabled() and snapshot.creatorBoard==nil then snapshot.creatorBoard={version=1,nextId=1,evicted=0,rows={},mountRefs={}} end
+  snapshot.hostLineage=HKDiag.genesis.hostCheckpoint(simTick)
+--- a/Complete_Embedded_Source/ServerStorage/HeelKawn/Amarith.luau
++++ b/Complete_Embedded_Source/ServerStorage/HeelKawn/Amarith.luau
+@@ -430,7 +430,7 @@
+  local offline=workspace:GetAttribute("HK304Tutor")==false or (t.brain and t.brain.offline)
+  -- Keep queued questions visible during a connection interruption; never replay an interrupted generation.
+  local connection=workspace:GetAttribute("HKQwenConnectionState")
+- local status=active==i and "Waiting for Qwen" or manual[i] and "Queued for Qwen" or (offline and "Qwen offline / safety hold") or (connection=="connecting" and "Qwen connecting - automatic retry") or errors[i] or (t.brain.enabled() and "Local Qwen enabled" or "Qwen offline")
++ local status=active==i and "Waiting for Qwen" or manual[i] and "Queued for Qwen" or (offline and "Qwen offline / safety hold") or (connection=="hold" and "Qwen safety hold - automatic review") or (connection=="connecting" and "Qwen connecting - automatic retry") or errors[i] or (t.brain.enabled() and "Local Qwen enabled" or "Qwen offline")
+  res.status=k.mode.."   ·   "..(k.auto and "Patrol" or "Manual").."   ·   "..status
+  res.mark=string.format("Return point    %d, %d, %d",math.floor(k.mark.x),math.floor(k.mark.y),math.floor(k.mark.z))
+  if review then
+@@ -480,6 +480,8 @@
+  res.profile=k.privateProfile
+  if offline then
+   res.advice="Qwen offline. For a safety hold, close Studio and launcher, exit Ollama, then restart the normal launcher. No uncertain request is replayed.\n"..res.advice
++ elseif connection=="hold" then
++  res.advice="Qwen is reviewing an uncertain earlier turn. "..tostring(workspace:GetAttribute("HKQwenConnectionError") or "Waiting for safe recovery").."\n"..res.advice
+  elseif connection=="connecting" then
+   res.advice="Qwen is reconnecting automatically. "..tostring(workspace:GetAttribute("HKQwenConnectionError") or "Checking installed model").."\n"..res.advice
+  end
+--- a/Complete_Embedded_Source/ServerStorage/HeelKawn/GreatRange.luau
++++ b/Complete_Embedded_Source/ServerStorage/HeelKawn/GreatRange.luau
+@@ -4,6 +4,9 @@
+ local m=Enum.Material
+ local peaks={{-929,746,178,95},{-765,695,222,142},{-576,733,253,192},{-471,614,171,161},{-355,737,216,243},{-189,664,158,213},{-103,785,202,249},{-39,589,110,193},{67,632,125,174},{-182,865,152,122},{95,855,154,140},{499,863,128,99},{665,820,153,130},{837,908,194,127},{1017,922,168,146},{1140,847,140,106}}
+ local expanded=false
++local central=false
++-- Two central massifs leave the central settlement, mine entrance and a north-south valley open.
++local spine={{-680,180,210,245},{-480,100,210,310},{-390,315,170,225},{410,115,190,290},{610,250,215,330},{800,100,170,240}}
+ local wings={{-1530,880,250,300},{-1310,1010,230,285},{-1120,1040,195,270},{1290,1010,220,275},{1530,980,245,305},{1770,1040,225,280}}
+ local basins={}
+ for _,side in ipairs({-1,1}) do
+@@ -11,16 +14,47 @@
+   basins[#basins+1]={side*(4100+i*1048),-3500-j*2800-(i%2)*400,96,72}
+  end end
+ end
+-function G.setExpanded(value) expanded=value==true end
++function G.setExpanded(value,layout) expanded=value==true;central=expanded and layout==325 end
++function G.layout(saved,found)
++ if found==false then return 325 end
++ if found==true and type(saved)=="table" and (saved.rangeProfile==321 or saved.rangeProfile==325) then return saved.rangeProfile end
++ return 315
++end
+ function G.profile(saved,found)
+  -- Only a known empty local slot may acquire the new geography. Old saves
+  -- and direct Studio previews remain on their original physical chart.
+  if found==false then return true end
+- return found==true and type(saved)=="table" and saved.rangeProfile==321
++ return G.layout(saved,found)~=315
+ end
+ local allPeaks={};for _,p in ipairs(peaks) do allPeaks[#allPeaks+1]=p end
+ for _,p in ipairs(wings) do allPeaks[#allPeaks+1]=p end
+-local function activePeaks() return expanded and allPeaks or peaks end
++local centralPeaks={};for _,p in ipairs(allPeaks) do centralPeaks[#centralPeaks+1]=p end
++for _,p in ipairs(spine) do centralPeaks[#centralPeaks+1]=p end
++local function activePeaks() return central and centralPeaks or expanded and allPeaks or peaks end
++function G.reefSites(half,centers,dream)
++ local sites={}
++ local function add(x,z) sites[#sites+1]={x=x,z=z} end
++ for _,c in ipairs(centers) do
++  local sign=c.x>0 and 1 or -1
++  for x=half+320,math.abs(c.x)-c.radius-180,320 do
++   for z=-1120,1120,320 do
++    if math.abs(z)>120 then add(sign*(x+55*math.sin(z*.03)),z+40*math.sin(x*.02)) end
++   end
++  end
++  for ring=1,2 do for i=1,24 do
++   local a=i*math.pi/12+ring*.19;local r=c.radius+ring*300+70*math.sin(i*7)
++   add(c.x+r*math.cos(a),c.z+r*math.sin(a))
++  end end
++ end
++ for z=-half-320,dream.z+dream.radius+200,-320 do
++  for x=-1280,1280,320 do add(x+48*math.sin(z*.01),z+48*math.sin(x*.02)) end
++ end
++ for ring=1,2 do for i=1,32 do
++  local a=i*math.pi/16+ring*.14;local r=dream.radius+ring*320+80*math.sin(i*9)
++  add(dream.x+r*math.cos(a),dream.z+r*math.sin(a))
++ end end
++ return sites
++end
+ function G.seaHeight(x,z,y)
+  if not expanded then return y end
+  for _,b in ipairs(basins) do
+@@ -40,7 +74,7 @@
+ end
+ function G.height(x,z,y)
+  y=G.seaHeight(x,z,y)
+- if z<410 or z>(expanded and 1350 or 1120) or x<(expanded and -1900 or -1150) or x>(expanded and 2070 or 1340) then return y end
++ if z<(central and -260 or 410) or z>(expanded and 1350 or 1120) or x<(expanded and -1900 or -1150) or x>(expanded and 2070 or 1340) then return y end
+  for i,p in ipairs(activePeaks()) do
+   if math.abs(x-p[1])<p[3]*1.4 and math.abs(z-p[2])<p[3]*1.25 then
+    for n=18,0,-1 do
+--- a/Complete_Embedded_Source/ServerStorage/HeelKawn/Celestial.luau
++++ b/Complete_Embedded_Source/ServerStorage/HeelKawn/Celestial.luau
+@@ -1632,6 +1632,32 @@
+   end
+  end
+  hazards:SetAttribute('OriginalReefCount',#originalRocks);hazards:SetAttribute('AddedReefCount',added)
++ -- HK325: wider sacred sea routes and coastal reef belts, not just map edges.
++ -- New geography profile only: never insert obstacles into an established save.
++ if workspace:GetAttribute("HKRangeProfile")==325 then
++  local range=require(script.Parent.GreatRange)
++  local spread=range.reefSites(half,WorldGeo.getCelestialMountains(),dream)
++  local count=0
++  for i,site in ipairs(spread) do
++   local x,z=site.x,site.z
++   local clear=not WorldGeo.amarithLane(x,z) and not (math.abs(x+4300)<260 and math.abs(z+920)<260)
++   for k=0,7 do
++    local a=k*math.pi/4;local xx,zz=x+math.cos(a)*42,z+math.sin(a)*42
++    if not WorldGeo.isWater(xx,zz) or WorldGeo.amarithLane(xx,zz) then clear=false;break end
++   end
++   if clear and WorldGeo.isWater(x,z) and count<440 then
++    local bottom=WorldGeo.heightAt(x,z)-3
++    local h=14+(i*17)%36;local w=18+(i*11)%19
++    local p=Instance.new("WedgePart");p.Name="SacredSeaReef";p.Size=V(w,sea+h-bottom,w*1.25)
++    p.CFrame=CFrame.new(x,(bottom+sea+h)/2,z)*CFrame.Angles(0,i*2.4,0)
++    p.Anchored=true;p.Material=Enum.Material.Basalt;p.Color=rgb(58+i%4*5,69+i%4*4,77+i%4*4)
++    p.CanCollide=true;p.CanQuery=true;p.Parent=hazards;p:SetAttribute("MaritimeRock",true)
++    count+=1
++   end
++   if i%32==0 then task.wait() end
++  end
++  hazards:SetAttribute("SacredSeaReefCount",count)
++ end
+  -- Fog is independent of danger severity: the secret route must look like every other sea lane.
+  local mistRoot=Instance.new("Folder");mistRoot.Name="VoyageSeaMist";mistRoot.Parent=hazards
+  for i,site in ipairs(sites) do
+--- a/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
++++ b/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
+@@ -628,6 +628,11 @@
+  local out=table.clone(snapshot);out.hostContext=B.hostContext();return out
+ end
+ function B.available(kind)
++ local connection=workspace:GetAttribute("HKQwenConnectionState")
++ if connection=="hold" or connection=="connecting" then
++  if B.probeConnection then B.probeConnection() end
++  return false
++ end
+  if B.resident and (B.offline or not B.resident.tutor) then return false end
+  if os.clock()<(B.cooldownUntil or 0) then return false end
+  local w=game:GetService("Workspace")
+@@ -679,6 +684,15 @@
+  end
+  return {post=post,close=close}
+ end
++local nextProbe=0
++function B.probeConnection()
++ if relayUrl~="" or os.clock()<nextProbe then return end
++ nextProbe=os.clock()+12
++ task.spawn(function()
++  local transport=studioSocket(game:GetService("HttpService"))
++  if transport then transport.close() end
++ end)
++end
+ function B.request(kind,snapshot)
+  if game:GetService("Workspace"):GetAttribute("HeelKawnQualificationNoInference")==true then return {unavailable=true,error="Isolated no-inference qualification"} end
+  if kind~='receipt' then snapshot=B.hostObservation(snapshot); if not snapshot then return {unavailable=true,error='Host lineage unavailable or mismatched'} end end
+@@ -695,7 +709,8 @@
+   B.lastProblem=msg
+   local why=msg:lower()
+   if B.resident and (why:find("on hold",1,true) or why:find("uncertain",1,true) or why:find("terminal completion",1,true)) then
+-   B.offline=true;B.resident.paused=true;workspace:SetAttribute("HK304Tutor",false);workspace:SetAttribute("HKQwenConnectionState","hold")
++   workspace:SetAttribute("HKQwenConnectionState","hold")
++   workspace:SetAttribute("HKQwenConnectionError",msg)
+   end
+   B.cooldownUntil=os.clock()+(msg:lower():find("hold",1,true) and 45 or 7)
+   workspace:SetAttribute("HKModelError",msg)

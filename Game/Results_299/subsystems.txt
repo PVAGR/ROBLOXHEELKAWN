@@ -1,0 +1,42 @@
+PASS launcher staging, same key, real loopback WebSocket handshake, wrong-key refusal
+PASS missing existing database cannot be replaced by launcher
+PASS HK291 copy import, resident folder, source intact, duplicate refused
+PASS staged launcher with simulated installed-model fingerprint and Studio open
+PASS discovery, copy and overwrite protection for 291
+PASS discovery, copy and overwrite protection for 292
+PASS discovery, copy and overwrite protection for 293
+PASS discovery, copy and overwrite protection for 294
+PASS discovery, copy and overwrite protection for 295
+PASS discovery, copy and overwrite protection for 296
+PASS discovery, copy and overwrite protection for 297
+PASS discovery, copy and overwrite protection for 298
+PASS single-click copy from HK298, original intact, ledger preserved, repeat startup, ambiguous source selection
+PASS wrong readback refused, safe identical retry, separate crash diagnostic leaves last save intact
+PASS synthetic positive and negative checks for 3 villages, delivery, session, applied action, inference, votes, and bad save digest
+PASS in-game verifier distinguishes proposed from entered for all three towns
+PASS loopback HTTP health, matching installation, failed request and session checks.
+PASS simulated responses through production ResidentMind, exact entry receipts, delivered letters and verifier. No live model used.
+PASS six scoped preferences and invalid response rejection
+PASS stock-conserving trade, paid joint work and bilateral alliance
+PASS majority raid, food transfer, truce and beacon defence
+PASS Qwen preference fixture, expiry and bounded village histories
+PASS four distinct actor ledgers, including Orri, each turn and the chair report passed transport validation
+PASS altered testimony rejected before model dispatch
+PASS four independent scheduled decisions through the normal simulation clock
+PASS exact target selection for 4 goblins, three separate stores, salt and cargo conservation, individual contacts and letters
+PASS truce gate, defended target and mid-trip reconstruction
+PASS production prompt and response path with simulated Ollama, four isolated resident stores, applied and outcome receipts
+PASS Hall monitor all four exact entries, deliveries and rejection of mismatched letter
+PASS new child identity, youth-only exact choice, recorded goal and result, isolated board delivery via mock Ollama
+PASS physical family visits, inherited door seals and stories marked as hearsay	15
+PASS staged construction, reserved food, two generations, lineage exclusions, dynamic identities, school, terraces and crosscuts
+PASS four distinct traditions through real work, shared adoption, bounded journal and physical reconstruction
+PASS separate mock Ollama inference, entry and successful outcome for every resident	29
+PASS individual learning, different tree, funded cost, hunger guard, expiry and successful retry
+PASS isolated lower ward at tick 12000, residents and lots	39	51
+PASS per-resident model ledger count 29
+PASS wide_floor 3/5, 5/5 and 6/5, site coordinates, bed and bench supply detours, no free timber
+PASS a checked segment must reduce distance after a search limit
+PASS two dry town centers, 48 dry resource sites and continuous overhead terrain on both descents and connecting route
+PASS prompt separates present deficits from historical material trouble
+60 source chunks. Lua 5.4 parse after syntax adaptation. 0 errors

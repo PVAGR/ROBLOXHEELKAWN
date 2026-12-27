@@ -1,0 +1,10 @@
+test_body_needs_and_stalls (__main__.Renewal.test_body_needs_and_stalls) ... ok
+test_fresh_model_review_recomputes (__main__.Renewal.test_fresh_model_review_recomputes) ... ok
+test_options_not_assignments (__main__.Renewal.test_options_not_assignments) ... ok
+test_selected_only_counts_and_reservation (__main__.Renewal.test_selected_only_counts_and_reservation) ... ok
+test_wiring (__main__.Renewal.test_wiring) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.002s
+
+OK

@@ -1,0 +1,52 @@
+"""Source-connected tests: real study selection and report functions, controlled contact fixtures.
+No native Roblox physics, scheduler or save test is implied."""
+import unittest
+from pathlib import Path
+from lua_test_harness import run,extract,translate
+from TEST_HK357 import memory,src
+W=src('HeelKawnWorld')
+REVIEW=translate(extract(W,'function Survival.studyRememberAttempt','function Survival.studyAttempt'))
+REPORT=translate(extract(W,'function Survival.practiceReport','function Survival.practiceExchange'))
+BASE='''local simTick=100;local visible={};local Survival={count=function()end,teachable=function()return true end,studyReady=function()return true end,studyTeacher=function(p,key,id)return visible[id] end}; local p={knowsTechnique=function()return false end}; local s={witnesses={axe={teacher='A',teacherIdentity='a',tick=90,position={},searchExhaustedTick=90},hoe={teacher='B',teacherIdentity='b',tick=80,position={}}},intent={technique='axe',teacher='A',teacherIdentity='a',since=90,witnessTick=90,status='paused',attempts=1,retry=95}}; p.spark={study=s}
+'''
+REPORT_BASE='''local simTick=100;local reports=0;local contact=true;local Survival={count=function()end,socialContact=function()return contact end,studyReady=function()return true end,teachable=function()return true end,studyState=function(p)return p.spark.study end,personKey=function(p)return p.identityKey end,studyRecord=function()reports=reports+1 end}; local teacher={identityKey='a',fullName=function()return 'Teacher' end,knowsTechnique=function()return true end,techniqueRecord=function()return {successes=1,lastSuccessfulTick=70,method='discovery'} end,model={PrimaryPart={Position={X=1,Y=2,Z=3}}}};local learner={identityKey='b',fullName=function()return 'Learner' end,knowsTechnique=function()return false end};local w={teacher='a',teacherIdentity='a',tick=90,practiceTick=70,method='conversation_report',position={},searchExhaustedTick=90};local i={technique='axe',teacher='a',teacherIdentity='a',since=90,witnessTick=90,status='paused'};local study={witnesses={axe=w},intent=i};learner.spark={study=study};WorldMemory=M
+'''
+class Learning(unittest.TestCase):
+ def test_stale_intent_no_longer_starves_other_known_opportunities(self):
+  run(BASE+REVIEW+'''local d={};Survival.studyDesires(p,d,{});assert(#d==1 and d[1].lessonTechnique=='hoe');assert(s.witnesses.axe.searchExhaustedTick==90 and s.witnesses.axe.attempts==1);s.witnesses.hoe.searchExhaustedTick=80;visible.a={};d={};Survival.studyDesires(p,d,{});assert(#d==1 and d[1].lessonTechnique=='axe')''')
+ def test_no_alternative_retains_ambition(self):
+  run(BASE+REVIEW+'''s.witnesses.hoe=nil;local original=s.intent;assert(Survival.studyReviewWitnesses(p,s)==nil and s.intent==original);visible.a={};assert(Survival.studyReviewWitnesses(p,s)==original)''')
+ def test_fresh_report_rebinds_teacher_and_tick(self):
+  run(BASE+REVIEW+'''s.witnesses.axe={teacher='C',teacherIdentity='c',tick=100,position={}};local i=Survival.studyReviewWitnesses(p,s);assert(i.teacherIdentity=='c' and i.witnessTick==100 and i.attempts==0)''')
+ def test_active_lesson_remains_bound(self):
+  run(BASE+REVIEW+'''p.task={type='knowledgeLearn'};local i=s.intent;s.witnesses.axe={teacher='C',teacherIdentity='c',tick=100,position={}};assert(Survival.studyReviewWitnesses(p,s)==i)''')
+ def test_future_expired_cooldown_and_exhausted_attempts_are_not_selected(self):
+  run(BASE+REVIEW+'''s.intent=nil; s.witnesses.axe.tick=101;s.witnesses.hoe.retry=101;assert(not Survival.studyReviewWitnesses(p,s));s.witnesses.hoe.retry=0;s.witnesses.hoe.attempts=6;assert(not Survival.studyReviewWitnesses(p,s));simTick=2000;assert(not Survival.studyReviewWitnesses(p,s))''')
+ def test_contact_refreshes_stale_report_and_records_evidence_once(self):
+  run(memory()+REPORT_BASE+REPORT+'''assert(Survival.practiceReport(learner,teacher,'axe','meeting1',false));assert(study.witnesses.axe.tick==100 and study.witnesses.axe.count==0 and not study.witnesses.axe.searchExhaustedTick);assert(not Survival.practiceReport(learner,teacher,'axe','meeting1',false));assert(reports==1);local page=M.chroniclePage(nil,'meeting1');assert(#page.rows==1 and page.rows[1].actorIdentity=='a' and page.rows[1].otherIdentity=='b' and page.rows[1].said:find('axe') and page.rows[1].outcome:find('not established'));M.importState(M.exportState());assert(#M.chroniclePage(nil,'meeting1').rows==1)''')
+ def test_active_instruction_and_missing_contact_cannot_refresh(self):
+  run(memory()+REPORT_BASE+REPORT+'''learner.task={type='knowledgeLearn'};assert(not Survival.practiceReport(learner,teacher,'axe','meeting1',false));learner.task=nil;contact=false;assert(not Survival.practiceReport(learner,teacher,'axe','meeting1',false));assert(study.witnesses.axe==w and reports==0 and M.getMemoryUnitCount()==0)''')
+ def test_refusal_cooldown_not_reset_by_repeat(self):
+  run(memory()+REPORT_BASE+REPORT+'''w.searchExhaustedTick=nil;i.retry=125;teacher.techniqueRecord=function()return {successes=2,lastSuccessfulTick=99} end;assert(not Survival.practiceReport(learner,teacher,'axe','meeting1',false));assert(study.witnesses.axe==w and reports==0)''')
+ def test_timeout_only_exhausts_actually_attempted_matching_witness(self):
+  f=translate(extract(W,' if not t.began and (simTick>=t.studyDeadline',' local teacher=Survival.studyTeacher(p,i.teacher,i.teacherIdentity)'))
+  run(BASE+'''local t={studyDeadline=100,rememberedSearchTick=90};local i=s.intent;local paused=0;Survival.studyPause=function()paused=paused+1 end;local function step()\n'''+f+'''\nend;s.witnesses.axe.searchExhaustedTick=nil;step();assert(s.witnesses.axe.searchExhaustedTick==90 and paused==1);s.witnesses.axe.searchExhaustedTick=nil;s.witnesses.axe.tick=100;step();assert(not s.witnesses.axe.searchExhaustedTick);s.witnesses.axe.tick=90;visible.a={};step();assert(not s.witnesses.axe.searchExhaustedTick)''')
+ def test_lesson_outcome_links_to_report_and_does_not_replay(self):
+  f=translate(extract(W,'function Survival.studyCloseAttempt','function Survival.studyPause'))
+  run(memory()+"""WorldMemory=M;local simTick=105;local s={};local Survival={studyState=function()return s end,count=function()end};local p={identityKey='b',fullName=function()return 'Learner' end};local task={type='knowledgeTeach'};local teacher={task=task,fullName=function()return 'Teacher' end};local t={teacherActor=teacher,teacherTask=task,studyAttempt={id='lesson1',teacherIdentity='a',technique='axe',conversationAttempt='meeting1',contactTicks=3}};"""+f+"""assert(Survival.studyCloseAttempt(p,t,'completed','Instruction completed'));assert(teacher.task==nil and #s.lessonHistory==1);assert(not Survival.studyCloseAttempt(p,t,'completed','Instruction completed'));local r=M.chroniclePage(nil,'meeting1').rows;assert(#r==1 and r[1].success and r[1].otherIdentity=='a' and r[1].actorIdentity=='b');assert(#M.chroniclePage(nil,'lesson1').rows==1);local t2={studyAttempt={id='lesson2',technique='hoe'}};assert(Survival.studyCloseAttempt(p,t2,'declined','Teacher refused'));local r2=M.chroniclePage(nil,'lesson2').rows[1];assert(r2.success==false and r2.outcome=='Teacher refused');M.importState(M.exportState());assert(#M.chroniclePage(nil,'lesson1').rows==1)""")
+ def test_real_report_lesson_and_practice_chain(self):
+  person=src('Person')
+  funcs=translate(extract(person,'function Person:techniqueState()','function Person:seedFounderTechniques'))
+  funcs+=translate(extract(person,'function Person:sparkState()','function Person:sparkEvent'))
+  study=translate(extract(W,'function Survival.studyRememberAttempt','function Survival.studyConsent'))
+  study+=translate(extract(W,'function Survival.studyTransfer','function Survival.studyInvitationReady'))
+  # The step function ends immediately before the next named function (see actual source).
+  start=W.index('function Survival.studyStep'); end=W.index('\nfunction ',start+1)
+  study+=translate(W[start:end])+"\n"
+  study+=translate(extract(W,'function Survival.recordLearnedPractice','function Survival.teachable'))
+  study+=translate(extract(W,'function Survival.studyState','function Survival.studySaveSpark'))
+  pre="""local Person={};local Config={CRAFT_FAMILIARITY_CAP=10};local simTick=90;local counts={};local contact=true;local allow=true;local Survival={count=function(k)counts[k]=(counts[k] or 0)+1 end,teachable=function()return true end,studyReady=function()return true end,socialContact=function()return contact end,helpContact=function()return contact end,personKey=function(p)return p.identityKey end,cwKey=function(p)return p.identityKey end,studyRecord=function()end,studyConsent=function()return allow,allow and 'accepted' or 'declined' end};WorldMemory=M
+"""
+  setup="""local teacher=setmetatable({identityKey='a',fullName=function()return 'Teacher' end,model={PrimaryPart={Position={X=1,Y=2,Z=3}}}},{__index=Person});local learner=setmetatable({identityKey='b',fullName=function()return 'Learner' end,model={PrimaryPart={Position={X=1,Y=2,Z=4}}}},{__index=Person});Survival.studyTeacher=function()return teacher end;teacher:learnTechnique('axe',60,'discovery',nil,'a');teacher:applyTechnique('axe',70,true);assert(Survival.practiceReport(learner,teacher,'axe','meeting1',false));assert(not learner:knowsTechnique('axe'));local d={};Survival.studyDesires(learner,d,{});assert(#d==1);learner.task=d[1];learner.taskStart=90;Survival.studyStep(learner,learner.task);assert(teacher.task and teacher.task.type=='knowledgeTeach' and not learner:knowsTechnique('axe'));for i=91,93 do simTick=i;Survival.studyStep(learner,learner.task) end;assert(learner:knowsTechnique('axe') and not learner.task and not teacher.task);local rec=learner:techniqueRecord('axe');assert(rec.sourceIdentity=='a' and rec.generation==1 and rec.sourceReportAttempt=='meeting1' and rec.sourcePracticeTick==70 and rec.successes==0);simTick=94;learner:applyTechnique('axe',94,false);Survival.recordLearnedPractice(learner,'axe');assert(not rec.firstReplicatedTick);simTick=95;learner:applyTechnique('axe',95,true);Survival.recordLearnedPractice(learner,'axe');Survival.recordLearnedPractice(learner,'axe');assert(rec.firstReplicatedTick==95 and counts.learnedReplicationFirst==1);local rows=M.chroniclePage(nil,'meeting1').rows;assert(#rows==3 and rows[1].kind=='learned_replication' and rows[2].kind=='lesson_outcome' and rows[3].kind=='practice_report')"""
+  run(memory()+pre+funcs+study+REPORT+setup)
+if __name__=='__main__':unittest.main(verbosity=2)

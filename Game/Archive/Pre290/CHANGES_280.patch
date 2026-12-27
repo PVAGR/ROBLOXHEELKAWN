@@ -1,0 +1,1882 @@
+--- HK279/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ HK280/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -70,7 +70,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK279-terrain-workload-qualification", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK280-intelligence-continuity-qualification", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+ Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
+@@ -803,7 +803,7 @@
+ 		genStats = WorldGeo.generateTerrain(Workspace.Terrain, upgradeUnderground, WorldGeo.getGenerationRegions(), true)
+ 	end
+ 	local evidence=WorldGeo.generationWriteEvidence or {}
+-	print(string.format("[HK279 terrain generation] complete calls=%d completed=%d voxels=%d maxHostMs=%.2f",evidence.calls or 0,evidence.completed or 0,evidence.voxels or 0,evidence.maxMs or 0))
++	print(string.format("[HK279 terrain generation] complete utc=%d calls=%d completed=%d voxels=%d maxHostMs=%.2f",os.time(),evidence.calls or 0,evidence.completed or 0,evidence.voxels or 0,evidence.maxMs or 0))
+ 	Workspace.Terrain:SetAttribute("HeelKawnSeed", WorldGeo.getSeed())
+ 	Workspace.Terrain:SetAttribute("HeelKawnTerrainRev", TERRAIN_REV)
+ 	WorldMemory.log(string.format(
+@@ -912,10 +912,12 @@
+ 
+     -- The same elapsed-wall-time admission used by voxel work. Restore bypasses
+     -- admission, but every API call is still measured. Never defer half a commit.
+-    function Trench.terrainReady(background)
++    function Trench.terrainReady(background,actor)
+         if not LandWorks then return false end
+         local now=os.clock(); local gap=background and 1 or .75
+-        return now-math.max(LandWorks.lastRuntimeWriteWall or -999,LandWorks.lastExcavateWall or -999,LandWorks.lastBackgroundTerrainWall or -999,Footpaths.lastPaintWall or -999)>=gap
++        local ready=now-math.max(LandWorks.lastRuntimeWriteWall or -999,LandWorks.lastExcavateWall or -999,LandWorks.lastBackgroundTerrainWall or -999,Footpaths.lastPaintWall or -999)>=gap
++        if background then return ready and LandWorks.backgroundTurn() end
++        return LandWorks.foregroundTurn(actor,not ready)
+     end
+     local restoring=false
+     local function fillBlock(cf,size,material)
+@@ -1047,10 +1049,10 @@
+ 		end
+ 		return { cx = cx, cz = cz, x = wx, z = wz, groundY = gp.Y, wet = false }
+ 	end
+-	function Trench.digAt(x,z)
++	function Trench.digAt(x,z,actor)
+ 		local cell,why = Trench.probeDig(x,z)
+ 		if not cell then return nil,why end
+-		if not Trench.terrainReady(false) then return nil,"Terrain work is busy; retry shortly" end
++		if not Trench.terrainReady(false,actor) then return nil,"Terrain work is busy; retry shortly" end
+ 		local k=key(cell.cx,cell.cz)
+ 		carve(cell)
+ 		trenchCells[k] = cell
+@@ -1099,14 +1101,14 @@
+ 
+ 	-- Fill the channel cell at (x, z) back with earth. Returns the cell, or
+ 	-- nil + reason.
+-	function Trench.fillAt(x, z)
++	function Trench.fillAt(x, z,actor)
+ 		local cx = math.floor(x / S + 0.5)
+ 		local cz = math.floor(z / S + 0.5)
+ 		local k = key(cx, cz)
+ 		local cell = trenchCells[k]
+ 		if not cell then return nil, "No channel here to fill" end
+ 		if Construction.hasComponentsNearXZ(cell.x, cell.z, S) then return nil, "Channel is near construction" end
+-		if not Trench.terrainReady(false) then return nil,"Terrain work is busy; retry shortly" end
++		if not Trench.terrainReady(false,actor) then return nil,"Terrain work is busy; retry shortly" end
+ 		fillEarth(cell)
+ 		trenchCells[k] = nil
+ 		trenchCount -= 1
+@@ -1158,10 +1160,11 @@
+ 			local cell = queue[i]
+ 			i += 1
+ 			if not cell.wet then
+-				cell.wet = true
++				local staged={};for k,v in pairs(cell) do staged[k]=v end;staged.wet=true
+ 				budget -= 1
+-				carve(cell)
+-				darkenBanks(cell)
++				carve(staged)
++				darkenBanks(staged)
++				cell.wet=true
+ 				LandWorks.lastBackgroundTerrainWall=os.clock()
+ 				return -- propagate the next cell at a later service
+ 			end
+@@ -1170,9 +1173,10 @@
+ 			for _ = 1, Config.TRENCH_RAIN_FILL do
+ 				local cell = dry[1 + ((simTick + _ - 1) % #dry)]
+ 				if not cell.wet then
+-					cell.wet = true
+-					carve(cell)
+-					darkenBanks(cell)
++					local staged={};for k,v in pairs(cell) do staged[k]=v end;staged.wet=true
++					carve(staged)
++					darkenBanks(staged)
++					cell.wet=true
+ 					LandWorks.lastBackgroundTerrainWall=os.clock()
+ 					return
+ 				end
+@@ -2326,6 +2330,7 @@
+  local ok,err=pcall(function() if operation then operation() else Workspace.Terrain:WriteVoxels(LandWorks.region(x,y,z),4,{{{material}}},{{{occupancy}}}) end end)
+  local ms=math.max(0,(os.clock()-started)*1000);row.totalMs=row.totalMs+ms;row.maxMs=math.max(row.maxMs,ms)
+  LandWorks.lastRuntimeWriteWall=os.clock()
++ if kind=="path_paint" or kind=="path_erase" then LandWorks.lastBackgroundTerrainWall=LandWorks.lastRuntimeWriteWall end
+  if not ok then row.failed=row.failed+1;all.failed=all.failed+1;error(err,0) end
+  row.completed=row.completed+1;all.completed=all.completed+1
+ end
+@@ -2333,6 +2338,38 @@
+  LandWorks.writeObserved("physical",x,y,z,material,occupancy)
+  LandWorks.terrainRevision=(LandWorks.terrainRevision or 0)+1
+  if HKDiag.routeEvidenceEnabled then Construction.recordRevisionEvidence("terrain",LandWorks.terrainRevision,"voxel_write",nil,{minX=x*4,maxX=x*4+4,minZ=z*4,maxZ=z*4+4,minY=y*4,maxY=y*4+4}) end
++end
++-- HK280: a ready physical operation may wait for its fair turn, without reserving resources.
++-- Keep demand only while this exact task/body/control remains current. No replay of operations.
++function LandWorks.foregroundDemand(now)
++ local rows=LandWorks.foregroundWaiters or {};LandWorks.foregroundWaiters=rows
++ local first=nil
++ for actor,r in pairs(rows) do
++  if now-r.seen>2 or actor.alive==false or actor.isPlayer or actor.task~=r.task or actor.model~=r.body or (actor.controlEpoch or 0)~=r.control or (actor.bodyEpoch or 0)~=r.bodyEpoch then rows[actor]=nil
++  elseif not first or r.serial<first.serial then first=r end
++ end
++ return first
++end
++function LandWorks.foregroundTurn(actor,cool)
++ if not actor then return not cool end
++ -- Manual requests retain existing admission rules. They do not reserve an idle slot.
++ if actor.isPlayer or not actor.task then return not cool end
++ local now=os.clock();local first=LandWorks.foregroundDemand(now);local rows=LandWorks.foregroundWaiters
++ local r=rows[actor]
++ if cool or first and first.actor~=actor then
++  if not r then
++   LandWorks.foregroundSerial=(LandWorks.foregroundSerial or 0)+1
++   r={actor=actor,serial=LandWorks.foregroundSerial,task=actor.task,body=actor.model,bodyEpoch=actor.bodyEpoch or 0,control=actor.controlEpoch or 0};rows[actor]=r
++  end
++  r.seen=now;return false
++ end
++ rows[actor]=nil;return true
++end
++function LandWorks.backgroundTurn()
++ local now=os.clock();local first=LandWorks.foregroundDemand(now)
++ -- Background writes retain a periodic opportunity; this is not a GPU cap or
++ -- a guaranteed deadline under a saturated or stopped simulation.
++ return not first or now-(LandWorks.lastBackgroundTerrainWall or -999)>=3
+ end
+ -- Rainfall only modifies exposed, already-excavated, enclosed depressions.
+ -- The ledger owns rainwater, never the generated sea, cave water or rivers.
+@@ -2398,6 +2435,7 @@
+                     local nextLevel=LandWorks.rainNext(old,weather,season,enclosed,exposed)
+                     local mat,occ=LandWorks.read(cell.x,cell.y,cell.z)
+                     if nextLevel~=old and (mat==Enum.Material.Air or (mat==Enum.Material.Water and old>0)) then
++                        if not LandWorks.backgroundTurn() then return end
+                         local done=pcall(LandWorks.write,cell.x,cell.y,cell.z,nextLevel>0 and Enum.Material.Water or Enum.Material.Air,nextLevel)
+                         if done then
+                             LandWorks.rainCells[id]=nextLevel>0 and nextLevel or nil
+@@ -2454,6 +2492,7 @@
+    local nextMoisture=LandWorks.moistureNext(r.moisture or 0,weather,season,exposed)
+    local nextMaterial=mat
+    if nextMoisture>=0.6 then nextMaterial=Enum.Material.Mud elseif nextMoisture<=0.2 then nextMaterial=Enum.Material.Ground end
++   if nextMaterial~=mat and not LandWorks.backgroundTurn() then return end
+    if nextMaterial==mat or pcall(LandWorks.write,r.x,r.y,r.z,nextMaterial,occ) then
+     r.moisture=nextMoisture; r.material=nextMaterial.Name
+     if mat~=nextMaterial then LandWorks.rainStats.soilTransitions=(LandWorks.rainStats.soilTransitions or 0)+1;LandWorks.lastBackgroundTerrainWall=os.clock();return end
+@@ -2631,7 +2670,7 @@
+ 	if Survival and Survival.near(center,5,false) then return false,"Too close to a light fixture" end
+ 	-- One recovered unit per sufficiently occupied voxel, matching the backfill cost.
+ 	local before=person.inventory[resource] or 0
+- if os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<0.75 or os.clock()-(LandWorks.lastExcavateWall or -999)<0.75 or os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)<0.75 or (Footpaths and os.clock()-(Footpaths.lastPaintWall or -999)<0.75) then return false,"Terrain work is busy; retry shortly" end
++ if not LandWorks.foregroundTurn(person,os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<0.75 or os.clock()-(LandWorks.lastExcavateWall or -999)<0.75 or os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)<0.75 or (Footpaths and os.clock()-(Footpaths.lastPaintWall or -999)<0.75)) then return false,"Terrain work is busy; retry shortly" end
+  local success=pcall(LandWorks.write,x,y,z,Enum.Material.Air,0)
+  if not success then return false,"Terrain edit failed; inventory retained" end
+  local added,amount=pcall(function() return person:addItem(resource,1) end)
+@@ -2690,7 +2729,7 @@
+  if simTick-(person.lastVoxelWork or -999)<1 then return false,"Wait for next earthwork tick" end
+  local cell,why=LandWorks.fillTarget(person,hit,resource); if not cell then return false,why end
+  local material=cell.resource=="stone" and Enum.Material.Rock or Enum.Material.Ground
+- if os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<.75 or os.clock()-(LandWorks.lastExcavateWall or -999)<.75 or os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)<.75 or (Footpaths and os.clock()-(Footpaths.lastPaintWall or -999)<.75) then return false,"Terrain work is busy; retry shortly" end
++ if not LandWorks.foregroundTurn(person,os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<.75 or os.clock()-(LandWorks.lastExcavateWall or -999)<.75 or os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)<.75 or (Footpaths and os.clock()-(Footpaths.lastPaintWall or -999)<.75)) then return false,"Terrain work is busy; retry shortly" end
+  if not pcall(LandWorks.write,cell.x,cell.y,cell.z,material,1) then return false,"Terrain placement failed; materials retained" end
+  LandWorks.lastExcavateWall=os.clock()
+  LandWorks.edits[cell.key]=nil
+@@ -2844,7 +2883,7 @@
+  if WorldGeo.fertilityAt(pos.X,pos.Z)<0.15 then return false,"This soil is too infertile" end
+  local ok,why=LandWorks.clearArea(hit.Position,1,false); if not ok then return false,why end
+  local count=0; for _ in pairs(LandWorks.fills) do count+=1 end; if count>=LandWorks.maxEdits then return false,"Terrain edit cap reached" end
+- if os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<.75 then return false,"Terrain work is busy; retry shortly" end
++ if not LandWorks.foregroundTurn(person,os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<.75) then return false,"Terrain work is busy; retry shortly" end
+  if not pcall(LandWorks.write,x,y,z,Enum.Material.Ground,occ) then return false,"Could not till this cell" end
+  LandWorks.fills[key]={x=x,y=y,z=z,material="Ground",resource="earth",occupancy=occ,tilled=true,creator=person.name,tick=simTick}
+  person.needs.energy=math.max(0,person.needs.energy-0.006); Survival.wearArtifact(person,tool); Survival.count("toolTerrainUses"); person.lastVoxelWork=simTick; person:gainSkill("farming",0.5)
+@@ -8049,19 +8088,20 @@
+  if not person or not person.inventory or not pool or type(cost)~="table" then return nil,"invalid" end
+  local inv=person.inventory
+  local projected=setmetatable({inventory=table.clone(inv)},{__index=person})
+- local keys,amounts={},{}
++ local keys,amounts,carried={},{},{}
+  for k,n in pairs(cost) do
+-  if type(k)~="string" or not Survival.stockQuantity(n) or not Survival.stockQuantity(inv[k]) or not Survival.stockQuantity(pool[k] or 0) then return nil,"invalid" end
+-  keys[#keys+1]=k
++  local have=inv[k];if have==nil and Person.isStackItem and Person.isStackItem(k) then have=0 end
++  if type(k)~="string" or not Survival.stockQuantity(n) or not Survival.stockQuantity(have) or not Survival.stockQuantity(pool[k] or 0) then return nil,"invalid" end
++  carried[k]=have;keys[#keys+1]=k
+  end
+  table.sort(keys)
+  for _,k in ipairs(keys) do
+-  local need=math.max(0,cost[k]-inv[k])
++  local need=math.max(0,cost[k]-carried[k])
+   if need>(pool[k] or 0) then return nil,"shortage" end
+   if need>0 and projected:addItem(k,need)~=need then return nil,"capacity" end
+   amounts[k]=need
+  end
+- for _,k in ipairs(keys) do local n=amounts[k]; if n>0 then inv[k]+=n; pool[k]-=n end end
++ for _,k in ipairs(keys) do local n=amounts[k]; if n>0 then inv[k]=carried[k]+n; pool[k]-=n end end
+  return amounts
+ end
+ 
+@@ -8817,7 +8857,7 @@
+ 		return false, "Digging cooldown active"
+ 	end
+ 	if person.needs.energy < Config.TRENCH_DIG_ENERGY then return false, "Too tired to dig" end
+-	local cell, err = Trench.digAt(pos.X, pos.Z)
++	local cell, err = Trench.digAt(pos.X, pos.Z,person)
+ 	if not cell then return false, err end
+ 	trenchCooldowns[person] = simTick
+ 	person.needs.energy = math.max(0, person.needs.energy - Config.TRENCH_DIG_ENERGY)
+@@ -8839,7 +8879,7 @@
+ 	if trenchCooldowns[person] and (simTick - trenchCooldowns[person]) < Config.TRENCH_FILL_COOLDOWN then
+ 		return false, "Filling cooldown active"
+ 	end
+-	local cell, err = Trench.fillAt(pos.X, pos.Z)
++	local cell, err = Trench.fillAt(pos.X, pos.Z,person)
+ 	if not cell then return false, err end
+ 	trenchCooldowns[person] = simTick
+ 	person:gainSkill("farming", Config.FARM_SKILL_GAIN * 0.5)
+@@ -8898,7 +8938,7 @@
+  end
+  if not e then return false,"Use a working well or collected rainwater" end
+  local old=LandWorks.rainCells[key]; if old<0.125 then return false,"Not enough collected water" end
+- if os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<.75 then return false,"Terrain work is busy; retry shortly" end
++ if not LandWorks.foregroundTurn(person,os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<.75) then return false,"Terrain work is busy; retry shortly" end
+  if person:freeFor("water")<1 then return false,"Inventory full" end
+  local before=person.inventory.water or 0
+  local got,amount=pcall(function() return person:addItem("water",1) end)
+@@ -13413,7 +13453,8 @@
+ 	if not digPos then person.task=nil; return end
+ 	if moveTo(person, digPos, 4) then
+ 		person.model:SetAttribute("NPCAction", "craft") -- reuse craft animation for digging
+-		local cell = Trench.digAt(digPos.X, digPos.Z)
++		local cell,why = Trench.digAt(digPos.X, digPos.Z,person)
++        if not cell and Survival.terrainDeferred(person,person.task,why) then return end
+ 		if cell then
+ 			person.needs.energy=math.max(0,person.needs.energy-Config.TRENCH_DIG_ENERGY)
+ 			person:gainSkill("farming", 1)
+@@ -13692,9 +13733,10 @@
+ function Survival.availableConstructionSlice(p,pool,cost)
+  local partial={}
+  for k,n in pairs(cost) do
+-  if not Survival.stockQuantity(n) or not Survival.stockQuantity(p.inventory[k]) or not Survival.stockQuantity(pool[k] or 0) then return nil,"invalid" end
+-  local qty=math.min(math.max(0,n-p.inventory[k]),pool[k] or 0)
+-  if qty>0 then partial[k]=p.inventory[k]+qty end
++  local have=p.inventory[k];if have==nil and Person.isStackItem and Person.isStackItem(k) then have=0 end
++  if not Survival.stockQuantity(n) or not Survival.stockQuantity(have) or not Survival.stockQuantity(pool[k] or 0) then return nil,"invalid" end
++  local qty=math.min(math.max(0,n-have),pool[k] or 0)
++  if qty>0 then partial[k]=have+qty end
+  end
+  if next(partial)==nil then return nil,"shortage" end
+  return partial
+@@ -13723,7 +13765,7 @@
+  local row={stepKey=stepKey,projectId=q.id,actor=p.identityKey,body=p.bodyEpoch or 0,control=p.controlEpoch or 0,group=t.cwGroup,action=action,cost=table.clone(cost),phase=phase,tick=simTick,paid=paid}
+  t.hk276Step=row
+  local funded=true
+- for k,n in pairs(cost) do if not Survival.stockQuantity(n) or not Survival.stockQuantity(p.inventory[k]) or p.inventory[k]<n then funded=false end end
++ for k,n in pairs(cost) do local have=p.inventory[k];if have==nil then have=0 end;if not Survival.stockQuantity(n) or not Survival.stockQuantity(have) or have<n then funded=false end end
+  -- The classifier matches the broad word 'material' even in access/capacity errors.
+  -- Resolve ONLY these known nominal shortage messages, never a spatial failure.
+  if funded and (phase=="funded_travel" or paid) and (q.detail=="Missing material for planned component" or q.detail=="Missing material") then
+@@ -13750,7 +13792,7 @@
+  end
+  local out={stepKey=row.stepKey,projectId=q.id,component=row.action.type,phase=row.phase,observedTick=tick,phaseTick=row.tick,paid=row.paid,required=table.clone(row.cost),carried={},deficit={},funded=true,access="unknown",placement="unknown"}
+  for k,n in pairs(row.cost) do
+-  local have=p.inventory[k];if not Survival.stockQuantity(have) or not Survival.stockQuantity(n) then return nil end
++  local have=p.inventory[k];if have==nil then have=0 end;if not Survival.stockQuantity(have) or not Survival.stockQuantity(n) then return nil end
+   out.carried[k]=have;out.deficit[k]=math.max(0,n-have);if have<n then out.funded=false end
+  end
+  if not out.funded then out.phase="material_shortfall" end
+@@ -13762,8 +13804,9 @@
+  HKDiag.genesis.shadowCall("activity",p,t,simTick,"material_cost_check_or_fetch")
+  local missing=false
+  for k,n in pairs(cost) do
+-  if not Survival.stockQuantity(n) or not Survival.stockQuantity(p.inventory[k]) then return "blocked" end
+-  if p.inventory[k]<n then missing=true end
++  local have=p.inventory[k];if have==nil and Person and Person.isStackItem and Person.isStackItem(k) then have=0 end
++  if not Survival.stockQuantity(n) or not Survival.stockQuantity(have) then return "blocked" end
++  if have<n then missing=true end
+  end
+  if not missing then
+   if t.personalMaterialChest then t.personalMaterialChest=nil;t.approach=nil;t.resourceApproach=nil;Survival.routeStop(p) end
+@@ -13783,7 +13826,7 @@
+   if Survival.resourceDeferred(p,node) then t.materialFailure="Supply approach deferred after a failed journey";return "blocked" end
+   local remembered,seen=Survival.believedSupply(p)
+   local useful=false;local stockItem=false
+-  for k,n in pairs(cost) do if p.inventory[k]<n and (k=="wood" or k=="stone") then stockItem=true;if (remembered[k] or 0)>0 then useful=true end end end
++  for k,n in pairs(cost) do if (p.inventory[k] or 0)<n and (k=="wood" or k=="stone") then stockItem=true;if (remembered[k] or 0)>0 then useful=true end end end
+   if not stockItem or (seen and simTick-(seen.tick or 0)<=120 and not useful) then
+    t.materialFailure="No relevant communal material in recent observation; seek harvest or owned storage";Survival.count("constructionEmptySupplyTripsAvoided");return "blocked"
+   end
+@@ -13810,7 +13853,7 @@
+   end
+  end
+  if pool==stockpile and not pcall(updateStockpileVisuals) then Survival.count("stockpileVisualFailures") end
+- for k,n in pairs(cost) do if p.inventory[k]<n then Survival.count("constructionPartialSupplyTrips");t.materialFailure="Collected available communal supplies; other materials still needed";return "blocked" end end
++ for k,n in pairs(cost) do if (p.inventory[k] or 0)<n then Survival.count("constructionPartialSupplyTrips");t.materialFailure="Collected available communal supplies; other materials still needed";return "blocked" end end
+  return "ready"
+ end
+ function Survival.finishSharedFoodTask(p,failed)
+@@ -14442,6 +14485,16 @@
+  end
+  return best
+ end
++function Survival.terrainDeferred(p,t,why)
++ if not t or p.task~=t or (why~="Terrain work is busy; retry shortly" and why~="Wait for next earthwork tick") then return false end
++ if t.terrainDeferredTick~=simTick then
++  t.terrainDeferredTick=simTick;t.terrainDeferredCount=(t.terrainDeferredCount or 0)+1
++  Survival.count("terrainExecutorDeferrals")
++ end
++ -- No unbounded extension to any existing task deadline. The next attempt
++ -- recomputes actual contact, tool, material, site and authorization.
++ return true
++end
+ function Survival.prepareSite(person,t,anchor,acceptSite,barrier)
+  local state=person:sparkState(); local q=state.terrainPreparation
+  if q and q.version==2 and q.stage=="paused" then
+@@ -14512,7 +14565,8 @@
+   local ok=false
+   if plan and plan.cell.x==math.floor(c.x/4) and plan.cell.z==math.floor(c.z/4) and plan.action==(c.top>q.reference and "cut" or "fill") then ok,why=LandWorks.level(person,hit,"woodLeveler",false) end
+   person.levelReference=previous
+-  if ok then q.operations+=1; q.failures=0; q.lastTick=simTick; project.steps+=1; Survival.count("npcTerrainPreparation"); return true end
++  if ok then q.operations+=1; q.failures=0; q.obstacle=nil; q.requiredMaterials=nil; q.lastTick=simTick; project.steps+=1; Survival.count("npcTerrainPreparation"); return true end
++  if Survival.terrainDeferred(person,t,why) then q.lastDeferredTick=simTick; return true end
+  end
+  q.failures+=1; q.obstacle=why or "Surveyed column cannot be modified from here"
+  if q.failures>=3 then return pause(q.obstacle) end
+@@ -14703,7 +14757,7 @@
+  p.quarrySite=site
+  if LandWorks.residentialConflict and LandWorks.residentialConflict(Vector3.new(site.x*4+6,site.top,site.z*4+6),14) then stop(120,"Quarry conflicts with a current residential reservation",true);return end
+  if not t.quarryArrivedTick and simTick-(p.taskStart or simTick)>180 then stop(100,"Quarry travel deadline; physical obstruction unconfirmed",true);return end
+- if t.quarryArrivedTick and simTick-t.quarryArrivedTick>90 then stop(60,"Quarry work deadline after arrival",false);return end
++ if t.quarryArrivedTick and simTick-t.quarryArrivedTick>90 then stop(60,t.terrainDeferredTick and simTick-t.terrainDeferredTick<=1 and "Quarry terrain service deadline; physical failure unconfirmed" or "Quarry work deadline after arrival",false);return end
+  local root=p.model and p.model.PrimaryPart
+  if not root then stop(60,"No body");return end
+  if (root.Position-site.stand).Magnitude>2 then moveTo(p,site.stand,1.4,"walk");return end
+@@ -14727,7 +14781,7 @@
+  local selected=type(tool.id)=="string" and (tool.type.."|"..tool.id) or tool.type
+  local ok,why=LandWorks.excavate(p,face.hit,selected)
+  if not ok then
+-  if why=="Terrain work is busy; retry shortly" or why=="Wait for next earthwork tick" then return end
++  if Survival.terrainDeferred(p,t,why) then return end
+   stop(80,why,true);return
+  end
+  local got=(p.inventory[resource] or 0)-before
+@@ -19281,11 +19335,12 @@
+ 
+     -- Consider actual nearby social opportunities at a free task boundary; refusal leaves work available.
+     local socialChoice=Survival.socialReviewOpportunity(person,p)
+-    if socialChoice then person.task=socialChoice; HKDiag.decision(person,"elective: voluntary conversation"); return end
++    if socialChoice then person.task=socialChoice; Survival.noteEarlyAmbition(person); HKDiag.decision(person,"elective: voluntary conversation"); return end
+     -- Means-end planning: solve carrying and material prerequisites before elective activity.
+     local lightOptions=nil; local materialOptions={}
+-    local ordinaryReview=Survival.ordinaryAmbitionDue(person) or simTick<(person.stallOrdinaryUntil or 0) or (Workspace:GetAttribute("HeelKawnGenesisDisabled")~=true and HKDiag.genesis.pendingReview(person,simTick,currentWeather))
+-    if simTick>=(person.hallReviewAfter or 0) then
++    local modelReview=Workspace:GetAttribute("HeelKawnGenesisDisabled")~=true and HKDiag.genesis.pendingReview(person,simTick,currentWeather)
++    local ordinaryReview=Survival.ordinaryAmbitionDue(person) or simTick<(person.stallOrdinaryUntil or 0) or modelReview
++    if not modelReview and simTick>=(person.hallReviewAfter or 0) then
+      person.hallReviewAfter=simTick+90
+      local hall=Survival.gatheringOption(person,p)
+      if hall and (hall.kind=="gathering_hall" or hall.type=="gatheringVisit" and Construction.getComponent(hall.componentId) and Construction.getComponent(hall.componentId).type=="gathering_hall") then
+@@ -19700,6 +19755,7 @@
+   selected,roll,totalWeight=Survival.selectElective(desires,random)
+  else
+   HKDiag.genesis.applyContext(person,desires,currentWeather,simTick)
++  if modelReview then Survival.count("genesisFreshResponseReview") end
+   local modelOK,exactChoice,proposal=pcall(HKDiag.genesis.advice,person,desires,simTick,HKDiag.creatorBoard,currentWeather)
+   if not modelOK then exactChoice=nil;proposal=nil;Survival.count("genesisBridgeError") end
+   selected=exactChoice;totalWeight=0;for _,d in ipairs(desires) do if type(d.weight)=="number" and d.weight>0 then totalWeight=totalWeight+d.weight end end
+@@ -22736,7 +22792,8 @@
+   local tool=person:fieldTool("Hoe","stoneHoe") or person:fieldTool("Hoe","woodHoe")
+   -- Do not overwrite existing terrain edit metadata, or spend energy needed for the seed.
+   if not person.isChild and tool and type(tool.id)=="string" and not LandWorks.fills[key] and person.needs.energy>=Config.BERRY_PLANT_ENERGY+.006 then
+-   local ok=LandWorks.till(person,hit,tool.type.."|"..tool.id)
++   local ok,why=LandWorks.till(person,hit,tool.type.."|"..tool.id)
++   if not ok and Survival.terrainDeferred(person,t,why) then t.preparationAttempted=nil; return end
+    if ok then
+     t.preparedAt=simTick; t.preparedCell=key; Survival.count("cultivationSoilsPrepared")
+     local transfer=person.spark and person.spark.crossDomainHoe
+@@ -23094,7 +23151,7 @@
+  end
+  if moving and m.stationary>=32 and t.resourceApproach and t.resourceApproach.node and p.task==t then
+   local a=t.resourceApproach
+-  if a.points and a.choice and a.points[a.choice+1] and a.began and simTick-a.began<=240 then Survival.nextResourcePoint(p,a,"no_progress"); return true end
++  if a.points and a.choice and a.points[a.choice+1] and a.began and simTick-a.began<=240 then Survival.nextResourcePoint(p,a,"no_progress"); m.stationary=0; m.journeyStationary=0; m.stallSince=nil; m.stallAttempted=nil; return true end
+  end
+  return false
+ end
+@@ -23230,17 +23287,18 @@
+  local age=simTick-p.taskStart
+  local kind=t.type
+  local deferred=Survival.standingDeferred and Survival.standingDeferred(p,t)
++ local terrainWait=t.terrainDeferredTick and simTick-t.terrainDeferredTick<=1
+  if Survival.executorDeadlineTasks and Survival.executorDeadlineTasks[kind] then return false end
+  if kind=="construct" then
+   if not Survival.constructionTimeExpired(p,t,simTick) then
+    if simTick-(t.buildPhaseTick or p.taskStart)>Config.CONSTRUCT_TASK_TIMEOUT and not t.progressExtension then t.progressExtension=true; Survival.count("constructionProgressExtensions") end
+    return false
+   end
+-  if t.placementApproach and not deferred then Survival.rememberPlacementTimeout(p,t) end
+-  local reason=deferred and "Route calculation deadline (physical failure unconfirmed)" or "Construction phase timed out"
++  if t.placementApproach and not deferred and not terrainWait then Survival.rememberPlacementTimeout(p,t) end
++  local reason=terrainWait and "Terrain service deadline (physical failure unconfirmed)" or deferred and "Route calculation deadline (physical failure unconfirmed)" or "Construction phase timed out"
+   Survival.buildDeadlineEvidence(p,t,reason)
+   if t.cwGroup then Survival.cwClearStep(p,t,reason) end
+-  setConstructStatus(p,deferred and "Deferred" or "Blocked",reason)
++  setConstructStatus(p,(deferred or terrainWait) and "Deferred" or "Blocked",reason)
+   p:sparkProjectStatus(simTick,"shelter","paused",reason); p.lastConstructTick=simTick
+  elseif kind=="furnish" then
+   if not Survival.furnishingTimeExpired(p,t,simTick) then return false end
+@@ -23280,10 +23338,11 @@
+   if t.workApproach and not deferred then Survival.deferFurnishingSite(p,t,"Work approach timeout") end
+   p:sparkProjectStatus(simTick,t.kind,"paused",deferred and "Route calculation deadline (physical failure unconfirmed)" or "Furniture phase timed out")
+  end
+- if t.resourceApproach and not deferred then Survival.deferResource(p,t.resourceApproach.node) end
+- if deferred then t.navigationDeferredTick=simTick; Survival.count("undertakingComputationalTimeouts")
++ if t.resourceApproach and not deferred and not terrainWait then Survival.deferResource(p,t.resourceApproach.node) end
++ if terrainWait then Survival.count("undertakingTerrainServiceTimeouts")
++ elseif deferred then t.navigationDeferredTick=simTick; Survival.count("undertakingComputationalTimeouts")
+  else Survival.noteJourneyFailure(p,"Undertaking deadline elapsed: "..kind) end
+- HKDiag.genesis.shadowCall("transition",p,t,simTick,deferred and "computational deadline" or "undertaking deadline",true)
++ HKDiag.genesis.shadowCall("transition",p,t,simTick,terrainWait and "terrain service deadline" or deferred and "computational deadline" or "undertaking deadline",true)
+  p.task=nil; Survival.finishTaskTransition(p,t); Survival.routeStop(p); return true
+ end
+ 
+@@ -25041,14 +25100,15 @@
+  local raw=game:GetService("HttpService"):JSONDecode(fixture.Value)
+  local revision,why; savedData,revision,why=WorldSave.Continuity.inspect(raw); assert(savedData and savedData.continuity and not why,why or "Not a canonical fixture"); didLoad=true
+ elseif Config.RESIDENT_PREVIEW then savedData,didLoad,loadErr=nil,false,nil -- no legacy loader, even if unavailable
++elseif WorldSave.localEnabled() then savedData,didLoad,loadErr=WorldSave.loadLocalCheckpoint()
+ else savedData,didLoad,loadErr=WorldSave.loadOrNew(Config.SAVE_KEY) end
+-if loadErr and not (HKDiag.enabled and not WorldSave.isAvailable() and Config.IDENTITY_EPHEMERAL_STUDIO==true and Config.STUDIO_SAVE_TEST_NAMESPACE==nil) then
++if loadErr and (WorldSave.localEnabled() or not (HKDiag.enabled and not WorldSave.isAvailable() and Config.IDENTITY_EPHEMERAL_STUDIO==true and Config.STUDIO_SAVE_TEST_NAMESPACE==nil)) then
+  Workspace:SetAttribute("HeelKawnStartup", "World load refused; persistence protected")
+  Workspace:SetAttribute("HeelKawnStartupError", tostring(loadErr))
+  error("[HeelKawn] Refusing to start a replacement world after failed load")
+ end
+ -- Initialize server-only lineage before applying a checkpoint. No I/O or yield is needed.
+-HKDiag.genesis.beginHost(didLoad and savedData or nil,WorldSave.isAvailable())
++HKDiag.genesis.beginHost(didLoad and savedData or nil,WorldSave.isAvailable() or WorldSave.localEnabled())
+ if didLoad and savedData then
+ 	print("[HeelKawnWorld] Restoring world from save...")
+  local restored,reason=pcall(deserializeWorld,savedData)
+@@ -25999,6 +26059,7 @@
+   Footpaths.paintRetry=Footpaths.paintRetry or {};if (Footpaths.paintRetry[key] or 0)>simTick then return end
+   if Footpaths.paintBudget~=nil then
+    if Footpaths.paintBudget<=0 or os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<1 or os.clock()-(LandWorks.lastExcavateWall or -999)<1 or os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)<1 or os.clock()-(Footpaths.lastPaintWall or -999)<1 then return end
++   if not LandWorks.backgroundTurn() then return end
+    Footpaths.paintBudget-=1;Footpaths.lastPaintWall=os.clock()
+   end
+   Footpaths.paint(key);Footpaths.paintRetry[key]=not Footpaths.cells[key] and simTick+80 or nil
+@@ -26044,7 +26105,7 @@
+  if simTick%100==0 then
+   local count,erased=0,0
+   for key,part in pairs(Footpaths.cells) do
+-   if erased<1 and Footpaths.paintBudget>0 and os.clock()-(LandWorks.lastRuntimeWriteWall or -999)>=1 and os.clock()-(Footpaths.lastPaintWall or -999)>=1 and os.clock()-(LandWorks.lastExcavateWall or -999)>=1 and os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)>=1 and (not part.Parent or Construction.hasComponentsNearXZ(part.Position.X,part.Position.Z,Config.FOOTPATH_CELL_SIZE*0.65)) then Footpaths.erase(key);erased+=1;Footpaths.lastPaintWall=os.clock() else count+=1 end
++   if erased<1 and Footpaths.paintBudget>0 and os.clock()-(LandWorks.lastRuntimeWriteWall or -999)>=1 and os.clock()-(Footpaths.lastPaintWall or -999)>=1 and os.clock()-(LandWorks.lastExcavateWall or -999)>=1 and os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)>=1 and (not part.Parent or Construction.hasComponentsNearXZ(part.Position.X,part.Position.Z,Config.FOOTPATH_CELL_SIZE*0.65)) and LandWorks.backgroundTurn() then Footpaths.erase(key);erased+=1;Footpaths.lastPaintWall=os.clock() else count+=1 end
+   end
+   Footpaths.paintedCount=count
+  end
+@@ -26135,7 +26196,7 @@
+     if HKDiag.enabled and simTick%125==0 then
+      local t=LandWorks.writeTelemetry or {}; local kinds={}
+      for name,row in pairs(t.byKind or {}) do kinds[#kinds+1]=name..":"..row.calls.."/"..row.failed end;table.sort(kinds)
+-     print(string.format("[HK279 terrain] tick=%d calls=%d failed=%d peakTick=%d kinds=%s",simTick,t.totalCalls or 0,t.failed or 0,t.peakCallsPerTick or 0,table.concat(kinds,",")))
++     print(string.format("[HK279 terrain] tick=%d utc=%d calls=%d failed=%d peakTick=%d kinds=%s",simTick,os.time(),t.totalCalls or 0,t.failed or 0,t.peakCallsPerTick or 0,table.concat(kinds,",")))
+     end
+     LandWorks.rainStats.weatherTicks[currentWeather]=(LandWorks.rainStats.weatherTicks[currentWeather] or 0)+1
+     if simTick%25==0 then
+@@ -28063,7 +28124,9 @@
+  end
+ end
+ -- Start auto-save loop (never register legacy persistence in resident preview)
+-if not Config.RESIDENT_PREVIEW then
++if WorldSave.localEnabled() then
++ WorldSave.startLocalAutoSave(Config.AUTOSAVE_INTERVAL,serializeWorld)
++elseif not Config.RESIDENT_PREVIEW then
+ WorldSave.startAutoSave(Config.AUTOSAVE_INTERVAL, function()
+ 	return serializeWorld()
+ end, Config.SAVE_KEY)
+@@ -28074,7 +28137,9 @@
+ end, Config.SAVE_KEY)
+ end
+ 
+-if WorldSave.isAvailable() then
++if WorldSave.localEnabled() then
++ print("[HK280 local checkpoint] isolated physical autosave enabled; separate player saves not included")
++elseif WorldSave.isAvailable() then
+ 	print("[HeelKawnWorld] Auto-save every " .. Config.AUTOSAVE_INTERVAL .. "s, BindToClose registered")
+ else
+ 	print("[HeelKawnWorld] DataStore not available — running without persistence")
+--- HK279/Complete_Embedded_Source/ServerStorage/HeelKawn/Config.luau
++++ HK280/Complete_Embedded_Source/ServerStorage/HeelKawn/Config.luau
+@@ -1304,6 +1304,7 @@
+ 
+ -- World persistence (DataStores)
+ Config.SAVE_KEY = "HeelKawnWorld"   -- primary DataStore key
++Config.LOCAL_CHECKPOINT_TOKEN = nil -- generated only for isolated HK280 developer qualification
+ Config.STUDIO_SAVE_TEST_NAMESPACE = nil -- optional unique name for isolated native Studio save/reload; never production
+ Config.RESIDENT_PREVIEW = false -- opt-in isolated Studio ONLY; no legacy or published migration
+ Config.RESIDENT_RESTORE_FIXTURE = false -- explicit trusted ServerStorage fixture, not DataStore
+--- HK279/Complete_Embedded_Source/ServerStorage/HeelKawn/CreatorBoard.luau
++++ HK280/Complete_Embedded_Source/ServerStorage/HeelKawn/CreatorBoard.luau
+@@ -120,7 +120,19 @@
+   if current then projects.shelter.currentConstruction=current;costs.shelter=table.clone(current.required) end
+   if type(shelter.lastMaterialFailure)=='table' then projects.shelter.lastMaterialFailure=clean(shelter.lastMaterialFailure,1) end
+  end
+- local inventory={};local invKeys={};for k,v in pairs(p.inventory or {}) do if type(k)=='string' and #k<=64 and scalar(v)~=nil then invKeys[#invKeys+1]=k end end;table.sort(invKeys);for i=1,math.min(48,#invKeys) do local k=invKeys[i];inventory[k]=scalar(p.inventory[k]) end
++ local inventory={};local invKeys={};local used=0
++ local exact=projects.shelter and projects.shelter.currentConstruction
++ if exact and type(exact.carried)=='table' then
++  for k,v in pairs(exact.carried) do if type(k)=='string' and #k<=64 and number(v) and v>=0 and v%1==0 then inventory[k]=v;used=used+1 end end
++ end
++ for k,v in pairs(p.inventory or {}) do if type(k)=='string' and #k<=64 and scalar(v)~=nil and inventory[k]==nil then invKeys[#invKeys+1]=k end end
++ table.sort(invKeys);for i=1,math.min(math.max(0,48-used),#invKeys) do local k=invKeys[i];inventory[k]=scalar(p.inventory[k]) end
++ -- If the exact current cost is funded, the old generic shortage is history,
++ -- not an active access failure. Do not rewrite the resident project here.
++ local q=projects.shelter
++ if exact and exact.funded==true and q and (q.detail=='Missing material' or q.detail=='Missing material for planned component') and (q.blocker==nil or type(q.blocker)=='table' and q.blocker.code=='missing_material' and q.blocker.detail==q.detail) then
++  q.lastMaterialFailure={detail=q.detail,code='missing_material',tick=type(q.blocker)=='table' and q.blocker.tick or nil};q.detail=nil;q.blocker=nil
++ end
+  local blockers={};for k,v in pairs(spark.blockedCapabilities or {}) do if type(k)=='string' and type(v)=='table' and number(v.retryTick) and v.retryTick>tick then blockers[k]=clean(v,1) end end
+  local tools={};for _,tool in ipairs((p.inventory or {}).tools or {}) do if #tools<12 and type(tool)=='table' then tools[#tools+1]={artifact=text(tool.id,160),type=text(tool.type,80),durability=number(tool.durability),maxDurability=number(tool.maxDurability)} end end
+  local preparation=spark.terrainPreparation;local terrain=type(preparation)=='table' and {stage=text(preparation.stage,80),obstacle=text(preparation.obstacle,240),remainingCuts=number(preparation.remainingCuts),remainingFills=number(preparation.remainingFills),operations=number(preparation.operations),requiredMaterials=clean(preparation.requiredMaterials,1)} or nil
+--- HK279/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
++++ HK280/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
+@@ -254,8 +254,8 @@
+  local rows={};for _,d in ipairs(options) do if type(d.type)=='string' and finite(d.weight) and d.weight>0 then local r=describe(d);if r then rows[#rows+1]=r end end end
+  return rows
+ end
+-local function exactOffer(options,p,tick)
+- local rows=exactEligible(options);local selected={};local counts={}
++local function exactOffer(options,p,tick,eligible)
++ local rows=eligible or exactEligible(options);local selected={};local counts={}
+  for _,r in ipairs(rows) do local key=r.preconditions;counts[key]=(counts[key] or 0)+1 end
+  for _,r in ipairs(rows) do if counts[r.preconditions]==1 then selected[#selected+1]=r end end
+  table.sort(selected,function(a,b) if a.choice.weight==b.choice.weight then return a.preconditions<b.preconditions end;return a.choice.weight>b.choice.weight end)
+@@ -631,15 +631,23 @@
+   if fresh and match and #exactQueue<980 then row.binding=meta;return match.choice,proposal end
+   queueExact(meta,'rejected',tick,not fresh and freshReason or reason or 'receipt queue pressure');B.shadowCall('rejected',row,tick,proposal,not fresh and freshReason or reason or 'receipt queue pressure');B.stats.discarded=B.stats.discarded+1
+   if B.proposalStatus then pcall(B.proposalStatus,proposal,'Not applied: '..(not fresh and freshReason or reason or 'receipt queue pressure')) end
++  demand[p]=nil;return nil -- never re-encode offers at this rejected response boundary
+  end
+  if row and now-row.started<45 then return nil end
++ -- Only residents with at least one unambiguous executable offer can hold a fair turn.
++ -- This does not freeze tokens while another job is active.
++ local candidatesNow=exactEligible(options);local unique={}
++ for _,o in ipairs(candidatesNow) do unique[o.preconditions]=(unique[o.preconditions] or 0)+1 end
++ local feasible=false;for _,n in pairs(unique) do if n==1 then feasible=true;break end end
++ if not feasible then demand[p]=nil;return nil end
+  if not B.fairTurn(p,now) or not B.available('action') or now<nextRequest or #exactQueue>=980 then return nil end
+- local registry,offers=exactOffer(options,p,tick);if not registry then return nil end
++ local registry,offers=exactOffer(options,p,tick,candidatesNow);if not registry then demand[p]=nil;return nil end
+  local candidates,seen={},{};for _,o in ipairs(offers) do if not seen[o.action] then seen[o.action]=true;candidates[#candidates+1]={action=o.action,priority=o.priority} end end
+  local payload=board.snapshot(p,tick,{});payload.worldSession=B.session();payload.actionReceipts=B.receipts(p);payload.candidates=candidates;payload.weather=weather
+  payload.exactOptions=offers;payload.exactScope=registry.scope;payload.exactExpires=registry.expires
++ if not B.reserve('action') then return nil end
+  row={identity=p.identityKey,epoch=epoch,bodyEpoch=bodyEpoch,body=p.model,signature=sig,weather=weather,tick=tick,started=now,registry=registry,offers=offers};advisory[p]=row
+- if not B.reserve('action') then return nil end;nextRequest=now+3;lastServed=p;demand[p]=nil;B.stats.requested=B.stats.requested+1
++ nextRequest=now+3;lastServed=p;demand[p]=nil;B.stats.requested=B.stats.requested+1
+  local village=board.village(p);B.shadowCall('request',p,row,options,tick)
+  task.spawn(function()
+   local ok,result=pcall(B.request,'action',payload)
+--- HK279/Complete_Embedded_Source/ServerStorage/HeelKawn/WorldSave.luau
++++ HK280/Complete_Embedded_Source/ServerStorage/HeelKawn/WorldSave.luau
+@@ -37,6 +37,10 @@
+ local cfg=require(script.Parent.Config)
+ local studio=RunService.IsStudio and RunService:IsStudio()
+ local testNamespace=cfg.STUDIO_SAVE_TEST_NAMESPACE
++if cfg.LOCAL_CHECKPOINT_TOKEN~=nil then
++ assert(studio and testNamespace==nil and not cfg.RESIDENT_PREVIEW and not cfg.RESIDENT_RESTORE_FIXTURE,'Local checkpoint requires isolated ordinary Studio world')
++ assert(type(cfg.LOCAL_CHECKPOINT_TOKEN)=='string' and #cfg.LOCAL_CHECKPOINT_TOKEN==64 and cfg.LOCAL_CHECKPOINT_TOKEN:match('^[0-9a-f]+$'),'Invalid local checkpoint token')
++end
+ if studio and testNamespace~=nil then
+  assert(not cfg.RESIDENT_PREVIEW and not cfg.RESIDENT_RESTORE_FIXTURE,'resident preview cannot open storage')
+  assert(type(testNamespace)=='string' and #testNamespace>=8 and #testNamespace<=40 and testNamespace:match('^[%w_%-]+$'),'invalid isolated Studio namespace')
+@@ -80,6 +84,7 @@
+         projectionFailures=saveInfo.projectionFailures or 0,
+         isolatedStudioTest=studio and testNamespace~=nil or false,
+ 		available = storeAvailable,
++        localCheckpoint=WorldSave.localInfo and WorldSave.localInfo() or nil,
+ 	}
+ end
+ 
+@@ -535,4 +540,107 @@
+  end
+ end
+ 
++-- HK280 isolated local physical checkpoint, disabled in the shared place.
++-- Separate loopback service; never use the Qwen transport, live DataStore, or player saves.
++do
++ local token=cfg.LOCAL_CHECKPOINT_TOKEN
++ local generation=nil;local loadedTick=nil;local fenced=false;local busy=false
++ local limit=8*1024*1024;local chunk=24000
++ if token~=nil then
++  assert(studio and not cfg.RESIDENT_PREVIEW and not cfg.RESIDENT_RESTORE_FIXTURE and testNamespace==nil and not storeAvailable,'Local checkpoint must be isolated Studio')
++  assert(type(token)=='string' and #token==64 and token:match('^[0-9a-f]+$'),'Invalid local checkpoint token')
++ end
++ function WorldSave.localEnabled() return token~=nil end
++ function WorldSave.localInfo() return {enabled=token~=nil,available=token~=nil and generation~=nil and not fenced,generation=generation or 0,fenced=fenced,busy=busy,lastLoadedTick=loadedTick} end
++ local function int(n) return type(n)=='number' and n>=0 and n<9007199254740991 and n%1==0 end
++ local function hex(s) return (s:gsub('.',function(c)return string.format('%02x',string.byte(c))end)) end
++ local function unhex(s,n)
++  assert(type(s)=='string' and #s==2*n and not s:find('[^0-9a-f]'),'Invalid checkpoint chunk')
++  return (s:gsub('..',function(c)return string.char(tonumber(c,16))end))
++ end
++ local function exchange(operation)
++  assert(token~=nil and studio,'Local checkpoint disabled')
++  local http=game:GetService('HttpService')
++  local ws=http:CreateWebStreamClient(Enum.WebStreamClientType.WebSocket,{Url='ws://localhost:8768'})
++  local links={};local err,closed,reply,waiting=nil,false,nil,nil
++  local function close() for _,c in ipairs(links) do c:Disconnect() end;pcall(function()ws:Close()end) end
++  local ok,result=pcall(function()
++   links[#links+1]=ws.Error:Connect(function()err=true end)
++   links[#links+1]=ws.Closed:Connect(function()closed=true end)
++   links[#links+1]=ws.MessageReceived:Connect(function(raw)
++    local good,r=pcall(function()return http:JSONDecode(raw)end)
++    if good and type(r)=='table' and r.id==waiting and type(r.result)=='table' then reply=r.result end
++   end)
++   local deadline=os.clock()+8
++   while ws.ConnectionState~=Enum.WebStreamClientState.Open and not err and not closed and os.clock()<deadline do task.wait(.05) end
++   assert(ws.ConnectionState==Enum.WebStreamClientState.Open and not err and not closed,'Local checkpoint connection unavailable')
++   local sessionDeadline=os.clock()+90
++   local function call(op,data)
++    assert(os.clock()<sessionDeadline and not err and not closed,'Local checkpoint transaction interrupted')
++    data=data or {};waiting=http:GenerateGUID(false);reply=nil;data.id=waiting;data.op=op;data.token=token
++    ws:Send(http:JSONEncode(data))
++    local stop=math.min(sessionDeadline,os.clock()+10)
++    while not reply and not err and not closed and os.clock()<stop do task.wait(.05) end
++    assert(reply and not err and not closed,'Local checkpoint response unavailable')
++    local r=reply;waiting=nil;assert(not r.error,tostring(r.error));return r
++   end
++   return operation(call,http)
++  end)
++  close();if not ok then error(result,0) end;return result
++ end
++ function WorldSave.loadLocalCheckpoint()
++  assert(token and generation==nil and not fenced,'Local checkpoint already initialized or fenced')
++  local ok,result=pcall(exchange,function(call,http)
++   local info=call('load');assert(int(info.generation) and int(info.tick) and int(info.bytes) and info.bytes<=limit,'Invalid checkpoint header')
++   if info.generation==0 then assert(info.bytes==0 and info.tick==0,'Invalid empty checkpoint');return {generation=0} end
++   assert(info.bytes>0,'Empty checkpoint body')
++   local parts={}
++   for at=0,info.bytes-1,chunk do local r=call('read',{offset=at});assert(r.offset==at,'Checkpoint offset mismatch');parts[#parts+1]=unhex(r.hex,math.min(chunk,info.bytes-at)) end
++   local raw=http:JSONDecode(table.concat(parts));local data,rev,why=WorldSave.Continuity.inspect(raw)
++   assert(data and rev and not why and data.simTick==info.tick and not data.continuity,'Local checkpoint envelope or world mismatch')
++   return {data=data,generation=info.generation,tick=info.tick}
++  end)
++  if not ok then fenced=true;saveInfo.lastError=tostring(result);return nil,false,saveInfo.lastError end
++  generation=result.generation;loadedTick=result.tick;saveInfo.lastSaveTick=loadedTick or 0
++  return result.data,result.data~=nil,nil
++ end
++ function WorldSave.saveLocalCheckpoint(getSaveDataFunc)
++  if not token or generation==nil or fenced or busy then return false,'Local checkpoint unavailable, fenced or busy' end
++  busy=true
++  -- Capture the same guarded complete-tick world projection. Freeze all tables
++  -- before the first transport yield. No physical action is retried on failure.
++  local captured,raw,tick=pcall(function()
++   local data=getSaveDataFunc();assert(type(data)=='table' and int(data.simTick) and not data.continuity,'Invalid isolated world projection')
++   if loadedTick~=nil and data.simTick<=loadedTick then return nil,data.simTick end
++   local env=WorldSave.Continuity.fixture(data);local validated,rev,why=WorldSave.Continuity.inspect(env)
++   assert(validated and rev and not why and validated.simTick==data.simTick,'Checkpoint projection validation failed')
++   local bytes=game:GetService('HttpService'):JSONEncode(env);assert(#bytes>0 and #bytes<=limit,'Checkpoint exceeds bounded local transfer size')
++   return bytes,data.simTick
++  end)
++  if not captured then busy=false;saveInfo.lastError=tostring(raw);saveInfo.projectionFailures=(saveInfo.projectionFailures or 0)+1;return false,saveInfo.lastError end
++  if not raw then busy=false;return false,'No newer complete tick' end
++  local ok,committed=pcall(exchange,function(call)
++   local r=call('begin',{generation=generation,bytes=#raw});assert(r.accepted==true,'Checkpoint upload refused')
++   for at=0,#raw-1,chunk do
++    local last=math.min(at+chunk,#raw);local ack=call('write',{offset=at,hex=hex(raw:sub(at+1,last))});assert(ack.bytes==last,'Checkpoint chunk acknowledgment mismatch')
++   end
++   local ack=call('commit');assert(ack.generation==generation+1,'Checkpoint commit acknowledgment mismatch');return ack.generation
++  end)
++  busy=false
++  if not ok then fenced=true;saveInfo.lastError=tostring(committed);return false,saveInfo.lastError end
++  generation=committed;loadedTick=tick;saveInfo.lastSaveTime=os.time();saveInfo.lastSaveTick=tick;saveInfo.saveCount+=1;saveInfo.lastError=nil
++  return true,tick
++ end
++ function WorldSave.startLocalAutoSave(interval,getSaveDataFunc)
++  assert(token and generation~=nil and not fenced,'Local checkpoint not initialized')
++  task.spawn(function()
++   while not fenced do
++    task.wait(interval);local ok,result=WorldSave.saveLocalCheckpoint(getSaveDataFunc)
++    if ok then print('[HK280 local checkpoint] committed tick '..tostring(result)) elseif fenced then warn('[HK280 local checkpoint] writer fenced; last verified checkpoint retained') end
++   end
++  end)
++  game:BindToClose(function() WorldSave.saveLocalCheckpoint(getSaveDataFunc) end)
++ end
++end
++
+ return WorldSave--- HK279/CreatorBoard.luau
++++ HK280/CreatorBoard.luau
+@@ -120,7 +120,19 @@
+   if current then projects.shelter.currentConstruction=current;costs.shelter=table.clone(current.required) end
+   if type(shelter.lastMaterialFailure)=='table' then projects.shelter.lastMaterialFailure=clean(shelter.lastMaterialFailure,1) end
+  end
+- local inventory={};local invKeys={};for k,v in pairs(p.inventory or {}) do if type(k)=='string' and #k<=64 and scalar(v)~=nil then invKeys[#invKeys+1]=k end end;table.sort(invKeys);for i=1,math.min(48,#invKeys) do local k=invKeys[i];inventory[k]=scalar(p.inventory[k]) end
++ local inventory={};local invKeys={};local used=0
++ local exact=projects.shelter and projects.shelter.currentConstruction
++ if exact and type(exact.carried)=='table' then
++  for k,v in pairs(exact.carried) do if type(k)=='string' and #k<=64 and number(v) and v>=0 and v%1==0 then inventory[k]=v;used=used+1 end end
++ end
++ for k,v in pairs(p.inventory or {}) do if type(k)=='string' and #k<=64 and scalar(v)~=nil and inventory[k]==nil then invKeys[#invKeys+1]=k end end
++ table.sort(invKeys);for i=1,math.min(math.max(0,48-used),#invKeys) do local k=invKeys[i];inventory[k]=scalar(p.inventory[k]) end
++ -- If the exact current cost is funded, the old generic shortage is history,
++ -- not an active access failure. Do not rewrite the resident project here.
++ local q=projects.shelter
++ if exact and exact.funded==true and q and (q.detail=='Missing material' or q.detail=='Missing material for planned component') and (q.blocker==nil or type(q.blocker)=='table' and q.blocker.code=='missing_material' and q.blocker.detail==q.detail) then
++  q.lastMaterialFailure={detail=q.detail,code='missing_material',tick=type(q.blocker)=='table' and q.blocker.tick or nil};q.detail=nil;q.blocker=nil
++ end
+  local blockers={};for k,v in pairs(spark.blockedCapabilities or {}) do if type(k)=='string' and type(v)=='table' and number(v.retryTick) and v.retryTick>tick then blockers[k]=clean(v,1) end end
+  local tools={};for _,tool in ipairs((p.inventory or {}).tools or {}) do if #tools<12 and type(tool)=='table' then tools[#tools+1]={artifact=text(tool.id,160),type=text(tool.type,80),durability=number(tool.durability),maxDurability=number(tool.maxDurability)} end end
+  local preparation=spark.terrainPreparation;local terrain=type(preparation)=='table' and {stage=text(preparation.stage,80),obstacle=text(preparation.obstacle,240),remainingCuts=number(preparation.remainingCuts),remainingFills=number(preparation.remainingFills),operations=number(preparation.operations),requiredMaterials=clean(preparation.requiredMaterials,1)} or nil
+--- HK279/FAMILY_HANDOFF.md
++++ HK280/FAMILY_HANDOFF.md
+@@ -1,2 +1,4 @@
+-# Family handoff — HK279
+-Recipient: intelligence engineering. Exact HK278 baseline. Held full-world candidate HK279, wire protocol 242, unchanged Qwen3.5:9b/12-layer configuration. Earlier world and intelligence features retained. New shared terrain API admission and telemetry, not a native crash fix. Preserve individual autonomy, material conservation, paid construction, actual physical access, observed knowledge and the entire geography. Read correspondence and verification for remaining gaps. Do not instruct Richard to launch. No routine relay if nothing substantial can be implemented. One destination-first ZIP plus a copyable prompt.
++# HK280 family handoff
++Start with OFFICIAL_CORRESPONDENCE_280.md, VERIFICATION_280.md, NATIVE_280_CHECK.md and PROMPT_TO_EMBODIMENT_280.txt. HK280 is not a release and has no player launch instruction. It continues HK279 from its pinned input. The latest actual gameplay report is HK275; see Review/HK276/evidence and previous correspondence. Original Genesis, existing Qwen3.5:9b, all landscapes and celestial/dream features remain intact. Keep all original user saves separate; the checkpoint developer tool creates only new isolated state.
++
++Active world: HeelKawn_280_Qualification.rbxlx. Sources: Complete_Embedded_Source, host_candidate mirrors, model_bridge.py. Patch CHANGES_280.patch and reproducible build280.py. Full current integration log 447 pass, references 56 pass, existing native evidence audit 7 pass; legacy separate failures and incomplete sweep retained. No native engine/model execution. New source mechanisms are actual terrain fairness/continuity, inventory reconciliation, model offer admission, and optional isolated checkpoint transport/physical serializer. No normal release persistence yet. Next engineering decisions must be grounded in source defects or native evidence; do not add arbitrary subsystems or return an empty review. If suitable hardware is inaccessible, clearly identify this as the release blocker.
+--- HK279/GenesisBrain.luau
++++ HK280/GenesisBrain.luau
+@@ -254,8 +254,8 @@
+  local rows={};for _,d in ipairs(options) do if type(d.type)=='string' and finite(d.weight) and d.weight>0 then local r=describe(d);if r then rows[#rows+1]=r end end end
+  return rows
+ end
+-local function exactOffer(options,p,tick)
+- local rows=exactEligible(options);local selected={};local counts={}
++local function exactOffer(options,p,tick,eligible)
++ local rows=eligible or exactEligible(options);local selected={};local counts={}
+  for _,r in ipairs(rows) do local key=r.preconditions;counts[key]=(counts[key] or 0)+1 end
+  for _,r in ipairs(rows) do if counts[r.preconditions]==1 then selected[#selected+1]=r end end
+  table.sort(selected,function(a,b) if a.choice.weight==b.choice.weight then return a.preconditions<b.preconditions end;return a.choice.weight>b.choice.weight end)
+@@ -631,15 +631,23 @@
+   if fresh and match and #exactQueue<980 then row.binding=meta;return match.choice,proposal end
+   queueExact(meta,'rejected',tick,not fresh and freshReason or reason or 'receipt queue pressure');B.shadowCall('rejected',row,tick,proposal,not fresh and freshReason or reason or 'receipt queue pressure');B.stats.discarded=B.stats.discarded+1
+   if B.proposalStatus then pcall(B.proposalStatus,proposal,'Not applied: '..(not fresh and freshReason or reason or 'receipt queue pressure')) end
++  demand[p]=nil;return nil -- never re-encode offers at this rejected response boundary
+  end
+  if row and now-row.started<45 then return nil end
++ -- Only residents with at least one unambiguous executable offer can hold a fair turn.
++ -- This does not freeze tokens while another job is active.
++ local candidatesNow=exactEligible(options);local unique={}
++ for _,o in ipairs(candidatesNow) do unique[o.preconditions]=(unique[o.preconditions] or 0)+1 end
++ local feasible=false;for _,n in pairs(unique) do if n==1 then feasible=true;break end end
++ if not feasible then demand[p]=nil;return nil end
+  if not B.fairTurn(p,now) or not B.available('action') or now<nextRequest or #exactQueue>=980 then return nil end
+- local registry,offers=exactOffer(options,p,tick);if not registry then return nil end
++ local registry,offers=exactOffer(options,p,tick,candidatesNow);if not registry then demand[p]=nil;return nil end
+  local candidates,seen={},{};for _,o in ipairs(offers) do if not seen[o.action] then seen[o.action]=true;candidates[#candidates+1]={action=o.action,priority=o.priority} end end
+  local payload=board.snapshot(p,tick,{});payload.worldSession=B.session();payload.actionReceipts=B.receipts(p);payload.candidates=candidates;payload.weather=weather
+  payload.exactOptions=offers;payload.exactScope=registry.scope;payload.exactExpires=registry.expires
++ if not B.reserve('action') then return nil end
+  row={identity=p.identityKey,epoch=epoch,bodyEpoch=bodyEpoch,body=p.model,signature=sig,weather=weather,tick=tick,started=now,registry=registry,offers=offers};advisory[p]=row
+- if not B.reserve('action') then return nil end;nextRequest=now+3;lastServed=p;demand[p]=nil;B.stats.requested=B.stats.requested+1
++ nextRequest=now+3;lastServed=p;demand[p]=nil;B.stats.requested=B.stats.requested+1
+  local village=board.village(p);B.shadowCall('request',p,row,options,tick)
+  task.spawn(function()
+   local ok,result=pcall(B.request,'action',payload)
+--- /dev/null
++++ HK280/RUN_280_REGRESSIONS.py
+@@ -0,0 +1,4 @@
++import unittest,sys
++names=[f'test{i}' for i in range(252,269)]+['test253f','test254g','test255h','test257j','test258k','test259l','test259l_extra','test_debit255h','test274.Restoration','test275','test276','test277','test278','test279','test280']
++print('Selected modules:', ' '.join(names),flush=True)
++r=unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromNames(names));sys.exit(not r.wasSuccessful())
+--- HK279/START_HEELKAWN_HTTPS.bat
++++ HK280/START_HEELKAWN_HTTPS.bat
+@@ -1,3 +1,3 @@
+ @echo off
+-echo HK279 is held for native development qualification. Nothing launched.
++echo HK280 is held for native development qualification. Nothing launched.
+ pause
+--- HK279/START_HERE.md
++++ HK280/START_HERE.md
+@@ -1,2 +1,4 @@
+-# HK279 — SEND TO INTELLIGENCE, DEVELOPMENT HOLD
+-Send this package to the HeelKawn intelligence-development conversation. Do not launch Studio or Ollama from it. Read OFFICIAL_CORRESPONDENCE_279.md and VERIFICATION_279.md. The complete held Roblox place, original Genesis sources, inherited history, patch, executable tests and offline native-qualification preparation are included. Normal launcher is still held. No player testing requested. No model downloads. See PROMPT_TO_INTELLIGENCE_279.txt for the companion prompt.
++# HK280 — SEND TO EMBODIMENT ONLY
++**DEVELOPMENT HOLD — DO NOT INSTALL OR PLAY.**
++
++Read OFFICIAL_CORRESPONDENCE_280.md; send the prompt in PROMPT_TO_EMBODIMENT_280.txt with this single ZIP. The rebuilt full world and all integrated source, patches, tests, verification and native developer protocol are included. Native GPU stability, actual Qwen participation and physical checkpoint restoration remain unqualified. No user test assignment. `python verify_release.py` is read-only integrity verification. Developer procedures are in NATIVE_280_CHECK.md. Existing original Qwen profile unchanged. No new downloads or Windows modifications. If suitable native hardware is unavailable, explicitly identify this blocker and stop superficial correspondence rather than claim a release.
+--- HK279/VERIFICATION_REPORT.md
++++ HK280/VERIFICATION_REPORT.md
+@@ -1,4 +1,12 @@
+-# HK279 verification — development hold
+-Executed 424 selected integration checks (416 inherited HK278 + 8 new), all passed. 56 reference checks passed separately, 7 existing native-report data checks passed separately. See TEST_279_REGRESSION.txt, TEST_279_FOCUSED.txt, TEST_279_REFERENCE.txt and TEST_279_NATIVE_REPORT_AUDIT.txt. Initial inherited run also passed; not counted twice. The Lua tests exercise actual extracted code with fake terrain and clock; no Roblox engine, physical simulation, graphics or real Qwen inference. Existing reference SQLite warnings retained. The new tests cover failed-call cooldown, one wet transition per shared window, dig/fill deferral and state, failed dig, unthrottled rollback, rainwater deferral before debit, guard wiring and generation instrumentation. No native crash fix or increased productivity is established. Historical 19 failures/errors not rerun.
++# HK280 verification — DEVELOPMENT HOLD
++## Executed here (Linux container, Python, Lua 5.4 excerpt harness)
++- 447/447 selected integration tests: 424 inherited plus 23 new focused. `TEST_280_REGRESSION.txt`, `TEST_280_FOCUSED.txt`, `RUN_280_REGRESSIONS.py` and `test280.py`. Actual source excerpts with simulated actors, clock, geometry/terrain and model responses; not Roblox physics or Luau native compilation.
++- 56/56 reference ledger and durable-evidence tests separately (31 + 25), including existing reference SQLite ResourceWarnings. `TEST_280_REFERENCE.txt`.
++- 7/7 audit checks of supplied historic HK275 native report separately; `TEST_280_NATIVE_REPORT_AUDIT.txt`. These are not seven new native tests.
++- Real isolated SQLite and loopback WebSocket transaction tests; actual Lua typed envelope checksum and roundtrip compared across languages, simulated Lua scope refusal, host capture/restore wiring and fault-boundary source assertions. No native Studio full save/restore executed. No user data included. The tests are not proof of performance or crash prevention.
++- Initial 424-test run failed eight (fixture source dependencies plus stale re-encoding defect and background backoff). Fixed code and supplied new real helper dependencies to isolated test excerpts; assertions preserved. Original initial and intermediate logs retained. Latest focused 23 tests all passed. After older compatibility run, root fixture generated an inference hold marker; current suite then failed one launch-path assertion. Preserved that failed run; moved only the test-created marker directory out of staging (not an input/private directory), reran the full current suite: 447 passed.
++- Broader historical compatibility sweep produced failures/errors, did not finish; `TEST_280_HISTORICAL.txt`. Separate historical 269–274.Inference run completed 46 checks, 13 failures and 15 errors (18 passed); raw log `TEST_280_LEGACY_STABILITY.txt`. Includes obsolete build/profile/diagnostic-hold expectations and old transport fixtures; not all failures individually resolved. Cannot claim universal regression pass. Historical failures inherited from previous correspondence remain recorded in manifests/reports; do not combine with new totals. No native qualification or actual Qwen model inference executed. No native hardware in this environment.
++- `BUILD_280_RESULTS.txt` and manifest record reconstructed place equivalence, SHA checks and offline qualification preparation. Only five embedded scripts changed; all other 41 including WorldGeo, Celestial and Person identical. 161 Genesis source hashes verified. Input archive hash pinned. No original resident databases or saves present in input or output. No model downloads, Windows modifications, or native launch. Normal launch hold remains enforced.
+ 
+-Engineering decisions: .75-second foreground / 1-second background elapsed interval; wet channel operation stays indivisible with six host calls; restore stays unpaced, floor cosmetic burst remains disabled in Config. No hard total voxel/GPU bound or cross-operation fairness claim. Runtime telemetry includes restore host calls; startup telemetry measures WriteVoxels only, not Clear, renderer work, other modules or GPU completion. Startup progress logs can help locate failures but cannot establish the cause. Native performance, initialization, long-session stability, physical save/restore and actual intelligence participation remain unverified. No user hardware tests, no model downloads or changes. See BUILD_279_RESULTS.txt for exact archive/source preservation, including unchanged geometry generation after removal of instrumentation and byte-identical Celestial source.
++## Engineering choices / limitations
++Foreground FIFO demand expiry 2s, background courtesy 3s, not hard deadlines. Shared admission and native workload unchanged except operational deferral/dedup from inherited builds. No GPU resolution claim. Exact offer inspection remains bounded by current option pool and may add CPU work; no native benchmark. Physical writes, rollback and storage are distinct; failure within multi-write terrain may have partial effects; no replay. Local checkpoint 8MiB limit, two retained generations, per-capture complete tick, loopback token. No fallback to a fresh simulation if checkpoint load fails. Non-native typed projection and transport tests cannot certify actual Roblox restore or full-save fidelity. Current physical snapshot omits separate player bodies/saves as before. Private developer variant no inference only; regular model remains the original installed one. Actual checkpoint capture sizes and native runtime performance need evidence. Source-level changes address identified defects; actual long-run productivity, graphics stability and intelligence participation remain unverified.
+--- /dev/null
++++ HK280/build280.py
+@@ -0,0 +1,72 @@
++"""Rebuild exact HK279 into HK280 held world; offline integrity and preparation only."""
++from pathlib import Path
++from lxml import etree as E
++import hashlib,zipfile,json,sys,difflib,tempfile
++P=Path(__file__).resolve().parent;BASE=Path(sys.argv[1]);OUT=Path(sys.argv[2]);OLD='HeelKawn_279_Qualification.rbxlx';NEW='HeelKawn_280_Qualification.rbxlx'
++sha=lambda b:hashlib.sha256(b).hexdigest()
++def scripts(t):
++ d={}
++ for s in t.xpath('//Item/Properties/ProtectedString[@name="Source"]'):
++  x=s.getparent().getparent();n=[]
++  while x is not None and x.tag=='Item':n.append(x.findtext('Properties/string[@name="Name"]') or x.get('class'));x=x.getparent()
++  k='/'.join(reversed(n));assert k not in d;d[k]=s
++ return d
++with zipfile.ZipFile(BASE) as z:
++ assert sha(BASE.read_bytes())=='b90bc6c27dbc25924abac80f440243f4e9f08d0893d98a88955775fc609412aa'
++ assert z.testzip() is None and len(set(z.namelist()))==len(z.namelist())==1001
++ for row in z.read('SHA256SUMS.txt').decode().splitlines():
++  h,n=row.split('  ',1);assert sha(z.read(n))==h,n
++ m=json.loads(z.read('MANIFEST_279.json'));raw=z.read(OLD);assert sha(raw)==m['candidate_sha256']
++ a=E.fromstring(raw);src=scripts(a);old={k:v.text or '' for k,v in src.items()};assert len(old)==46
++ assert all(z.read('Complete_Embedded_Source/'+k+'.luau').decode()==s and sha(s.encode())==m['source_sha256'][k] for k,s in old.items())
++ new={k:(P/'Complete_Embedded_Source'/(k+'.luau')).read_text() for k in src};changed={k for k in old if old[k]!=new[k]};assert changed=={'ServerScriptService/HeelKawnWorld','ServerStorage/HeelKawn/Config','ServerStorage/HeelKawn/CreatorBoard','ServerStorage/HeelKawn/GenesisBrain','ServerStorage/HeelKawn/WorldSave'},changed
++ for k in ('WorldGeo','Celestial','Person','Construction'):assert new['ServerStorage/HeelKawn/'+k]==old['ServerStorage/HeelKawn/'+k]
++ for k in new:src[k].text=E.CDATA(new[k])
++ E.ElementTree(a).write(str(P/NEW),encoding='utf-8',xml_declaration=False)
++ v=E.parse(str(P/NEW));assert {k:s.text or '' for k,s in scripts(v).items()}==new
++ original=E.fromstring(raw)
++ for q in (original,v):
++  for s in scripts(q).values():s.text='SOURCE'
++ assert E.tostring(original,method='c14n')==E.tostring(v,method='c14n')
++ g=json.loads(z.read('GENESIS_SOURCE_MANIFEST.json'))['source_sha256'];assert len(g)==161 and all(sha((P/'Genesis_Source'/k).read_bytes())==h for k,h in g.items())
++ mirrors={'host_candidate/HeelKawnWorld.luau':'ServerScriptService/HeelKawnWorld','host_candidate/CreatorBoard.luau':'ServerStorage/HeelKawn/CreatorBoard','CreatorBoard.luau':'ServerStorage/HeelKawn/CreatorBoard','GenesisBrain.luau':'ServerStorage/HeelKawn/GenesisBrain','CreatorBoardUI.luau':'StarterPlayer/StarterPlayerScripts/CreatorBoardUI'}
++ assert all((P/k).read_text()==new[v] for k,v in mirrors.items())
++ add_code=['local_checkpoint.py','test280.py','RUN_280_REGRESSIONS.py','prepare_native_280.py','build280.py']
++ files=[n for n in z.namelist() if not n.endswith('/') and n!=OLD and n not in ('SHA256SUMS.txt','MANIFEST.json') and (P/n).is_file() and z.read(n)!=(P/n).read_bytes()]+add_code
++ patch=[]
++ for f in sorted(set(files)):
++  prior=z.read(f).decode().splitlines(True) if f in z.namelist() else []
++  patch.extend(difflib.unified_diff(prior,(P/f).read_text().splitlines(True),fromfile='HK279/'+f if prior else '/dev/null',tofile='HK280/'+f))
++ (P/'CHANGES_280.patch').write_text(''.join(patch))
++ launch={k:sha((P/k).read_bytes()) for k in m['launch_sha256'] if k!=OLD};launch[NEW]=sha((P/NEW).read_bytes())
++ for k in (*add_code,*mirrors,'test265.py','test275.py','test279.py'):launch[k]=sha((P/k).read_bytes())
++ info={**m,'destination':'SEND_TO_EMBODIMENT: development hold, DO NOT PLAY','correspondence':'280','input_archive_sha256':sha(BASE.read_bytes()),'base_sha256':sha(raw),'candidate_sha256':sha((P/NEW).read_bytes()),'changed_scripts':sorted(changed),'unchanged_scripts':46-len(changed),'source_sha256':{k:sha(s.encode()) for k,s in new.items()},'bridge_build':280,'native_verified':False,'release_hold':True,'bridge_disabled':False,'selected_integration_tests':447,'new_tests':23,'inherited_integration_tests':424,'reference_ledger_tests':31,'reference_durable_tests':25,'native_report_audit_tests':7,'historical_280':{'sweep':'incomplete with failures/errors','separate_legacy_checks':46,'failures':13,'errors':15},'launch_sha256':launch,'active_features':['HK279 full world retained; fair ready terrain demand and transient retries, resource approach alternative continuity, sparse stack and funded projection reconciliation, exact advice admission and selection continuity, UTC host/inference correlation.','Optional isolated physical checkpoint path, disabled in shared held world; developer-only prepare and loopback service.'],'not_integrated':['Native GPU crash root cause/stability, native detour and facility productivity, measured real Qwen participation, native physical checkpoint capture/restart and ordinary player persistence remain unqualified.']}
++ for f in ('MANIFEST_280.json','MANIFEST.json'):(P/f).write_text(json.dumps(info,indent=2)+'\n')
++ import prepare_native_280 as prep,local_checkpoint
++ with tempfile.TemporaryDirectory() as td:
++  dest=Path(td)/'variants';out=prep.prepare(P,dest);assert len(out)==2
++  for fname,flag in [('A_full_world_no_inference.rbxlx',True),('B_full_world_mixed_inference.rbxlx',False)]:
++   vv=E.parse(str(dest/fname));ss={k:s.text or '' for k,s in scripts(vv).items()};assert {k for k in new if new[k]!=ss[k]}=={'ServerScriptService/HeelKawnWorld'}
++   assert ss['ServerScriptService/HeelKawnWorld']==prep.variant(new['ServerScriptService/HeelKawnWorld'],flag)
++   for s in scripts(vv).values():s.text='SOURCE'
++   assert E.tostring(vv,method='c14n')==E.tostring(v,method='c14n')
++  private=Path(td)/'private';place=local_checkpoint.prepare(private);vv=E.parse(str(place));ss={k:s.text or '' for k,s in scripts(vv).items()};assert {k for k in new if new[k]!=ss[k]}=={'ServerScriptService/HeelKawnWorld','ServerStorage/HeelKawn/Config'}
++  token=(private/'local_checkpoint_token.txt').read_text();assert len(token)==64 and ss['ServerStorage/HeelKawn/Config']==new['ServerStorage/HeelKawn/Config'].replace('Config.LOCAL_CHECKPOINT_TOKEN = nil','Config.LOCAL_CHECKPOINT_TOKEN = "'+token+'"',1)
++  assert ss['ServerScriptService/HeelKawnWorld']==prep.variant(new['ServerScriptService/HeelKawnWorld'],True)
++  assert local_checkpoint.Store(private/'physical.sqlite3').load()[0]==0
++  for s in scripts(vv).values():s.text='SOURCE'
++  assert E.tostring(vv,method='c14n')==E.tostring(v,method='c14n')
++ msg='PASS: 5 scripts updated, 41 unchanged; non-source XML identical canonically; WorldGeo, Celestial, Person and Construction byte-identical; all 161 Genesis hashes verified; active mirrors synchronized; matched developer variants and isolated checkpoint place/database prepared offline; private token and DB excluded.'
++ (P/'BUILD_280_RESULTS.txt').write_text(msg+'\n');print(msg)
++ names={n for n in z.namelist() if not n.endswith('/') and n not in (OLD,'SHA256SUMS.txt')}
++ names.update([NEW,'CHANGES_280.patch','MANIFEST_280.json','BUILD_280_RESULTS.txt','START_HERE_280.md','FAMILY_HANDOFF_280.md','OFFICIAL_CORRESPONDENCE_280.md','VERIFICATION_280.md','NATIVE_280_CHECK.md','PROMPT_TO_EMBODIMENT_280.txt',*add_code,*[p.name for p in P.glob('TEST_280_*.txt')]])
++ assert not any('Resident_Minds' in n or '__pycache__' in n or n.endswith('.sqlite3') or n.endswith('local_checkpoint_token.txt') for n in names)
++ (P/'SHA256SUMS.txt').write_text(''.join(f'{sha((P/n).read_bytes())}  {n}\n' for n in sorted(names)));names.add('SHA256SUMS.txt')
++ with zipfile.ZipFile(OUT,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as o:
++  for n in sorted(names):o.write(P/n,n)
++with zipfile.ZipFile(OUT) as z:
++ assert z.testzip() is None and set(z.namelist())==names
++ for row in z.read('SHA256SUMS.txt').decode().splitlines():
++  h,n=row.split('  ',1);assert sha(z.read(n))==h,n
++ assert all(sha(z.read(n))==h for n,h in info['launch_sha256'].items());assert [n for n in z.namelist() if n.endswith('.rbxlx')]==[NEW]
++ print(f'PASS: {OUT.name}, {len(names)} entries, {len(names)-1} SHA-256 checks, {OUT.stat().st_size:,} bytes')
+--- HK279/host_candidate/CreatorBoard.luau
++++ HK280/host_candidate/CreatorBoard.luau
+@@ -120,7 +120,19 @@
+   if current then projects.shelter.currentConstruction=current;costs.shelter=table.clone(current.required) end
+   if type(shelter.lastMaterialFailure)=='table' then projects.shelter.lastMaterialFailure=clean(shelter.lastMaterialFailure,1) end
+  end
+- local inventory={};local invKeys={};for k,v in pairs(p.inventory or {}) do if type(k)=='string' and #k<=64 and scalar(v)~=nil then invKeys[#invKeys+1]=k end end;table.sort(invKeys);for i=1,math.min(48,#invKeys) do local k=invKeys[i];inventory[k]=scalar(p.inventory[k]) end
++ local inventory={};local invKeys={};local used=0
++ local exact=projects.shelter and projects.shelter.currentConstruction
++ if exact and type(exact.carried)=='table' then
++  for k,v in pairs(exact.carried) do if type(k)=='string' and #k<=64 and number(v) and v>=0 and v%1==0 then inventory[k]=v;used=used+1 end end
++ end
++ for k,v in pairs(p.inventory or {}) do if type(k)=='string' and #k<=64 and scalar(v)~=nil and inventory[k]==nil then invKeys[#invKeys+1]=k end end
++ table.sort(invKeys);for i=1,math.min(math.max(0,48-used),#invKeys) do local k=invKeys[i];inventory[k]=scalar(p.inventory[k]) end
++ -- If the exact current cost is funded, the old generic shortage is history,
++ -- not an active access failure. Do not rewrite the resident project here.
++ local q=projects.shelter
++ if exact and exact.funded==true and q and (q.detail=='Missing material' or q.detail=='Missing material for planned component') and (q.blocker==nil or type(q.blocker)=='table' and q.blocker.code=='missing_material' and q.blocker.detail==q.detail) then
++  q.lastMaterialFailure={detail=q.detail,code='missing_material',tick=type(q.blocker)=='table' and q.blocker.tick or nil};q.detail=nil;q.blocker=nil
++ end
+  local blockers={};for k,v in pairs(spark.blockedCapabilities or {}) do if type(k)=='string' and type(v)=='table' and number(v.retryTick) and v.retryTick>tick then blockers[k]=clean(v,1) end end
+  local tools={};for _,tool in ipairs((p.inventory or {}).tools or {}) do if #tools<12 and type(tool)=='table' then tools[#tools+1]={artifact=text(tool.id,160),type=text(tool.type,80),durability=number(tool.durability),maxDurability=number(tool.maxDurability)} end end
+  local preparation=spark.terrainPreparation;local terrain=type(preparation)=='table' and {stage=text(preparation.stage,80),obstacle=text(preparation.obstacle,240),remainingCuts=number(preparation.remainingCuts),remainingFills=number(preparation.remainingFills),operations=number(preparation.operations),requiredMaterials=clean(preparation.requiredMaterials,1)} or nil
+--- HK279/host_candidate/HeelKawnWorld.luau
++++ HK280/host_candidate/HeelKawnWorld.luau
+@@ -70,7 +70,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK279-terrain-workload-qualification", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK280-intelligence-continuity-qualification", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+ Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
+@@ -803,7 +803,7 @@
+ 		genStats = WorldGeo.generateTerrain(Workspace.Terrain, upgradeUnderground, WorldGeo.getGenerationRegions(), true)
+ 	end
+ 	local evidence=WorldGeo.generationWriteEvidence or {}
+-	print(string.format("[HK279 terrain generation] complete calls=%d completed=%d voxels=%d maxHostMs=%.2f",evidence.calls or 0,evidence.completed or 0,evidence.voxels or 0,evidence.maxMs or 0))
++	print(string.format("[HK279 terrain generation] complete utc=%d calls=%d completed=%d voxels=%d maxHostMs=%.2f",os.time(),evidence.calls or 0,evidence.completed or 0,evidence.voxels or 0,evidence.maxMs or 0))
+ 	Workspace.Terrain:SetAttribute("HeelKawnSeed", WorldGeo.getSeed())
+ 	Workspace.Terrain:SetAttribute("HeelKawnTerrainRev", TERRAIN_REV)
+ 	WorldMemory.log(string.format(
+@@ -912,10 +912,12 @@
+ 
+     -- The same elapsed-wall-time admission used by voxel work. Restore bypasses
+     -- admission, but every API call is still measured. Never defer half a commit.
+-    function Trench.terrainReady(background)
++    function Trench.terrainReady(background,actor)
+         if not LandWorks then return false end
+         local now=os.clock(); local gap=background and 1 or .75
+-        return now-math.max(LandWorks.lastRuntimeWriteWall or -999,LandWorks.lastExcavateWall or -999,LandWorks.lastBackgroundTerrainWall or -999,Footpaths.lastPaintWall or -999)>=gap
++        local ready=now-math.max(LandWorks.lastRuntimeWriteWall or -999,LandWorks.lastExcavateWall or -999,LandWorks.lastBackgroundTerrainWall or -999,Footpaths.lastPaintWall or -999)>=gap
++        if background then return ready and LandWorks.backgroundTurn() end
++        return LandWorks.foregroundTurn(actor,not ready)
+     end
+     local restoring=false
+     local function fillBlock(cf,size,material)
+@@ -1047,10 +1049,10 @@
+ 		end
+ 		return { cx = cx, cz = cz, x = wx, z = wz, groundY = gp.Y, wet = false }
+ 	end
+-	function Trench.digAt(x,z)
++	function Trench.digAt(x,z,actor)
+ 		local cell,why = Trench.probeDig(x,z)
+ 		if not cell then return nil,why end
+-		if not Trench.terrainReady(false) then return nil,"Terrain work is busy; retry shortly" end
++		if not Trench.terrainReady(false,actor) then return nil,"Terrain work is busy; retry shortly" end
+ 		local k=key(cell.cx,cell.cz)
+ 		carve(cell)
+ 		trenchCells[k] = cell
+@@ -1099,14 +1101,14 @@
+ 
+ 	-- Fill the channel cell at (x, z) back with earth. Returns the cell, or
+ 	-- nil + reason.
+-	function Trench.fillAt(x, z)
++	function Trench.fillAt(x, z,actor)
+ 		local cx = math.floor(x / S + 0.5)
+ 		local cz = math.floor(z / S + 0.5)
+ 		local k = key(cx, cz)
+ 		local cell = trenchCells[k]
+ 		if not cell then return nil, "No channel here to fill" end
+ 		if Construction.hasComponentsNearXZ(cell.x, cell.z, S) then return nil, "Channel is near construction" end
+-		if not Trench.terrainReady(false) then return nil,"Terrain work is busy; retry shortly" end
++		if not Trench.terrainReady(false,actor) then return nil,"Terrain work is busy; retry shortly" end
+ 		fillEarth(cell)
+ 		trenchCells[k] = nil
+ 		trenchCount -= 1
+@@ -1158,10 +1160,11 @@
+ 			local cell = queue[i]
+ 			i += 1
+ 			if not cell.wet then
+-				cell.wet = true
++				local staged={};for k,v in pairs(cell) do staged[k]=v end;staged.wet=true
+ 				budget -= 1
+-				carve(cell)
+-				darkenBanks(cell)
++				carve(staged)
++				darkenBanks(staged)
++				cell.wet=true
+ 				LandWorks.lastBackgroundTerrainWall=os.clock()
+ 				return -- propagate the next cell at a later service
+ 			end
+@@ -1170,9 +1173,10 @@
+ 			for _ = 1, Config.TRENCH_RAIN_FILL do
+ 				local cell = dry[1 + ((simTick + _ - 1) % #dry)]
+ 				if not cell.wet then
+-					cell.wet = true
+-					carve(cell)
+-					darkenBanks(cell)
++					local staged={};for k,v in pairs(cell) do staged[k]=v end;staged.wet=true
++					carve(staged)
++					darkenBanks(staged)
++					cell.wet=true
+ 					LandWorks.lastBackgroundTerrainWall=os.clock()
+ 					return
+ 				end
+@@ -2326,6 +2330,7 @@
+  local ok,err=pcall(function() if operation then operation() else Workspace.Terrain:WriteVoxels(LandWorks.region(x,y,z),4,{{{material}}},{{{occupancy}}}) end end)
+  local ms=math.max(0,(os.clock()-started)*1000);row.totalMs=row.totalMs+ms;row.maxMs=math.max(row.maxMs,ms)
+  LandWorks.lastRuntimeWriteWall=os.clock()
++ if kind=="path_paint" or kind=="path_erase" then LandWorks.lastBackgroundTerrainWall=LandWorks.lastRuntimeWriteWall end
+  if not ok then row.failed=row.failed+1;all.failed=all.failed+1;error(err,0) end
+  row.completed=row.completed+1;all.completed=all.completed+1
+ end
+@@ -2333,6 +2338,38 @@
+  LandWorks.writeObserved("physical",x,y,z,material,occupancy)
+  LandWorks.terrainRevision=(LandWorks.terrainRevision or 0)+1
+  if HKDiag.routeEvidenceEnabled then Construction.recordRevisionEvidence("terrain",LandWorks.terrainRevision,"voxel_write",nil,{minX=x*4,maxX=x*4+4,minZ=z*4,maxZ=z*4+4,minY=y*4,maxY=y*4+4}) end
++end
++-- HK280: a ready physical operation may wait for its fair turn, without reserving resources.
++-- Keep demand only while this exact task/body/control remains current. No replay of operations.
++function LandWorks.foregroundDemand(now)
++ local rows=LandWorks.foregroundWaiters or {};LandWorks.foregroundWaiters=rows
++ local first=nil
++ for actor,r in pairs(rows) do
++  if now-r.seen>2 or actor.alive==false or actor.isPlayer or actor.task~=r.task or actor.model~=r.body or (actor.controlEpoch or 0)~=r.control or (actor.bodyEpoch or 0)~=r.bodyEpoch then rows[actor]=nil
++  elseif not first or r.serial<first.serial then first=r end
++ end
++ return first
++end
++function LandWorks.foregroundTurn(actor,cool)
++ if not actor then return not cool end
++ -- Manual requests retain existing admission rules. They do not reserve an idle slot.
++ if actor.isPlayer or not actor.task then return not cool end
++ local now=os.clock();local first=LandWorks.foregroundDemand(now);local rows=LandWorks.foregroundWaiters
++ local r=rows[actor]
++ if cool or first and first.actor~=actor then
++  if not r then
++   LandWorks.foregroundSerial=(LandWorks.foregroundSerial or 0)+1
++   r={actor=actor,serial=LandWorks.foregroundSerial,task=actor.task,body=actor.model,bodyEpoch=actor.bodyEpoch or 0,control=actor.controlEpoch or 0};rows[actor]=r
++  end
++  r.seen=now;return false
++ end
++ rows[actor]=nil;return true
++end
++function LandWorks.backgroundTurn()
++ local now=os.clock();local first=LandWorks.foregroundDemand(now)
++ -- Background writes retain a periodic opportunity; this is not a GPU cap or
++ -- a guaranteed deadline under a saturated or stopped simulation.
++ return not first or now-(LandWorks.lastBackgroundTerrainWall or -999)>=3
+ end
+ -- Rainfall only modifies exposed, already-excavated, enclosed depressions.
+ -- The ledger owns rainwater, never the generated sea, cave water or rivers.
+@@ -2398,6 +2435,7 @@
+                     local nextLevel=LandWorks.rainNext(old,weather,season,enclosed,exposed)
+                     local mat,occ=LandWorks.read(cell.x,cell.y,cell.z)
+                     if nextLevel~=old and (mat==Enum.Material.Air or (mat==Enum.Material.Water and old>0)) then
++                        if not LandWorks.backgroundTurn() then return end
+                         local done=pcall(LandWorks.write,cell.x,cell.y,cell.z,nextLevel>0 and Enum.Material.Water or Enum.Material.Air,nextLevel)
+                         if done then
+                             LandWorks.rainCells[id]=nextLevel>0 and nextLevel or nil
+@@ -2454,6 +2492,7 @@
+    local nextMoisture=LandWorks.moistureNext(r.moisture or 0,weather,season,exposed)
+    local nextMaterial=mat
+    if nextMoisture>=0.6 then nextMaterial=Enum.Material.Mud elseif nextMoisture<=0.2 then nextMaterial=Enum.Material.Ground end
++   if nextMaterial~=mat and not LandWorks.backgroundTurn() then return end
+    if nextMaterial==mat or pcall(LandWorks.write,r.x,r.y,r.z,nextMaterial,occ) then
+     r.moisture=nextMoisture; r.material=nextMaterial.Name
+     if mat~=nextMaterial then LandWorks.rainStats.soilTransitions=(LandWorks.rainStats.soilTransitions or 0)+1;LandWorks.lastBackgroundTerrainWall=os.clock();return end
+@@ -2631,7 +2670,7 @@
+ 	if Survival and Survival.near(center,5,false) then return false,"Too close to a light fixture" end
+ 	-- One recovered unit per sufficiently occupied voxel, matching the backfill cost.
+ 	local before=person.inventory[resource] or 0
+- if os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<0.75 or os.clock()-(LandWorks.lastExcavateWall or -999)<0.75 or os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)<0.75 or (Footpaths and os.clock()-(Footpaths.lastPaintWall or -999)<0.75) then return false,"Terrain work is busy; retry shortly" end
++ if not LandWorks.foregroundTurn(person,os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<0.75 or os.clock()-(LandWorks.lastExcavateWall or -999)<0.75 or os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)<0.75 or (Footpaths and os.clock()-(Footpaths.lastPaintWall or -999)<0.75)) then return false,"Terrain work is busy; retry shortly" end
+  local success=pcall(LandWorks.write,x,y,z,Enum.Material.Air,0)
+  if not success then return false,"Terrain edit failed; inventory retained" end
+  local added,amount=pcall(function() return person:addItem(resource,1) end)
+@@ -2690,7 +2729,7 @@
+  if simTick-(person.lastVoxelWork or -999)<1 then return false,"Wait for next earthwork tick" end
+  local cell,why=LandWorks.fillTarget(person,hit,resource); if not cell then return false,why end
+  local material=cell.resource=="stone" and Enum.Material.Rock or Enum.Material.Ground
+- if os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<.75 or os.clock()-(LandWorks.lastExcavateWall or -999)<.75 or os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)<.75 or (Footpaths and os.clock()-(Footpaths.lastPaintWall or -999)<.75) then return false,"Terrain work is busy; retry shortly" end
++ if not LandWorks.foregroundTurn(person,os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<.75 or os.clock()-(LandWorks.lastExcavateWall or -999)<.75 or os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)<.75 or (Footpaths and os.clock()-(Footpaths.lastPaintWall or -999)<.75)) then return false,"Terrain work is busy; retry shortly" end
+  if not pcall(LandWorks.write,cell.x,cell.y,cell.z,material,1) then return false,"Terrain placement failed; materials retained" end
+  LandWorks.lastExcavateWall=os.clock()
+  LandWorks.edits[cell.key]=nil
+@@ -2844,7 +2883,7 @@
+  if WorldGeo.fertilityAt(pos.X,pos.Z)<0.15 then return false,"This soil is too infertile" end
+  local ok,why=LandWorks.clearArea(hit.Position,1,false); if not ok then return false,why end
+  local count=0; for _ in pairs(LandWorks.fills) do count+=1 end; if count>=LandWorks.maxEdits then return false,"Terrain edit cap reached" end
+- if os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<.75 then return false,"Terrain work is busy; retry shortly" end
++ if not LandWorks.foregroundTurn(person,os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<.75) then return false,"Terrain work is busy; retry shortly" end
+  if not pcall(LandWorks.write,x,y,z,Enum.Material.Ground,occ) then return false,"Could not till this cell" end
+  LandWorks.fills[key]={x=x,y=y,z=z,material="Ground",resource="earth",occupancy=occ,tilled=true,creator=person.name,tick=simTick}
+  person.needs.energy=math.max(0,person.needs.energy-0.006); Survival.wearArtifact(person,tool); Survival.count("toolTerrainUses"); person.lastVoxelWork=simTick; person:gainSkill("farming",0.5)
+@@ -8049,19 +8088,20 @@
+  if not person or not person.inventory or not pool or type(cost)~="table" then return nil,"invalid" end
+  local inv=person.inventory
+  local projected=setmetatable({inventory=table.clone(inv)},{__index=person})
+- local keys,amounts={},{}
++ local keys,amounts,carried={},{},{}
+  for k,n in pairs(cost) do
+-  if type(k)~="string" or not Survival.stockQuantity(n) or not Survival.stockQuantity(inv[k]) or not Survival.stockQuantity(pool[k] or 0) then return nil,"invalid" end
+-  keys[#keys+1]=k
++  local have=inv[k];if have==nil and Person.isStackItem and Person.isStackItem(k) then have=0 end
++  if type(k)~="string" or not Survival.stockQuantity(n) or not Survival.stockQuantity(have) or not Survival.stockQuantity(pool[k] or 0) then return nil,"invalid" end
++  carried[k]=have;keys[#keys+1]=k
+  end
+  table.sort(keys)
+  for _,k in ipairs(keys) do
+-  local need=math.max(0,cost[k]-inv[k])
++  local need=math.max(0,cost[k]-carried[k])
+   if need>(pool[k] or 0) then return nil,"shortage" end
+   if need>0 and projected:addItem(k,need)~=need then return nil,"capacity" end
+   amounts[k]=need
+  end
+- for _,k in ipairs(keys) do local n=amounts[k]; if n>0 then inv[k]+=n; pool[k]-=n end end
++ for _,k in ipairs(keys) do local n=amounts[k]; if n>0 then inv[k]=carried[k]+n; pool[k]-=n end end
+  return amounts
+ end
+ 
+@@ -8817,7 +8857,7 @@
+ 		return false, "Digging cooldown active"
+ 	end
+ 	if person.needs.energy < Config.TRENCH_DIG_ENERGY then return false, "Too tired to dig" end
+-	local cell, err = Trench.digAt(pos.X, pos.Z)
++	local cell, err = Trench.digAt(pos.X, pos.Z,person)
+ 	if not cell then return false, err end
+ 	trenchCooldowns[person] = simTick
+ 	person.needs.energy = math.max(0, person.needs.energy - Config.TRENCH_DIG_ENERGY)
+@@ -8839,7 +8879,7 @@
+ 	if trenchCooldowns[person] and (simTick - trenchCooldowns[person]) < Config.TRENCH_FILL_COOLDOWN then
+ 		return false, "Filling cooldown active"
+ 	end
+-	local cell, err = Trench.fillAt(pos.X, pos.Z)
++	local cell, err = Trench.fillAt(pos.X, pos.Z,person)
+ 	if not cell then return false, err end
+ 	trenchCooldowns[person] = simTick
+ 	person:gainSkill("farming", Config.FARM_SKILL_GAIN * 0.5)
+@@ -8898,7 +8938,7 @@
+  end
+  if not e then return false,"Use a working well or collected rainwater" end
+  local old=LandWorks.rainCells[key]; if old<0.125 then return false,"Not enough collected water" end
+- if os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<.75 then return false,"Terrain work is busy; retry shortly" end
++ if not LandWorks.foregroundTurn(person,os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<.75) then return false,"Terrain work is busy; retry shortly" end
+  if person:freeFor("water")<1 then return false,"Inventory full" end
+  local before=person.inventory.water or 0
+  local got,amount=pcall(function() return person:addItem("water",1) end)
+@@ -13413,7 +13453,8 @@
+ 	if not digPos then person.task=nil; return end
+ 	if moveTo(person, digPos, 4) then
+ 		person.model:SetAttribute("NPCAction", "craft") -- reuse craft animation for digging
+-		local cell = Trench.digAt(digPos.X, digPos.Z)
++		local cell,why = Trench.digAt(digPos.X, digPos.Z,person)
++        if not cell and Survival.terrainDeferred(person,person.task,why) then return end
+ 		if cell then
+ 			person.needs.energy=math.max(0,person.needs.energy-Config.TRENCH_DIG_ENERGY)
+ 			person:gainSkill("farming", 1)
+@@ -13692,9 +13733,10 @@
+ function Survival.availableConstructionSlice(p,pool,cost)
+  local partial={}
+  for k,n in pairs(cost) do
+-  if not Survival.stockQuantity(n) or not Survival.stockQuantity(p.inventory[k]) or not Survival.stockQuantity(pool[k] or 0) then return nil,"invalid" end
+-  local qty=math.min(math.max(0,n-p.inventory[k]),pool[k] or 0)
+-  if qty>0 then partial[k]=p.inventory[k]+qty end
++  local have=p.inventory[k];if have==nil and Person.isStackItem and Person.isStackItem(k) then have=0 end
++  if not Survival.stockQuantity(n) or not Survival.stockQuantity(have) or not Survival.stockQuantity(pool[k] or 0) then return nil,"invalid" end
++  local qty=math.min(math.max(0,n-have),pool[k] or 0)
++  if qty>0 then partial[k]=have+qty end
+  end
+  if next(partial)==nil then return nil,"shortage" end
+  return partial
+@@ -13723,7 +13765,7 @@
+  local row={stepKey=stepKey,projectId=q.id,actor=p.identityKey,body=p.bodyEpoch or 0,control=p.controlEpoch or 0,group=t.cwGroup,action=action,cost=table.clone(cost),phase=phase,tick=simTick,paid=paid}
+  t.hk276Step=row
+  local funded=true
+- for k,n in pairs(cost) do if not Survival.stockQuantity(n) or not Survival.stockQuantity(p.inventory[k]) or p.inventory[k]<n then funded=false end end
++ for k,n in pairs(cost) do local have=p.inventory[k];if have==nil then have=0 end;if not Survival.stockQuantity(n) or not Survival.stockQuantity(have) or have<n then funded=false end end
+  -- The classifier matches the broad word 'material' even in access/capacity errors.
+  -- Resolve ONLY these known nominal shortage messages, never a spatial failure.
+  if funded and (phase=="funded_travel" or paid) and (q.detail=="Missing material for planned component" or q.detail=="Missing material") then
+@@ -13750,7 +13792,7 @@
+  end
+  local out={stepKey=row.stepKey,projectId=q.id,component=row.action.type,phase=row.phase,observedTick=tick,phaseTick=row.tick,paid=row.paid,required=table.clone(row.cost),carried={},deficit={},funded=true,access="unknown",placement="unknown"}
+  for k,n in pairs(row.cost) do
+-  local have=p.inventory[k];if not Survival.stockQuantity(have) or not Survival.stockQuantity(n) then return nil end
++  local have=p.inventory[k];if have==nil then have=0 end;if not Survival.stockQuantity(have) or not Survival.stockQuantity(n) then return nil end
+   out.carried[k]=have;out.deficit[k]=math.max(0,n-have);if have<n then out.funded=false end
+  end
+  if not out.funded then out.phase="material_shortfall" end
+@@ -13762,8 +13804,9 @@
+  HKDiag.genesis.shadowCall("activity",p,t,simTick,"material_cost_check_or_fetch")
+  local missing=false
+  for k,n in pairs(cost) do
+-  if not Survival.stockQuantity(n) or not Survival.stockQuantity(p.inventory[k]) then return "blocked" end
+-  if p.inventory[k]<n then missing=true end
++  local have=p.inventory[k];if have==nil and Person and Person.isStackItem and Person.isStackItem(k) then have=0 end
++  if not Survival.stockQuantity(n) or not Survival.stockQuantity(have) then return "blocked" end
++  if have<n then missing=true end
+  end
+  if not missing then
+   if t.personalMaterialChest then t.personalMaterialChest=nil;t.approach=nil;t.resourceApproach=nil;Survival.routeStop(p) end
+@@ -13783,7 +13826,7 @@
+   if Survival.resourceDeferred(p,node) then t.materialFailure="Supply approach deferred after a failed journey";return "blocked" end
+   local remembered,seen=Survival.believedSupply(p)
+   local useful=false;local stockItem=false
+-  for k,n in pairs(cost) do if p.inventory[k]<n and (k=="wood" or k=="stone") then stockItem=true;if (remembered[k] or 0)>0 then useful=true end end end
++  for k,n in pairs(cost) do if (p.inventory[k] or 0)<n and (k=="wood" or k=="stone") then stockItem=true;if (remembered[k] or 0)>0 then useful=true end end end
+   if not stockItem or (seen and simTick-(seen.tick or 0)<=120 and not useful) then
+    t.materialFailure="No relevant communal material in recent observation; seek harvest or owned storage";Survival.count("constructionEmptySupplyTripsAvoided");return "blocked"
+   end
+@@ -13810,7 +13853,7 @@
+   end
+  end
+  if pool==stockpile and not pcall(updateStockpileVisuals) then Survival.count("stockpileVisualFailures") end
+- for k,n in pairs(cost) do if p.inventory[k]<n then Survival.count("constructionPartialSupplyTrips");t.materialFailure="Collected available communal supplies; other materials still needed";return "blocked" end end
++ for k,n in pairs(cost) do if (p.inventory[k] or 0)<n then Survival.count("constructionPartialSupplyTrips");t.materialFailure="Collected available communal supplies; other materials still needed";return "blocked" end end
+  return "ready"
+ end
+ function Survival.finishSharedFoodTask(p,failed)
+@@ -14442,6 +14485,16 @@
+  end
+  return best
+ end
++function Survival.terrainDeferred(p,t,why)
++ if not t or p.task~=t or (why~="Terrain work is busy; retry shortly" and why~="Wait for next earthwork tick") then return false end
++ if t.terrainDeferredTick~=simTick then
++  t.terrainDeferredTick=simTick;t.terrainDeferredCount=(t.terrainDeferredCount or 0)+1
++  Survival.count("terrainExecutorDeferrals")
++ end
++ -- No unbounded extension to any existing task deadline. The next attempt
++ -- recomputes actual contact, tool, material, site and authorization.
++ return true
++end
+ function Survival.prepareSite(person,t,anchor,acceptSite,barrier)
+  local state=person:sparkState(); local q=state.terrainPreparation
+  if q and q.version==2 and q.stage=="paused" then
+@@ -14512,7 +14565,8 @@
+   local ok=false
+   if plan and plan.cell.x==math.floor(c.x/4) and plan.cell.z==math.floor(c.z/4) and plan.action==(c.top>q.reference and "cut" or "fill") then ok,why=LandWorks.level(person,hit,"woodLeveler",false) end
+   person.levelReference=previous
+-  if ok then q.operations+=1; q.failures=0; q.lastTick=simTick; project.steps+=1; Survival.count("npcTerrainPreparation"); return true end
++  if ok then q.operations+=1; q.failures=0; q.obstacle=nil; q.requiredMaterials=nil; q.lastTick=simTick; project.steps+=1; Survival.count("npcTerrainPreparation"); return true end
++  if Survival.terrainDeferred(person,t,why) then q.lastDeferredTick=simTick; return true end
+  end
+  q.failures+=1; q.obstacle=why or "Surveyed column cannot be modified from here"
+  if q.failures>=3 then return pause(q.obstacle) end
+@@ -14703,7 +14757,7 @@
+  p.quarrySite=site
+  if LandWorks.residentialConflict and LandWorks.residentialConflict(Vector3.new(site.x*4+6,site.top,site.z*4+6),14) then stop(120,"Quarry conflicts with a current residential reservation",true);return end
+  if not t.quarryArrivedTick and simTick-(p.taskStart or simTick)>180 then stop(100,"Quarry travel deadline; physical obstruction unconfirmed",true);return end
+- if t.quarryArrivedTick and simTick-t.quarryArrivedTick>90 then stop(60,"Quarry work deadline after arrival",false);return end
++ if t.quarryArrivedTick and simTick-t.quarryArrivedTick>90 then stop(60,t.terrainDeferredTick and simTick-t.terrainDeferredTick<=1 and "Quarry terrain service deadline; physical failure unconfirmed" or "Quarry work deadline after arrival",false);return end
+  local root=p.model and p.model.PrimaryPart
+  if not root then stop(60,"No body");return end
+  if (root.Position-site.stand).Magnitude>2 then moveTo(p,site.stand,1.4,"walk");return end
+@@ -14727,7 +14781,7 @@
+  local selected=type(tool.id)=="string" and (tool.type.."|"..tool.id) or tool.type
+  local ok,why=LandWorks.excavate(p,face.hit,selected)
+  if not ok then
+-  if why=="Terrain work is busy; retry shortly" or why=="Wait for next earthwork tick" then return end
++  if Survival.terrainDeferred(p,t,why) then return end
+   stop(80,why,true);return
+  end
+  local got=(p.inventory[resource] or 0)-before
+@@ -19281,11 +19335,12 @@
+ 
+     -- Consider actual nearby social opportunities at a free task boundary; refusal leaves work available.
+     local socialChoice=Survival.socialReviewOpportunity(person,p)
+-    if socialChoice then person.task=socialChoice; HKDiag.decision(person,"elective: voluntary conversation"); return end
++    if socialChoice then person.task=socialChoice; Survival.noteEarlyAmbition(person); HKDiag.decision(person,"elective: voluntary conversation"); return end
+     -- Means-end planning: solve carrying and material prerequisites before elective activity.
+     local lightOptions=nil; local materialOptions={}
+-    local ordinaryReview=Survival.ordinaryAmbitionDue(person) or simTick<(person.stallOrdinaryUntil or 0) or (Workspace:GetAttribute("HeelKawnGenesisDisabled")~=true and HKDiag.genesis.pendingReview(person,simTick,currentWeather))
+-    if simTick>=(person.hallReviewAfter or 0) then
++    local modelReview=Workspace:GetAttribute("HeelKawnGenesisDisabled")~=true and HKDiag.genesis.pendingReview(person,simTick,currentWeather)
++    local ordinaryReview=Survival.ordinaryAmbitionDue(person) or simTick<(person.stallOrdinaryUntil or 0) or modelReview
++    if not modelReview and simTick>=(person.hallReviewAfter or 0) then
+      person.hallReviewAfter=simTick+90
+      local hall=Survival.gatheringOption(person,p)
+      if hall and (hall.kind=="gathering_hall" or hall.type=="gatheringVisit" and Construction.getComponent(hall.componentId) and Construction.getComponent(hall.componentId).type=="gathering_hall") then
+@@ -19700,6 +19755,7 @@
+   selected,roll,totalWeight=Survival.selectElective(desires,random)
+  else
+   HKDiag.genesis.applyContext(person,desires,currentWeather,simTick)
++  if modelReview then Survival.count("genesisFreshResponseReview") end
+   local modelOK,exactChoice,proposal=pcall(HKDiag.genesis.advice,person,desires,simTick,HKDiag.creatorBoard,currentWeather)
+   if not modelOK then exactChoice=nil;proposal=nil;Survival.count("genesisBridgeError") end
+   selected=exactChoice;totalWeight=0;for _,d in ipairs(desires) do if type(d.weight)=="number" and d.weight>0 then totalWeight=totalWeight+d.weight end end
+@@ -22736,7 +22792,8 @@
+   local tool=person:fieldTool("Hoe","stoneHoe") or person:fieldTool("Hoe","woodHoe")
+   -- Do not overwrite existing terrain edit metadata, or spend energy needed for the seed.
+   if not person.isChild and tool and type(tool.id)=="string" and not LandWorks.fills[key] and person.needs.energy>=Config.BERRY_PLANT_ENERGY+.006 then
+-   local ok=LandWorks.till(person,hit,tool.type.."|"..tool.id)
++   local ok,why=LandWorks.till(person,hit,tool.type.."|"..tool.id)
++   if not ok and Survival.terrainDeferred(person,t,why) then t.preparationAttempted=nil; return end
+    if ok then
+     t.preparedAt=simTick; t.preparedCell=key; Survival.count("cultivationSoilsPrepared")
+     local transfer=person.spark and person.spark.crossDomainHoe
+@@ -23094,7 +23151,7 @@
+  end
+  if moving and m.stationary>=32 and t.resourceApproach and t.resourceApproach.node and p.task==t then
+   local a=t.resourceApproach
+-  if a.points and a.choice and a.points[a.choice+1] and a.began and simTick-a.began<=240 then Survival.nextResourcePoint(p,a,"no_progress"); return true end
++  if a.points and a.choice and a.points[a.choice+1] and a.began and simTick-a.began<=240 then Survival.nextResourcePoint(p,a,"no_progress"); m.stationary=0; m.journeyStationary=0; m.stallSince=nil; m.stallAttempted=nil; return true end
+  end
+  return false
+ end
+@@ -23230,17 +23287,18 @@
+  local age=simTick-p.taskStart
+  local kind=t.type
+  local deferred=Survival.standingDeferred and Survival.standingDeferred(p,t)
++ local terrainWait=t.terrainDeferredTick and simTick-t.terrainDeferredTick<=1
+  if Survival.executorDeadlineTasks and Survival.executorDeadlineTasks[kind] then return false end
+  if kind=="construct" then
+   if not Survival.constructionTimeExpired(p,t,simTick) then
+    if simTick-(t.buildPhaseTick or p.taskStart)>Config.CONSTRUCT_TASK_TIMEOUT and not t.progressExtension then t.progressExtension=true; Survival.count("constructionProgressExtensions") end
+    return false
+   end
+-  if t.placementApproach and not deferred then Survival.rememberPlacementTimeout(p,t) end
+-  local reason=deferred and "Route calculation deadline (physical failure unconfirmed)" or "Construction phase timed out"
++  if t.placementApproach and not deferred and not terrainWait then Survival.rememberPlacementTimeout(p,t) end
++  local reason=terrainWait and "Terrain service deadline (physical failure unconfirmed)" or deferred and "Route calculation deadline (physical failure unconfirmed)" or "Construction phase timed out"
+   Survival.buildDeadlineEvidence(p,t,reason)
+   if t.cwGroup then Survival.cwClearStep(p,t,reason) end
+-  setConstructStatus(p,deferred and "Deferred" or "Blocked",reason)
++  setConstructStatus(p,(deferred or terrainWait) and "Deferred" or "Blocked",reason)
+   p:sparkProjectStatus(simTick,"shelter","paused",reason); p.lastConstructTick=simTick
+  elseif kind=="furnish" then
+   if not Survival.furnishingTimeExpired(p,t,simTick) then return false end
+@@ -23280,10 +23338,11 @@
+   if t.workApproach and not deferred then Survival.deferFurnishingSite(p,t,"Work approach timeout") end
+   p:sparkProjectStatus(simTick,t.kind,"paused",deferred and "Route calculation deadline (physical failure unconfirmed)" or "Furniture phase timed out")
+  end
+- if t.resourceApproach and not deferred then Survival.deferResource(p,t.resourceApproach.node) end
+- if deferred then t.navigationDeferredTick=simTick; Survival.count("undertakingComputationalTimeouts")
++ if t.resourceApproach and not deferred and not terrainWait then Survival.deferResource(p,t.resourceApproach.node) end
++ if terrainWait then Survival.count("undertakingTerrainServiceTimeouts")
++ elseif deferred then t.navigationDeferredTick=simTick; Survival.count("undertakingComputationalTimeouts")
+  else Survival.noteJourneyFailure(p,"Undertaking deadline elapsed: "..kind) end
+- HKDiag.genesis.shadowCall("transition",p,t,simTick,deferred and "computational deadline" or "undertaking deadline",true)
++ HKDiag.genesis.shadowCall("transition",p,t,simTick,terrainWait and "terrain service deadline" or deferred and "computational deadline" or "undertaking deadline",true)
+  p.task=nil; Survival.finishTaskTransition(p,t); Survival.routeStop(p); return true
+ end
+ 
+@@ -25041,14 +25100,15 @@
+  local raw=game:GetService("HttpService"):JSONDecode(fixture.Value)
+  local revision,why; savedData,revision,why=WorldSave.Continuity.inspect(raw); assert(savedData and savedData.continuity and not why,why or "Not a canonical fixture"); didLoad=true
+ elseif Config.RESIDENT_PREVIEW then savedData,didLoad,loadErr=nil,false,nil -- no legacy loader, even if unavailable
++elseif WorldSave.localEnabled() then savedData,didLoad,loadErr=WorldSave.loadLocalCheckpoint()
+ else savedData,didLoad,loadErr=WorldSave.loadOrNew(Config.SAVE_KEY) end
+-if loadErr and not (HKDiag.enabled and not WorldSave.isAvailable() and Config.IDENTITY_EPHEMERAL_STUDIO==true and Config.STUDIO_SAVE_TEST_NAMESPACE==nil) then
++if loadErr and (WorldSave.localEnabled() or not (HKDiag.enabled and not WorldSave.isAvailable() and Config.IDENTITY_EPHEMERAL_STUDIO==true and Config.STUDIO_SAVE_TEST_NAMESPACE==nil)) then
+  Workspace:SetAttribute("HeelKawnStartup", "World load refused; persistence protected")
+  Workspace:SetAttribute("HeelKawnStartupError", tostring(loadErr))
+  error("[HeelKawn] Refusing to start a replacement world after failed load")
+ end
+ -- Initialize server-only lineage before applying a checkpoint. No I/O or yield is needed.
+-HKDiag.genesis.beginHost(didLoad and savedData or nil,WorldSave.isAvailable())
++HKDiag.genesis.beginHost(didLoad and savedData or nil,WorldSave.isAvailable() or WorldSave.localEnabled())
+ if didLoad and savedData then
+ 	print("[HeelKawnWorld] Restoring world from save...")
+  local restored,reason=pcall(deserializeWorld,savedData)
+@@ -25999,6 +26059,7 @@
+   Footpaths.paintRetry=Footpaths.paintRetry or {};if (Footpaths.paintRetry[key] or 0)>simTick then return end
+   if Footpaths.paintBudget~=nil then
+    if Footpaths.paintBudget<=0 or os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<1 or os.clock()-(LandWorks.lastExcavateWall or -999)<1 or os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)<1 or os.clock()-(Footpaths.lastPaintWall or -999)<1 then return end
++   if not LandWorks.backgroundTurn() then return end
+    Footpaths.paintBudget-=1;Footpaths.lastPaintWall=os.clock()
+   end
+   Footpaths.paint(key);Footpaths.paintRetry[key]=not Footpaths.cells[key] and simTick+80 or nil
+@@ -26044,7 +26105,7 @@
+  if simTick%100==0 then
+   local count,erased=0,0
+   for key,part in pairs(Footpaths.cells) do
+-   if erased<1 and Footpaths.paintBudget>0 and os.clock()-(LandWorks.lastRuntimeWriteWall or -999)>=1 and os.clock()-(Footpaths.lastPaintWall or -999)>=1 and os.clock()-(LandWorks.lastExcavateWall or -999)>=1 and os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)>=1 and (not part.Parent or Construction.hasComponentsNearXZ(part.Position.X,part.Position.Z,Config.FOOTPATH_CELL_SIZE*0.65)) then Footpaths.erase(key);erased+=1;Footpaths.lastPaintWall=os.clock() else count+=1 end
++   if erased<1 and Footpaths.paintBudget>0 and os.clock()-(LandWorks.lastRuntimeWriteWall or -999)>=1 and os.clock()-(Footpaths.lastPaintWall or -999)>=1 and os.clock()-(LandWorks.lastExcavateWall or -999)>=1 and os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)>=1 and (not part.Parent or Construction.hasComponentsNearXZ(part.Position.X,part.Position.Z,Config.FOOTPATH_CELL_SIZE*0.65)) and LandWorks.backgroundTurn() then Footpaths.erase(key);erased+=1;Footpaths.lastPaintWall=os.clock() else count+=1 end
+   end
+   Footpaths.paintedCount=count
+  end
+@@ -26135,7 +26196,7 @@
+     if HKDiag.enabled and simTick%125==0 then
+      local t=LandWorks.writeTelemetry or {}; local kinds={}
+      for name,row in pairs(t.byKind or {}) do kinds[#kinds+1]=name..":"..row.calls.."/"..row.failed end;table.sort(kinds)
+-     print(string.format("[HK279 terrain] tick=%d calls=%d failed=%d peakTick=%d kinds=%s",simTick,t.totalCalls or 0,t.failed or 0,t.peakCallsPerTick or 0,table.concat(kinds,",")))
++     print(string.format("[HK279 terrain] tick=%d utc=%d calls=%d failed=%d peakTick=%d kinds=%s",simTick,os.time(),t.totalCalls or 0,t.failed or 0,t.peakCallsPerTick or 0,table.concat(kinds,",")))
+     end
+     LandWorks.rainStats.weatherTicks[currentWeather]=(LandWorks.rainStats.weatherTicks[currentWeather] or 0)+1
+     if simTick%25==0 then
+@@ -28063,7 +28124,9 @@
+  end
+ end
+ -- Start auto-save loop (never register legacy persistence in resident preview)
+-if not Config.RESIDENT_PREVIEW then
++if WorldSave.localEnabled() then
++ WorldSave.startLocalAutoSave(Config.AUTOSAVE_INTERVAL,serializeWorld)
++elseif not Config.RESIDENT_PREVIEW then
+ WorldSave.startAutoSave(Config.AUTOSAVE_INTERVAL, function()
+ 	return serializeWorld()
+ end, Config.SAVE_KEY)
+@@ -28074,7 +28137,9 @@
+ end, Config.SAVE_KEY)
+ end
+ 
+-if WorldSave.isAvailable() then
++if WorldSave.localEnabled() then
++ print("[HK280 local checkpoint] isolated physical autosave enabled; separate player saves not included")
++elseif WorldSave.isAvailable() then
+ 	print("[HeelKawnWorld] Auto-save every " .. Config.AUTOSAVE_INTERVAL .. "s, BindToClose registered")
+ else
+ 	print("[HeelKawnWorld] DataStore not available — running without persistence")
+--- HK279/launch_heelkawn.py
++++ HK280/launch_heelkawn.py
+@@ -4,7 +4,7 @@
+ import model_bridge as b
+ from verify_release import verify
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_279_Qualification.rbxlx'
++WORLD=ROOT/'HeelKawn_280_Qualification.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+@@ -102,7 +102,7 @@
+ 
+ def main():
+     print(f"Release integrity verified: {verify()} files",flush=True)
+-    print("HK279 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.",flush=True)
++    print("HK280 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.",flush=True)
+     if b.hold_path(b.DATA).exists():raise RuntimeError('Prior inference marker present; development review required before starting Ollama or probing')
+     tags=ensure_ollama();names=[x.get('name') for x in tags.get('models',[])];print('Installed models:',', '.join(str(n) for n in names),flush=True)
+     fp=b.installed_digest();b.check_pin(fp)
+@@ -133,7 +133,7 @@
+ 
+ if __name__=='__main__':
+     if not qualification_cli_allowed(sys.argv[1:]):
+-        print('HK279 is held for development qualification. Gameplay is not cleared; no model or Studio was started.',flush=True)
++        print('HK280 is held for development qualification. Gameplay is not cleared; no model or Studio was started.',flush=True)
+         sys.exit(2)
+     try:main()
+     except KeyboardInterrupt:print('Bridge stopped.',flush=True)
+--- /dev/null
++++ HK280/local_checkpoint.py
+@@ -0,0 +1,213 @@
++"""HK280 isolated physical checkpoint service. Never touches resident minds or DataStore.
++Developer-only; prepare creates a new directory, and serve opens ONLY its existing DB.
++The host uses the existing WorldSave.Continuity typed envelope, not an action replay log.
++"""
++import argparse, hashlib, hmac, json, math, os, re, secrets, sqlite3, sys
++from pathlib import Path
++from contextlib import closing
++
++ROOT=Path(__file__).resolve().parent
++MAX_BYTES=8*1024*1024
++CHUNK=24000
++FORMAT='heelkawn.local-checkpoint/1'
++FIELDS={'version','checksumFormat','revision','writer','savedAt','wire','checksum'}
++PHYSICAL={'people','time','stockpile','construction','landWorks','trenches','resources','wildlife','reasoningRandom','kernel','hostLineage','creatorBoard','settlements','footpaths','custodyDrops'}
++
++def strict_json(raw):
++    def pairs(rows):
++        out={}
++        for k,v in rows:
++            if k in out:raise ValueError('duplicate JSON key')
++            out[k]=v
++        return out
++    def bad(_):raise ValueError('nonfinite JSON number')
++    return json.loads(raw,object_pairs_hook=pairs,parse_constant=bad)
++
++def integer(n):return type(n) is int and 0<=n<9007199254740991
++
++def scalar(v):
++    if type(v) is str:
++        b=v.encode('utf-8');return b's'+str(len(b)).encode()+b':'+b
++    if type(v) is bool:return b'b1' if v else b'b0'
++    if type(v) in (int,float):
++        n=float(v)
++        if not math.isfinite(n):raise ValueError('nonfinite number')
++        return b'n'+format(0.0 if n==0 else n,'.17g').encode()+b';'
++    raise ValueError('unsupported scalar')
++
++def items(v):
++    if isinstance(v,dict):return v.items()
++    if isinstance(v,list):return enumerate(v,1)
++    raise ValueError('expected table')
++
++def checksum(data):
++    """Port of actual Lua computeChecksum, sorting encoded keys bytewise."""
++    h=0
++    def emit(s):
++        nonlocal h
++        for c in s:h=(h*131+c)%2147483647
++    def walk(v,depth):
++        if depth>80:raise ValueError('table too deep')
++        rows=sorted((scalar(k),x) for k,x in items(v) if depth or k!='checksum')
++        emit(b't'+str(len(rows)).encode()+b'{')
++        for k,x in rows:
++            emit(k)
++            if isinstance(x,(dict,list)):walk(x,depth+1)
++            else:emit(scalar(x))
++        emit(b'}')
++    walk(data,0);return h
++
++def decode_wire(v,depth=0):
++    if not isinstance(v,(dict,list)):
++        scalar(v);return v
++    if depth>80 or not isinstance(v,dict) or set(v)!={'rows'}:raise ValueError('invalid typed wire table')
++    rows=v['rows'];out={};prior=None
++    if rows=={}:rows=[] # empty Lua tables can arrive as {} or []
++    if not isinstance(rows,list):raise ValueError('invalid typed rows')
++    for row in rows:
++        if not isinstance(row,list) or len(row)!=2:raise ValueError('invalid typed row')
++        k,val=row
++        if type(k) is str:order=(1,k.encode('utf-8'))
++        elif type(k) in (int,float):
++            scalar(k);order=(0,k)
++        else:raise ValueError('invalid typed key')
++        if prior is not None and order<=prior:raise ValueError('noncanonical or duplicate typed key')
++        prior=order;out[k]=decode_wire(val,depth+1)
++    return out
++
++def inspect(raw):
++    if not isinstance(raw,bytes) or not 0<len(raw)<=MAX_BYTES:raise ValueError('checkpoint size')
++    env=strict_json(raw.decode('utf-8'))
++    if not isinstance(env,dict) or set(env)!=FIELDS or env['version']!=2 or type(env['version']) is not int or env['checksumFormat']!='typed-wire-v1' or not integer(env['revision']) or env['revision']<1 or not integer(env['savedAt']) or not isinstance(env['writer'],str) or not env['writer'] or not integer(env['checksum']):raise ValueError('invalid checkpoint envelope')
++    if checksum(env)!=env['checksum']:raise ValueError('checkpoint checksum mismatch')
++    data=decode_wire(env['wire'])
++    if not isinstance(data,dict) or not integer(data.get('simTick')) or not PHYSICAL<=data.keys() or any(not isinstance(data[k],dict) for k in PHYSICAL) or 'continuity' in data:raise ValueError('not an ordinary complete world projection')
++    t=data['simTick'];line=data['hostLineage'];world=line.get('world')
++    if data['time'].get('tick')!=t or line.get('checkpointTick')!=t or line.get('schema')!='heelkawn.host-context/1' or any(not isinstance(line.get(k),str) or not re.fullmatch(r'[0-9a-f]{32}',line[k]) for k in ('world','branch','run')):raise ValueError('checkpoint lineage/tick mismatch')
++    ids=[line[k] for k in ('world','branch','run')]
++    if len(set(ids))!=3 or line.get('snapshotStorage')!='available_not_verified' or line.get('mutationJournal')!='unavailable':raise ValueError('invalid checkpoint authority')
++    allowed={'schema','world','branch','run','checkpointTick','snapshotStorage','mutationJournal','origin'}
++    origin=line.get('origin')
++    if origin in ('fork','legacy_restore'):
++        allowed.add('restoredTick')
++        if not integer(line.get('restoredTick')) or line['restoredTick']>t:raise ValueError('invalid restored tick')
++    elif origin!='fresh':raise ValueError('invalid checkpoint origin')
++    if origin=='fork':
++        allowed.update(('parentBranch','parentRun'))
++        parents=[line.get(k) for k in ('parentBranch','parentRun')]
++        if any(not isinstance(x,str) or not re.fullmatch(r'[0-9a-f]{32}',x) for x in parents) or len(set(ids+parents))!=5:raise ValueError('invalid checkpoint parents')
++    if set(line)!=allowed:raise ValueError('invalid checkpoint scope fields')
++    if not isinstance(data['construction'].get('components'),dict):raise ValueError('missing construction components')
++    return t,world
++
++class Store:
++    def __init__(self,path,create=False):
++        self.path=Path(path)
++        if create:
++            with self.path.open('xb'):pass
++            with closing(self.connect()) as c:
++                c.execute('CREATE TABLE checkpoints (generation INTEGER PRIMARY KEY, tick INTEGER NOT NULL, world TEXT NOT NULL, digest TEXT NOT NULL, raw BLOB NOT NULL)');c.commit()
++        elif not self.path.is_file():raise FileNotFoundError('checkpoint database absent; no replacement created')
++        with closing(self.connect()) as c:
++            if c.execute('PRAGMA quick_check').fetchone()!=('ok',):raise ValueError('checkpoint DB integrity failure')
++            self._read(c)
++    def connect(self):
++        # Mode rw prevents accidentally opening a replacement empty DB on restart.
++        c=sqlite3.connect(self.path.resolve().as_uri()+'?mode=rw',uri=True,timeout=5)
++        c.execute('PRAGMA synchronous=FULL');return c
++    def _read(self,c):
++        rows=c.execute('SELECT generation,tick,world,digest,raw FROM checkpoints ORDER BY generation DESC').fetchall()
++        if len(rows)>2:raise ValueError('unexpected checkpoint generations')
++        for gen,t,w,digest,raw in rows:
++            if not integer(gen) or gen<1 or hashlib.sha256(raw).hexdigest()!=digest or inspect(raw)!=(t,w):raise ValueError('corrupt checkpoint; explicit recovery required')
++        if rows and ((len(rows)==1 and rows[0][0]!=1) or len(rows)==2 and (rows[0][0]!=rows[1][0]+1 or rows[0][1]<rows[1][1] or rows[0][2]!=rows[1][2])):raise ValueError('checkpoint history conflict')
++        return rows[0] if rows else (0,0,None,None,b'')
++    def load(self):
++        with closing(self.connect()) as c:return self._read(c)
++    def commit(self,expected,raw):
++        if not integer(expected):raise ValueError('invalid generation')
++        tick,world=inspect(raw);digest=hashlib.sha256(raw).hexdigest()
++        with closing(self.connect()) as c:
++            c.execute('BEGIN IMMEDIATE')
++            gen,oldtick,oldworld,oldhash,old=self._read(c)
++            if gen and raw==old and expected in (gen-1,gen):return gen # same bytes only
++            if gen!=expected:raise ValueError('checkpoint generation conflict; writer must stop')
++            if gen and (world!=oldworld or tick<=oldtick):raise ValueError('checkpoint world/tick conflict')
++            c.execute('INSERT INTO checkpoints VALUES (?,?,?,?,?)',(gen+1,tick,world,digest,raw));c.execute('DELETE FROM checkpoints WHERE generation<?',(gen,));c.commit()
++            return gen+1
++
++class Session:
++    def __init__(self,store,token):self.store=store;self.token=token;self.read=None;self.upload=None
++    def call(self,r):
++        if not isinstance(r,dict) or not isinstance(r.get('token'),str) or not hmac.compare_digest(r['token'],self.token):raise ValueError('unauthorized')
++        op=r.get('op')
++        if op=='load':
++            if self.upload is not None:raise ValueError('upload in progress')
++            gen,t,_,_,raw=self.store.load();self.read=raw;return {'generation':gen,'tick':t,'bytes':len(raw)}
++        if op=='read':
++            at=r.get('offset')
++            if self.read is None or not integer(at) or at>=len(self.read) or at%CHUNK:raise ValueError('invalid read offset')
++            return {'offset':at,'hex':self.read[at:at+CHUNK].hex()}
++        if op=='begin':
++            n=r.get('bytes');g=r.get('generation')
++            if self.upload is not None or not integer(n) or not 0<n<=MAX_BYTES or not integer(g):raise ValueError('invalid upload')
++            self.upload=(g,n,bytearray());return {'accepted':True}
++        if op=='write':
++            if self.upload is None:raise ValueError('no upload')
++            g,n,buf=self.upload;s=r.get('hex');at=r.get('offset')
++            if not integer(at) or at!=len(buf) or not isinstance(s,str) or len(s)!=2*min(CHUNK,n-at) or at>=n or re.fullmatch('[0-9a-f]+',s) is None:raise ValueError('invalid upload chunk')
++            buf.extend(bytes.fromhex(s));return {'bytes':len(buf)}
++        if op=='commit':
++            if self.upload is None:raise ValueError('no upload')
++            g,n,buf=self.upload;self.upload=None
++            if len(buf)!=n:raise ValueError('incomplete upload')
++            return {'generation':self.store.commit(g,bytes(buf))}
++        raise ValueError('invalid operation')
++
++def start(store,token,port=8768):
++    sys.path.insert(0,str(ROOT/'vendor'))
++    from websockets.sync.server import serve
++    from websockets.exceptions import ConnectionClosed
++    def handler(ws):
++        s=Session(store,token)
++        try:
++            for raw in ws:
++                ident=None
++                try:
++                    if not isinstance(raw,str) or len(raw.encode('utf-8'))>60000:raise ValueError('invalid request size')
++                    r=strict_json(raw);ident=r.get('id');
++                    if not isinstance(ident,str) or not 0<len(ident)<=64:raise ValueError('request id')
++                    result=s.call(r)
++                except Exception as e:result={'error':str(e)[:200]}
++                ws.send(json.dumps({'id':ident,'result':result},ensure_ascii=True,separators=(',',':')))
++        except ConnectionClosed:pass
++    return serve(handler,'127.0.0.1',port,origins=[None],compression=None,max_size=60000,open_timeout=5,close_timeout=2)
++
++def prepare(dest):
++    from verify_release import verify
++    verify(ROOT)
++    dest=Path(dest).resolve();dest.mkdir(parents=True,exist_ok=False)
++    token=secrets.token_hex(32);src=(ROOT/'HeelKawn_280_Qualification.rbxlx').read_text(encoding='utf-8')
++    anchor='Config.LOCAL_CHECKPOINT_TOKEN = nil'
++    if src.count(anchor)!=1:raise ValueError('world template mismatch')
++    src=src.replace(anchor,'Config.LOCAL_CHECKPOINT_TOKEN = "'+token+'"',1)
++    # Dedicated full-world diagnostic, no published or ordinary player launch.
++    from prepare_native_280 import variant
++    src=variant(src,True)
++    path=dest/'PRIVATE_HK280_LOCAL_CHECKPOINT_NO_INFERENCE.rbxlx';path.write_text(src,encoding='utf-8')
++    Store(dest/'physical.sqlite3',create=True)
++    (dest/'local_checkpoint_token.txt').write_text(token,encoding='ascii')
++    (dest/'README.txt').write_text('PRIVATE isolated development only. Do not share the generated place, token or DB. Run local_checkpoint.py serve with this directory only on qualified developer hardware. No inference starts. This path covers ordinary world/NPC state, not separate player saves. Do not use original private saves.\n')
++    return path
++
++def main():
++    ap=argparse.ArgumentParser(description=__doc__);ap.add_argument('mode',choices=('prepare','serve','inspect'));ap.add_argument('directory',type=Path);a=ap.parse_args()
++    if a.mode=='prepare':print(prepare(a.directory));return
++    d=a.directory.resolve();store=Store(d/'physical.sqlite3')
++    if a.mode=='inspect':
++        gen,t,world,digest,raw=store.load();print(json.dumps(dict(generation=gen,tick=t,world=world,sha256=digest,bytes=len(raw))));return
++    token=(d/'local_checkpoint_token.txt').read_text('ascii').strip()
++    if not re.fullmatch(r'[0-9a-f]{64}',token):raise ValueError('invalid private token')
++    print('HK280 isolated local checkpoint service; no model or Studio launch',flush=True)
++    with start(store,token) as server:server.serve_forever()
++if __name__=='__main__':main()
+--- HK279/model_bridge.py
++++ HK280/model_bridge.py
+@@ -34,7 +34,7 @@
+ 
+ MODEL='qwen3.5:9b'
+ PROTOCOL=242  # wire-compatible so a running 242 world can reconnect
+-BUILD=279
++BUILD=280
+ INFERENCE_TIMEOUT=240
+ # Mixed CPU/GPU inference, not an unlimited GPU allocation and not CPU-only.
+ # Ollama num_gpu is a layer cap, not a VRAM guarantee. Same weights and context.
+@@ -544,7 +544,7 @@
+                 self.uncertain=True;self.last_error=safe_error(e);return {'unavailable':True,'error':self.last_error}
+             now=time.monotonic();self.jobs={k:v for k,v in self.jobs.items() if now-v['time']<600};job=uuid.uuid4().hex;self.jobs[job]={'time':now,'result':None,'kind':kind};self.active=job
+         def work():
+-            started=time.monotonic();uncertain=False;chat_state.pending=False
++            started=time.monotonic();started_utc=time.time();uncertain=False;chat_state.pending=False
+             try:
+                 if self.verified_digest is not None and installed_digest(self.backend)!=self.verified_digest:raise ValueError('Installed Qwen identity changed; refusing inference')
+                 r=ResidentMind(self.root,p).infer(kind,p,self.backend)
+@@ -566,7 +566,7 @@
+             residency=runner_residency() if self.backend is Backend and not uncertain else None
+             with self.lock:
+                 self.uncertain=self.uncertain or uncertain;self.residency=residency
+-                self.last_job={'job':job,'actor':p['identity'],'kind':kind,'tick':p['tick'],'durationSeconds':round(elapsed,3),'dispatchDelaySeconds':round(started-now,3),'unavailable':bool(r.get('unavailable')),'uncertain':uncertain,'traceId':r.get('traceId')}
++                self.last_job={'job':job,'actor':p['identity'],'kind':kind,'tick':p['tick'],'startedUtcEpoch':round(started_utc,3),'endedUtcEpoch':round(time.time(),3),'durationSeconds':round(elapsed,3),'dispatchDelaySeconds':round(started-now,3),'unavailable':bool(r.get('unavailable')),'uncertain':uncertain,'traceId':r.get('traceId')}
+                 if r.get('unavailable'):
+                     # Do not immediately resubmit work after a transport/runner error.
+                     # The normal Ollama server owns its runner; never terminate it here.
+--- /dev/null
++++ HK280/prepare_native_280.py
+@@ -0,0 +1,33 @@
++"""Developer-only preparation of matched Studio places. No launch or inference."""
++from pathlib import Path
++import sys, hashlib, json
++from verify_release import verify
++ROOT=Path(__file__).resolve().parent
++WORLD='HeelKawn_280_Qualification.rbxlx'
++ANCHOR='local Workspace = game:GetService("Workspace")\nlocal ReplicatedStorage = game:GetService("ReplicatedStorage")\nWorkspace:SetAttribute("HeelKawnStartup", "Loading modules")'
++
++def variant(source,no_inference):
++    if source.count(ANCHOR)!=1:raise ValueError('Unexpected place source')
++    flag='true' if no_inference else 'false'
++    inverse='false' if no_inference else 'true'
++    addition='\nassert(game:GetService("RunService"):IsStudio(), "Development qualification is Studio-only")\n'
++    addition+=f'Workspace:SetAttribute("HeelKawnQualificationNoInference", {flag})\nWorkspace:SetAttribute("HeelKawnGenesisModel", {inverse})\nWorkspace:SetAttribute("HeelKawnCreatorBoardDisabled", {flag})\n'
++    # Keep the Genesis deterministic/local choice path enabled in both modes.
++    addition+='Workspace:SetAttribute("HeelKawnGenesisDisabled", false)\nWorkspace:SetAttribute("HeelKawnAllowTestMutations", false)\n'
++    return source.replace(ANCHOR,ANCHOR+addition,1)
++
++def prepare(root,dest):
++    root=Path(root);dest=Path(dest)
++    verify(root)
++    source=(root/WORLD).read_text(encoding='utf-8')
++    if dest.exists():raise FileExistsError('Use a new empty destination; no overwrite')
++    dest.mkdir(parents=True)
++    out={}
++    for name,disabled in [('A_full_world_no_inference.rbxlx',True),('B_full_world_mixed_inference.rbxlx',False)]:
++        data=variant(source,disabled).encode('utf-8');(dest/name).write_bytes(data);out[name]=hashlib.sha256(data).hexdigest()
++    (dest/'qualification_manifest.json').write_text(json.dumps({'native_verified':False,'source_sha256':hashlib.sha256((root/WORLD).read_bytes()).hexdigest(),'variants':out,'purpose':'Development only; no launch performed'},indent=2)+'\n')
++    return out
++
++if __name__=='__main__':
++    if len(sys.argv)!=2:raise SystemExit('Developer only: python prepare_native_280.py NEW_DIRECTORY')
++    print(json.dumps(prepare(ROOT,sys.argv[1]),indent=2));print('No application or model started. Not a player assignment.')
+--- HK279/test265.py
++++ HK280/test265.py
+@@ -6,7 +6,7 @@
+ W=(P/'Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau').read_text()
+ U=(P/'Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/HeelKawnPlayerUI.luau').read_text()
+ I=(P/'Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/HeelKawnInterface.luau').read_text()
+-Q=trans(extract(W,'function Survival.quarryTool','function Survival.prerequisiteGather'))
++Q=extract(W,'function Survival.terrainDeferred','function Survival.prepareSite')+trans(extract(W,'function Survival.quarryTool','function Survival.prerequisiteGather'))
+ PRE='''simTick=100;local V={};V.__index=function(v,k)if k=='Magnitude' then return math.sqrt(v.X*v.X+v.Y*v.Y+v.Z*v.Z)end end;function V.__add(a,b)return Vector3.new(a.X+b.X,a.Y+b.Y,a.Z+b.Z)end;function V.__sub(a,b)return Vector3.new(a.X-b.X,a.Y-b.Y,a.Z-b.Z)end;Vector3={new=function(x,y,z)return setmetatable({X=x,Y=y,Z=z},V)end};local function v(x,y,z)return Vector3.new(x,y,z)end;local terrain={};Workspace={Terrain=terrain};local root={Position=v(0,13,0)};local events={};local counts={};local calls=0;local moved=0;local support=true;local clear=true;local safe=true;local visible=true;local resource='earth';local result=true;local refusal='Terrain work is busy; retry shortly';local height=10;local stoneFree=10;local earthFree=10;local p={model={PrimaryPart=root},needs={energy=.9},inventory={wood=5,earth=0,stone=0},taskStart=100};local pick={type='woodPickaxe',id='p1'};local shovel={type='woodShovel',id='s1'};local tools={Pickaxe=pick,Shovel=shovel};function p:fieldTool(k,exact)local t=tools[k];return t and (not exact or t.type==exact) and t or nil end;function p:freeFor(k)return k=='stone' and stoneFree or k=='earth' and earthFree or 10 end;function p:sparkEvent(t,k,d)events[#events+1]=d end;groundPos=function(x,z)return v(x,height,z)end;Construction={facilityStanding=function()return support end};LandWorks={clearArea=function()return clear end,hasEarthworkNear=function()return false end,safeCell=function()return safe end,ray=function(p,g)if visible then return {Instance=terrain,Position=g,Normal=v(0,1,0)}end end,digCell=function(h)local x,z=math.floor(h.Position.X/4),math.floor(h.Position.Z/4);return {x=x,z=z,center=v(h.Position.X,height-2,h.Position.Z),resource=resource,material={Name=resource},key='cell'}end,excavate=function(p,h,selected)calls=calls+1;assert(selected==(resource=='earth' and 'woodShovel|s1' or 'woodPickaxe|p1'));if not result then return false,refusal end;p.inventory[resource]=p.inventory[resource]+1;return true end};Survival={bodyRadius=function()return 1 end,fieldRecipes={woodShovel={cost={wood=2}},woodPickaxe={cost={wood=3}}},productionCapacity=function(p,cost)return p.inventory.wood>=cost.wood end,reservePossessionPlan=function()end,communalMaterialOption=function()end,prerequisiteSearchOption=function(p,k)return {type='roam',seekResource=k}end,count=function(k,n)counts[k]=(counts[k] or 0)+(n or 1)end,routeStop=function()end,supplyHarvested=function()end,livelihoodResult=function()end};nearestTree=function()end;moveTo=function()moved=moved+1 end;'''
+ class Quarry(unittest.TestCase):
+  def check(self,body):run(PRE+Q+body)
+@@ -27,7 +27,7 @@
+  def test_real_voxel_commit_busy_and_rollback(self):
+   f=trans(extract(W,'function LandWorks.excavate','function LandWorks.fillTarget'))
+   pre="""local clock=100;os.clock=function()return clock end;simTick=100;local mat='Rock';local occ=1;local writes=0;local reject=false;local tool={type='woodPickaxe',id='p1'};local p={inventory={stone=0},needs={energy=1},name='P',lastVoxelWork=-999};function p:freeFor()return 10 end;function p:addItem(k,n)if reject then return 0 end;self.inventory[k]=self.inventory[k]+n;return n end;function p:gainSkill()end;function p:fullName()return 'P' end;local m={Name='Rock'};Enum={Material={Air='Air'}};Config={WORLD_SEED=1};LandWorks={edits={},fills={},maxEdits=6000,digCell=function()return {x=1,y=2,z=3,material=m,occ=1,key='1,2,3'}end,center=function()return {Y=10}end,safeCell=function()return true end,rockMaterial=function()return true end,workProfile=function()return tool,.008,nil,1 end,write=function(x,y,z,a,b)writes=writes+1;mat=a;occ=b end,record=function()end};Survival={near=function()return false end,wearArtifact=function()end,count=function()end};"""
+-  run(pre+f+"""assert(LandWorks.excavate(p,{}));assert(p.inventory.stone==1 and mat=='Air' and occ==0 and writes==1 and LandWorks.edits['1,2,3']);simTick=101;local ok,why=LandWorks.excavate(p,{});assert(not ok and why=='Terrain work is busy; retry shortly' and writes==1);clock=101;LandWorks.edits={};reject=true;ok,why=LandWorks.excavate(p,{});assert(not ok and why=='Inventory transaction failed; cell restored' and p.inventory.stone==1 and mat==m and occ==1 and not next(LandWorks.edits) and writes==3)""")
++  run(pre+extract(W,'function LandWorks.foregroundDemand','-- Rainfall only modifies')+f+"""assert(LandWorks.excavate(p,{}));assert(p.inventory.stone==1 and mat=='Air' and occ==0 and writes==1 and LandWorks.edits['1,2,3']);simTick=101;local ok,why=LandWorks.excavate(p,{});assert(not ok and why=='Terrain work is busy; retry shortly' and writes==1);clock=101;LandWorks.edits={};reject=true;ok,why=LandWorks.excavate(p,{});assert(not ok and why=='Inventory transaction failed; cell restored' and p.inventory.stone==1 and mat==m and occ==1 and not next(LandWorks.edits) and writes==3)""")
+ class Controls(unittest.TestCase):
+  def test_disabled_screen_gui_no_invalid_visible_lookup(self):
+   f=extract(I,'local function isOpen(e)','local function setOpen(e,v)');run(f+'''local n=setmetatable({Parent=true,Enabled=false},{__index=function(_,k)error(k)end});assert(not isOpen({node=n,property='Enabled'}));n.Enabled=true;assert(isOpen({node=n,property='Enabled'}));assert(not isOpen({node={Parent=true,Visible=false},property='Visible'}));assert(not isOpen({node={Parent=false},property='Enabled'}))''')
+--- HK279/test275.py
++++ HK280/test275.py
+@@ -26,7 +26,7 @@
+   run('''simTick=600;Survival={resourceDeferred=function()return false end,count=function()end};local v={};v.__sub=function(a,b)return {Magnitude=math.abs(a.x-b.x)}end;local function pos(x)return setmetatable({x=x,X=x,Y=0,Z=0},v)end;local a={Name='Tree1',Parent=true,Position=pos(60),Wood={Value=3}};a.FindFirstChild=function(self,k)return self[k]end;local observed=0;local p={model={GetPivot=function()return {Position=pos(0)}end},sparkKnown=function()return nil end,sparkState=function(self)return self.spark end,spark={},sparkObserve=function(self,tick,kind,name,x,y,z,n)observed=n end};'''+f('function SparkResource','local function nearestBush')+'''assert(SparkResource(p,{a},'wood','Wood',false,false)==a and observed==3);a.Wood.Value=0;assert(not SparkResource(p,{a},'wood','Wood',false,false));a.Wood.Value=3;a.Position=pos(70);assert(not SparkResource(p,{a},'wood','Wood',false,false))''')
+ class Terrain(unittest.TestCase):
+  def test_rain_only_one_mutation_and_backoff(self):
+-  script=f('function LandWorks.rainStep','function LandWorks.exportRain')
++  script=f('function LandWorks.foregroundDemand','-- Rainfall only modifies')+f('function LandWorks.rainStep','function LandWorks.exportRain')
+   run('''local now=100;os.clock=function()return now end;local writes=0;local a={x=1,y=2,z=1};local c={x=2,y=2,z=1};LandWorks={edits={a=a,b=c},rainCells={},rainCursor=0,rainStats={samples=0,filled=0,drained=0,evaporated=0,errors=0},rainBasin=function(e,seen)return {a,c},true end,rainNext=function(o)return math.min(1,o+.25)end,key=function(x,y,z)return x..','..y..','..z end,center=function()return setmetatable({},{__add=function(a,b)return a end})end,read=function()return 'Air',0 end,write=function()writes=writes+1 end};Enum={Material={Air='Air',Water='Water'},RaycastFilterType={Exclude='Exclude'}};RaycastParams={new=function()return {}end};Vector3={new=function()return {}end};Workspace={Raycast=function()return nil end};'''+script+'''LandWorks.rainStep('rain','Spring');assert(writes==1 and LandWorks.rainStats.filled==1);LandWorks.rainStep('rain','Spring');assert(writes==1);now=101.1;LandWorks.lastExcavateWall=101;LandWorks.rainStep('rain','Spring');assert(writes==1);now=102.2;LandWorks.rainStep('rain','Spring');assert(writes==2)''')
+  def test_background_and_foreground_terrain_wiring(self):self.assertIn('LandWorks.lastBackgroundTerrainWall or -999)<0.75',W);self.assertIn('LandWorks.lastBackgroundTerrainWall=os.clock();return -- at most one voxel mutation per service',W);self.assertIn('if simTick%50~=0 then LandWorks.rainStep',W);self.assertIn('Footpaths.paintBudget=1',W)
+ class Model(unittest.TestCase):
+--- HK279/test279.py
++++ HK280/test279.py
+@@ -25,7 +25,7 @@
+  def test_rollback_not_throttled_inside_low_level_write(self):
+   run(PRE+WR+'''LandWorks.write(0,0,0,'Air',0);LandWorks.write(0,0,0,'Rock',1);assert(#calls==2 and LandWorks.terrainRevision==2)''')
+  def test_rain_draw_busy_does_not_debit(self):
+-  draw=extract(W,'function Survival.drawRain','function Survival.interact')
++  draw=extract(W,'function LandWorks.foregroundDemand','-- Rainfall only modifies')+extract(W,'function Survival.drawRain','function Survival.interact')
+   run('''local now=100;os.clock=function()return now end;local pos=setmetatable({X=4,Y=4,Z=4},{__sub=function(a,b)return a end});local norm=setmetatable({},{__mul=function(a,b)return a end});Workspace={Terrain={}};Enum={Material={Water='Water',Air='Air'}};LandWorks={lastRuntimeWriteWall=99.9,rainCells={k=.5},edits={k={x=1,y=1,z=1}},key=function()return 'k'end};Survival={};local p={inventory={water=0},freeFor=function()error('busy must precede inventory')end};'''+draw+'''local ok,why=Survival.drawRain(p,{Instance=Workspace.Terrain,Material='Water',Position=pos,Normal=norm});assert(not ok and why:find('busy') and p.inventory.water==0 and LandWorks.rainCells.k==.5)''')
+  def test_cross_lane_wiring(self):
+   for start,end in [('function LandWorks.rainStep','function LandWorks.exportRain'),('function LandWorks.moistureStep','function LandWorks.till'),('function LandWorks.till','function LandWorks.resizeBerry'),('function Survival.drawRain','function Survival.interact'),('function Footpaths.credit','function Footpaths.')]:
+--- /dev/null
++++ HK280/test280.py
+@@ -0,0 +1,106 @@
++"""HK280 focused actual Lua excerpts, isolated SQLite and loopback transport. No native renderer/model."""
++import copy,json,sqlite3,tempfile,threading,unittest
++from pathlib import Path
++from lua_test_harness import run,extract
++from test253 import trans
++from test279 import W,PRE,WR,TR
++import test276,test252
++import local_checkpoint as L
++P=Path(__file__).parent
++S=(P/'Complete_Embedded_Source/ServerStorage/HeelKawn/WorldSave.luau').read_text()
++D=extract(W,'function Survival.terrainDeferred','function Survival.prepareSite')
++class Terrain(unittest.TestCase):
++ def test_foreground_fifo(self):
++  run(PRE+WR+'''local a={task={},model={},alive=true};local b={task={},model={},alive=true};assert(not LandWorks.foregroundTurn(a,true));assert(not LandWorks.foregroundTurn(b,true));now=101;assert(not LandWorks.foregroundTurn(b,false));assert(LandWorks.foregroundTurn(a,false));assert(LandWorks.foregroundTurn(b,false));assert(not LandWorks.foregroundDemand(now))''')
++ def test_scope_and_expiry(self):
++  run(PRE+WR+'''local a={task={},model={},alive=true};local b={task={},model={},alive=true};assert(not LandWorks.foregroundTurn(a,true));a.bodyEpoch=1;assert(LandWorks.foregroundTurn(b,false));assert(not LandWorks.foregroundTurn(a,true));a.task={};assert(LandWorks.foregroundTurn(b,false));assert(not LandWorks.foregroundTurn(a,true));now=103;assert(LandWorks.foregroundTurn(b,false))''')
++ def test_background_and_manual(self):
++  run(PRE+WR+'''local a={task={},model={},alive=true};assert(not LandWorks.foregroundTurn(a,true));LandWorks.lastBackgroundTerrainWall=99;assert(not LandWorks.backgroundTurn());assert(LandWorks.foregroundTurn({isPlayer=true},false));assert(not LandWorks.foregroundTurn({isPlayer=true},true));now=102;assert(not LandWorks.foregroundTurn(a,true));assert(LandWorks.backgroundTurn())''')
++ def test_busy_is_not_failure(self):
++  run('''simTick=9;local n=0;Survival={count=function()n=n+1 end};local p={task={}};local t=p.task;'''+D+'''assert(Survival.terrainDeferred(p,t,'Terrain work is busy; retry shortly'));assert(Survival.terrainDeferred(p,t,'Wait for next earthwork tick'));assert(n==1 and t.terrainDeferredCount==1);assert(not Survival.terrainDeferred(p,t,'No tool'));simTick=10;assert(Survival.terrainDeferred(p,t,'Wait for next earthwork tick') and n==2);p.task={};assert(not Survival.terrainDeferred(p,t,'Wait for next earthwork tick'))''')
++ def test_irrigation_keeps_task_and_energy(self):
++  f=extract(W,'function doDigTrench','-- ================= PHASE 15')
++  run('''simTick=10;Survival={count=function()end};local busy=true;local writes=0;local calls=0;structures={Farm={Position={X=1,Z=2}}};Config={IRRIGATION_FARM_BONUS=1,TRENCH_DIG_ENERGY=.1};Trench={irrigationMult=function()return 1 end,digAt=function()if busy then return nil,'Terrain work is busy; retry shortly' end;writes=writes+1;return {cx=1,cz=2}end};moveTo=function()return true end;WorldPersistence={executeAction=function()calls=calls+1 end};local p={task={digPos={X=1,Z=2}},needs={energy=.5},model={SetAttribute=function()end},gainSkill=function()end,adjustAlignment=function()end,fullName=function()return 'A'end};local t=p.task;'''+D+f+'''doDigTrench(p);assert(p.task==t and p.needs.energy==.5 and writes==0 and calls==0);busy=false;simTick=11;doDigTrench(p);assert(not p.task and p.needs.energy==.4 and writes==1 and calls==1)''')
++ def test_survey_continuity(self):
++  f=trans(extract(W,'function Survival.prepareSite','-- The sandbox consumes'))
++  run('''simTick=10;local busy=true;local vec={__sub=function()return {Magnitude=0}end};Vector3={new=function()return setmetatable({},vec)end};local q={version=2,stage='prepare',site={x=4,z=4,hx=1,hz=1},reference=8,columns={{x=4,z=4}},operations=0,failures=0};local project={steps=0};local state={terrainPreparation=q,projects={}};local p={task={},model={PrimaryPart={Position=Vector3.new()}},inventory={},sparkState=function()return state end,sparkProject=function()return project end,fieldTool=function()return {}end,freeFor=function()return 2 end};local t=p.task;Survival={count=function()end,terrainColumn=function()return {top=12,y=8}end};LandWorks={ray=function()return {}end,levelPlan=function()return {cell={x=1,z=1},action='cut'}end,level=function()if busy then return false,'Terrain work is busy; retry shortly' end;return true end};moveTo=function()return true end;local function accept()return true end;'''+D+f+'''for i=1,5 do simTick=10+i;assert(Survival.prepareSite(p,t,nil,accept,'uneven'));assert(q.stage=='prepare' and q.failures==0 and q.operations==0 and not q.obstacle)end;busy=false;assert(Survival.prepareSite(p,t,nil,accept,'uneven'));assert(q.operations==1 and project.steps==1 and q.failures==0)''')
++ def test_failed_wet_transition_not_published(self):
++  run(PRE+WR+TR+'''Trench.importState({{cx=0,cz=0,x=0,z=0,groundY=10,wet=true},{cx=1,cz=0,x=4,z=0,groundY=10,wet=false}});now=102;fail=true;assert(not pcall(Trench.processFlow,'rain'));for _,c in ipairs(Trench.exportState())do if c.cx==1 then assert(c.wet==false)end end;assert(LandWorks.writeTelemetry.failed==1)''')
++ def test_resource_alternative_resets_point_stall(self):
++  f=trans(extract(W,'function Survival.observeTaskMotion','function Survival.executeLivingTask'))
++  run('''simTick=100;local vec=setmetatable({},{__sub=function()return {Magnitude=0}end});local t={resourceApproach={node={},choice=1,points={{},{}},began=90}};local p={task=t,model={PrimaryPart={Position=vec}},moveTarget={}};p.motionSample={task=t,tick=99,pos=vec,stationary=31,journeyStationary=31,travelTicks=31,stalledTravelTicks=31};HKDiag={};Survival={recoverStalledTravel=function()return false end,nextResourcePoint=function(p,a)a.choice=2 end};'''+f+'''assert(Survival.observeTaskMotion(p,t));assert(p.motionSample.stationary==0 and p.motionSample.journeyStationary==0 and t.resourceApproach.choice==2);for i=1,17 do simTick=100+i;assert(not Survival.observeTaskMotion(p,t));assert(p.task==t)end''')
++class Reasoning(unittest.TestCase):
++ def test_missing_stack_measured_zero(self):
++  run(test276.PRE+'''p.inventory.wood=nil;Survival.observeShelterStep(p,t,q,a,cost,'material_shortfall');local r=Survival.currentShelterStep(p,simTick);assert(r and r.carried.wood==0 and r.deficit.wood==8 and not r.funded);p.inventory.wood='bad';assert(not Survival.currentShelterStep(p,simTick))''')
++ def test_sparse_known_stack_actual_communal_debit(self):
++  import test264
++  run(test264.BASE+test264.COLLECT+test264.BUNDLE+'''Person.isStackItem=function(k)return k=='fiber' or k=='wood' end;p.inventory.fiber=nil;pool.fiber=2;p.freeFor=function(self,k)return 10-(self.inventory[k] or 0)end;p.addItem=function(self,k,n)local a=math.min(n,self:freeFor(k));self.inventory[k]=(self.inventory[k] or 0)+a;return a end;assert(Survival.fetchConstructionBundle(p,t,{fiber=2})=='ready');assert(p.inventory.fiber==2 and pool.fiber==0);assert(not Survival.availableConstructionSlice(p,pool,{unknown=1}));p.inventory.fiber=false;assert(not Survival.availableConstructionSlice(p,pool,{fiber=1}))''')
++ def test_crowded_inventory_and_historical_blocker(self):
++  run('''table.clone=function(t)local r={};for k,v in pairs(t)do r[k]=v end;return r end;local B=(function()\n'''+trans(test276.C)+'''\nend)();local q={id=1,status='active',detail='Missing material',blocker={code='missing_material',detail='Missing material',tick=5}};local p={identityKey='A',fullName=function()return 'A'end,spark={projects={shelter=q}},inventory={wood=8}};for i=1,60 do p.inventory['a'..i]=i end;B.currentShelterProvider=function()return {required={wood=8,stone=0},carried={wood=8,stone=0},funded=true}end;local r=B.snapshot(p,9,{});local n=0;for _ in pairs(r.ownInventory)do n=n+1 end;assert(n==48 and r.ownInventory.wood==8 and r.ownInventory.stone==0);assert(r.projects.shelter.detail==nil and r.projects.shelter.lastMaterialFailure.tick==5 and q.detail=='Missing material');q.detail='Cannot reach foundation';q.blocker={code='access',detail=q.detail};r=B.snapshot(p,10,{});assert(r.projects.shelter.detail==q.detail)''')
++ def test_ambiguous_only_offers_do_not_request(self):
++  run(test252.PRE+'''local o={opts[1],table.clone(opts[1])};assert(not B.advice(p,o,10,C,'clear'));assert(not cb and B.stats.requested==0);assert(not B.advice(p,opts,11,C,'clear'));assert(cb and B.stats.requested==1)''')
++ def test_reservation_refusal_not_request(self):
++  run(test252.PRE+'''local old=B.reserve;B.reserve=function()return false end;assert(not B.advice(p,opts,10,C,'clear'));assert(not cb and B.stats.requested==0);B.reserve=old;assert(not B.advice(p,opts,11,C,'clear'));assert(cb and B.stats.requested==1)''')
++
++def world(tick=10,world='a'*32):
++ d={k:{} for k in L.PHYSICAL};d.update(simTick=tick,time={'tick':tick},hostLineage={'schema':'heelkawn.host-context/1','world':world,'branch':'b'*32,'run':'c'*32,'checkpointTick':tick,'snapshotStorage':'available_not_verified','mutationJournal':'unavailable','origin':'fresh'},construction={'components':{1:{'id':1,'type':'bed','position':{1:2,2:3,3:4}}}},people={1:{'name':'Dawn','inventory':{'wood':4,'stone':0,7:'sparse'}}},landWorks={'edits':{1:{'x':-4,'material':'Ground'}}})
++ return d
++
++def wire(v):
++ if not isinstance(v,dict):return v
++ return {'rows':[[k,wire(v[k])] for k in sorted(v,key=lambda k:(isinstance(k,str),k))]}
++def raw(tick=10,**kw):
++ r={'version':2,'checksumFormat':'typed-wire-v1','revision':1,'writer':'studio-fixture','savedAt':100,'wire':wire(world(tick,**kw))};r['checksum']=L.checksum(r);return json.dumps(r,ensure_ascii=False,separators=(',',':')).encode()
++class Persistence(unittest.TestCase):
++ def setUp(self):self.t=tempfile.TemporaryDirectory();self.addCleanup(self.t.cleanup);self.path=Path(self.t.name)/'world.sqlite3';self.store=L.Store(self.path,create=True)
++ def test_atomic_roundtrip_and_restart(self):
++  self.assertEqual(self.store.load()[0],0);r=raw();self.assertEqual(self.store.commit(0,r),1);self.assertEqual(L.Store(self.path).load()[-1],r);self.assertEqual(L.decode_wire(json.loads(r)['wire']),world())
++ def test_generation_cas_and_lost_ack(self):
++  r=raw();self.store.commit(0,r);self.assertEqual(self.store.commit(0,r),1);self.assertEqual(self.store.commit(1,raw(11)),2)
++  with self.assertRaises(ValueError):self.store.commit(1,raw(12))
++  with self.assertRaises(ValueError):self.store.commit(2,raw(11,world='d'*32))
++  self.assertEqual(self.store.load()[1],11)
++ def test_two_generations_and_tick_fence(self):
++  for i in range(3):self.store.commit(i,raw(10+i))
++  with sqlite3.connect(self.path) as c:self.assertEqual(c.execute('select generation from checkpoints order by generation').fetchall(),[(2,),(3,)])
++  with self.assertRaises(ValueError):self.store.commit(3,raw(9))
++ def test_invalid_and_corrupt_fail_closed(self):
++  with self.assertRaises(ValueError):self.store.commit(0,raw().replace(b'Dawn',b'Fake'))
++  self.assertEqual(self.store.load()[0],0);self.store.commit(0,raw())
++  with sqlite3.connect(self.path) as c:c.execute("UPDATE checkpoints SET digest='bad'")
++  with self.assertRaises(ValueError):L.Store(self.path)
++ def test_missing_database_never_recreated(self):
++  self.path.unlink()
++  with self.assertRaises(FileNotFoundError):L.Store(self.path)
++  self.assertFalse(self.path.exists())
++ def test_interrupted_upload_and_auth(self):
++  s=L.Session(self.store,'token');r=raw();call=lambda op,**data:s.call(dict(token='token',op=op,**data))
++  with self.assertRaises(ValueError):s.call(dict(token='wrong',op='load'))
++  call('begin',generation=0,bytes=len(r));
++  with self.assertRaises(ValueError):call('write',offset=1,hex=r.hex())
++  with self.assertRaises(ValueError):call('commit')
++  self.assertEqual(self.store.load()[0],0);call('begin',generation=0,bytes=len(r));call('write',offset=0,hex=r.hex());self.assertEqual(call('commit')['generation'],1)
++ def test_loopback_actual_transport(self):
++  from websockets.sync.client import connect
++  server=L.start(self.store,'token',0);th=threading.Thread(target=server.serve_forever,daemon=True);th.start()
++  try:
++   with connect('ws://127.0.0.1:'+str(server.socket.getsockname()[1]),proxy=None) as ws:
++    def c(op,**data):
++     ws.send(json.dumps(dict(id='test',token='token',op=op,**data)));result=json.loads(ws.recv(timeout=3));self.assertEqual(result['id'],'test');self.assertNotIn('error',result['result']);return result['result']
++    r=raw();c('begin',generation=0,bytes=len(r));c('write',offset=0,hex=r.hex());self.assertEqual(c('commit')['generation'],1);self.assertEqual(c('load')['bytes'],len(r));self.assertEqual(bytes.fromhex(c('read',offset=0)['hex']),r)
++  finally:server.shutdown();th.join(timeout=3)
++ def test_actual_lua_checksum_and_roundtrip(self):
++  # Use the unchanged real Lua typed encoder/validator, cross-language checksum.
++  code=extract(S,'local function computeChecksum','local function prepareSave')+extract(S,'do\n local V={}; WorldSave.Continuity=V','-- HK280 isolated local physical checkpoint')
++  def lua(v):
++   if isinstance(v,dict):return '{'+','.join('['+lua(k)+']='+lua(x) for k,x in v.items())+'}'
++   if isinstance(v,list):return '{'+','.join(lua(x) for x in v)+'}'
++   return json.dumps(v,ensure_ascii=False)
++  r=json.loads(raw());d=world();d['people'][1]['name']='Dawn é';d['people'][1]['fraction']=.12345678901234567;r['wire']=wire(d);r['checksum']=L.checksum(r)
++  run('local WorldSave={};'+code+'local d='+lua(d)+';local envelope='+lua(r)+''';assert(computeChecksum(envelope)==envelope.checksum);local restored,rev=WorldSave.Continuity.inspect(envelope);assert(rev==1 and restored.people[1].inventory[7]=='sparse' and restored.people[1].name==d.people[1].name);local v=WorldSave.Continuity.fixture(d);assert(WorldSave.Continuity.inspect(v).simTick==d.simTick)''')
++ def test_disabled_and_bad_scope_no_datastore(self):
++  prefix='''warn=function()end;local cfg={};local opens=0;local studio=true;game={GetService=function(_,k)if k=='DataStoreService' then return {GetDataStore=function()opens=opens+1;error('unexpected')end}end;return {IsStudio=function()return studio end}end};script={Parent={Config={}}};require=function()return cfg end;local function loadWorldSave()\n'''
++  run(prefix+trans(S)+'\nend;local s=loadWorldSave();assert(not s.localEnabled() and opens==0);cfg.LOCAL_CHECKPOINT_TOKEN=string.rep("a",64);studio=false;assert(not pcall(loadWorldSave) and opens==0);studio=true;cfg.STUDIO_SAVE_TEST_NAMESPACE="test_scope";assert(not pcall(loadWorldSave) and opens==0)')
++ def test_host_checkpoint_wiring_and_fault_guard(self):
++  self.assertIn('WorldSave.startLocalAutoSave(Config.AUTOSAVE_INTERVAL,serializeWorld)',W);self.assertIn('Survival.assertSaveBoundary()',extract(W,'function serializeWorld()','-- Restores the full world state'));self.assertIn('not Survival.tickInFlight',extract(W,'function Survival.assertSaveBoundary','function Survival.restorePersonalInventory'));self.assertIn('WorldSave.loadLocalCheckpoint()',W);self.assertIn('fenced=true;saveInfo.lastError',S)
++if __name__=='__main__':unittest.main(verbosity=2)
+--- HK279/verify_release.py
++++ HK280/verify_release.py
+@@ -4,7 +4,7 @@
+ ROOT=Path(__file__).resolve().parent
+ 
+ def verify(root=ROOT):
+-    root=Path(root);manifest=json.loads((root/'MANIFEST_279.json').read_text(encoding='utf-8'))
++    root=Path(root);manifest=json.loads((root/'MANIFEST_280.json').read_text(encoding='utf-8'))
+     failures=[]
+     for name,expected in manifest['launch_sha256'].items():
+         path=root/name

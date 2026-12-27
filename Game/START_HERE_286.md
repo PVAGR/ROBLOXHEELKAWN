@@ -1,0 +1,2 @@
+# HK286 — SEND TO EMBODIMENT, DO NOT PLAY
+Full integrated held place: HeelKawn_286_Qualification.rbxlx. Read OFFICIAL_CORRESPONDENCE_286.md and NATIVE_286_CHECK.md. Copy PROMPT_TO_EMBODIMENT_286.txt for the receiving conversation. Source, patch, build, manifests and test evidence included. Normal launcher refuses to start; only existing developer qualification tools retained. No downloads, Windows modifications, model changes or access to private saves. Conclude offline correspondence when only native qualification remains.

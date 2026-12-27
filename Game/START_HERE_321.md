@@ -1,0 +1,2 @@
+# HK321 - Stage 6: Kharadum and expanded geography
+Development hold. Do not install or forward. New named worlds receive the expanded mountain and seabed profile; existing worlds retain their original surface geography. Kharadum can extend to 40 earned cuts in both profiles. Existing 20 cuts and all original chart pages are preserved. No native graphics, mining, movement or restoration qualification. Continue Stage 7 from this exact package.

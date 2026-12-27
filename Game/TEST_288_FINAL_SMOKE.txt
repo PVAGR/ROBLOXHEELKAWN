@@ -1,0 +1,12 @@
+.Use START_WITH_QWEN.bat to opt into mixed inference; START_HEELKAWN.bat opens the local preview.
+Experimental Studio preview; graphics stability is not qualified. Existing Qwen3.5:9b, 12 GPU layers. Stop on display corruption or device reset.
+......................./mnt/data/hk288work/local_checkpoint.py:35: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9ab943aa70>
+  return b'n'+format(0.0 if n==0 else n,'.17g').encode()+b';'
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.......<frozen abc>:110: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f9ab943ac50>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+...........................
+----------------------------------------------------------------------
+Ran 58 tests in 0.481s
+
+OK

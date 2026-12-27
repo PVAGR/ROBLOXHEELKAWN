@@ -1,0 +1,132 @@
+--- a/ServerStorage/HeelKawn/ResidentMind.luau
++++ b/ServerStorage/HeelKawn/ResidentMind.luau
+@@ -92,6 +92,13 @@
+  if area=="Homes" and b.homes and b.homes<(b.residents or 0) then return b.saltStone and "cut another family chamber before committing to expansion" or "prepare the next house plot and furnish a dry bed" end
+  return plans[area]
+ end
++-- A failed trial or a creator challenge changes the actual signed plan, not just the speech.
++local function proposalFor(area,b,challenge)
++ b=b or {}
++ local review=b.review
++ if (review and review.kind==area and review.met==false) or (challenge and challenge.kind==area) then return other[area] end
++ return planFor(area,b)
++end
+ local names={chop="woodcutting",mine="quarry work",benchCraft="toolmaking",gardenTend="work in the garden",bedRest="rest",raiseChild="family plan",tendGarden="terrace work",quarrySalt="salt cutting",tradeSalt="salt trading",raiseHome="house building",keepWatch="watch duty",visitFamily="family visit",learnCraft="apprenticeship"}
+ local function best(score,start)
+  local picked=start or "Fields"
+@@ -132,10 +139,9 @@
+  local witness=lastJob and (" My last attempt at "..(names[lastJob] or lastJob).." "..(d.lastOK and "succeeded." or "fell short.")) or ""
+  if review then witness=witness.." The last "..review.kind.." trial recorded "..review.count.." steps against "..review.target.." sought." end
+  if d.teacherLast then witness=witness.." My latest measured tutor choice "..d.teacherLast.."." end
+- local proposal=(review and not review.met and review.kind==k) and other[k] or planFor(k,b)
++ local proposal=proposalFor(k,b,challenge)
+  if challenge then
+   witness=witness.." Richard asked us to compare with "..challenge.kind.." ("..challenge.count.." steps)."
+-  if k==challenge.kind then proposal=other[k] end
+  end
+  return k,response..(b.community or "Our settlement").." has "..facts[k]..". Let us "..proposal.."."..witness
+ end
+@@ -153,7 +159,7 @@
+  end end
+  local witness=m.turns[1]
+  for _,turn in ipairs(m.turns) do if turn.priority==winner then witness=turn;break end end
+- return winner,"Richard, our roll records "..table.concat(tally,", ").."."..tie.."\n\nEvidence from "..witness.name.." — "..string.sub(witness.text,1,(utf8.offset(witness.text,271) or (#witness.text+1))-1).."\n\nProposal — "..planFor(winner,witness.register or {}).."."..dissent.."\n\nTest — look for "..target.." recorded "..winner.." work steps over the next 300 ticks. If we fall short, "..other[winner].."."
++ return winner,"Richard, our roll records "..table.concat(tally,", ").."."..tie.."\n\nEvidence from "..witness.name.." — "..string.sub(witness.text,1,(utf8.offset(witness.text,271) or (#witness.text+1))-1).."\n\nProposal — "..proposalFor(winner,witness.register,m.challenge).."."..dissent.."\n\nTest — look for "..target.." recorded "..winner.." work steps over the next 300 ticks. If we fall short, "..other[winner].."."
+ end
+ function M.reply(m,snapshot)
+  local a=m.people[m.index];local k,line
+--- a/ServerScriptService/HeelKawnWorld.luau
++++ b/ServerScriptService/HeelKawnWorld.luau
+@@ -14,7 +14,7 @@
+ Workspace:SetAttribute("HearthInferenceAfter",1e12)
+ Workspace:SetAttribute("HeelKawnGenesisConnection","World loading")
+ assert(game:GetService("RunService"):IsStudio(), "HK304 development preview is Studio-only")
+-Workspace:SetAttribute("HeelKawnBuild","HK304")
++Workspace:SetAttribute("HeelKawnBuild","HK305")
+ if Workspace:GetAttribute("HeelKawnGenesisModel")==nil then Workspace:SetAttribute("HeelKawnGenesisModel",true) end
+ Workspace:SetAttribute("HeelKawnStartupError", "")
+ Workspace:SetAttribute("HeelKawnLiveTick", 0)
+@@ -87,7 +87,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK304-CommonGround", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK305-CommonGround", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.atTitle=HKDiag.enabled
+ Workspace:SetAttribute("HK304Direct",not WorldSave.localEnabled())
+ Workspace:SetAttribute("HKTitle",HKDiag.atTitle)
+@@ -6544,6 +6544,22 @@
+  g.growth=progress; g.lastGrowth=simTick
+  return progress
+ end
++-- Remember repeated firsthand access refusals for this exact bed. A visible
++-- permitted crop remains eligible; a changed bed never inherits this cooldown.
++function Survival.gardenAccessRefused(person,c)
++ local key="facility:"..c.id
++ local old=Person.Reason.experience(person).anchors[key]
++ local failures=old and old.gardenAccessBinding==c.incarnation and tonumber(old.gardenAccessFailures) or 0
++ failures=math.min(5,math.max(0,math.floor(failures or 0))+1)
++ Person.Reason.rememberAnchor(person,key,{functionKind="garden_bed",componentId=c.id,x=c.position.X,y=c.position.Y,z=c.position.Z,gardenAccessBinding=c.incarnation,gardenAccessFailures=failures,gardenAccessRetryAfter=simTick+math.min(1200,80*2^(failures-1))},simTick)
++end
++function Survival.gardenAccessObserved(person,c)
++ local a=Person.Reason.experience(person).anchors["facility:"..c.id]
++ if a then a.gardenAccessBinding=c.incarnation;a.gardenAccessFailures=0;a.gardenAccessRetryAfter=0 end
++end
++function Survival.gardenAccessDeferred(a,c,tick)
++ return a and (not a.gardenAccessBinding or a.gardenAccessBinding==c.incarnation) and tick<(a.gardenAccessRetryAfter or 0)
++end
+ function Survival.tendGarden(person,c,grant)
+  local ok,why=Survival.gardenContact(person,c); if not ok then return false,why end; c=why
+  local g=Survival.gardens[c.id]
+@@ -6551,11 +6567,12 @@
+  if grant~=nil and not delegated then return false,"Cultivation invitation is no longer valid" end
+  if not delegated and not Survival.gardenTendAllowed(person,c,g) then
+   if not person.observerMode and person.alive and not person.deathPending then
+-   Person.Reason.rememberAnchor(person,"facility:"..c.id,{functionKind="garden_bed",componentId=c.id,x=c.position.X,y=c.position.Y,z=c.position.Z,gardenAccessRetryAfter=simTick+80},simTick)
++   Survival.gardenAccessRefused(person,c)
+    Survival.count("gardenAccessRefusals")
+   end
+   return false,"Garden tending requires current stewardship or open access"
+  end
++ Survival.gardenAccessObserved(person,c)
+  if g then
+   if Survival.gardenProgress(g)<120 then
+    Survival.observeGardenWater(person,c,Survival.gardenSoil(c))
+@@ -21466,7 +21483,7 @@
+   local g=visible and Survival.gardens[c.id] or nil
+   if mode=="tend" then
+    if visible and not Survival.gardenTendAllowed(person,c,g) then return false end
+-   if not visible and a and simTick<(a.gardenAccessRetryAfter or 0) then return false end
++   if not visible and Survival.gardenAccessDeferred(a,c,simTick) then return false end
+   end
+   if g then
+    if mode=="inspect" then return Survival.gardenProgress(g)<120 and simTick-(a and a.waterTick or -999)>=40 end
+@@ -22363,15 +22380,15 @@
+  if Survival.foodDemand(person) or person:freeFor("berries")>=3 or (inv.berrySeeds or 0)>0 then
+   local gardenDecision={}
+   local garden=Survival.selectGarden(person,25,nil,gardenDecision)
+-  if garden then table.insert(desires,{type="gardenTend",componentId=garden.id,weight=0.25+p.industriousness*0.35+(1-person.needs.hunger)*0.45}) end
++  if garden then table.insert(desires,{type="gardenTend",componentId=garden.id,componentIncarnation=garden.incarnation,weight=0.25+p.industriousness*0.35+(1-person.needs.hunger)*0.45}) end
+   local review=Survival.selectGarden(person,25,"inspect",gardenDecision)
+-  if review then table.insert(desires,{type="gardenTend",gardenMode="inspect",componentId=review.id,weight=0.16+p.curiosity*0.32}) end
++  if review then table.insert(desires,{type="gardenTend",gardenMode="inspect",componentId=review.id,componentIncarnation=review.incarnation,weight=0.16+p.curiosity*0.32}) end
+   local fallow=Survival.selectGarden(person,25,"fallow",gardenDecision)
+-  if fallow and person.needs.hunger>.55 then table.insert(desires,{type="gardenTend",gardenMode="fallow",componentId=fallow.id,weight=0.12+p.industriousness*0.22+p.curiosity*0.18}) end
++  if fallow and person.needs.hunger>.55 then table.insert(desires,{type="gardenTend",gardenMode="fallow",componentId=fallow.id,componentIncarnation=fallow.incarnation,weight=0.12+p.industriousness*0.22+p.curiosity*0.18}) end
+   local amend=Survival.selectGarden(person,25,"amend",gardenDecision)
+   if amend and person.needs.hunger>.55 and person.needs.energy>.35 then
+    local a=Person.Reason.experience(person).anchors["facility:"..amend.id]
+-   table.insert(desires,{type="gardenTend",gardenMode="amend",soilObserved=a.soilObserved,componentId=amend.id,weight=.12+p.curiosity*.35+p.industriousness*.22})
++   table.insert(desires,{type="gardenTend",gardenMode="amend",soilObserved=a.soilObserved,componentId=amend.id,componentIncarnation=amend.incarnation,weight=.12+p.curiosity*.35+p.industriousness*.22})
+   end
+  end
+  if simTick-(person.lastFurnish or -999)<25 then return end
+@@ -22545,7 +22562,7 @@
+  end
+  if t.type=="bedRest" or t.type=="gardenTend" or t.type=="benchCraft" then
+   if t.type=="benchCraft" and Survival.benchAttempt then Survival.benchAttempt(person,t,c,"approach") end
+-  if not c or c.progress<1 or t.type=="benchCraft" and (c.type~="workbench" or t.componentIncarnation and c.incarnation~=t.componentIncarnation) then person.task=nil; return end
++  if not c or c.progress<1 or t.type=="benchCraft" and (c.type~="workbench" or t.componentIncarnation and c.incarnation~=t.componentIncarnation) or t.type=="gardenTend" and (c.type~="garden_bed" or t.componentIncarnation and c.incarnation~=t.componentIncarnation) then person.task=nil; return end
+   if Survival.approachFacility(person,t,c) then
+    local hit=LandWorks.ray(person,c.position); if not hit or LandWorks.hitComponentId(hit)~=c.id then
+     local a=Person.Reason.rememberAnchor(person,"facility:"..c.id,{functionKind=c.type,access="approach obstructed",x=c.position.X,y=c.position.Y,z=c.position.Z,observed=simTick,componentId=c.id},simTick)

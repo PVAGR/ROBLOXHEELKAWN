@@ -1,0 +1,9 @@
+..............<frozen abc>:110: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fe3dbd3cc70>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+<frozen abc>:110: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fe3dc158d60>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+.........
+----------------------------------------------------------------------
+Ran 23 tests in 0.190s
+
+OK

@@ -1,0 +1,3 @@
+# Official correspondence HK290
+
+Richard requests one game, not competing branches. This delivery merges HK289 and HK286 First Light against their HK285 common source, retains the better direct player systems and integrates the existing model-enabled architecture. See CHANGES_290.patch, Canon/CHANCE_INHERITANCE_DESTINY_PERSISTENT_EXISTENCE.md, Evidence/HK286_FirstLight_3443/COMPARISON.md and verification. The remaining work is to make physical action, autonomous problem solving, real knowledge transfer and persistence work in native conditions, then implement the new chance and inheritance foundations. Native hardware not available to this build environment. Do not mistake tests for playability. No additional model or platform changes authorized.

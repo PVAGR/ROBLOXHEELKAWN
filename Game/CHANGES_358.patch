@@ -1,0 +1,116 @@
+--- HK357/ServerScriptService/HeelKawnWorld.luau
++++ HK358/ServerScriptService/HeelKawnWorld.luau
+@@ -4865,6 +4865,8 @@
+  if rec.sourceIdentity and type(rec.sourcePracticeTick)=="number" and type(rec.acquiredTick)=="number" and rec.sourcePracticeTick<=rec.acquiredTick and not rec.firstReplicatedTick then
+   rec.firstReplicatedTick=simTick; Survival.count("learnedReplicationFirst")
+   if (rec.generation or 0)>=2 then Survival.count("secondGenerationReplication") end
++  local root=p.model and p.model.PrimaryPart;local pos=root and root.Position
++  WorldMemory.storeMemoryUnit({tick=simTick,type="learned_replication",category="knowledge",actor=p:fullName(),actorIdentity=p.identityKey,subject=id,description="First recorded successful application of learned technique: "..id,success=true,position=pos and {x=pos.X,y=pos.Y,z=pos.Z} or nil,metadata={otherIdentity=rec.sourceIdentity,otherName=rec.source,attempt=rec.sourceReportAttempt or rec.lessonAttempt,relatedAttempt=rec.lessonAttempt,outcome="Successful application recorded; generation "..tostring(rec.generation or 0),sourcePracticeTick=rec.sourcePracticeTick}})
+  end
+  Survival.count("learnedPracticeSuccess")
+  Survival.count("learnedPractice_"..rec.method)
+@@ -4928,23 +4930,32 @@
+   w.attempts=i.attempts or 0; w.retry=i.retry or 0
+  end
+ end
++-- An exhausted route is not an exhausted ambition. Review only information the learner actually has.
++function Survival.studyWitnessAvailable(p,w)
++ if type(w)~="table" or type(w.teacher)~="string" or type(w.tick)~="number" or w.tick>simTick or simTick-w.tick>900 or simTick<(w.retry or 0) or (w.attempts or 0)>=6 then return false end
++ if w.position and w.searchExhaustedTick~=w.tick then return true end
++ return Survival.studyTeacher(p,w.teacher,w.teacherIdentity)~=nil
++end
+ function Survival.studyReviewWitnesses(p,s)
+  local i=s.intent
+  if i and p:knowsTechnique(i.technique) then i.status="completed" end
+- -- Never replace an in-progress lesson or a still-eligible active ambition.
++ -- Active timed instruction owns its intent until it ends.
+  if p.task and p.task.type=="knowledgeLearn" then return i end
+  if i and i.status~="completed" and i.status~="abandoned" then
++  local w=s.witnesses and s.witnesses[i.technique]
++  local same=w and ((i.teacherIdentity and w.teacherIdentity==i.teacherIdentity) or (not i.teacherIdentity and w.teacher==i.teacher))
++  local original=same and w.tick==(i.witnessTick or i.since)
+   if simTick-i.since>900 or (i.attempts or 0)>=6 then i.status="abandoned"
+-  elseif simTick>=(i.retry or 0) then return i end
++  elseif original and simTick>=(i.retry or 0) and Survival.studyWitnessAvailable(p,w) then return i end
+   Survival.studyRememberAttempt(s,i)
+  end
+  local best,id
+  for k,w in pairs(s.witnesses or {}) do
+-  if Survival.teachable(k) and not p:knowsTechnique(k) and type(w)=="table" and type(w.teacher)=="string" and type(w.tick)=="number" and w.tick<=simTick and simTick-w.tick<=900 and simTick>=(w.retry or 0) and (w.attempts or 0)<6 then
++  if Survival.teachable(k) and not p:knowsTechnique(k) and Survival.studyWitnessAvailable(p,w) then
+    if not best or w.tick>best.tick or (w.tick==best.tick and k<id) then best,id=w,k end
+   end
+  end
+- if not best then return nil end
++ if not best then return nil end -- keep old intent and witness for later reconsideration
+  s.intent={technique=id,teacher=best.teacher,name=best.name,since=best.tick,witnessTick=best.tick,status="considering",reason=best.method=="conversation_report" and "Reconsidered reported practice" or "Reconsidered witnessed technique",teacherIdentity=best.teacherIdentity,attempts=best.attempts or 0}
+  Survival.count("studyWitnessReconsidered")
+  return s.intent
+@@ -4985,6 +4996,9 @@
+  Survival.count("lessonOutcome_"..outcome)
+  local teacher=t.teacherActor
+  if teacher and t.teacherTask and teacher.task==t.teacherTask then teacher.task=nil end
++ local root=p.model and p.model.PrimaryPart;local pos=root and root.Position
++ local otherName=teacher and teacher.fullName and teacher:fullName() or t.studyIntent and t.studyIntent.name
++ WorldMemory.storeMemoryUnit({tick=simTick,type="lesson_outcome",category="knowledge",actor=p:fullName(),actorIdentity=p.identityKey,subject=a.technique,description="Lesson "..tostring(a.technique or "unknown")..": "..tostring(outcome),success=outcome=="completed",position=pos and {x=pos.X,y=pos.Y,z=pos.Z} or nil,metadata={otherName=otherName,otherIdentity=a.teacherIdentity,attempt=a.conversationAttempt or a.id,relatedAttempt=a.id,outcome=tostring(reason or outcome),instructionBegan=a.instructionBegan,contactTicks=a.contactTicks}})
+  return true
+ end
+ function Survival.studyPause(p,reason,outcome,old)
+@@ -5117,13 +5131,18 @@
+   if not p.isPlayer and p.task==t then p.task=nil end; return
+  end
+  if not Survival.studyReady(p) then Survival.studyPause(p,"Survival interruption","learner_needs"); return end
+- if not t.began and (simTick>=t.studyDeadline or (not p.isPlayer and simTick-(p.taskStart or simTick)>=100)) then Survival.count("studyApproachTimeouts"); Survival.studyPause(p,"Instruction approach timed out","approach_timeout"); return end
++ if not t.began and (simTick>=t.studyDeadline or (not p.isPlayer and simTick-(p.taskStart or simTick)>=100)) then
++  local w=s.witnesses[i.technique]
++  if w and t.rememberedSearchTick==w.tick and ((i.teacherIdentity and w.teacherIdentity==i.teacherIdentity) or (not i.teacherIdentity and w.teacher==i.teacher)) and not Survival.studyTeacher(p,i.teacher,i.teacherIdentity) then w.searchExhaustedTick=w.tick end
++  Survival.count("studyApproachTimeouts"); Survival.studyPause(p,"Instruction approach timed out","approach_timeout"); return
++ end
+  local teacher=Survival.studyTeacher(p,i.teacher,i.teacherIdentity)
+  if not teacher then
+   if t.began then Survival.studyPause(p,"Teacher lost during instruction","teacher_lost"); return end
+   local w=s.witnesses[i.technique]; local pos=w and ((i.teacherIdentity and w.teacherIdentity==i.teacherIdentity) or (not i.teacherIdentity and w.teacher==i.teacher)) and w.position
+   -- Follow only a fresh, locally witnessed position of the same teacher.
+   if move and pos and type(w.tick)=="number" and w.tick<=simTick and w.tick>=(i.witnessTick or i.since or 0) and w.searchExhaustedTick~=w.tick and (not t.searched or w.tick>(t.searchTick or -1)) then
++   t.rememberedSearchTick=w.tick
+    if move(p,Vector3.new(pos.x,pos.y,pos.z),5) then t.searched=true;t.searchTick=w.tick end
+    i.status="seeking"; a.phase="seeking"; return
+   end
+@@ -20940,13 +20959,24 @@
+  local practiced=rec and (rec.lastSuccessfulTick or ((rec.failures or 0)==0 and rec.lastApplied or nil))
+  if type(practiced)~="number" or practiced>simTick or (tonumber(rec.successes) or 0)<1 then return reject("invalid_source") end
+  local study=Survival.studyState(learner); local old=study.witnesses[id]; local intent=study.intent
+- if intent and intent.technique==id and intent.status~="completed" and intent.status~="abandoned" then return reject("matching_intention") end
+- if old and type(old.tick)=="number" and simTick-old.tick<=900 then
++ local active=learner.playerLesson or (learner.task and learner.task.type=="knowledgeLearn" and learner.task)
++ local matching=intent and intent.technique==id and intent.status~="completed" and intent.status~="abandoned"
++ if matching and (active or intent.status=="learning") then return reject("matching_intention") end
++ -- A physically renewed contact can refresh exhausted information, even when
++ -- the demonstrated practice is the same. Do not replace a usable observation.
++ local exhausted=old and (old.searchExhaustedTick==old.tick or (old.attempts or 0)>=6)
++ if old and type(old.tick)=="number" and simTick-old.tick<=900 and not exhausted then
+   if old.method~="conversation_report" or (old.teacherIdentity==teacher.identityKey and (old.practiceTick or 0)>=practiced) then return reject("duplicate_witness") end
+  end
++ -- A refusal/busy cooldown is not a navigation failure and must not be erased
++ -- by repeating the same teacher's report before the learner may reconsider.
++ if matching and simTick<(intent.retry or 0) then return reject("matching_intention") end
+  local pos=teacher.model.PrimaryPart.Position
+  study.witnesses[id]={method="conversation_report",teacher=Survival.personKey(teacher),teacherIdentity=teacher.identityKey,name=teacher:fullName(),tick=simTick,practiceTick=practiced,count=0,position={x=pos.X,y=pos.Y,z=pos.Z},conversationAttempt=attempt,sourceMethod=rec.method,sourceGeneration=rec.generation}
+  Survival.studyRecord(learner,atGathering and "gatheringPracticeReports" or "conversationPracticeReports",{technique=id,source=Survival.personKey(teacher),sourceName=teacher:fullName(),sourceIdentity=teacher.identityKey,conversationAttempt=attempt,practiceTick=practiced})
++ -- The transmitted report is a factual event, not an invented private thought
++ -- or an assertion that the learner already knows how to perform the technique.
++ WorldMemory.storeMemoryUnit({tick=simTick,type="practice_report",category="knowledge",actor=teacher:fullName(),actorIdentity=teacher.identityKey,subject=learner:fullName(),description="Reported practiced technique: "..id,success=true,position={x=pos.X,y=pos.Y,z=pos.Z},metadata={otherName=learner:fullName(),otherIdentity=learner.identityKey,attempt=attempt,said="I have successfully practiced "..id..".",outcome="Learner retained a report; instruction and successful application not established",practiceTick=practiced}})
+  return true
+ end
+ function Survival.practiceExchange(learner,teacher,attempt,atGathering)
+--- HK357/ServerStorage/HeelKawn/WorldMemory.luau
++++ HK358/ServerStorage/HeelKawn/WorldMemory.luau
+@@ -271,7 +271,7 @@
+   local label=tostring(v.actor or "unknown").." | "..tostring(v.type or "event").." | "..tostring(v.description or "")
+   local meta=v.metadata or {}; local other=type(meta.otherName)=="string" and meta.otherName or ""
+   local outcome=type(meta.outcome)=="string" and meta.outcome or ""
+-  local haystack=string.lower(label.." "..tostring(v.category or "").." "..other.." "..tostring(v.subject or "").." "..tostring(meta.said or "").." "..tostring(meta.reply or "").." "..outcome.." "..tostring(meta.attempt or ""))
++  local haystack=string.lower(label.." "..tostring(v.category or "").." "..other.." "..tostring(v.subject or "").." "..tostring(meta.said or "").." "..tostring(meta.reply or "").." "..outcome.." "..tostring(meta.attempt or "").." "..tostring(meta.relatedAttempt or ""))
+   if v.id<before and (search=="" or string.find(haystack,search,1,true)) then
+    if #rows>=30 then more=true; break end
+    local position=v.position

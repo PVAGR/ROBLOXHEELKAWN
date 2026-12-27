@@ -1,0 +1,17 @@
+............F...................
+======================================================================
+FAIL: test_stale_response_skips_offer_encoding (test267.Offers.test_stale_response_skips_offer_encoding)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk266_work/test267.py", line 29, in test_stale_response_skips_offer_encoding
+    run(E+"begin();now=121;local broken=setmetatable({},{__pairs=function()error('should not inspect stale offer')end});opts[1]=setmetatable({type='construct',weight=1},{__pairs=function()error('should not inspect stale offer')end});assert(not B.advice(p,opts,11,C,'clear'))")
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk266_work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "table.clone=function(t)local q={};for k,v in ..."]:666: should not inspect stale offer
+
+----------------------------------------------------------------------
+Ran 32 tests in 0.071s
+
+FAILED (failures=1)

@@ -1,0 +1,1 @@
+PASS: original archive hashes, 46 embedded sources, 42 unchanged scripts, identical non-source world XML, 161 original Genesis source hashes. No native launch.

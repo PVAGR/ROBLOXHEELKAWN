@@ -1,0 +1,78 @@
+{
+  "LOD0": {
+    "triangles": 7764,
+    "bounds_m": [
+      [
+        -3.7343,
+        -1.5264,
+        -0.28
+      ],
+      [
+        3.9967,
+        1.5153,
+        4.741
+      ]
+    ],
+    "layers": [
+      "Wave-cut ribs \u2022 Slate",
+      "Wave-cut ribs \u2022 Stone",
+      "Wave-cut ribs \u2022 Clay",
+      "Wave-cut ribs \u2022 Calcite",
+      "Tide rubble \u2022 Slate",
+      "Tide rubble \u2022 Stone",
+      "Crust colonies \u2022 Lichen"
+    ]
+  },
+  "LOD1": {
+    "triangles": 1442,
+    "bounds_m": [
+      [
+        -3.6577,
+        -1.5122,
+        -0.28
+      ],
+      [
+        3.62,
+        1.5313,
+        4.7858
+      ]
+    ],
+    "layers": [
+      "Wave-cut ribs \u2022 Slate.001",
+      "Wave-cut ribs \u2022 Stone.001",
+      "Wave-cut ribs \u2022 Clay.001",
+      "Wave-cut ribs \u2022 Calcite.001",
+      "Tide rubble \u2022 Slate.001",
+      "Tide rubble \u2022 Stone.001"
+    ]
+  },
+  "Collision": {
+    "triangles": 84,
+    "bounds_m": [
+      [
+        -3.3484,
+        -0.83,
+        -0.1521
+      ],
+      [
+        3.14,
+        0.83,
+        4.68
+      ]
+    ],
+    "layers": [
+      "Proxy00 \u2022 Proxy",
+      "Proxy01 \u2022 Proxy",
+      "Proxy02 \u2022 Proxy"
+    ]
+  },
+  "status": "Review only. No approval or publication.",
+  "materials": [
+    "Slate",
+    "Stone",
+    "Clay",
+    "Calcite",
+    "Lichen",
+    "Proxy"
+  ]
+}

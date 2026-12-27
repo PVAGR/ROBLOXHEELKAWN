@@ -1,0 +1,413 @@
+--- a/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/Stewardship.luau
++++ b/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/Stewardship.luau
+@@ -16,7 +16,7 @@
+  setLamp(l,workspace:GetAttribute("HeelKawnVisualClock") or 12)
+ end
+ local rgb,cf,v=Color3.fromRGB,CFrame.new,Vector3.new
+-local priorities={garden_bed="Fields",gardenTend="Fields",tendGarden="Fields",plantTerrace="Fields",House="Homes",shelter="Homes",raiseHome="Homes",bed="Homes",chest="Homes",hearth="Homes",construct="Homes",Workshop="Works",workbench="Works",quarrySalt="Works",openSchool="Works",benchCraft="Works",repair="Repairs",mine="Works",chop="Works"}
++local priorities={garden_bed="Fields",gardenTend="Fields",tendGarden="Fields",plantTerrace="Fields",House="Homes",shelter="Homes",raiseHome="Homes",settleHome="Homes",bed="Homes",chest="Homes",hearth="Homes",construct="Homes",Workshop="Works",workbench="Works",quarrySalt="Works",tradeSalt="Works",openSchool="Works",benchCraft="Works",repair="Repairs",mine="Works",chop="Works"}
+ local function order(i,tick)
+  local a=t.state.works[i].directive
+  if a and tick<=a.expires then return a end
+@@ -223,10 +223,10 @@
+   if units[name] and units[name].site==i then out.damage+=1 end
+  end
+  if i==4 then
+-  local d=t.D.state;out.sharedFood=d.food;out.saltStone=d.salt
++  local d=t.D.state;out.sharedFood=d.food;out.saltStone=d.salt;out.housing=t.D.housing();out.schools=0
+   for _,q in ipairs(d.ward.lots) do
+    if q.stage==3 and not t.D.ruin(q.index) then
+-    if q.kind=="raiseHome" then out.homes+=1 elseif q.kind=="plantTerrace" then out.farms+=1 else out.workshops+=1 end
++    if q.kind=="raiseHome" then out.homes+=1 elseif q.kind=="plantTerrace" then out.farms+=1 elseif q.kind=="openSchool" then out.schools+=1 end
+    end
+   end
+  else
+--- a/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
++++ b/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
+@@ -354,12 +354,13 @@
+  -- before filling remaining slots with alternatives. The twelve-token bound
+  -- and final exact revalidation remain unchanged. No category is executed
+  -- merely because it is represented; when >12 families, weight decides.
+- if #selected>12 and not p.soul then
++ local limit=p.soul and 20 or 12 -- bridge accepts at most 20 exact offers
++ if #selected>limit then
+   local picked,used,families={},{},{}
+   for i,r in ipairs(selected) do
+-   if not families[r.action] then picked[#picked+1]=r;used[i]=true;families[r.action]=true;if #picked==12 then break end end
+-  end
+-  if #picked<12 then for i,r in ipairs(selected) do if not used[i] then picked[#picked+1]=r;if #picked==12 then break end end end end
++   if not families[r.action] then picked[#picked+1]=r;used[i]=true;families[r.action]=true;if #picked==limit then break end end
++  end
++  if #picked<limit then for i,r in ipairs(selected) do if not used[i] then picked[#picked+1]=r;if #picked==limit then break end end end end
+   table.sort(picked,function(a,b) if a.choice.weight==b.choice.weight then return a.preconditions<b.preconditions end;return a.choice.weight>b.choice.weight end)
+   selected=picked
+  end
+@@ -469,8 +470,8 @@
+ function S.sweep(people,tick)
+  S.lastTick=tick
+  for p,row in pairs(advisory) do
+-  if row.focus and (not p.alive or p.isPlayer or p.model~=row.body or (p.bodyEpoch or 0)~=row.bodyEpoch or (p.controlEpoch or 0)~=row.epoch or tick>row.registry.expires or os.clock()-row.started>120) then
+-   local reason=not p.alive and 'resident no longer alive' or p.isPlayer and 'resident now player-controlled' or p.model~=row.body and 'body changed' or (p.bodyEpoch or 0)~=row.bodyEpoch and 'body epoch changed' or (p.controlEpoch or 0)~=row.epoch and 'control epoch changed' or tick>row.registry.expires and 'offer expired before binding' or 'request exceeded 120-second selection freshness'
++  if row.focus and (not p.alive or p.isPlayer or p.model~=row.body or (p.bodyEpoch or 0)~=row.bodyEpoch or (p.controlEpoch or 0)~=row.epoch or tick>row.registry.expires or os.clock()-row.started>300) then
++   local reason=not p.alive and 'resident no longer alive' or p.isPlayer and 'resident now player-controlled' or p.model~=row.body and 'body changed' or (p.bodyEpoch or 0)~=row.bodyEpoch and 'body epoch changed' or (p.controlEpoch or 0)~=row.epoch and 'control epoch changed' or tick>row.registry.expires and 'offer expired before binding' or 'request exceeded 300-second selection freshness'
+    queueExact({proposal=row.proposal,token=row.token,scope=row.registry.scope,seq=0},'rejected',tick,reason);S.rejected(row,tick,row.proposal,reason);row.focus=nil;B.stats.discarded=B.stats.discarded+1
+    if B.proposalStatus then pcall(B.proposalStatus,row.proposal,'Not applied: '..reason) end
+   end
+@@ -821,7 +822,7 @@
+  if not row or row.focus==nil then return false,'no pending response' end
+  if row.identity~=p.identityKey or row.epoch~=(p.controlEpoch or 0) or row.bodyEpoch~=(p.bodyEpoch or 0) or row.body~=p.model then return false,'resident identity or control changed' end
+  if tick<row.tick or tick-row.tick>2400 then return false,'observation tick expired' end
+- if now-row.started>120 then return false,'request exceeded 120-second selection freshness' end
++ if now-row.started>300 then return false,'request exceeded 300-second selection freshness' end
+  if now-row.completed>60 then return false,'response not selected within 60 seconds' end
+  if row.signature~=signature(p) then
+   -- Small changes within safe elective conditions need not discard a completed answer.
+--- a/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/DeepRoad.luau
++++ b/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/DeepRoad.luau
+@@ -378,8 +378,28 @@
+  for _,q in ipairs(D.state.ward.lots) do if q.kind==kind and q.stage==3 and not (D.ruin and D.ruin(q.index)) then n=n+1 end end
+  D.counts[kind]=n;return n
+ end
+-local function vacant()
+- for _,q in ipairs(D.state.ward.lots) do if q.stage==3 and q.kind=="raiseHome" and not (D.ruin and D.ruin(q.index)) and not q.owner then return q end end
++-- A move-in journey reserves only its own vacant chamber, not the materials or another household.
++local function homeAvailable(q,actor)
++ if not q or q.stage~=3 or q.kind~="raiseHome" or q.owner or q.child or q.due or (D.ruin and D.ruin(q.index)) then return false end
++ for i,r in ipairs(D.state.folk) do
++  if i~=actor and (r.home==q.index or (r.trip and r.trip.kind=="settleHome" and r.trip.house==q.index)) then return false end
++ end
++ return true
++end
++local function vacant(actor)
++ for _,q in ipairs(D.state.ward.lots) do if homeAvailable(q,actor) then return q end end
++end
++function D.housing()
++ local s=D.state;local out={unhoused=0,damaged=0,vacant=0,reserved=0,moving=0}
++ for _,r in ipairs(s.folk) do
++  if not r.home then out.unhoused+=1;if r.trip and r.trip.kind=="settleHome" then out.moving+=1 end
++  elseif D.ruin and D.ruin(r.home) then out.damaged+=1 end
++ end
++ for _,q in ipairs(s.ward.lots) do
++  if homeAvailable(q) then out.vacant+=1
++  elseif q.kind=="raiseHome" and q.due then out.reserved+=1 end
++ end
++ return out
+ end
+ local function related(a,b)
+  if a==b or a.line[b.name] or b.line[a.name] then return true end
+@@ -532,6 +552,11 @@
+  if not r.expecting and (r.offer or r.wish or r.partner) then
+   options[#options+1]={type="deferFamily",role="postpone invitations or parenthood",weight=.3}
+  end
++ -- Founders can voluntarily occupy an existing chamber instead of building forever for unborn children.
++ if not r.home then
++  local q=vacant(p.index)
++  if q then options[#options+1]={type="settleHome",kind="Hearth house "..q.index,homeIndex=q.index,role="move into an unclaimed finished chamber",weight=7} end
++ end
+  if s.salt>=2 and not w.active then
+   local function propose(kind,priority)
+    options[#options+1]={type=kind,kind=plans[kind].." "..(#w.lots+1),item="two salt blocks",weight=priority}
+@@ -602,7 +627,7 @@
+  local q=w.active and w.lots[w.active]
+  return {heard=r.heard and table.clone(r.heard),lastFamilyVisit=r.lastVisit and table.clone(r.lastVisit),practice=table.clone(r.practice),stage=r.adult and "adult" or "young",born=r.born,home=r.home,parents=names,children=children,childCount=#r.children,partner=r.partner and s.folk[r.partner].name,
+   invitation=r.offer and r.expires>=tick and s.folk[r.offer].name,expecting=r.expecting,lessons=r.lessons,traditions=festivals,
+-  population=#s.folk,foodNeeded=foodReserve(s)+3,homes=buildingCount("raiseHome"),terraces=buildingCount("plantTerrace"),schools=buildingCount("openSchool"),
++  population=#s.folk,foodNeeded=foodReserve(s)+3,homes=buildingCount("raiseHome"),housing=D.housing(),terraces=buildingCount("plantTerrace"),schools=buildingCount("openSchool"),
+   project=q and plans[q.kind],builder=q and s.folk[q.builder].name,phase=q and q.stage}
+ end
+ function K.public(tick)
+@@ -627,6 +652,8 @@
+   local q={index=#w.lots+1,builder=p.index,stage=0,kind=o.type,at=tick}
+   w.lots[q.index]=q;w.active=q.index;m.site=q.index;s.salt=s.salt-2
+   news(tick,p.name.." chose "..plans[o.type].." "..q.index.." and set aside two blocks.")
++ elseif o.type=="settleHome" then
++  m.house=o.homeIndex
+  elseif o.type=="visitFamily" then
+   m.peer=o.peerIndex;m.house=s.folk[m.peer].home;r.visitAfter=tick+560;r.visits=(r.visits or 0)+1
+  elseif o.type=="inviteKin" then m.atHome=true;m.success=household(p,o.peerIndex,tick)
+@@ -643,7 +670,7 @@
+  local best,weight=nil,0
+  for _,o in ipairs(options) do
+   local score=0
+-  if plans[o.type] then score=o.weight
++  if plans[o.type] or o.type=="settleHome" then score=o.weight
+   elseif o.type=="quarrySalt" and s.salt<2 then score=4
+   elseif o.type=="visitFamily" then score=1
+   elseif o.type=="tendGarden" and s.food<#s.folk+6 then score=s.food<3 and 6 or 3.5
+@@ -692,7 +719,7 @@
+   end
+  end
+  if m.house then
+-  local u,z,side=plot(m.house);via(lane(m.house),12,654);via(lane(m.house),12,z);via(u-side*13,12,z)
++  local u,z,side=plot(m.house);via(lane(m.house),12,654);via(lane(m.house),12,z);via(u-side*(m.kind=="settleHome" and 11 or 13),12,z)
+  elseif m.site then
+   local _,z,side=plot(m.site)
+   local axis=lane(m.site)
+@@ -790,7 +817,7 @@
+  for k=math.max(1,#r.memory-7),#r.memory do memory[#memory+1]=table.clone(r.memory[k]) end
+  for i,t in ipairs(D.river.towns) do
+   local o=r.contacts[i]
+-  contacts[i]={name=t.name,opinion=o.opinion,lastVisit=o.at,observedFood=o.food,observedDefense=o.defense,lastResult=o.result}
++  contacts[i]={name=t.name,opinion=o.opinion,lastVisit=o.at,observedFood=o.food,observedDefense=o.defense,lastResult=o.result,tradeRetry=o.tradeRetry}
+  end
+  local g=r.spark.genesis or {}
+  return {name=p.name,identity=p.identityKey,tick=tick,activity=r.mode,needs=table.clone(p.needs),
+@@ -808,7 +835,7 @@
+  if s.garden>0 then a[#a+1]={type="tendGarden",item="food",weight=r.craft==2 and 2 or 1.2} end
+  for i,t in ipairs(D.river.towns) do
+   local o=r.contacts[i].opinion
+-  if s.salt>0 then a[#a+1]={type="tradeSalt",kind=t.name,destination=i,item="salt for food",weight=(r.craft==3 and 2 or 1.5)+o*.12} end
++  if s.salt>0 and (D.now or 0)>=(r.contacts[i].tradeRetry or 0) then a[#a+1]={type="tradeSalt",kind=t.name,destination=i,item="salt for food",weight=(r.craft==3 and 2 or 1.5)+o*.12} end
+   if not (i==1 and s.trust>=2) then a[#a+1]={type="raidStore",kind=t.name,destination=i,item="food",weight=1-o*.1} end
+  end
+  if D.steward then D.steward.bias(p,a,D.now or 0) end
+@@ -816,7 +843,17 @@
+ end
+ local function visit(p,m,tick)
+  local r,s=p.soul,D.state;local summary
+- if m.kind=="visitFamily" then
++ if m.kind=="settleHome" then
++  local q=s.ward.lots[m.house]
++  if not r.home and homeAvailable(q,p.index) then
++   -- This runs only at the existing route's actual simulated endpoint, identical to homePose.
++   q.owner=p.index;r.home=q.index;m.success=true;m.atHome=true;m.distance=0;m.started=tick
++   crest(p.index);remember(p,tick,"home","I moved into Hearth house "..q.index..".")
++   news(tick,p.name.." occupied Hearth house "..q.index..".")
++   if D.steward then D.steward.advance(4,"settleHome",tick,p.identityKey) end
++  else m.success=false;m.returning=true;r.mode="Returning";remember(p,tick,"home","The chamber was no longer available; I returned without claiming it.") end
++  return
++ elseif m.kind=="visitFamily" then
+   local child=D.people[m.peer]
+   if not child.soul.trip then
+    local o=child.soul
+@@ -845,8 +882,8 @@
+   if m.kind=="tradeSalt" then
+    if q.food>=2 and q.stone<60 and r.salt==1 then
+     q.food=q.food-1;q.stone=q.stone+1;r.salt=0;r.cargo=1
+-    summary=t.name.." exchanged food for salt stone.";o.opinion=math.min(5,o.opinion+(s.ward.customs[3].since and 2 or 1))
+-   else summary=t.name.." declined the exchange. Salt retained." end
++    summary=t.name.." exchanged food for salt stone.";o.tradeRetry=nil;o.opinion=math.min(5,o.opinion+(s.ward.customs[3].since and 2 or 1))
++   else summary=t.name.." declined the exchange. Salt retained.";o.tradeRetry=tick+900 end
+   elseif i==1 and s.trust>=2 then summary="Honored the new truce at The Fork."
+   elseif o.defense then summary=t.name.." repelled the raid.";o.opinion=math.max(-5,o.opinion-1)
+   elseif q.food>0 then q.food=q.food-1;r.cargo=1;if D.river.hit then D.river.hit(i,tick) end;summary="Took one food from "..t.name..".";o.opinion=math.max(-5,o.opinion-1)
+@@ -860,12 +897,13 @@
+  elseif r.cargo>0 and m.kind=="tradeSalt" then practice(p,3,tick)
+  elseif r.cargo>0 and (m.kind=="forageGrove" or m.kind=="tendGarden") then practice(p,2,tick) end
+  m.success=r.cargo>0 or (m.kind=="quarrySalt" and r.salt>0)
+- if m.success and D.steward then D.steward.advance(4,m.kind,tick,p.identityKey) end
++ if m.success and m.kind~="tradeSalt" and D.steward then D.steward.advance(4,m.kind,tick,p.identityKey) end
+  m.returning=true;r.mode="Returning";remember(p,tick,m.kind,summary);record(tick,p.name.." • "..summary)
+ end
+ local function finish(p,tick,success)
+  local r=p.soul;local s=D.state
+  s.food=s.food+r.cargo;s.salt=s.salt+r.salt
++ if success and r.trip.kind=="tradeSalt" and r.cargo>0 and D.steward then D.steward.advance(4,"tradeSalt",tick,p.identityKey) end
+  if not r.trip.atHome then r.journeys=r.journeys+1
+  if r.cargo+r.salt>0 or r.trip.target>0 then remember(p,tick,"home","Returned with "..r.cargo.." food and "..r.salt.." salt.") end end
+  if D.brain and D.brain.resident then D.brain.resident.finish(p,r.trip,r.trip.kind,success,tick) end
+@@ -881,7 +919,7 @@
+  local r=p.soul;local b=D.brain
+  if r.trip or p.task or tick<r.next then return false end
+  local valid=false
+- for _,a in ipairs(D.offers(p)) do if a.type==option.type and a.destination==option.destination and a.kind==option.kind and a.peerIndex==option.peerIndex then valid=true end end
++ for _,a in ipairs(D.offers(p)) do if a.type==option.type and a.destination==option.destination and a.kind==option.kind and a.peerIndex==option.peerIndex and a.homeIndex==option.homeIndex then valid=true end end
+  if not valid then return false end
+  local t={type=option.type}
+  if id then
+--- a/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/ResidentMind.luau
++++ b/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/ResidentMind.luau
+@@ -4,7 +4,7 @@
+ local pending=setmetatable({},{__mode="k"})
+ local topics={"Fields","Homes","Works","Repairs"}
+ local craft={Farmer="Fields",Miner="Works",Woodcutter="Homes",Builder="Homes",Smith="Works"}
+-local family={garden_bed="Fields",gardenTend="Fields",plantTerrace="Fields",tendGarden="Fields",forage="Fields",forageGrove="Fields",shelter="Homes",raiseHome="Homes",bed="Homes",chest="Homes",hearth="Homes",construct="Homes",workbench="Works",openSchool="Works",benchCraft="Works",mine="Works",chop="Works",quarrySalt="Works",tradeSalt="Works",repair="Repairs"}
++local family={garden_bed="Fields",gardenTend="Fields",plantTerrace="Fields",tendGarden="Fields",forage="Fields",forageGrove="Fields",shelter="Homes",raiseHome="Homes",settleHome="Homes",bed="Homes",chest="Homes",hearth="Homes",construct="Homes",workbench="Works",openSchool="Works",benchCraft="Works",mine="Works",chop="Works",quarrySalt="Works",tradeSalt="Works",repair="Repairs"}
+ local function memory(p)
+  local s=p:sparkState()
+  s.genesis=s.genesis or {}
+@@ -92,7 +92,16 @@
+ local other={Fields="check the route to the fields and the seed supply",Homes="survey available plots and approach paths",Works="compare access to the quarry and timber stands",Repairs="survey which damaged sites workers can reach"}
+ local function planFor(area,b)
+  if area=="Fields" and b.farms==0 then return b.saltStone and "cut the first terrace into the salt ward" or "lay out a seed bed and sow the first crop" end
+- if area=="Works" and b.workshops==0 then return b.saltStone and "quarry blocks for a school in the ward" or "set aside timber and open a workshop" end
++ if area=="Works" and b.workshops==0 then
++  if b.saltStone then return (b.schools or 0)==0 and "quarry blocks for a school in the ward" or "exchange salt for food and bring the cargo home" end
++  return "set aside timber and open a workshop"
++ end
++ if area=="Homes" and b.housing then
++  if (b.housing.damaged or 0)>0 then return "repair damaged family chambers before expansion" end
++  if (b.housing.unhoused or 0)>0 and (b.housing.moving or 0)>=(b.housing.unhoused or 0) then return "complete the current journeys into reserved chambers before expanding" end
++  if (b.housing.unhoused or 0)>0 and (b.housing.vacant or 0)>0 then return "offer unclaimed chambers to residents without homes" end
++  if (b.housing.unhoused or 0)>0 then return "cut another family chamber for residents without homes" end
++ end
+  if area=="Homes" and b.homes and b.homes<(b.residents or 0) then return b.saltStone and "cut another family chamber before committing to expansion" or "prepare the next house plot and furnish a dry bed" end
+  return plans[area]
+ end
+@@ -114,6 +123,7 @@
+   if area=="Homes" and (c.deficient or 0)>0 then return "repair or furnish the inspected deficient dwellings" end
+   if area=="Homes" and (c.adequate or 0)>0 and (b.homes or 0)>=(b.residents or 0) then return "maintain existing dwellings and check actual rest before expanding" end
+  end
++ if area=="Homes" and b.housing and ((b.housing.unhoused or 0)>0 or (b.housing.damaged or 0)>0) then return planFor(area,b) end
+  if (review and review.kind==area and review.met==false) or (challenge and challenge.kind==area) then return other[area] end
+  return planFor(area,b)
+ end
+@@ -129,7 +139,7 @@
+  local scores={Fields=(f==0 and 5 or 1)+(food<n and 4 or 0),Homes=h<n and 5 or 1,Works=w==0 and 4 or 2,Repairs=damage>0 and 9 or -10}
+  scores[area]=scores[area]+1.7
+  -- A surplus of finished homes is not proof of good rest, but it is evidence against automatic expansion.
+- if n>0 and h>=n and damage==0 then scores.Homes=scores.Homes-2.5 end
++ if n>0 and h>=n and damage==0 and (not b.housing or (b.housing.unhoused or 0)==0 and (b.housing.damaged or 0)==0) then scores.Homes=scores.Homes-2.5 end
+  if d.area and d.lastOK==false then scores[d.area]=scores[d.area]+1 end
+  local seen={};for _,r in ipairs(m.turns) do seen[r.priority]=(seen[r.priority] or 0)+1 end
+  for k,count in pairs(seen) do if scores[k] then scores[k]=scores[k]+math.min(1.5,count*.45) end end
+@@ -243,8 +253,14 @@
+ function M.workObserved(t,i,kind,trace,actor,id,incarnation,cause,tick)
+  local a=M.workRecovery(t,i,kind,tick,trace);if not a then return false end
+  local key=tostring(actor)..":"..tostring(id)..":"..tostring(incarnation)
+- if a.observations[key] then return false end
+- local n=0;for _ in pairs(a.observations) do n+=1 end;if n>=32 then return false end
++ local old=a.observations[key]
++ if old then
++  if tick-old.tick<300 then return false end
++  -- Latest physical reinspection replaces the stale cause, not the productive tally.
++  a.causes[old.cause]=math.max(0,(a.causes[old.cause] or 0)-1)
++ else
++  local n=0;for _ in pairs(a.observations) do n+=1 end;if n>=32 then return false end
++ end
+  a.observations[key]={actor=actor,id=id,incarnation=incarnation,cause=cause,tick=tick}
+  a.causes[cause]=(a.causes[cause] or 0)+1
+  return true
+--- a/Game/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ b/Game/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -4802,7 +4802,7 @@
+ -- Both requested and parent-initiated lessons share the same timed session.
+ function Survival.studyBegin(p,teacher,t,i,move)
+   local a=Survival.studyAttempt(p,t,i); a.phase="instruction"; a.instructionBegan=simTick; a.teacherIdentity=teacher.identityKey; a.lastContactTick=simTick; a.contactTicks=0
+-  t.began=simTick; t.lessonTechnique=i.technique; t.lessonTeacher=i.teacher; t.learnerEpoch=p.controlEpoch; t.teacherEpoch=teacher.controlEpoch
++  t.began=simTick; t.lessonTechnique=i.technique; t.lessonTeacher=i.teacherIdentity or i.teacher; t.lessonWitnessTick=i.witnessTick or i.since; t.learnerEpoch=p.controlEpoch; t.teacherEpoch=teacher.controlEpoch
+   t.teacherActor=teacher; t.learnerBody=p.model; t.teacherBody=teacher.model; t.learnerBodyEpoch=p.bodyEpoch; t.teacherBodyEpoch=teacher.bodyEpoch
+   t.learnerIdentity=p.identityKey; t.teacherIdentity=teacher.identityKey
+   teacher.task={type="knowledgeTeach",learner=Survival.personKey(p),technique=i.technique,untilTick=simTick+5}; t.teacherTask=teacher.task; teacher.taskStart=simTick
+@@ -4877,7 +4877,7 @@
+ function Survival.studyStep(p,t,move)
+  local s=Survival.studyState(p); local i=s.intent
+  if t.lessonTechnique and (not i or t.lessonTechnique~=i.technique or t.lessonTeacher~=(i.teacherIdentity or i.teacher) or t.lessonWitnessTick~=(i.witnessTick or i.since)) then
+-  Survival.count("lessonBoundIntentChanged");if p.task==t then p.task=nil end;return
++  Survival.count("lessonBoundIntentChanged");Survival.studyCloseAttempt(p,t,"intent_changed","Bound lesson identity or witness changed");if p.task==t then p.task=nil end;return
+  end
+  local a=Survival.studyAttempt(p,t,i)
+  if a.ended then return end
+@@ -4927,7 +4927,7 @@
+   end
+   Survival.studyBegin(p,teacher,t,i,move); return
+  end
+- if not teacher.task or teacher.task~=t.teacherTask or teacher.task.type~="knowledgeTeach" or t.teacherActor~=teacher or t.learnerBody~=p.model or t.teacherBody~=teacher.model or t.learnerBodyEpoch~=p.bodyEpoch or t.teacherBodyEpoch~=teacher.bodyEpoch or t.learnerIdentity~=p.identityKey or t.teacherIdentity~=teacher.identityKey or (not t.learnerIdentity and teacher.task.learner~=Survival.personKey(p)) or teacher.task.technique~=i.technique or t.lessonTechnique~=i.technique or t.lessonTeacher~=i.teacher or t.learnerEpoch~=p.controlEpoch or t.teacherEpoch~=teacher.controlEpoch or teacher.isPlayer or teacher.isChild or simTick>=(teacher.task.untilTick or 0) then Survival.studyPause(p,"Teacher or lesson interrupted","session_invalidated"); return end
++ if not teacher.task or teacher.task~=t.teacherTask or teacher.task.type~="knowledgeTeach" or t.teacherActor~=teacher or t.learnerBody~=p.model or t.teacherBody~=teacher.model or t.learnerBodyEpoch~=p.bodyEpoch or t.teacherBodyEpoch~=teacher.bodyEpoch or t.learnerIdentity~=p.identityKey or t.teacherIdentity~=teacher.identityKey or (not t.learnerIdentity and teacher.task.learner~=Survival.personKey(p)) or teacher.task.technique~=i.technique or t.lessonTechnique~=i.technique or t.lessonTeacher~=(i.teacherIdentity or i.teacher) or t.learnerEpoch~=p.controlEpoch or t.teacherEpoch~=teacher.controlEpoch or teacher.isPlayer or teacher.isChild or simTick>=(teacher.task.untilTick or 0) then Survival.studyPause(p,"Teacher or lesson interrupted","session_invalidated"); return end
+  if simTick==a.lastContactTick then return end
+  if simTick~=a.lastContactTick+1 then Survival.studyPause(p,"Instruction contact was not continuously observed","instruction_unobserved"); return end
+  a.lastContactTick=simTick; a.contactTicks=a.contactTicks+1
+@@ -14683,7 +14683,7 @@
+  local site=p.homeSite
+  local town=HKDiag.town;local recovery=town.mind.workRecovery(town,town.index(p),"Homes",simTick)
+  local key=p.identityKey..":home:"..tostring(site.x)..":"..tostring(site.z)
+- if recovery and recovery.observations[key] then recovery=nil end
++ if recovery and recovery.observations[key] and simTick-recovery.observations[key].tick<300 then recovery=nil end
+  if (not recovery and Survival.homeAssessmentNear(p,site)) or type(site.groundY)~="number" then return nil end
+  local retry=p.homeSurveyRetry
+  if retry and Survival.homeAssessmentSame(retry.site,site) and simTick<retry.untilTick then return nil end
+@@ -18503,12 +18503,17 @@
+  local c=Survival.productionStation(p,"workbench",96)
+  if not c then return end
+  local seen=r.observations[p.identityKey..":"..c.id..":"..c.incarnation]
+- if seen then
++ if seen and simTick-seen.tick<300 then
+   -- An actual tool need, not the mandate alone, justifies obtaining materials.
+-  if seen.cause=="material" and not p:hasTool() and simTick-seen.tick<=300 then
+-   local cost={wood=1,stone=2,fiber=1}
+-   local d=Survival.productionMaterial(p,cost,"tool",.8,false)
+-   if d then d.returnBenchId=c.id;d.returnBenchIncarnation=c.incarnation;return d end
++  if (seen.cause=="material" or seen.cause=="ready") and not p:hasTool() and simTick-seen.tick<=300 and simTick-(p.lastBenchExperiment or -999)>=60 then
++   local cost={wood=1,stone=2,fiber=1};local affordable=true
++   for item,n in pairs(cost) do if (p.inventory[item] or 0)<n then affordable=false end end
++   if affordable then
++    if Survival.productionCapacity(p,cost,nil) then return {type="benchCraft",componentId=c.id,componentIncarnation=c.incarnation,returnBenchId=c.id,returnBenchIncarnation=c.incarnation,productionKind="tool",productionCost=cost,benchFollowUp=true,weight=1.25} end
++   else
++    local d=Survival.productionMaterial(p,cost,"tool",.8,false)
++    if d then d.returnBenchId=c.id;d.returnBenchIncarnation=c.incarnation;return d end
++   end
+   end
+   return
+  end
+@@ -18742,11 +18747,11 @@
+  if d.commerceMeal then Survival.count("commerceMealSelections") end
+  Survival.count("productionSelected_"..d.productionKind); return d
+ end
+-function Survival.commissionOpportunity(p,traits)
++function Survival.commissionOpportunity(p,traits,committedOnly)
+  if not Survival.artisanReady(p) or simTick<(p.commissionReview or 0) then return nil end
+  local a=p.spark and p.spark.artisan
+  p.commissionReview=simTick+20
+- local t=Survival.artisanCounterPlan(p) or Survival.artisanResponsePlan(p)
++ local t=not committedOnly and (Survival.artisanCounterPlan(p) or Survival.artisanResponsePlan(p))
+  if t then Survival.count("commissionResponsesSelected"); return t,"Consider local exchange terms" end
+  if a and a.order and a.order.status=="accepted" then
+   local choice,reason=Survival.artisanPlan(p,traits)
+@@ -19457,7 +19462,7 @@
+       local storageTask,storageReason=Survival.storagePlan(person)
+       if storageTask and (needs.hunger<.55 or not person.stallRetry or (person.stallRetry[storageTask.type] or 0)<=simTick) then person.task=storageTask.intentKind and Survival.taskFromDesire(person,storageTask) or storageTask; Survival.noteEarlyAmbition(person); HKDiag.decision(person,"plan: "..storageReason); return end
+      end
+-     local commission,commissionReason=Survival.commissionOpportunity(person,p)
++     local commission,commissionReason=Survival.commissionOpportunity(person,p,modelReview)
+      if commission then person.task=commission; HKDiag.decision(person,"artisan: "..commissionReason); return end
+      if not ordinaryReview then
+      local production=Survival.productionOpportunity(person,p)
+--- a/Game/launch_heelkawn.py
++++ b/Game/launch_heelkawn.py
+@@ -4,7 +4,7 @@
+ import model_bridge as b
+ from verify_release import verify
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_307_CommonGround.rbxlx'
++WORLD=ROOT/'HeelKawn_308_CommonGround.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+@@ -57,7 +57,7 @@
+         from named_worlds import validate
+         validate(session)
+     if bridge_status() is not None:
+-        raise RuntimeError('A HeelKawn bridge is already open. Close its Studio test and launcher, then start HK307 again.')
++        raise RuntimeError('A HeelKawn bridge is already open. Close its Studio test and launcher, then start HK308 again.')
+     b.DATA=session/'Resident_Minds'
+     hearth.tutor=False
+     try:
+@@ -70,7 +70,7 @@
+     else:
+         hearth.tutor=True
+         print('Optional tutor verified:',b.MODEL,'| 12 GPU layers. Council voices default to Resident.',flush=True)
+-    source=ROOT/'HeelKawn_307_CommonGround.rbxlx'
++    source=ROOT/'HeelKawn_308_CommonGround.rbxlx'
+     WORLD=hearth.boot(session,source)
+     print('World ready. Opening Studio. Press Play, then choose the available world entry.',flush=True)
+     if hearth.tutor:
+--- a/Game/TEST_EVOLUTION_306.py
++++ b/Game/TEST_EVOLUTION_306.py
+@@ -111,6 +111,7 @@
+   run('''Survival={};simTick=100;local intent={technique="haftedTool",teacherIdentity="teacher",witnessTick=95,status="considering"}
+ local p={spark={study={witnesses={haftedTool={method="conversation_report",tick=95}},intent=intent}}}
+ function Survival.studyReady()return true end;function Survival.studyReviewWitnesses()return intent end;function Survival.count()end;function Survival.studyState()return p.spark.study end
++function Survival.studyCloseAttempt(p,t,outcome)assert(outcome=="intent_changed")end
+ '''+adapt(f)+'''
+ local options={};Survival.studyDesires(p,options,{curiosity=.5});local t=options[1];assert(t.lessonTechnique=="haftedTool" and t.lessonTeacher=="teacher" and t.lessonWitnessTick==95 and t.weight>.8)
+ p.task=t;intent.technique="pack";Survival.studyStep(p,t);assert(not p.task)
+--- a/START_HEELKAWN.bat
++++ b/START_HEELKAWN.bat
+@@ -1,6 +1,6 @@
+ @echo off
+ setlocal
+-title HeelKawn HK307 - Named worlds
++title HeelKawn HK308 - Named worlds
+ set "PYTHONUTF8=1"
+ set "PYTHONDONTWRITEBYTECODE=1"
+ cd /d "%~dp0Game"

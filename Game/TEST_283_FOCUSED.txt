@@ -1,0 +1,16 @@
+test_changed_geometry (__main__.Navigation.test_changed_geometry) ... ok
+test_changed_node (__main__.Navigation.test_changed_node) ... ok
+test_first_approach (__main__.Navigation.test_first_approach) ... ok
+test_moved_node (__main__.Navigation.test_moved_node) ... ok
+test_unchanged_approach (__main__.Navigation.test_unchanged_approach) ... ok
+test_fresh_mixed_climate_and_peak (__main__.Terrain.test_fresh_mixed_climate_and_peak) ... ok
+test_maximum_chunk (__main__.Terrain.test_maximum_chunk) ... ok
+test_overlapping_migration_regions (__main__.Terrain.test_overlapping_migration_regions) ... ok
+test_small_region (__main__.Terrain.test_small_region) ... ok
+test_unaligned_preservation_and_clear_top (__main__.Terrain.test_unaligned_preservation_and_clear_top) ... ok
+test_underground (__main__.Terrain.test_underground) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 3.914s
+
+OK

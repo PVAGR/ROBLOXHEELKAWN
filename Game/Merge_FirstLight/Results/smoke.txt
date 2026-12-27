@@ -1,0 +1,58 @@
+[HeelKawnDuplication] host ready (EntityDuplication + EntityCombat frameworks armed)
+[HeelKawnWorld] Kernel.init done, tick=0
+WARN	Amarith foliage: native fallback (mesh API unavailable): ServerStorage/HeelKawn/Celestial:299: mesh memory unavailable
+[EnvironmentAlignment] Grid initialized: 25x25 cells, cellSize=50
+[HeelKawn] Founding biomes: 12 cacti, 12 jungle berries, 10 greatwood, 10 frost berries
+[HeelKawn] Sunlight island: 24 berry bushes, 24 stone nodes
+[HeelKawn] Lunar island: 24 berry bushes, 24 stone nodes
+[HeelKawnWorld] No save loaded: DataStore not available
+[HK286] Session only. Stop ends this world. Live storage is isolated.
+PASS server startup	10	45	68	162
+PASS player registered
+PASS field book	No site chosen
+Early decision	HeelKawnian1 / construct / Genesis: exploration
+Early decision	HeelKawnian2 / chop / elective: practice livelihood
+Early decision	HeelKawnian3 / construct / Genesis: evaluated feasible choices
+Early decision	HeelKawnian4 / construct / Genesis: evaluated feasible choices
+Early decision	HeelKawnian5 / storageApproach / Genesis: exploration
+Early decision	HeelKawnian6 / construct / Genesis: exploration
+Early decision	HeelKawnian7 / roam / Genesis: exploration
+Early decision	HeelKawnian8 / construct / Genesis: evaluated feasible choices
+Early decision	Wanderer1 / founderTravel / Genesis: evaluated feasible choices
+Early decision	Wanderer2 / chop / elective: practice livelihood
+PASS heartbeat	Running	1
+UI	FirstLight
+UI	HeelKawnPlayerUI
+UI	HeelKawnInterface
+UI	HeelKawnOnboarding
+UI	FieldBook
+UI	Chronicle
+UI	CreatorBoardUI
+UI	HeelKawnAmbience
+UI	HeelKawnChatUI
+UI	HeelKawnDreamVeil
+[HeelKawnDuplicateUI] test panel active (Studio only)
+UI	HeelKawnDuplicateUI
+UI	HeelKawnLabels
+UI	HeelKawnObserver
+PASS HUD, state, splash dismissed
+PASS movement through tutorial
+STEP	Wood	Chopped 3 wood
+STEP	Stockpile	Stored 1 wood, 0 stone and 0 food
+STEP	Stone	Mined 1 stone
+STEP	Stone	Mined 1 stone
+STEP	craft	Crafted a stone tool
+STEP	Berries	Foraged 3 red berries + berry seed
+STEP	prepare component	wooden step ready in inventory
+STEP	place component	Placed Wooden step block
+PASS step kit placement and consumption
+PASS second placement rejected without a kit
+PASS out-of-range stock interaction rejected
+PASS first journey, inventory, build, resident list
+PASS observed resident choices	10
+Distinct resident tasks in this fixture	2
+PASS observer mode and return to play
+PASS journal, trade, settings, help, direct field book and compass
+PASS simulation completed through tick sample	50
+[HK279 terrain] tick=125 utc=1797865250 calls=0 failed=0 peakTick=0 kinds=
+PASS extended scheduler through sample	175	store opens	0

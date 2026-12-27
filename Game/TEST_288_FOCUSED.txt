@@ -1,0 +1,15 @@
+test_existing_paused_project_only_resumes_on_selection (__main__.RenewalCommit.test_existing_paused_project_only_resumes_on_selection) ... ok
+test_fresh_review_no_false_resumption (__main__.RenewalCommit.test_fresh_review_no_false_resumption) ... ok
+test_mature_harvest_is_proposal (__main__.RenewalCommit.test_mature_harvest_is_proposal) ... ok
+test_no_seed_no_invented_failed_project (__main__.RenewalCommit.test_no_seed_no_invented_failed_project) ... ok
+test_proposal_no_project_or_event (__main__.RenewalCommit.test_proposal_no_project_or_event) ... ok
+test_real_existing_project_blocked (__main__.RenewalCommit.test_real_existing_project_blocked) ... ok
+test_rejected_option_does_not_pause_phantom_project (__main__.RenewalCommit.test_rejected_option_does_not_pause_phantom_project) ... ok
+test_selected_starts_project_and_cooldown (__main__.RenewalCommit.test_selected_starts_project_and_cooldown) ... ok
+test_stale_barrier_clears_when_mature (__main__.RenewalCommit.test_stale_barrier_clears_when_mature) ... ok
+test_pack_guards_and_emergency (__main__.ReviewPriority.test_pack_guards_and_emergency) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.007s
+
+OK

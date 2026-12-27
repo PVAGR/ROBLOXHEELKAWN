@@ -1,0 +1,1 @@
+PASS: 46 embedded scripts; 4 changed, 42 unchanged; equivalent non-source XML; 161 Genesis files and 16 reference files preserved.

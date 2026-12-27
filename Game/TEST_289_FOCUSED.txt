@@ -1,0 +1,16 @@
+test_compact_alternative_retains_original_goal (__main__.Recovery.test_compact_alternative_retains_original_goal) ... ok
+test_current_pause_not_stale_blocker (__main__.Recovery.test_current_pause_not_stale_blocker) ... ok
+test_funded_builder_not_sent_to_surplus_storage (__main__.Recovery.test_funded_builder_not_sent_to_surplus_storage) ... ok
+test_pending_recipe_snapshot_not_full_house (__main__.Recovery.test_pending_recipe_snapshot_not_full_house) ... ok
+test_prompt_preserves_real_deficit_and_original_trace (__main__.Recovery.test_prompt_preserves_real_deficit_and_original_trace) ... ok
+test_resumption_clears_old_failure_not_history (__main__.Recovery.test_resumption_clears_old_failure_not_history) ... ok
+test_route_admission_older_waiter_wins_without_exceeding_budget (__main__.Recovery.test_route_admission_older_waiter_wins_without_exceeding_budget) ... ok
+test_storage_uses_own_facility_deadline_only (__main__.Recovery.test_storage_uses_own_facility_deadline_only) ... ok
+test_survey_rotates_bounded_ring_window (__main__.Recovery.test_survey_rotates_bounded_ring_window) ... ok
+test_wait_credit_is_phase_scoped_and_bounded (__main__.Recovery.test_wait_credit_is_phase_scoped_and_bounded) ... ok
+test_workshop_participant_can_consider_own_known_station (__main__.Recovery.test_workshop_participant_can_consider_own_known_station) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.016s
+
+OK

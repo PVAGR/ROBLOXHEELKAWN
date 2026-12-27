@@ -1,0 +1,41 @@
+Looking for HK291 under /tmp/tmp4oo4qodr
+Checking /tmp/tmp4oo4qodr/HK291
+Copied a committed world from /tmp/tmp4oo4qodr/HK291
+[HeelKawnDuplication] host ready (EntityDuplication + EntityCombat frameworks armed)
+[HeelKawnWorld] Kernel.init done, tick=0
+[EnvironmentAlignment] Grid initialized: 25x25 cells, cellSize=50
+[HeelKawn] Founding biomes: 12 cacti, 12 jungle berries, 10 greatwood, 10 frost berries
+[HeelKawn] Sunlight island: 24 berry bushes, 24 stone nodes
+[HeelKawn] Lunar island: 24 berry bushes, 24 stone nodes
+[HeelKawnWorld] Restoring world from save...
+[EnvironmentAlignment] Imported grid: 0 cells, global alignment=0.0
+[WorldPersistence] Imported state: tick=1305, Frashokereti achieved=false
+[WorldMemory] Imported 71 chronicle lines, 58 memory units
+[HeelKawnWorld] World restored: 10 people, Year 1, Tick 1305
+[Hearth] Shared world and player autosave active
+PASS server startup	16	45	68	162
+[HeelKawnWorld] Restored player TestPlayer from save (alignment=100, profession=Miner)
+PASS player registered
+PASS added neighboring villages to prior checkpoint, existing residents unchanged
+PASS verified restart before advancing time	1305	10	1
+World committed | generation 2 | bytes 319934
+PASS upgrade generation 2 tick 1305 bytes 319934 socket requests 30
+[HeelKawnDuplication] host ready (EntityDuplication + EntityCombat frameworks armed)
+[HeelKawnWorld] Kernel.init done, tick=0
+[EnvironmentAlignment] Grid initialized: 25x25 cells, cellSize=50
+[HeelKawn] Founding biomes: 12 cacti, 12 jungle berries, 10 greatwood, 10 frost berries
+[HeelKawn] Sunlight island: 24 berry bushes, 24 stone nodes
+[HeelKawn] Lunar island: 24 berry bushes, 24 stone nodes
+[HeelKawnWorld] Restoring world from save...
+[EnvironmentAlignment] Imported grid: 0 cells, global alignment=0.0
+[WorldPersistence] Imported state: tick=1305, Frashokereti achieved=false
+[WorldMemory] Imported 71 chronicle lines, 58 memory units
+[HeelKawnWorld] World restored: 16 people, Year 1, Tick 1305
+[Hearth] Shared world and player autosave active
+PASS server startup	16	45	68	162
+[HeelKawnWorld] Restored player TestPlayer from save (alignment=100, profession=Miner)
+PASS player registered
+PASS verified restart before advancing time	1305	16	1
+PASS ordinary leave position restored
+PASS reopen generation 2 tick 1305 bytes 319934 socket requests 15
+PASS legacy-shaped checkpoint with HK291 absent board marker and no saved hotbar, journey or position. Old DB generation unchanged.

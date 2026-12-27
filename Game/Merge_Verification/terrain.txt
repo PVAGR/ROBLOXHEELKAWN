@@ -1,0 +1,4 @@
+Full replay incl. record and comparison adapter, seconds 20.55
+Expected 8e6f2eb1588589f6485d272aa4b84491d0058dd2b65944ce192dadb24fe1090e 
+Actual   8e6f2eb1588589f6485d272aa4b84491d0058dd2b65944ce192dadb24fe1090e
+PASS 1,845 strips / 92,641,824 voxel slots / 135,168 maximum. Source ordering, bounds, materials, occupancy and preserve markers match. Wrong seed, revision and unavailable decoder fall back before any write.

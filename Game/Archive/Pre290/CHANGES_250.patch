@@ -1,0 +1,155 @@
+--- 249/ServerScriptService/HeelKawnWorld
++++ 250/ServerScriptService/HeelKawnWorld
+@@ -70,7 +70,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK248-stage1-shadow", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK250-evidence-integration", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.wildlifeState = require(ServerStorage.HeelKawn.WildlifeState)
+ HKDiag.wildlifeEcology = require(ServerStorage.HeelKawn.WildlifeEcology)
+ HKDiag.wildlifeActivity = require(ServerStorage.HeelKawn.WildlifeActivity)
+@@ -26725,9 +26725,30 @@
+ 
+ -- 091: a compact all-actor settlement report independent of the old 85 KB
+ -- trimming order. No invented facts; the full raw snapshot remains available.
++function HKDiag.integrationEvidence250()
++ local s=HKDiag.genesis.shadowReport(false)
++ local out={schema="heelkawn.integration.evidence/1",build=HKDiag.version,tick=simTick,seed=WorldGeo.getSeed(),shadow={enabled=s.enabled,retained=s.retained,capacity=s.capacity,errors=s.errors,counts=s.counts,latencySamples=s.latencySamples,requestRoundTripP50=s.requestRoundTripP50,requestRoundTripP95=s.requestRoundTripP95,activeCount=#s.active,callMs=s.callMs},actors={},floorAudit=Construction.floorIntegrityAudit(),save=WorldSave.getSaveInfo()}
++ for _,p in ipairs(people) do if p.alive then
++  local t=p.task;local m=p.motionSample;local q=p.spark and p.spark.projects and p.spark.projects.shelter
++  local motion=m and m.task==t and {stationary=m.stationary,travel=m.travelTicks,stationaryTravel=m.stalledTravelTicks,wait=m.routeWaitTicks} or nil
++  out.actors[#out.actors+1]={id=p.identityKey or p.name,controlled=p.isPlayer and not p.observerMode or false,task=t and t.type or "none",taskAge=t and simTick-(p.taskStart or simTick) or 0,navigation=p.navigationState,blocker=p.navigation and p.navigation.blocker,motion=motion,construction=q and {status=q.status,detail=q.detail,failures=q.failures},needs={hunger=p.needs.hunger,energy=p.needs.energy,warmth=p.needs.warmth}}
++ end end
++ return out
++end
++if HKDiag.enabled then
++ pcall(function()
++  local export=Instance.new("BindableFunction");export.Name="HeelKawnIntegrationEvidence250";export.OnInvoke=HKDiag.integrationEvidence250;export.Parent=ServerStorage
++ end)
++end
+ function HKDiag.settlementReport()
+  local http=game:GetService("HttpService")
+  local report={schema="heelkawn.settlement.v1",build=HKDiag.version,tick=simTick,seed=WorldGeo.getSeed(),weather=currentWeather,year=worldYear,day=worldDay,season=worldSeason,mode=HKDiag.residents and "canonical-preview" or "legacy",stockpile=table.clone(stockpile),stockpilePosition=stockpilePart.Position,spawnObstructionsRemoved=HKDiag.foundingSpawnObstructionsRemoved or 0,people={},components={},groups={},counts=table.clone(Survival.counts),warnings={},trend={},habitation={adequate=0,provisional=0,unusable=0,unassigned=0,note="Adequate means complete residence geometry; not verified occupancy or physical traversal."},omissions={people=0,components=0,groups=0},save=WorldSave.getSaveInfo(),componentStats=Construction.getStats(),timing={requested=Config.TIME_SPEED,achieved=Survival.achievedSpeed,maxTickMs=HKDiag.maxMs}}
++ -- Compact, bounded evidence accompanies the usual report; no separate shadow command needed for counts.
++ if HKDiag.enabled then
++  local ok,e=pcall(HKDiag.integrationEvidence250)
++  if ok then report.integration={schema=e.schema,shadow=e.shadow,floorAudit={floorCount=e.floorAudit.floorCount,overlapPairs=e.floorAudit.overlapPairs,missingIndex=e.floorAudit.missingIndex},note="Detailed pairs and actor motion: HeelKawnIntegrationEvidence250"}
++  else report.integration={error=tostring(e):sub(1,240)} end
++ end
+  report.supplyYard={site=HKDiag.supplyYard,structure=HKDiag.supplyShed,capacity=Survival.stockCapacity(stockpile),blocker=HKDiag.supplyYardError,note="Founding communal pool; no additional material ledger or ownership transfer"}
+  local wi,wc,ws=Survival.workshopState(Survival.workshop)
+  report.workshop={site=Survival.workshop,stage=wi,status=ws,blocker=HKDiag.workshopBlocker,uses=Survival.counts.dedicatedWorkshopUses or 0,note="Paid open-sided workshop; actual use requires crafting on its floor under its roof"}
+--- 249/ServerStorage/HeelKawn/Construction
++++ 250/ServerStorage/HeelKawn/Construction
+@@ -2187,6 +2187,25 @@
+ 	return copy
+ end
+ 
++-- HK250: on-demand audit only. Does not repair, remove, debit or alter records.
++function Construction.floorIntegrityAudit()
++ local rows={};local out={floorCount=0,missingIndex=0,overlapPairs=0,pairs={},indexExamples={},limit=24}
++ for id,r in pairs(components) do if isFloor(r.type) then rows[#rows+1]=r end end
++ table.sort(rows,function(a,b)return a.id<b.id end);out.floorCount=#rows
++ for i,a in ipairs(rows) do
++  local ab=aabb(a);local indexed=localRecords(ab,0)
++  if indexed[a.id]~=a then out.missingIndex=out.missingIndex+1;if #out.indexExamples<out.limit then out.indexExamples[#out.indexExamples+1]=a.id end end
++  for j=i+1,#rows do
++   local b=rows[j];local bb=aabb(b)
++   if boxesOverlap(ab,bb,OVERLAP_TOLERANCE) then
++    out.overlapPairs=out.overlapPairs+1
++    if #out.pairs<out.limit then out.pairs[#out.pairs+1]={a=a.id,b=b.id,aType=a.type,bType=b.type,aProgress=a.progress,bProgress=b.progress,dx=math.abs(a.position.X-b.position.X),dy=math.abs(a.position.Y-b.position.Y),dz=math.abs(a.position.Z-b.position.Z),indexedTogether=indexed[b.id]==b} end
++   end
++  end
++ end
++ out.omittedPairs=out.overlapPairs-#out.pairs;out.omittedIndex=out.missingIndex-#out.indexExamples
++ return out
++end
+ function Construction.getAllComponents()
+ 	local ids = {}
+ 	for id in pairs(components) do table.insert(ids, id) end
+--- 249/StarterPlayer/StarterPlayerScripts/CreatorBoardUI
++++ 250/StarterPlayer/StarterPlayerScripts/CreatorBoardUI
+@@ -19,7 +19,7 @@
+ end
+ local open=button(gui,'Creator\'s Board',UDim2.new(0,10,1,-70),UDim2.fromOffset(126,28))
+ open.Name='CreatorBoardToggle'
+-local frame=Instance.new('Frame');frame.Name='CreatorBoardWindow';frame:SetAttribute('ReaderRevision','HK249-compact-reader');frame.Active=true;frame.AnchorPoint=Vector2.new(.5,.5);frame.Position=UDim2.fromScale(.5,.5);frame.Size=UDim2.fromScale(.62,.64);frame.BackgroundColor3=dark;frame.BorderColor3=gold;frame.Visible=false;frame.Parent=gui
++local frame=Instance.new('Frame');frame.Name='CreatorBoardWindow';frame:SetAttribute('ReaderRevision','HK250-evidence-reader');frame.Active=true;frame.AnchorPoint=Vector2.new(.5,.5);frame.Position=UDim2.fromScale(.5,.5);frame.Size=UDim2.fromScale(.62,.64);frame.BackgroundColor3=dark;frame.BorderColor3=gold;frame.Visible=false;frame.Parent=gui
+ rounded(frame,8);frame.BorderSizePixel=0
+ local outline=Instance.new('UIStroke');outline.Color=gold;outline.Transparency=.65;outline.Thickness=1;outline.Parent=frame
+ local constraint=Instance.new('UISizeConstraint');constraint.MaxSize=Vector2.new(1400,900);constraint.Parent=frame
+@@ -102,7 +102,7 @@
+ local readingSize=manual and 20 or 34
+ local function applyReadingSize()
+  body.TextSize=readingSize
+- for _,c in ipairs(list:GetChildren()) do if c:IsA('TextButton') then c.TextSize=math.clamp(math.floor(readingSize*.70),13,22);c.Size=UDim2.new(1,-12,0,math.max(52,c.TextSize*3+8)) end end
++ for _,c in ipairs(list:GetChildren()) do if c:IsA('TextButton') then c.TextSize=math.clamp(math.floor(readingSize*.70),13,22);c.Size=UDim2.new(1,-12,0,math.max(46,c.TextSize*2+12)) end end
+  measureReader();measureList()
+ end
+ smaller.Activated:Connect(function()readingSize=math.max(manual and 16 or 24,readingSize-2);applyReadingSize() end)
+@@ -130,7 +130,7 @@
+  end
+  local function defaultWindow()
+   local v=gui.AbsoluteSize;if v.X<1 or v.Y<1 then return end
+-  w=math.min(760,v.X*.64);h=math.min(520,v.Y*.64);x=(v.X-w)/2;y=(v.Y-h)/2;apply()
++  w=math.min(720,v.X*.60);h=math.min(480,v.Y*.60);x=(v.X-w)/2;y=(v.Y-h)/2;apply()
+  end
+  local function begin(input,kind)
+   if input.UserInputType~=Enum.UserInputType.MouseButton1 and input.UserInputType~=Enum.UserInputType.Touch then return end
+@@ -179,15 +179,33 @@
+ local function markSelection()
+  for _,c in ipairs(list:GetChildren()) do if c:IsA('TextButton') then c.BackgroundColor3=c:GetAttribute('ReportId')==selected and Color3.fromRGB(63,87,71) or Color3.fromRGB(43,49,45) end end
+ end
++local function evidenceSummary(e)
++ if type(e)~='table' then return 'Recorded facts unavailable.' end
++ local lines={'RECORDED FACTS (at observation tick; not live)'}
++ local inv=e.ownInventory or {};local needs=e.needs or {}
++ local function qty(v) return type(v)=='number' and tostring(v) or 'not recorded' end
++ local function pct(v) return type(v)=='number' and tostring(math.floor(v*100+.5))..'%' or 'not recorded' end
++ lines[#lines+1]='Food fullness '..pct(needs.hunger)..' | Energy '..pct(needs.energy)..' | Warmth '..pct(needs.warmth)
++ lines[#lines+1]='Wood '..qty(inv.wood)..' | Stone '..qty(inv.stone)..' | Fiber '..qty(inv.fiber)..' | Food '..qty(inv.food)..' | Berries '..qty(inv.berries)
++ local costs=e.materialCosts or {};local kinds={};for k in pairs(costs) do kinds[#kinds+1]=k end;table.sort(kinds)
++ for _,k in ipairs(kinds) do
++  local cost=costs[k];local parts={};local keys={};for resource in pairs(cost) do keys[#keys+1]=resource end;table.sort(keys)
++  for _,resource in ipairs(keys) do parts[#parts+1]=resource..' '..qty(inv[resource])..' / '..qty(cost[resource]) end
++  if #parts>0 then lines[#lines+1]=k..': '..table.concat(parts,', ') end
++ end
++ lines[#lines+1]='Carried inventory / recipe cost only; shared supplies, kits, site and access are separate.'
++ local m=e.movement or {};if m.state or m.blocker then lines[#lines+1]='Movement: '..tostring(m.state or 'not recorded')..(m.blocker and (' — '..m.blocker) or '') end
++ return table.concat(lines,'\n')
++end
+ local function show(r)
+  selected=r.id;selectedRow=r;selectedTopic=r.issueTopic
+  local meeting=r.evidence and r.evidence.meeting
+  body.Text=(meeting and 'VILLAGE MEETING REPORT\n' or '')..r.author..' | tick '..tostring(r.observedTick)..'\n\n'..r.text
+- if r.issueTopic then body.Text=topicLabel(r.issueTopic)..' | '..tostring(r.relatedCount)..' related retained reports\nLatest report; earlier evidence in All reports.\n\n'..body.Text elseif r.adviceTopic=='observation' then body.Text='ROUTINE OBSERVATION\n\n'..body.Text end
++ if r.issueTopic then body.Text=topicLabel(r.issueTopic)..' | '..tostring(r.relatedCount)..' related retained reports\nModel advice — not verified. Earlier reports in All reports.\n\n'..body.Text elseif r.adviceTopic=='observation' then body.Text='ROUTINE OBSERVATION\n\n'..body.Text end
+  if r.actionProposal then body.Text='ACTION PROPOSAL (not a command)\n'..tostring(r.proposalStatus)..'\n\n'..body.Text end
+  if r.repeated then body.Text=body.Text..'\n\nRepeated advice; retained as a separate observation.' end
+  if meeting then body.Text=body.Text..'\n\nContributors: '..tostring(#(meeting.turns or {})) end
+- if showEvidence then local ok,evidence=pcall(function() return game:GetService('HttpService'):JSONEncode(r.evidence) end);body.Text=body.Text..'\n\n--- Recorded input (not part of the letter) ---\nModel: '..r.model..' | Trace: '..tostring(r.traceId or 'legacy')..' | Context SHA-256: '..tostring(r.contextDigest or 'legacy')..'\n'..(ok and evidence or 'Unavailable') end
++ if showEvidence then local ok,evidence=pcall(function() return game:GetService('HttpService'):JSONEncode(r.evidence) end);body.Text=body.Text..'\n\n'..evidenceSummary(r.evidence)..'\n\n--- Recorded input (not part of the letter) ---\nModel: '..r.model..' | Trace: '..tostring(r.traceId or 'legacy')..' | Context SHA-256: '..tostring(r.contextDigest or 'legacy')..'\n'..(ok and evidence or 'Unavailable') end
+  measureReader();scroll.CanvasPosition=Vector2.new(0,0);markSelection()
+ end
+ evidenceButton.Activated:Connect(function()showEvidence=not showEvidence;evidenceButton.Text=showEvidence and 'Hide evidence' or 'Show evidence';if selectedRow then local y=scroll.CanvasPosition.Y;show(selectedRow);scroll.CanvasPosition=Vector2.new(0,clampScroll(y,scroll.CanvasSize.Y.Offset,scroll.AbsoluteWindowSize.Y)) end end)
+--- 249/launch_heelkawn.py
++++ 250/launch_heelkawn.py
+@@ -3,7 +3,7 @@
+ from pathlib import Path
+ import model_bridge as b
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_249_Compact_Reader.rbxlx'
++WORLD=ROOT/'HeelKawn_250_Evidence_Integration.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+@@ -47,7 +47,7 @@
+     for old,new in [('local relayUrl = ""','local relayUrl = '+json.dumps(url)),('local relayToken = ""','local relayToken = '+json.dumps(token))]:
+         if text.count(old)!=1:raise ValueError('Unexpected place template')
+         text=text.replace(old,new,1)
+-    target=source.with_name('HeelKawn_249_HTTPS_PRIVATE.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
++    target=source.with_name('HeelKawn_250_HTTPS_PRIVATE.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
+ 
+ def start_relay(fp):
+     print('OPTIONAL INTERNET MODE: world observations and model replies travel through Cloudflare HTTPS. Qwen and its weights remain local. Never share or publish the generated private place.',flush=True)

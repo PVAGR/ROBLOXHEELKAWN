@@ -1,0 +1,27 @@
+test_activity_and_evidence (__main__.Shadow.test_activity_and_evidence) ... ok
+test_archive_invariants (__main__.Shadow.test_archive_invariants) ... ok
+test_bounded_ring_order (__main__.Shadow.test_bounded_ring_order) ... ok
+test_control_and_body_epoch (__main__.Shadow.test_control_and_body_epoch) ... ok
+test_death_and_missing (__main__.Shadow.test_death_and_missing) ... ok
+test_explicit_timeout_interruption (__main__.Shadow.test_explicit_timeout_interruption) ... ok
+test_flag_and_error_isolation (__main__.Shadow.test_flag_and_error_isolation) ... ok
+test_furnishing_fact_not_terminal_claim (__main__.Shadow.test_furnishing_fact_not_terminal_claim) ... ok
+test_generation_roundtrip (__main__.Shadow.test_generation_roundtrip) ... ok
+test_invalid_not_silence (__main__.Shadow.test_invalid_not_silence) ... ok
+test_legacy_selection_not_exact (__main__.Shadow.test_legacy_selection_not_exact) ... ok
+test_no_fabricated_success (__main__.Shadow.test_no_fabricated_success) ... ok
+test_options_cap (__main__.Shadow.test_options_cap) ... ok
+test_outcome_false_preserved (__main__.Shadow.test_outcome_false_preserved) ... ok
+test_phase_and_entered (__main__.Shadow.test_phase_and_entered) ... ok
+test_rejected (__main__.Shadow.test_rejected) ... ok
+test_scope_and_copy (__main__.Shadow.test_scope_and_copy) ... ok
+test_ui_clamp_actual_function (__main__.Shadow.test_ui_clamp_actual_function) ... ok
+test_ui_compiles_and_isolation (__main__.Shadow.test_ui_compiles_and_isolation) ... ok
+test_unhooked_replacement (__main__.Shadow.test_unhooked_replacement) ... ok
+test_world_hooks (__main__.Shadow.test_world_hooks) ... ok
+test_wrong_task_no_receipt (__main__.Shadow.test_wrong_task_no_receipt) ... ok
+
+----------------------------------------------------------------------
+Ran 22 tests in 0.060s
+
+OK

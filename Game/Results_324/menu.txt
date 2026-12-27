@@ -1,0 +1,14 @@
+test_corrupt_save_refused (__main__.MenuTests.test_corrupt_save_refused) ... ok
+test_default_launcher_no_console_prompt (__main__.MenuTests.test_default_launcher_no_console_prompt) ... ok
+test_launch_neutral_then_bind (__main__.MenuTests.test_launch_neutral_then_bind) ... Opening HeelKawn. Press Play in Studio; choose New World or Load World inside the game.
+World selected: OldWorld | saves retained after exit
+ok
+test_list_read_only (__main__.MenuTests.test_list_read_only) ... ok
+test_new_never_overwrites_and_retries_idempotent (__main__.MenuTests.test_new_never_overwrites_and_retries_idempotent) ... ok
+test_real_socket_load_and_auth (__main__.MenuTests.test_real_socket_load_and_auth) ... ok
+test_unnamed_new (__main__.MenuTests.test_unnamed_new) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.382s
+
+OK

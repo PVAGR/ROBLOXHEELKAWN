@@ -1,0 +1,66 @@
+FE........F..E.......E..
+======================================================================
+ERROR: test_empty_receipt_object_and_context (test247.Feedback.test_empty_receipt_object_and_context)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk252work/test243.py", line 46, in test_empty_receipt_object_and_context
+    p={**old.packet(),'actionReceipts':{}};b.validate('letter',p);self.assertEqual(p['actionReceipts'],[]);OllamaFixture.responses=[result('PASS')];m=self.mind(p);m.infer('letter',p,self.backend);sent=json.loads(OllamaFixture.requests[0]['messages'][1]['content']);self.assertNotIn('actionReceipts',sent['observation']);self.assertNotIn('worldSession',sent['observation']);self.assertEqual(sent['observation']['personalEvents'],p['personalEvents']);self.assertEqual(json.loads(m.rows('SELECT packet FROM traces')[0]['packet'])['observation']['worldSession'],p['worldSession'])
+                                                                                                                                                                   ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk252work/model_bridge.py", line 352, in infer
+    raw=backend.resident_response(kind,messages,schema,record_attempt)
+  File "/mnt/data/hk252work/model_bridge.py", line 99, in resident_response
+    raise ValueError('Resident inference failed: '+safe_error(last or ValueError('inference deadline')))
+ValueError: Resident inference failed: Ollama HTTP 500: Unexpected fixture call
+
+======================================================================
+ERROR: test_silence_not_retried_or_letter (test247.Feedback.test_silence_not_retried_or_letter)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk252work/test243.py", line 36, in test_silence_not_retried_or_letter
+    OllamaFixture.responses=[result('PASS')];m=self.mind();r=m.infer('letter',old.packet(),self.backend);self.assertFalse(r['write']);self.assertEqual(len(OllamaFixture.requests),1);self.assertEqual(m.rows('SELECT status FROM traces')[0]['status'],'silent')
+                                                             ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk252work/model_bridge.py", line 352, in infer
+    raw=backend.resident_response(kind,messages,schema,record_attempt)
+  File "/mnt/data/hk252work/model_bridge.py", line 99, in resident_response
+    raise ValueError('Resident inference failed: '+safe_error(last or ValueError('inference deadline')))
+ValueError: Resident inference failed: Ollama HTTP 500: Unexpected fixture call
+
+======================================================================
+ERROR: test_world_and_ui_integrity (test247.Board.test_world_and_ui_integrity)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk252work/test247.py", line 48, in test_world_and_ui_integrity
+    m=json.loads((P/'MANIFEST_247.json').read_text());self.assertEqual(m['unchanged_scripts'],42);self.assertEqual(hashlib.sha256((P/'HeelKawn_247_Development_Insights.rbxlx').read_bytes()).hexdigest(),m['candidate_sha256']);run((P/'CreatorBoardUI.luau').read_text(),False)
+                                                                                                                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/usr/lib/python3.13/pathlib/_abc.py", line 625, in read_bytes
+    with self.open(mode='rb') as f:
+         ~~~~~~~~~^^^^^^^^^^^
+  File "/usr/lib/python3.13/pathlib/_local.py", line 539, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/mnt/data/hk252work/HeelKawn_247_Development_Insights.rbxlx'
+
+======================================================================
+FAIL: test_500_fallback_then_letter (test247.Feedback.test_500_fallback_then_letter)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk252work/test243.py", line 38, in test_500_fallback_then_letter
+    OllamaFixture.responses=[(500,{'error':'runner failed fixture'}),result('LETTER\nFixture')];m=self.mind();r=m.infer('letter',old.packet(),self.backend);self.assertEqual(r['text'],'Fixture');a=self.attempts(m);self.assertEqual(len(a),2);self.assertIn('runner failed fixture',a[0]['error']);self.assertTrue(OllamaFixture.requests[1]['think']);self.assertFalse(OllamaFixture.requests[0]['think'])
+                                                                                                                                                                                                                                                                                                     ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_real_ws_242_compatibility_and_letter (test247.Feedback.test_real_ws_242_compatibility_and_letter)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk252work/test243.py", line 52, in test_real_ws_242_compatibility_and_letter
+    self.assertEqual(post('hello',{}),{'ready':True,'protocol':242});job=post('submit',{'kind':'letter','record':old.packet()})
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'ready': True, 'protocol': 242, 'exactDecision': True} != {'ready': True, 'protocol': 242}
+- {'exactDecision': True, 'protocol': 242, 'ready': True}
++ {'protocol': 242, 'ready': True}
+
+----------------------------------------------------------------------
+Ran 24 tests in 11.350s
+
+FAILED (failures=2, errors=3)

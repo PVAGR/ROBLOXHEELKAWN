@@ -1,0 +1,539 @@
+--- a/StarterPlayer/StarterPlayerScripts/HeelKawnInterface.luau
++++ b/StarterPlayer/StarterPlayerScripts/HeelKawnInterface.luau
+@@ -51,13 +51,13 @@
+  b.Activated:Connect(callback);return b
+ end
+ local header=frame(root,"Navigation")
+-header.AnchorPoint=Vector2.new(.5,0);header.Position=UDim2.new(.5,0,0,6);header.BackgroundTransparency=.12
++header.AnchorPoint=Vector2.new(.5,0);header.Position=UDim2.new(.5,0,0,6);header.BackgroundTransparency=.12;header.Active=false
+ local identity=label(header,"HEELKAWN  ·  Connecting…",16);identity.TextColor3=gold
+ local sky="";local clock=label(header,"",13);clock.TextColor3=muted;clock.TextXAlignment=Enum.TextXAlignment.Right
+ local mode=button(header,"Play / Observe [F]",function() nav:Fire("Close");remote:FireServer("toggleMode") end)
+ local close=button(header,"Close [X]",function() nav:Fire("Close") end)
+ local resize
+-local expanded=false
++local expanded=true
+ local menu=button(header,"Menu",function() expanded=not expanded;if resize then resize() end end)
+ local settingsButton=button(header,"Settings",function() nav:Fire("Settings") end)
+ local headerScale=Instance.new("UIScale");headerScale.Parent=header
+@@ -248,7 +248,7 @@
+   elseif current==key then current=nil end
+   status()
+  end)
+- if isOpen(e) then closeAll(key);current=key;status() end
++ if isOpen(e) and current==nil then current=key;status() end
+ end
+ observeEntry("Journal",journal)
+ observeEntry("Settings",settings)
+@@ -369,6 +369,7 @@
+ root:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
+ local function refresh()
+  discover();resize()
++ if core:GetAttribute("HUDReady") and entries.Inventory then gui:SetAttribute("NavigationReady",true) end
+ end
+ -- Wait for actual client widgets; they may arrive in a different order.
+ task.spawn(function()
+@@ -385,4 +386,5 @@
+  local time=Lighting.ClockTime;local hour=math.floor(time)%24;local minute=math.floor((time%1)*60);clock.Text=string.format("%02d:%02d  ·  %s",hour,minute,sky~="" and sky or ((hour>=6 and hour<18) and "Day" or "Night"))
+  task.wait(1)
+ end end)
++core:GetAttributeChangedSignal("HUDReady"):Connect(refresh)
+ status();refresh()
+--- a/StarterPlayer/StarterPlayerScripts/HeelKawnPlayerUI.luau
++++ b/StarterPlayer/StarterPlayerScripts/HeelKawnPlayerUI.luau
+@@ -1862,6 +1862,7 @@
+    end
+    if not overUI then
+     local node=player:GetMouse().Target
++    if node and node:GetAttribute("CreatorBoardVillage") then return end
+     if selection~=node then scroll:SetAttribute("InspectionTargetChanged",true) end; selection=node; clearDecisionBubble(); detail.Visible=true; scroll.CanvasPosition=Vector2.zero
+     if node then title.Text=node.Name; body.Text="Reading live record..."; stamp.Text="Selected"; requestInspection()
+     else title.Text="No object selected"; body.Text="Click an inhabitant, building or resource."; stamp.Text="" end
+@@ -2813,7 +2814,7 @@
+   buttonObj.Destroying:Connect(function() if hoverOwner==buttonObj then hideTip() end end)
+  end
+  local function updateTip()
+-  if not hoverOwner or not hoverOwner.Parent or observing or not screenGui.Enabled then hideTip(); return end
++  if not hoverOwner or not hoverOwner.Parent or not screenGui.Enabled then hideTip(); return end
+   local node=hoverOwner
+   while node and node~=screenGui do if node:IsA("GuiObject") and not node.Visible then hideTip(); return end; node=node.Parent end
+   if node~=screenGui then hideTip(); return end
+@@ -2852,6 +2853,7 @@
+  local layout=Instance.new("UIGridLayout"); layout.CellSize=UDim2.fromOffset(94,58); layout.CellPadding=UDim2.fromOffset(5,5); layout.SortOrder=Enum.SortOrder.LayoutOrder; layout.Parent=scroll
+  local possessions={counts={},seen=false,drag=nil,chest=nil,packRows={},manualEmpty={},manualBindings={},waiting={}}
+  local function act(action,...)
++  if observing and not (action=="sprint" and select(1,...)==false) then return end
+   local a=table.pack(...); local i,r
+   if action=="dropResource" then i,r=1,3 elseif action=="giveResource" then i,r=2,4 elseif action=="chestTransfer" and a[2]=="deposit" then i,r=3,5 end
+   if i and type(a[i])=="string" then local base,id=a[i]:match("^(tool:[^|]+)|(.+)$"); if base then a[i]=base; a[r]=id; a.n=math.max(a.n,r) end end
+@@ -2866,7 +2868,7 @@
+  possessions.chestGrid=Instance.new("UIGridLayout"); possessions.chestGrid.CellSize=UDim2.fromOffset(94,50); possessions.chestGrid.CellPadding=UDim2.fromOffset(4,4); possessions.chestGrid.Parent=possessions.chestScroll
+  possessions.instructions=label(pack,"Select an item or drag to a hotbar slot. Mouse: drag outside to drop; Shift-drag to give. Touch: use the explicit Drop button. I/U closes.",14,274,500,65,14); possessions.instructions.TextColor3=muted
+  possessions.dropButton=button(pack,"Drop selected stack",14,350,240,36,function() act("dropResource",assigned[selected],1000) end)
+- possessions.clearButton=button(pack,"Clear selected hotbar slot",268,350,246,36,function() if selected>1 then possessions.manualEmpty[assigned[selected]]=true; possessions.manualBindings[assigned[selected]]=nil; possessions.waiting[assigned[selected]]=nil; assigned[selected]="empty"; possessions.dirty=true end end)
++ possessions.clearButton=button(pack,"Clear selected hotbar slot",268,350,246,36,function() if not observing and selected>1 then possessions.manualEmpty[assigned[selected]]=true; possessions.manualBindings[assigned[selected]]=nil; possessions.waiting[assigned[selected]]=nil; assigned[selected]="empty"; possessions.dirty=true end end)
+  possessions.repairButton=button(pack,"Repair selected tool (workbench)",14,389,500,24,function()
+   local key=assigned[selected]; if key:sub(1,5)=="tool:" then act("repair",key:sub(6)) else possessions.feedback.Text="Select a tool first" end
+  end)
+@@ -3020,11 +3022,13 @@
+   data.start=data.touch and Vector2.new(input.Position.X,input.Position.Y) or UserInputService:GetMouseLocation(); possessions.drag=data; hideTip()
+  end
+  function possessions.assign(key,index)
++  if observing then return end
+   if key=="hands" or key=="empty" or index==1 then return end
+   local old=table.find(assigned,key); if old and old~=index then assigned[old]=assigned[index] end
+   assigned[index]=key; possessions.manualEmpty[key]=nil; possessions.manualBindings[key]=true; possessions.waiting[key]=nil; selectSlot(index)
+  end
+  function possessions.clickKey(key)
++  if observing then possessions.feedback.Text=titleFor(key).." | "..tostring(amount(key));return end
+   if key=="empty" or key=="hands" then return end
+   local index=table.find(assigned,key)
+   if not index then for i=2,8 do if assigned[i]=="empty" then index=i; break end end end
+@@ -3140,7 +3144,7 @@
+   if chosen then act("repair",chosen.type,chosen.id or chosen.durability) else craftResult.Text="No damaged tools to repair" end
+  end)
+  local function toggleCraft() if observing then return end; if possessions.commerce then possessions.commerce.close() end; craft.Visible=not craft.Visible; pack.Visible=false; possessions.closeChest(); builder.Visible=false; armed=nil; updateCraft(); refreshRecipes() end
+- local function togglePack() if observing then return end; if possessions.commerce then possessions.commerce.close() end; pack.Visible=not pack.Visible; builder.Visible=false; craft.Visible=false; armed=nil; if pack.Visible then packSignature=""; refreshPack() else possessions.closeChest(); selectSlot(selected) end end
++ local function togglePack() if possessions.commerce then possessions.commerce.close() end; pack.Visible=not pack.Visible; builder.Visible=false; craft.Visible=false; armed=nil; if pack.Visible then packSignature=""; refreshPack() else possessions.closeChest(); selectSlot(selected) end end
+  button(pack,"Close",432,8,82,28,function() pack.Visible=false; possessions.closeChest(); selectSlot(selected); hideTip() end)
+  info.Visible=false
+  
+@@ -3347,6 +3351,7 @@
+   if screenGui:GetAttribute("InterfaceModal") or observing or possessions.drag or pack.Visible or builder.Visible or craft.Visible or possessions.commerce.pane.Visible then return end
+   if os.clock()-lastAction<0.15 then return end; lastAction=os.clock()
+   local target=mouse.Target
++  if target and target:GetAttribute("CreatorBoardVillage") then return end
+   local animal,id,carcass=possessions.wildlifeTarget(target)
+   if animal then
+    if carcass then act("wildlife","harvest",id,mouse.Hit.Position)
+@@ -3402,12 +3407,12 @@
+  -- I is also a Roblox camera key. Claim it before normal game camera bindings; raw input is a fallback.
+  local lastPackKey=-10
+  local function inventoryKey()
+-  if UserInputService:GetFocusedTextBox() or observing then return end
++  if UserInputService:GetFocusedTextBox() then return end
+   local now=os.clock(); if now-lastPackKey<0.18 then return end
+   lastPackKey=now; togglePack(); hideTip()
+  end
+  CAS:BindActionAtPriority("HeelKawnPack",function(_,state)
+-  if UserInputService:GetFocusedTextBox() or observing then return Enum.ContextActionResult.Pass end
++  if UserInputService:GetFocusedTextBox() then return Enum.ContextActionResult.Pass end
+   if state==Enum.UserInputState.Begin then inventoryKey() end
+   return Enum.ContextActionResult.Sink
+  end,false,Enum.ContextActionPriority.High.Value+1000,Enum.KeyCode.I,Enum.KeyCode.U)
+@@ -3424,7 +3429,7 @@
+   return Enum.ContextActionResult.Sink
+  end,false,Enum.ContextActionPriority.High.Value+10,Enum.KeyCode.LeftShift,Enum.KeyCode.RightShift)
+  screenGui.Parent.HeelKawnUINavigation.Event:Connect(function(command)
+-  if observing and (command=="Inventory" or command=="Craft" or command=="Build" or command=="Trade") then screenGui.Parent.HeelKawnUINavigation:Fire("PlayUnavailable");return end
++  if observing and (command=="Craft" or command=="Build" or command=="Trade") then screenGui.Parent.HeelKawnUINavigation:Fire("PlayUnavailable");return end
+   if command=="Inventory" then togglePack()
+   elseif command=="Craft" then toggleCraft()
+   elseif command=="Build" then toggleBuilder()
+@@ -3534,7 +3539,9 @@
+    known.Text=#names>0 and ("Your discoveries: "..table.concat(names,", ")) or "Try combining materials. Unsuccessful experiments retain materials."
+    if craft.Visible then updateCraft() end
+    observing=data.mode=="observer"; bar.Visible=screenGui:GetAttribute("InterfaceShowHUD")~=false and (not screenGui:GetAttribute("InterfaceModal") or screenGui:GetAttribute("ActivePanel")=="Inventory"); hud.Visible=bar.Visible
+-   if observing then possessions.commerce.close(); setSprint(false); heldMouse=false; pack.Visible=false; possessions.closeChest(); possessions.drag=nil; builder.Visible=false; craft.Visible=false; armed=nil end
++   if observing then possessions.commerce.close(); setSprint(false); heldMouse=false; possessions.closeChest(); possessions.drag=nil; builder.Visible=false; craft.Visible=false; armed=nil end
++   possessions.instructions.Text=observing and "Observer inventory: read-only. Press F for direct play. I closes." or "Select an item or drag to a hotbar slot. Mouse: drag outside to drop; Shift-drag to give. Touch: use Drop. I/U closes."
++   possessions.dropButton.Visible=not observing;possessions.clearButton.Visible=not observing;possessions.repairButton.Visible=not observing
+    refreshBar(); if pack.Visible then refreshPack() end
+    screenGui:SetAttribute("PlayerStateReady",true)
+   elseif data.type=="modeChange" then
+@@ -3561,6 +3568,14 @@
+   end
+  end)
+  refreshBar()
++ do
++  local fallback=Instance.new("ScreenGui");fallback.Name="HeelKawnEmergencyNavigation";fallback.ResetOnSpawn=false;fallback.DisplayOrder=26;fallback.Parent=screenGui.Parent
++  local menu=frame("EssentialTabs",fallback,8,52,324,36);menu.BackgroundTransparency=.1
++  for i,row in ipairs({{"Inventory [I]","Inventory"},{"Craft [C]","Craft"},{"Build [B]","Build"},{"Trade [K]","Trade"}}) do
++   local command=row[2];button(menu,row[1],(i-1)*81+2,2,77,32,function() screenGui.Parent.HeelKawnUINavigation:Fire(command) end)
++  end
++  task.spawn(function() while fallback.Parent do local shell=screenGui.Parent:FindFirstChild("HeelKawnInterface");fallback.Enabled=not (shell and shell:GetAttribute("NavigationReady"));task.wait(.5) end end)
++ end
+  screenGui:SetAttribute("HUDReady",true)
+  playerActionEvent:FireServer("clientReady")
+ end)
+--- a/ServerStorage/HeelKawn/Construction.luau
++++ b/ServerStorage/HeelKawn/Construction.luau
+@@ -1821,7 +1821,7 @@
+     local visualOk,visual=pcall(buildVisual,record)
+     if not visualOk or not visual or not visual.Parent then destroyVisual(record.id); return {success=false,reason="Construction rendering failed; materials retained"} end
+     local paid,materials
+-    if prepared then actor.inventory["kit_"..typeName]-=1; paid=true; materials={personal={["kit_"..typeName]=1},communal={}}
++    if prepared then actor.inventory["kit_"..typeName]-=1; paid=true; materials={personal={["kit_"..typeName]=1},communal={},settlement=actor.settlementId or "founding"}
+     else paid,materials=pcall(resourceProvider.consume,def.cost,actor) end
+     if not paid or materials==false then destroyVisual(record.id); return {success=false,reason="Material transaction failed"} end
+     if type(materials)=="table" then record.payment=Construction.paymentEvidence(materials,prepared,record.createdAtTick); if record.payment and actor and actor.identityKey then record.payment.payer=actor.identityKey end end
+@@ -2156,6 +2156,11 @@
+ end
+ 
+ -- ---- Queries ----
++
++function Construction.creatorBoardHost(id)
++ local r,p=components[id],visuals[id]
++ return r and r.progress>=1 and p and p.Parent and p or nil
++end
+ 
+ function Construction.getComponent(id)
+ 	local r = components[id]
+--- a/ServerStorage/HeelKawn/CreatorBoard.luau
++++ b/ServerStorage/HeelKawn/CreatorBoard.luau
+@@ -1,6 +1,7 @@
+ -- Private Creator correspondence. No task, reward, world action or scripted text.
+ local B={}
+ local LIMIT=128
++local function validVillage(v) return type(v)=='string' and #v>0 and #v<=160 end
+ local function text(v,n)
+  if type(v)~='string' then return nil end
+  if #v>n then return nil end
+@@ -31,7 +32,7 @@
+  return p and p.alive==true and not p.isPlayer and type(p.identityKey)=='string' and #p.identityKey>0 and #p.identityKey<=160 and p.model~=nil
+ end
+ function B.new()
+- return {rows={},nextId=1,evicted=0,attempts=0,silence=0,errors=0,discarded=0,cursor=0,readyAt=0,personal=setmetatable({},{__mode='k'}),status='Awaiting local intelligence'}
++ return {mounts={},mountRefs={},rows={},nextId=1,evicted=0,attempts=0,silence=0,errors=0,discarded=0,cursor=0,readyAt=0,personal=setmetatable({},{__mode='k'}),status='Awaiting local intelligence'}
+ end
+ function B.snapshot(p,tick,rows)
+  local spark=p.spark or {};local brain=spark.genesis or {};local e={}
+@@ -47,18 +48,18 @@
+  local projects={};for k,v in pairs(spark.projects or {}) do if type(k)=='string' and #k<=64 and type(v)=='table' then projects[k]={status=text(v.status,80),reason=text(v.reason,240),blocker=text(v.blocker,240)} end end
+  return {identity=p.identityKey,name=text(p:fullName(),160) or p.identityKey,tick=tick,needs=clean(p.needs,1),traits=clean(p.traits,1),skills=clean(p.skills,1),activity=p.task and text(p.task.type,80),ownInventory=clean(p.inventory,1),knownPlaces=known,projects=clean(projects,2),personalEvents=e,lastDecision=clean(brain.lastDecision,1),lastOutcome=clean(brain.lastOutcome,1),lastReview=clean(brain.lastReview,1),previousLetter=previous}
+ end
+-function B.choose(s,people,now)
++function B.choose(s,people,now,available)
+  if s.pending or now<s.readyAt or #people==0 then return nil end
+  for i=1,#people do
+   s.cursor=s.cursor%#people+1;local p=people[s.cursor]
+-  if eligible(p) and now>=(s.personal[p] or 0) then return p end
++  if eligible(p) and (not available or available(p)) and now>=(s.personal[p] or 0) then return p end
+  end
+  return nil
+ end
+ function B.begin(s,p,tick,now)
+  if s.pending or not eligible(p) then return nil end
+  local snapshot=B.snapshot(p,tick,s.rows)
+- local r={person=p,identity=p.identityKey,body=p.model,epoch=p.controlEpoch or 0,bodyEpoch=p.bodyEpoch or 0,snapshot=snapshot}
++ local r={person=p,village=B.village(p),identity=p.identityKey,body=p.model,epoch=p.controlEpoch or 0,bodyEpoch=p.bodyEpoch or 0,snapshot=snapshot}
+  s.pending=r;s.attempts=s.attempts+1;s.personal[p]=now+120;s.readyAt=now+20;s.status='Local model considering whether to write'
+  return r
+ end
+@@ -66,7 +67,7 @@
+  if s.pending~=r then return false end
+  s.pending=nil;s.readyAt=math.max(s.readyAt,now+5)
+  local p=r.person
+- if not enabled or not eligible(p) or p.identityKey~=r.identity or p.model~=r.body or (p.controlEpoch or 0)~=r.epoch or (p.bodyEpoch or 0)~=r.bodyEpoch then
++ if not enabled or not eligible(p) or B.village(p)~=r.village or p.identityKey~=r.identity or p.model~=r.body or (p.controlEpoch or 0)~=r.epoch or (p.bodyEpoch or 0)~=r.bodyEpoch then
+   s.discarded=s.discarded+1;s.status='Stale response discarded';return false
+  end
+  if type(result)~='table' or type(result.write)~='boolean' or not text(result.model,100) or result.model=='' or not text(result.text,1600) or (result.write and not result.text:match('%S')) or (not result.write and result.text~='') then
+@@ -74,14 +75,14 @@
+  end
+  if not result.write then s.silence=s.silence+1;s.status='Available; individual chose silence';return true end
+  -- Keep the exact model output and detached input for inspection. No factual endorsement.
+- local row={id=s.nextId,authorId=r.identity,author=r.snapshot.name,observedTick=r.snapshot.tick,text=result.text,model=result.model,evidence=r.snapshot,traceId=text(result.traceId,32),contextDigest=text(result.contextDigest,64)}
++ local row={id=s.nextId,village=r.village,authorId=r.identity,author=r.snapshot.name,observedTick=r.snapshot.tick,text=result.text,model=result.model,evidence=r.snapshot,traceId=text(result.traceId,32),contextDigest=text(result.contextDigest,64)}
+  s.nextId=s.nextId+1;s.rows[#s.rows+1]=row
+  if #s.rows>LIMIT then table.remove(s.rows,1);s.evicted=s.evicted+1 end
+  s.status='Available; letter received';return true
+ end
+ function B.export(s)
+- if #s.rows==0 and s.evicted==0 then return nil end
+- return {version=1,nextId=s.nextId,evicted=s.evicted,rows=table.clone(s.rows)}
++ if #s.rows==0 and s.evicted==0 and next(s.mountRefs)==nil then return nil end
++ return {version=1,nextId=s.nextId,evicted=s.evicted,rows=table.clone(s.rows),mountRefs=table.clone(s.mountRefs)}
+ end
+ function B.restore(s,data)
+  if data==nil then return true end
+@@ -92,28 +93,90 @@
+   rows[#rows+1]=r;prev=r.id
+  end
+  if data.nextId~=(#rows>0 and prev+1 or 1) or data.evicted+#rows~=data.nextId-1 then return false end
+- s.rows=rows;s.nextId=data.nextId;s.evicted=data.evicted;return true
++ local refs={};if data.mountRefs~=nil then
++  if type(data.mountRefs)~='table' then return false end
++  local n=0;for v,r in pairs(data.mountRefs) do n=n+1;if n>128 or not validVillage(v) or type(r)~='table' or not number(r.id) or r.id<1 or r.id%1~=0 or not text(r.incarnation,160) or (r.kind~=nil and r.kind~='wall' and r.kind~='post' and r.kind~='stockpile_shed') or (r.side~=nil and r.side~=1 and r.side~=-1) then return false end;refs[v]={id=r.id,incarnation=r.incarnation,kind=r.kind,side=r.side} end
++ end
++ s.mountRefs=refs;s.rows=rows;s.nextId=data.nextId;s.evicted=data.evicted;return true
+ end
+-function B.page(s,before)
+- local rows={}
+- for i=#s.rows,1,-1 do local r=s.rows[i];if not before or r.id<before then rows[#rows+1]=r;if #rows>=8 then break end end end
+- local more=#rows>0 and #s.rows>0 and rows[#rows].id>s.rows[1].id
+- return {rows=rows,nextBefore=more and rows[#rows].id or nil,total=#s.rows,evicted=s.evicted,attempts=s.attempts,silence=s.silence,errors=s.errors,discarded=s.discarded,status=s.status}
++function B.page(s,before,village)
++ local rows={};local total=0;local more=false
++ for i=#s.rows,1,-1 do local r=s.rows[i];if not village or (r.village or 'founding')==village then total=total+1;if not before or r.id<before then if #rows<8 then rows[#rows+1]=r else more=true end end end end
++ return {rows=rows,nextBefore=more and rows[#rows].id or nil,total=total,evicted=s.evicted,attempts=s.attempts,silence=s.silence,errors=s.errors,discarded=s.discarded,status=s.status}
+ end
+ function B.enabled()
+  return game:GetService('RunService'):IsStudio() and #game:GetService('Players'):GetPlayers()==1 and game:GetService('Workspace'):GetAttribute('HeelKawnCreatorBoardDisabled')~=true
+ end
+-function B.step(s,people,tick,brain,weather)
++function B.step(s,people,tick,brain,weather,available)
+  if not B.enabled() then s.status='Disabled';return end
+  if not brain.available('letter') then return end
+- local now=os.clock();local p=B.choose(s,people,now);if not p then return end
++ local now=os.clock();local p=B.choose(s,people,now,available);if not p then return end
+  local r=B.begin(s,p,tick,now);if not r then return end
+  r.snapshot.worldSession=brain.session();r.snapshot.actionReceipts=brain.receipts(p);r.snapshot.weather=weather
+  if not brain.reserve('letter') then B.finish(s,r,nil,now,B.enabled());return end
+  task.spawn(function()
+   local ok,result=pcall(brain.request,'letter',r.snapshot)
+   brain.release()
+-  B.finish(s,r,ok and result or nil,os.clock(),B.enabled())
++  B.finish(s,r,ok and result or nil,os.clock(),B.enabled() and (not available or available(p)))
+  end)
+ end
++-- A single physical correspondence fixture per actual settlement. No jobs,
++-- resources, or fabricated resident actions. Mounts only follow completed buildings.
++function B.village(p) return tostring(p.settlementId or 'founding') end
++function B.mountLive(s,v,construction)
++ local m=s.mounts[v]
++ if not m or not m.part or not m.part.Parent then return false end
++ local c=construction.getComponent(m.id)
++ return c~=nil and c.progress>=1 and c.incarnation==m.incarnation and construction.creatorBoardHost(c.id)==m.part.Parent
++end
++function B.mountPlan(s,candidates,construction,create)
++ -- The first accepted host wins. Later houses never replace a valid board.
++ for v,m in pairs(s.mounts) do
++  if not B.mountLive(s,v,construction) then if m.part then m.part:Destroy() end;s.mounts[v]=nil end
++ end
++ table.sort(candidates,function(a,b)
++  local ar=s.mountRefs[a.village];local br=s.mountRefs[b.village]
++  local ap=ar and ar.id==a.id and ar.incarnation==a.incarnation and 0 or 1
++  local bp=br and br.id==b.id and br.incarnation==b.incarnation and 0 or 1
++  if ap~=bp then return ap<bp end
++  if a.order~=b.order then return a.order<b.order end
++  if a.id~=b.id then return a.id<b.id end
++  return a.village<b.village
++ end)
++ local occupied={};for _,m in pairs(s.mounts) do occupied[m.id]=true end
++ for _,a in ipairs(candidates) do
++  if validVillage(a.village) and not s.mounts[a.village] and not occupied[a.id] then
++   local c=construction.getComponent(a.id);local host=construction.creatorBoardHost(a.id)
++   if c and c.progress>=1 and c.incarnation==a.incarnation and host and host.Parent then
++    local part=create(host,a)
++    if part and part.Parent==host then
++     s.mounts[a.village]={id=a.id,incarnation=a.incarnation,part=part};s.mountRefs[a.village]={id=a.id,incarnation=a.incarnation,kind=a.kind,side=a.side or 1};occupied[a.id]=true
++    end
++   end
++  end
++ end
++end
++function B.mountVisual(host,a,onClick)
++ local old=host:FindFirstChild('HeelKawnCreatorBoardFixture')
++ if old then old:Destroy() end
++ local part=Instance.new('Part');part.Name='HeelKawnCreatorBoardFixture';part.Anchored=true;part.CanCollide=false;part.CanTouch=false;part.CanQuery=true;part.Material=Enum.Material.WoodPlanks;part.Color=Color3.fromRGB(105,73,42)
++ local shed=a.kind=='stockpile_shed';local post=a.kind=='post';local width=math.min(5.2,host.Size.X*.78);if shed or post then width=4.2 end
++ part.Size=Vector3.new(width,2.55,.18)
++ local y=math.clamp(3.1-host.Size.Y/2,-host.Size.Y/2+1.3,math.max(-host.Size.Y/2+1.3,host.Size.Y/2-1.3))
++ local side=a.side or 1
++ if shed then part.CFrame=host.CFrame*CFrame.new(host.Size.X/2+.16,2.25,0)*CFrame.Angles(0,-math.pi/2,0)
++ else part.CFrame=host.CFrame*CFrame.new(0,y,side*(host.Size.Z/2+.13))*CFrame.Angles(0,side==1 and math.pi or 0,0) end
++ part:SetAttribute('CreatorBoardVillage',a.village);part:SetAttribute('CreatorBoardHost',a.id)
++ local surface=Instance.new('SurfaceGui');surface.Name='Inscription';surface.Face=Enum.NormalId.Front;surface.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud;surface.PixelsPerStud=65;surface.LightInfluence=.15;surface.Parent=part
++ local background=Instance.new('Frame');background.Size=UDim2.fromScale(1,1);background.BackgroundColor3=Color3.fromRGB(68,45,27);background.BorderSizePixel=0;background.Parent=surface
++ local inset=Instance.new('Frame');inset.Position=UDim2.fromScale(.04,.07);inset.Size=UDim2.fromScale(.92,.86);inset.BackgroundColor3=Color3.fromRGB(185,149,96);inset.BorderSizePixel=0;inset.Parent=background
++ local label=Instance.new('TextLabel');label.Size=UDim2.fromScale(1,.68);label.BackgroundTransparency=1;label.Font=Enum.Font.Garamond;label.TextColor3=Color3.fromRGB(55,36,21);label.TextScaled=true;label.TextWrapped=true;label.Text="CREATOR'S\nBOARD";label.Parent=inset
++ local hint=Instance.new('TextLabel');hint.Position=UDim2.fromScale(0,.7);hint.Size=UDim2.fromScale(1,.22);hint.BackgroundTransparency=1;hint.Text='Read correspondence';hint.Font=Enum.Font.GothamMedium;hint.TextScaled=true;hint.TextColor3=Color3.fromRGB(55,36,21);hint.Parent=inset
++ local detector=Instance.new('ClickDetector');detector.MaxActivationDistance=160;detector.Parent=part;detector.MouseClick:Connect(function(player)onClick(player,a.village)end)
++ local offset=host.CFrame:ToObjectSpace(part.CFrame)
++ local connection=host:GetPropertyChangedSignal('CFrame'):Connect(function() if part.Parent==host then part.CFrame=host.CFrame*offset end end)
++ part.Destroying:Connect(function() connection:Disconnect() end)
++ part.Parent=host;return part
++end
++
+ return B
+--- a/ServerScriptService/HeelKawnWorld.luau
++++ b/ServerScriptService/HeelKawnWorld.luau
+@@ -70,7 +70,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK239-interface", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK240-village-board", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.wildlifeState = require(ServerStorage.HeelKawn.WildlifeState)
+ HKDiag.wildlifeEcology = require(ServerStorage.HeelKawn.WildlifeEcology)
+ HKDiag.wildlifeActivity = require(ServerStorage.HeelKawn.WildlifeActivity)
+@@ -25121,6 +25121,90 @@
+  for _,name in ipairs({"assess","evaluateSite","planNextAction","adaptivePlan","planBay","entranceCorridor","planVerticalAccess","doorwayPassage"}) do ConstructionMind[name]=HKDiag.planningWrapper("ConstructionMind."..name,ConstructionMind[name]) end
+  for _,name in ipairs({"imagineShelter","imaginationNeed","productionStation","furnishingDesires","prerequisiteGather","prerequisiteSearchOption","adaptiveHomeSite","workshopSurvey","resourceSurveyTarget","cwKnownFacility","selectGarden","furnishingCandidate","facilityDeferred","domesticFacilityOption","verticalAccessDesire","abilityRetry","furnishSignature","placementFilter","cwSite","placementApproach","executeFurnishing","furnishingFloors","furnishingApproach","approachFacility","furnishingReview","furnishingWorkTarget","deferFurnishingSite","fetchConstructionBundle","workshopSurveyAt","workshopAdaptiveSurveyStep","navigationTarget"}) do Survival[name]=HKDiag.planningWrapper("Survival."..name,Survival[name]) end
+ end
++-- Board sites are derived from completed geometry, never an elapsed-time spawn.
++function HKDiag.boardCandidates()
++ local candidates,seen={},{}
++ local function add(v,c,kind,side,order)
++  if c and c.progress>=1 and c.incarnation and not seen[tostring(v)..':'..c.id] then
++   seen[tostring(v)..':'..c.id]=true;candidates[#candidates+1]={village=tostring(v),id=c.id,incarnation=c.incarnation,kind=kind,side=side,order=order or c.createdAtTick or 0}
++  end
++ end
++ local function site(v,s)
++  if not s or HKDiag.creatorLetters.mounts[tostring(v)] or type(s.x)~='number' or type(s.z)~='number' or type(s.hx)~='number' or type(s.hz)~='number' then return end
++  local key=tostring(v)..':'..s.x..':'..s.z..':'..s.hx..':'..s.hz..':'..tostring(s.wallScale)
++  if seen[key] then return end;seen[key]=true
++  local ok,ev=pcall(ConstructionMind.evaluateSite,s)
++  if not ok then return end
++  -- A completed enclosed building, not a single wall, foundation, or roof.
++  if not ConstructionMind.isUsable(ev) or ev.coverage<.95 or ev.floor<.95 or ev.walls<.95 or (ev.doorCount or 0)<1 then return end
++  local rows=Construction.getNearXZ(s.x,s.z,s.hx+s.hz+2);local latest=0
++  for _,c in ipairs(rows) do if c.progress>=1 and math.abs(c.position.X-s.x)<=s.hx+.6 and math.abs(c.position.Z-s.z)<=s.hz+.6 then latest=math.max(latest,c.createdAtTick or 0) end end
++  for _,c in ipairs(rows) do
++   if c.progress>=1 and (c.type=='full_wall' or c.type=='grand_wall' or c.type=='tall_wall' or c.type=='wooden_wall') and math.abs(c.position.X-s.x)<=s.hx+.6 and math.abs(c.position.Z-s.z)<=s.hz+.6 then
++    local theta=math.rad(c.rotationY or 0);local dx,dz=c.position.X-s.x,c.position.Z-s.z;local normal=dx*math.sin(theta)+dz*math.cos(theta)
++    if math.abs(normal)>=math.abs(math.sin(theta))*s.hx+math.abs(math.cos(theta))*s.hz-.65 then add(v,c,'wall',normal>=0 and 1 or -1,latest) end
++   end
++  end
++ end
++ -- Restore the saved placement only on its original, still completed component.
++ for v,r in pairs(HKDiag.creatorLetters.mountRefs) do
++  local c=Construction.getComponent(r.id)
++  if c and c.incarnation==r.incarnation and r.kind then add(v,c,r.kind,r.side,0) end
++ end
++ for _,p in ipairs(people) do if p.alive then local v=HKDiag.creatorBoard.village(p);site(v,p.homeSite);site(v,p.shelterSite) end end
++ for _,g in ipairs(Survival.commonwealth and Survival.commonwealth.groups or {}) do if g.project then site(g.settlement or 'founding',g.project.site) end end
++ if not HKDiag.creatorLetters.mounts.founding then
++  -- The supply shed is a completed constructed facility, not initial scenery.
++  for _,c in ipairs(Construction.getByType('stockpile_shed')) do add('founding',c,'stockpile_shed',1) end
++  local q=Survival.workshop
++  if q then local _,_,status=Survival.workshopState(q);if status=='complete' then
++   local newest=0;local walls={};for i=1,#q.rows do local c=Survival.workshopRecord(q,i);if c then newest=math.max(newest,c.createdAtTick or 0);if c.type=='full_wall' or c.type=='grand_wall' then walls[#walls+1]=c end end end
++   for _,c in ipairs(walls) do add('founding',c,'wall',-1,newest) end
++  end end
++ end
++ -- Manually built single-bay rooms may not have a resident's shelter plan.
++ -- The same geometry validator is used; no completion inferred from a floor alone.
++ local floors={};for _,kind in ipairs({'wide_floor','wide_foundation','wide_stone_foundation','grand_floor','grand_foundation','grand_stone_foundation'}) do
++  for _,c in ipairs(Construction.getByType(kind)) do if c.progress>=1 then
++   local v=tostring(c.payment and c.payment.settlement or 'founding')
++   if not HKDiag.creatorLetters.mounts[v] then floors[#floors+1]={c=c,v=v} end
++  end end
++ end
++ table.sort(floors,function(a,b)return a.c.id<b.c.id end)
++ if #floors>0 then
++  local start=HKDiag.creatorLetters.floorScan or 0
++  for i=1,math.min(16,#floors) do
++   local row=floors[(start+i-1)%#floors+1];local c=row.c;local grid=c.type:sub(1,6)=='grand_' and 16 or 8
++   local s={x=c.position.X,z=c.position.Z,hx=grid/2,hz=grid/2,grid=grid,neededArea=grid*grid}
++   site(row.v,s);if grid==8 then local tall=table.clone(s);tall.wallScale='tall';site(row.v,tall) end
++  end
++  HKDiag.creatorLetters.floorScan=(start+math.min(16,#floors))%#floors
++ end
++ return candidates
++end
++function HKDiag.boardStep()
++ local b,s=HKDiag.creatorBoard,HKDiag.creatorLetters
++ if not b.enabled() then return end
++ -- Reconcile first so destroyed host parts cannot keep a village writing.
++ b.mountPlan(s,{},Construction,function()end)
++ local revision=Construction.geometryRevision()
++ if s.scanRevision~=revision or simTick%100==0 or not s.scanned then
++  b.mountPlan(s,HKDiag.boardCandidates(),Construction,function(host,c)
++   return b.mountVisual(host,c,function(player,v)
++    if b.enabled() and player==Players:GetPlayers()[1] and b.mountLive(s,v,Construction) then civDataEvent:FireClient(player,{type='creatorBoardOpen',village=v}) end
++   end)
++  end)
++  s.scanRevision=revision;s.scanned=true
++ end
++ local count=0;for _ in pairs(s.mounts) do count+=1 end
++ Workspace:SetAttribute('HeelKawnCreatorBoardCount',count)
++ Workspace:SetAttribute('HeelKawnCreatorBoardFoundingReady',b.mountLive(s,'founding',Construction))
++ if count==0 then s.status='Waiting for the first completed village building';return end
++ if s.status=='Waiting for the first completed village building' then s.status='Mounted; awaiting local intelligence' end
++ local available=function(p) return b.mountLive(s,b.village(p),Construction) end
++ b.step(s,people,simTick,HKDiag.genesis,currentWeather,available)
++end
++
+ function HKDiag.schedulerFault(err)
+  Survival.clockFault=true; Survival.committedSpeed=0
+  Survival.clockFaultPhase="scheduler_outside_tick"
+@@ -25189,7 +25273,7 @@
+   else
+    HKDiag.completedTick(started)
+    if simTick%25==0 and #Players:GetPlayers()==1 then
+-    local boardOK,boardErr=pcall(HKDiag.creatorBoard.step,HKDiag.creatorLetters,people,simTick,HKDiag.genesis,currentWeather)
++    local boardOK,boardErr=pcall(HKDiag.boardStep)
+     if not boardOK then HKDiag.creatorLetters.status="Board error; no substitute letter"; warn("[Creator Board] "..tostring(boardErr)) end
+    end
+    if simTick==1 or simTick%25==0 then Workspace:SetAttribute("HeelKawnCompletedTick",simTick) end
+@@ -27204,9 +27288,12 @@
+         -- Local solo Studio research only, not a public game channel.
+         if not game:GetService("RunService"):IsStudio() or #Players:GetPlayers()~=1 or Players:GetPlayers()[1]~=player then return end
+         local now=os.clock(); if now-(HKDiag.creatorBoardReadAt or -100)<.5 then return end; HKDiag.creatorBoardReadAt=now
+-        local before,requestId=...; if before~=nil and not Survival.rainInteger(before,1,9007199254740990) then return end
++        local before,requestId,village=...; if village==nil then village="founding" end; if type(village)~="string" or #village<1 or #village>160 then return end; if before~=nil and not Survival.rainInteger(before,1,9007199254740990) then return end
+         if not Survival.rainInteger(requestId,1,9007199254740990) then return end
+-        local data=HKDiag.creatorBoard.page(HKDiag.creatorLetters,before);data.type="creatorBoardPage";data.requestId=requestId;civDataEvent:FireClient(player,data)
++        local live=HKDiag.creatorBoard.mountLive(HKDiag.creatorLetters,village,Construction)
++        local data=HKDiag.creatorBoard.page(HKDiag.creatorLetters,before,village);data.village=village;data.placed=live
++        if not live then data.status="Board not yet built in this village" end
++        data.type="creatorBoardPage";data.requestId=requestId;civDataEvent:FireClient(player,data)
+     elseif action=="chroniclePage" then
+         local actor=playerPeople[player]
+         if not actor or not actor.observerMode or not (game:GetService("RunService"):IsStudio() or (game.CreatorType==Enum.CreatorType.User and player.UserId==game.CreatorId)) then return end
+--- a/StarterPlayer/StarterPlayerScripts/CreatorBoardUI.luau
++++ b/StarterPlayer/StarterPlayerScripts/CreatorBoardUI.luau
+@@ -25,11 +25,12 @@
+ local layout=Instance.new('UIListLayout');layout.Padding=UDim.new(0,5);layout.Parent=list
+ local scroll=Instance.new('ScrollingFrame');scroll.Position=UDim2.new(.37,4,0,132);scroll.Size=UDim2.new(.63,-14,1,-142);scroll.BackgroundColor3=Color3.fromRGB(19,22,21);scroll.BorderSizePixel=0;scroll.ScrollBarThickness=5;scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y;scroll.CanvasSize=UDim2.fromOffset(0,0);scroll.Parent=frame
+ local body=Instance.new('TextBox');body.Position=UDim2.fromOffset(8,8);body.Size=UDim2.new(1,-20,0,0);body.AutomaticSize=Enum.AutomaticSize.Y;body.BackgroundTransparency=1;body.TextColor3=pale;body.Font=Enum.Font.Gotham;body.TextSize=15;body.TextXAlignment=Enum.TextXAlignment.Left;body.TextYAlignment=Enum.TextYAlignment.Top;body.TextWrapped=true;body.MultiLine=true;body.TextEditable=false;body.ClearTextOnFocus=false;body.Text='No letters selected.';body.Parent=scroll
++local village="founding"
+ local nextBefore,selected,pageBefore;local requestId=0;local last=0;local pending=false
+ local function request(before)
+  if pending or os.clock()-last<.6 then return end
+  last=os.clock();pending=true;requestId=requestId+1;local id=requestId;pageBefore=before
+- actions:FireServer('creatorBoardPage',before,id)
++ actions:FireServer('creatorBoardPage',before,id,village)
+  task.delay(5,function() if requestId==id and pending then pending=false;status.Text='No server reply. Refresh to retry.' end end)
+ end
+ local function show(r)
+@@ -37,21 +38,28 @@
+  body.Text=r.author..' | observed tick '..tostring(r.observedTick)..'\nModel: '..r.model..' | Letter #'..r.id..'\n\n'..r.text..'\n\n--- Recorded input (not part of the letter) ---\nTrace: '..tostring(r.traceId or 'legacy')..' | Context SHA-256: '..tostring(r.contextDigest or 'legacy')..'\n'..(ok and evidence or 'Unavailable')
+  scroll.CanvasPosition=Vector2.new(0,0)
+ end
++local function openVillage(v)
++ if type(v)~='string' or #Players:GetPlayers()~=1 then return end
++ if village~=v then village=v;selected=nil;nextBefore=nil;pending=false;requestId=requestId+1;last=-100 end
++ title.Text="CREATOR'S BOARD — "..village
++ if not frame.Visible then frame.Visible=true else request(nil) end
++end
+ civ.OnClientEvent:Connect(function(data)
+- if type(data)~='table' or data.type~='creatorBoardPage' or data.requestId~=requestId or not frame.Visible then return end
++ if type(data)=='table' and data.type=='creatorBoardOpen' then openVillage(data.village);return end
++ if type(data)~='table'  or data.type~='creatorBoardPage' or data.requestId~=requestId or data.village~=village or not frame.Visible then return end
+  pending=false;nextBefore=data.nextBefore;older.Visible=nextBefore~=nil
+- status.Text=data.status..' | '..data.total..' retained, '..data.evicted..' expired | '..data.attempts..' opportunities, '..data.silence..' silent, '..data.errors..' unavailable, '..data.discarded..' discarded'
++ status.Text=(data.placed and 'Mounted | ' or 'Not built | ')..data.status..' | '..data.total..' retained, '..data.evicted..' expired | '..data.attempts..' opportunities, '..data.silence..' silent, '..data.errors..' unavailable, '..data.discarded..' discarded'
+  for _,c in ipairs(list:GetChildren()) do if c:IsA('TextButton') then c:Destroy() end end
+  local choice
+  for _,r in ipairs(data.rows) do
+   local b=button(list,r.author..'\n#'..r.id..' | tick '..r.observedTick,UDim2.fromOffset(0,0),UDim2.new(1,-7,0,50));b.TextWrapped=true;b.Activated:Connect(function()show(r)end)
+   if r.id==selected then choice=r end
+  end
+- if not choice and #data.rows>0 then show(data.rows[1]) elseif #data.rows==0 then selected=nil;body.Text='No letters received. Silence is valid. If the local model is unavailable, no substitute text is generated.' end
++ if not choice and #data.rows>0 then show(data.rows[1]) elseif #data.rows==0 then selected=nil;body.Text=data.placed and 'No letters received. Silence is valid. If the local model is unavailable, no substitute text is generated.' or 'The village has not completed its first building. Its physical board will be mounted when construction qualifies.' end
+ end)
+ local function toggle()
+  if #Players:GetPlayers()~=1 then return end
+- frame.Visible=not frame.Visible
++ if frame.Visible then frame.Visible=false else openVillage(village) end
+ end
+ frame:GetPropertyChangedSignal('Visible'):Connect(function()
+  pending=false;requestId=requestId+1
+@@ -65,6 +73,14 @@
+  local nav=gui.Parent:WaitForChild('HeelKawnUINavigation',60)
+  if nav then nav.Event:Connect(function(c) if c=='CreatorBoard' then toggle() end end) end
+ end)
++-- Free-camera inspection is not constrained by the avatar's ClickDetector distance.
++local UIS=game:GetService('UserInputService')
++UIS.InputBegan:Connect(function(input,processed)
++ if processed or UIS:GetFocusedTextBox() or input.UserInputType~=Enum.UserInputType.MouseButton1 then return end
++ local hit=player:GetMouse().Target
++ local v=hit and hit:GetAttribute('CreatorBoardVillage')
++ if v then openVillage(v) end
++end)
+ latest.Activated:Connect(function()request(nil)end)
+ older.Activated:Connect(function()if nextBefore then selected=nil;request(nextBefore)end end)
+ task.spawn(function()

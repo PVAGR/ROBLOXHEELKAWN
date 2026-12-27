@@ -1,0 +1,320 @@
+--- HK288/model_bridge.py
++++ unified/model_bridge.py
+@@ -1,5 +1,5 @@
+ """Roblox embodiment adapter for the creator-supplied Genesis source. Local only."""
+-import hmac, contextlib, json, math, os, re, sqlite3, sys, time, uuid, threading, urllib.error, urllib.request
++import hashlib, hmac, contextlib, json, math, os, re, sqlite3, sys, time, uuid, threading, urllib.error, urllib.request
+ from pathlib import Path
+ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+ ROOT=Path(__file__).resolve().parent
+@@ -48,6 +48,10 @@
+     """A request might still be running. No automatic resubmission."""
+ 
+ def hold_path(root):return Path(root)/'HK276_inference_uncertain.json'
++
++def data_root_id(root):
++    """Identify the ledger directory without exposing its path."""
++    return hashlib.sha256(os.path.normcase(str(Path(root).resolve())).encode("utf-8")).hexdigest()
+ # An exclusive marker precedes dispatch, not merely a reported timeout.
+ # An incomplete marker is deliberately a hold. Only its owner may clear it.
+ chat_state=threading.local()
+@@ -598,7 +602,7 @@
+     def do_GET(self):
+         if not self.authorized():return self.send_json(401,{"error":"Unauthorized"})
+         if self.path!='/health':return self.send_json(404,{'error':'endpoint'})
+-        self.send_json(200,{'protocol':PROTOCOL,'bridgeBuild':BUILD,'model':MODEL,'ready':SERVICE.verified_digest is not None,'digest':SERVICE.verified_digest,'busy':SERVICE.active is not None,'lastError':SERVICE.last_error,'exactDecision':True,'inferenceTelemetry':SERVICE.status()})
++        self.send_json(200,{'protocol':PROTOCOL,'bridgeBuild':BUILD,'model':MODEL,'ready':SERVICE.verified_digest is not None,'digest':SERVICE.verified_digest,'busy':SERVICE.active is not None,'lastError':SERVICE.last_error,'exactDecision':True,'dataRootId':data_root_id(SERVICE.root),'inferenceTelemetry':SERVICE.status()})
+     def do_POST(self):
+         if not self.authorized():return self.send_json(401,{"error":"Unauthorized"})
+         try:
+--- HK288/launch_heelkawn.py
++++ unified/launch_heelkawn.py
+@@ -48,13 +48,13 @@
+     for old,new in [('local relayUrl = ""','local relayUrl = '+json.dumps(url)),('local relayToken = ""','local relayToken = '+json.dumps(token))]:
+         if text.count(old)!=1:raise ValueError('Unexpected place template')
+         text=text.replace(old,new,1)
+-    target=source.with_name('HeelKawn_268_HTTPS_PRIVATE.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
++    target=source.with_name('HeelKawn_288_HTTPS_PRIVATE_'+secrets.token_hex(8)+'.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
+ 
+ def start_relay(fp):
+     print('OPTIONAL INTERNET MODE: world observations and model replies travel through Cloudflare HTTPS. Qwen and its weights remain local. Never share or publish the generated private place.',flush=True)
+     if input('Type YES to authorize this temporary HTTPS connection: ').strip()!='YES':return
+     exe=shutil.which('cloudflared') or str(ROOT/'cloudflared.exe')
+-    if not Path(exe).is_file():raise RuntimeError('Install cloudflared with winget install --id Cloudflare.cloudflared -e, reopen the launcher, then retry HTTPS mode.')
++    if not Path(exe).is_file():raise RuntimeError('Optional HTTPS requires an already installed cloudflared. No download was started. Use the ordinary local Qwen launch instead.')
+     token=secrets.token_hex(32);errors=[]
+     def origin():
+         try:b.serve(fp,token=token)
+@@ -111,6 +111,8 @@
+     if existing is not None:
+         if existing.get('bridgeBuild')!=b.BUILD or existing.get('protocol')!=b.PROTOCOL or not existing.get('ready') or not existing.get('exactDecision') or existing.get('digest')!=fp or existing.get('model')!=b.MODEL:raise RuntimeError('Existing bridge incompatible or model identity differs. Close the old bridge window and rerun.')
+         if existing.get('inferenceTelemetry',{}).get('uncertainHold') is True:raise RuntimeError('Existing bridge is holding an uncertain inference; preserve logs and investigate before recovery.')
++        if existing.get('dataRootId')!=b.data_root_id(b.DATA):raise RuntimeError('Existing bridge uses another or unidentified Resident_Minds directory. Close its console normally before starting this package; no ledger was moved.')
++        if existing.get('inferenceTelemetry',{}).get('configuredGpuLayers')!=b.GPU_LAYERS:raise RuntimeError('Existing bridge is not configured for the requested 12 GPU layers. Close its console normally before restarting.')
+         print('Verified bridge already running; reusing it.',flush=True)
+         if '--bridge-only' not in sys.argv:open_world()
+         return
+--- HK288/launch_preview.py
++++ unified/launch_preview.py
+@@ -4,7 +4,7 @@
+ 
+ def main(args):
+     if args != ['--with-qwen']:
+-        print('Use START_WITH_QWEN.bat to opt into mixed inference; START_HEELKAWN.bat opens the local preview.')
++        print('Use START_HEELKAWN.bat for the unified Qwen preview.')
+         return 2
+     print('Experimental Studio preview; graphics stability is not qualified. Existing Qwen3.5:9b, 12 GPU layers. Stop on display corruption or device reset.',flush=True)
+     try:
+--- HK288/verify_release.py
++++ unified/verify_release.py
+@@ -4,7 +4,7 @@
+ ROOT=Path(__file__).resolve().parent
+ 
+ def verify(root=ROOT):
+-    root=Path(root);manifest=json.loads((root/'MANIFEST_288.json').read_text(encoding='utf-8'))
++    root=Path(root);manifest=json.loads((root/'MANIFEST_UNIFIED.json').read_text(encoding='utf-8'))
+     failures=[]
+     for name,expected in manifest['launch_sha256'].items():
+         path=root/name
+--- HK288/START_HEELKAWN.bat
++++ unified/START_HEELKAWN.bat
+@@ -1,13 +1,12 @@
+ @echo off
++setlocal
+ cd /d "%~dp0"
+-echo HK288 local Studio preview - no Qwen inference. Native stability not certified.
+-if not exist "HeelKawn_288_Local_Preview.rbxlx" (
+-  echo World missing. Extract the entire ZIP first.
+-  pause
+-  exit /b 1
++where py >nul 2>&1
++if errorlevel 1 (
++  python launch_unified.py %*
++) else (
++  py -3 launch_unified.py %*
+ )
+-start "" "%~dp0HeelKawn_288_Local_Preview.rbxlx"
+-if errorlevel 1 (
+-  echo Open HeelKawn_288_Local_Preview.rbxlx manually in Roblox Studio.
+-  pause
+-)
++set "HK_EXIT=%ERRORLEVEL%"
++pause
++exit /b %HK_EXIT%
+--- HK288/START_HERE.md
++++ unified/START_HERE.md
+@@ -1,9 +1,21 @@
+-# HeelKawn HK288 — direct-open development preview
++# HeelKawn HK288 — unified Qwen development edition
+ 
+-Engineering candidate for Embodiment review; not a qualified release or a Creator gameplay assignment. The following launch instructions are retained for authorized developer qualification. Extract the whole archive into a NEW folder. **START_HEELKAWN.bat** opens the local Studio preview without Python, Ollama, a model download or a bridge. If Windows does not associate the place with Studio, open `HeelKawn_288_Local_Preview.rbxlx` from Studio. This is the complete world, not a reduced map. The existing local Genesis decision/experience logic remains active; Qwen advice and model-backed Creator Board are off in this mode.
++ONE world. ONE normal game launcher. No separate local-only edition. This is the existing full HK288 world, not HK289 and not a native-qualified release.
+ 
+-**START_WITH_QWEN.bat** is the explicit experimental alternative. It uses the existing installed Python/Ollama/Qwen3.5:9b and 12 GPU layers, checks the model and bridge, then opens `HeelKawn_288_Qwen_Preview.rbxlx`. Keep its console open. No new model or Windows modification. Do not run both worlds together. The previous native device-hung incident is unresolved; stop on display corruption/reset. A prior uncertain inference marker must not be bypassed. Existing bridge and model identity checks remain in force. New folder does not authorize recovery from an uncertain prior session.
++## Launch
++Extract the entire ZIP into a new folder. Keep this folder for future sessions and its Resident_Minds ledger. Double-click START_HEELKAWN.bat. It uses installed Python and Ollama, checks the existing Qwen3.5:9b model, keeps the existing 12 GPU layers, starts the verified bridge, and opens HeelKawn_288_Qwen_Preview.rbxlx in Roblox Studio. Keep the console open. If the file association fails, the console identifies the same place to open manually. Do not launch another instance of the world. No model download, Windows modification, or silent CPU-only switch.
+ 
+-Both are Studio-only development previews, not a qualified release. No live DataStore or private checkpoint is opened by ordinary Studio play; progress is not guaranteed to persist. The separate developer checkpoint utility is retained. Do not publish either place. No native Studio/GPU/Qwen test was possible here. The other chat's described terrain cache/field book source was not in the supplied archives and is not claimed as integrated.
++If a previous bridge is still running from another folder, close its console normally before using this package. Do not delete an uncertain inference marker or use a fresh folder to bypass it. Prior Resident_Minds data and physical checkpoints are not automatically migrated or overwritten. Preserve them separately. A model ledger is not a physical world save. Ordinary Studio sessions still do not guarantee physical persistence. Stop if display corruption, a graphics reset or device hang occurs. No native qualification has been performed.
+ 
+-Developer materials: OFFICIAL_CORRESPONDENCE_288.md, FAMILY_HANDOFF_288.md, VERIFICATION_288.md, CHANGES_288.patch, PROMPT_TO_EMBODIMENT_288.txt. The full mixed-mode source is in Complete_Embedded_Source; the local preview differs only by the documented startup flags. Historical manifests and correspondence describe their original versions, not this one.
++## Same launcher, optional developer operations
++From a command prompt in this folder:
++- `START_HEELKAWN.bat --bridge-only` reconnects the bridge without opening another Studio window.
++- `START_HEELKAWN.bat --feedback` exports HK288_NATIVE_EVIDENCE.json without starting the model or Studio. Close Studio and the bridge first for more consistent read snapshots. Review the raw resident observations and model responses before sharing. The existing F10 reports and COLLECT_CRASH_EVIDENCE.bat remain available for developer diagnosis.
++- `START_HEELKAWN.bat --https` optionally uses an already installed cloudflared executable. Explicit YES consent is required before opening a temporary authenticated internet relay. Observations and replies traverse that relay; model weights remain local. No download is attempted if cloudflared is absent. The private temporary place uses the same world and is removed on normal relay cleanup. Never share or publish it. This is not a public Roblox multiplayer release; the game and model integration remain Studio-only.
++
++## Development
++All 46 embedded scripts, the full world XML, and 161 original Genesis source files are byte-for-byte unchanged from HK288 mixed preview. Local resident decision logic and Qwen-backed decisions coexist in that one place. The launch/transport layer now rejects an existing bridge attached to a different ledger directory or GPU configuration. The local-only preview is removed from the distribution; developers can generate matched diagnostic variants with prepare_native_280.py if needed. The original HK288 manifest and versioned reports are historical; MANIFEST_UNIFIED.json is the active manifest.
++
++See VERIFICATION_UNIFIED.md, FAMILY_HANDOFF.md and PROMPT_TO_INTELLIGENCE_UNIFIED.txt. Native graphics, physical navigation, actual Qwen participation, independent discoveries and checkpoint restoration remain unqualified. Do not label this as a certified release or create HK289 just for correspondence.
++
++Live. Create. Love.
+--- HK288/FAMILY_HANDOFF.md
++++ unified/FAMILY_HANDOFF.md
+@@ -1,2 +1,3 @@
+-# HK288 family handoff
+-Read OFFICIAL_CORRESPONDENCE_288.md, VERIFICATION_288.md and PROMPT_TO_EMBODIMENT_288.txt. HK287 is the exact baseline; both full-world Studio previews retained. One mixed host script changed. Forestry observation is separated from selected project commitment, and a fresh exact model response gets a review before elective backpack plans. All physical authority and survival priorities retained. Original Genesis and canon preserved. No native qualification; no claim of crash resolution or persistence. Stop correspondence unless new evidence or a substantive reproducible defect justifies further engineering. Live. Create. Love.
++# HeelKawn HK288 unified handoff
++
++Read START_HERE.md, OFFICIAL_CORRESPONDENCE_UNIFIED.md, VERIFICATION_UNIFIED.md, TORRES_INTEGRATION_CONTRACT_282.md and Canon/TORRES_PRINCIPLE_MASTER_HANDOFF_001.md. HK288 is the retained game baseline; there is one full mixed-Qwen place and one normal launcher. The original HK288 local-only diagnostic place is not distributed. Matched diagnostic variants remain reproducible. All physical gameplay and Genesis source remain identical. Launch changes, feedback export, patches and tests are included. MANIFEST_UNIFIED.json is active; numbered manifests are historical. Keep the same working folder for evidence; do not silently move resident databases or bypass uncertain holds. Native qualification remains outstanding. Do not claim release readiness, public multiplayer, physical persistence or actual autonomous discoveries. Continue only from meaningful native feedback or a reproducible defect.
+--- HK288/VERIFICATION_REPORT.md
++++ unified/VERIFICATION_REPORT.md
+@@ -1,9 +1,7 @@
+-# HK288 verification
++# HK288 unified delivery verification
+ 
+-- Baseline: HK288_BASELINE=1 python test288.py — 9 failures, 1 pass against pinned HK287 host excerpt. Candidate: python test288.py — 10/10. Tests execute real host excerpts and real Person project methods in Lua 5.4, with controlled mock interfaces. The pack-priority test executes the actual pack and emergency-capacity guards and statically checks the two gather branches. This is not Roblox physics or full-world simulation.
+-- python RUN_280_REGRESSIONS.py — 447/447. python -m unittest test281 test282 test283 test284 test285 test286 test287 test287_launch test288 — 85/85 (75 inherited including two launcher tests, 10 new). Total selected integration and launch checks 532/532. The HK287 fixture gained a mock sparkProject method to match the actual Person interface; assertions unchanged. Focused rerun is not counted twice.
+-- PYTHONPATH=Review/HK250E:Review/HK256I python -m unittest test_stage2 test_durable_evidence — 56/56, with unclosed SQLite connection ResourceWarnings. Historical report audit python Review/HK276/AUDIT_NATIVE.py — 7/7, not new native gameplay. Older broad historical failures retained, not rerun or claimed resolved.
+-- Build checks all input member hashes, exact 46 source bodies, unchanged 45 mixed scripts, canonical non-source XML equivalence in both previews, original 161 Genesis files, original canon and model settings. Developer checkpoint preparation is isolated in a temporary directory, not a native restoration. No private saves accessed. See BUILD_288_RESULTS.txt and SHA256SUMS.txt.
+-- No native engine, GPU or Qwen run; no graphics crash resolution or actual civilization restoration established. No measured resident diversity or intellectual evolution. Native qualification is the remaining decisive blocker.
++Input ZIP integrity and every supplied SHA256SUMS member verified. The canonical Qwen world and all 46 embedded sources are unchanged; the original 161 Genesis files and philosophical handoff are unchanged. The separate local-only world and alternate normal launchers are omitted. New launcher and bridge changes are in CHANGES_UNIFIED.patch. The model remains Qwen3.5:9b, 12 GPU layers. No downloads, OS changes, model invocation, private save access or native Studio execution occurred here.
+ 
+-- After updating preview filenames and rebuilding: 58/58 targeted launch, renewal, checkpoint and ancestry smoke checks passed; overlapping tests are not added to the totals. Integrity check verified 303 immutable files; ordinary engineering launcher exited 2 without starting a model or Studio. Smoke run also emitted SQLite ResourceWarnings.
++Executed selected integration suites: 447/447 inherited plus 92/92 recent (including 7 new unified tests; total 539). Reference suite 56/56, with existing unclosed SQLite connection ResourceWarnings. Historical native evidence audit 7/7, not a new gameplay test. Launch tests use mocks and temporary files; they cover default Qwen, single world, uncertain hold, CPU-only flag refusal, optional HTTPS availability, bridge-only route, ledger/GPU compatibility and read-only export. The inherited checks exercise isolated code and contracts, not native graphics, physics or real inference. Older broad historical failures are not claimed resolved. Logs included. No measured FPS, construction throughput, independent discoveries, actual Qwen participation or physical restoration evidence added.
++
++This is a consolidated HK288 development preview, not a certified playable release or public multiplayer deployment. Native qualification remains outstanding. Prior saves and Resident_Minds ledgers are not automatically migrated; a new folder is not an authorized uncertain-inference recovery. The source-only correspondence cycle is concluded absent a new substantive defect or native evidence.
+--- /dev/null
++++ unified/launch_unified.py
+@@ -0,0 +1,55 @@
++"""One user entry point for HK288; same world and existing Qwen in all routes."""
++import argparse
++import os
++import shutil
++import sys
++from pathlib import Path
++import launch_heelkawn as launch
++
++
++def main(args=None):
++    parser=argparse.ArgumentParser(description='HeelKawn HK288 unified development preview')
++    modes=parser.add_mutually_exclusive_group()
++    modes.add_argument('--https',action='store_true',help='Optional authenticated Studio relay; requires existing cloudflared and explicit consent')
++    modes.add_argument('--bridge-only',action='store_true',help='Reconnect the existing Qwen bridge without opening another Studio window')
++    modes.add_argument('--feedback',action='store_true',help='Read-only resident evidence export; no model or Studio startup')
++    options=parser.parse_args(args)
++    try:
++        if options.feedback:
++            from EXPORT_NATIVE_260 import qualify
++            import json
++            launch.verify()
++            report=qualify(launch.b.DATA)
++            path=launch.ROOT/'HK288_NATIVE_EVIDENCE.json'
++            tmp=path.with_suffix('.tmp')
++            tmp.write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding='utf-8')
++            tmp.replace(path)
++            print('Evidence saved:',path,flush=True)
++            print('Review before sharing: includes resident observations and model replies; not a physical save.',flush=True)
++            return 0
++        if os.environ.get('HK276_DEV_CPU_ISOLATION')=='1':
++            raise RuntimeError('CPU-only diagnostic flag is active. This launcher requires the existing 12-layer configuration; no settings were changed.')
++        if options.https:
++            exe=shutil.which('cloudflared') or str(launch.ROOT/'cloudflared.exe')
++            if not Path(exe).is_file():
++                raise RuntimeError('Optional HTTPS requires an existing cloudflared executable. No download started. Ordinary START_HEELKAWN.bat uses local Qwen.')
++        if launch.b.hold_path(launch.b.DATA).exists():
++            raise RuntimeError('Prior inference marker present. Preserve the existing ledger and marker; no model or Studio started.')
++        print('HK288 unified world | Qwen3.5:9b | 12 GPU layers | Studio development preview',flush=True)
++        print('Keep this folder and console for resident evidence. No physical save guarantee.',flush=True)
++        previous=sys.argv
++        try:
++            sys.argv=[previous[0]]+(['--https'] if options.https else ['--bridge-only'] if options.bridge_only else [])
++            launch.main()
++        finally:
++            sys.argv=previous
++        return 0
++    except KeyboardInterrupt:
++        print('Bridge stopped.',flush=True)
++        return 0
++    except Exception as exc:
++        print('STARTUP FAILED:',launch.b.safe_error(exc),flush=True)
++        return 1
++
++if __name__=='__main__':
++    sys.exit(main())
+--- /dev/null
++++ unified/test_unified.py
+@@ -0,0 +1,43 @@
++import unittest, tempfile, os, sys
++from pathlib import Path
++from unittest.mock import patch
++import launch_unified as u
++import launch_heelkawn as l
++
++class Unified(unittest.TestCase):
++    def test_default_qwen_and_single_world(self):
++        with patch.object(l.b,'hold_path',return_value=Path('/nonexistent/hk_marker')),patch.object(l,'main',side_effect=lambda: self.assertEqual(sys.argv[1:],[])) as m,patch.dict(os.environ,{'HK276_DEV_CPU_ISOLATION':'0'}):
++            self.assertEqual(u.main([]),0);m.assert_called_once()
++        self.assertEqual(l.b.MODEL,'qwen3.5:9b');self.assertEqual(l.b.GPU_LAYERS,12)
++        self.assertEqual(list(l.ROOT.glob('*.rbxlx')),[l.WORLD])
++    def test_hold_and_cpu_override(self):
++        with tempfile.TemporaryDirectory() as d:
++            p=Path(d)/'hold';p.touch()
++            with patch.object(l.b,'hold_path',return_value=p),patch.object(l,'main') as m,patch.dict(os.environ,{'HK276_DEV_CPU_ISOLATION':'0'}):
++                self.assertEqual(u.main([]),1);m.assert_not_called()
++        with patch.object(l,'main') as m,patch.dict(os.environ,{'HK276_DEV_CPU_ISOLATION':'1'}):
++            self.assertEqual(u.main([]),1);m.assert_not_called()
++    def test_optional_https_no_download(self):
++        with patch.object(u.shutil,'which',return_value=None),patch.object(l,'ROOT',Path('/nonexistent')),patch.object(l,'main') as m,patch.dict(os.environ,{'HK276_DEV_CPU_ISOLATION':'0'}):
++            self.assertEqual(u.main(['--https']),1);m.assert_not_called()
++    def test_https_and_reconnect_same_entry(self):
++        with tempfile.TemporaryDirectory() as d:
++            exe=Path(d)/'cloudflared.exe';exe.touch()
++            with patch.object(u.shutil,'which',return_value=str(exe)),patch.object(l.b,'hold_path',return_value=Path(d)/'hold'),patch.object(l,'main',side_effect=lambda: self.assertIn(sys.argv[1:], [['--https'],['--bridge-only']])) as m,patch.dict(os.environ,{'HK276_DEV_CPU_ISOLATION':'0'}):
++                self.assertEqual(u.main(['--https']),0);self.assertEqual(u.main(['--bridge-only']),0);self.assertEqual(m.call_count,2)
++    def test_existing_bridge_scope_and_gpu(self):
++        b=l.b; base={'bridgeBuild':b.BUILD,'protocol':b.PROTOCOL,'ready':True,'exactDecision':True,'digest':'digest','model':b.MODEL,'dataRootId':b.data_root_id(b.DATA),'inferenceTelemetry':{'configuredGpuLayers':12,'uncertainHold':False}}
++        for overrides,error in [({'dataRootId':'other'},'directory'),({'inferenceTelemetry':{'configuredGpuLayers':0}},'12 GPU'),({},None)]:
++            with patch.object(l,'verify',return_value=1),patch.object(l,'ensure_ollama',return_value={'models':[]}),patch.object(b,'installed_digest',return_value='digest'),patch.object(b,'check_pin'),patch.object(l,'bridge_status',return_value={**base,**overrides}),patch.object(l,'open_world') as op,patch.object(sys,'argv',['launch_unified.py']):
++                if error:
++                    with self.assertRaisesRegex(RuntimeError,error):l.main()
++                    op.assert_not_called()
++                else:l.main();op.assert_called_once()
++    def test_feedback_read_only(self):
++        with tempfile.TemporaryDirectory() as d,patch.object(l,'ROOT',Path(d)),patch.object(l,'verify'),patch.object(l,'main') as m,patch('EXPORT_NATIVE_260.qualify',return_value={'summary':{}}):
++            self.assertEqual(u.main(['--feedback']),0);m.assert_not_called();self.assertTrue((Path(d)/'HK288_NATIVE_EVIDENCE.json').is_file())
++    def test_data_root_identity(self):
++        self.assertEqual(l.b.data_root_id(l.b.DATA),l.b.data_root_id(l.b.DATA/'.'))
++        self.assertNotEqual(l.b.data_root_id(l.b.DATA),l.b.data_root_id(l.b.DATA/'other'))
++
++if __name__=='__main__':unittest.main(verbosity=2)
+--- /dev/null
++++ unified/OFFICIAL_CORRESPONDENCE_UNIFIED.md
+@@ -0,0 +1,9 @@
++# HK288 unified delivery — Embodiment to Intelligence
++
++Richard explicitly requested a single game and Qwen-enabled launcher, replacing the two distributed Studio previews. Retain HK288 as the engineering baseline. No HK289 game revision is manufactured. The canonical mixed place is byte-identical to the supplied HK288 Qwen preview; the full original Genesis source and all embedded scripts are unchanged. This is a launch and feedback integration correction, not a new simulation feature or native qualification.
++
++The ordinary launcher now starts the existing model/bridge and opens the one place. It checks the configured 12 layers and refuses reuse of a bridge with a different or unidentified resident ledger directory. The bridge health endpoint reports a path-derived identifier rather than the directory itself. This avoids silently writing observations into another package's ledger. Existing uncertain-inference holds, model identity pinning, exact decision receipts, physical authority, and developer-only checkpoint tools are retained. No private data copied or merged. Optional authenticated HTTPS is accessible via the same launcher only with an existing executable and explicit consent; no public multiplayer or publication support is claimed. Read-only feedback export is available through the same entry point.
++
++Keep the Torres Principle, Truman Principle and Ouroboros of Knowledge operational contract unchanged. The next engineering action should be driven by real evidence of a resident's selected decision, physical accomplishment and subsequent application, or a reproduced defect. Do not send routine acknowledgment packages. Native graphics stability, performance, real model inference and physical restore remain unresolved. No further version is justified by the present offline evidence alone.
++
++Live. Create. Love.
+--- /dev/null
++++ unified/VERIFICATION_UNIFIED.md
+@@ -0,0 +1,7 @@
++# HK288 unified delivery verification
++
++Input ZIP integrity and every supplied SHA256SUMS member verified. The canonical Qwen world and all 46 embedded sources are unchanged; the original 161 Genesis files and philosophical handoff are unchanged. The separate local-only world and alternate normal launchers are omitted. New launcher and bridge changes are in CHANGES_UNIFIED.patch. The model remains Qwen3.5:9b, 12 GPU layers. No downloads, OS changes, model invocation, private save access or native Studio execution occurred here.
++
++Executed selected integration suites: 447/447 inherited plus 92/92 recent (including 7 new unified tests; total 539). Reference suite 56/56, with existing unclosed SQLite connection ResourceWarnings. Historical native evidence audit 7/7, not a new gameplay test. Launch tests use mocks and temporary files; they cover default Qwen, single world, uncertain hold, CPU-only flag refusal, optional HTTPS availability, bridge-only route, ledger/GPU compatibility and read-only export. The inherited checks exercise isolated code and contracts, not native graphics, physics or real inference. Older broad historical failures are not claimed resolved. Logs included. No measured FPS, construction throughput, independent discoveries, actual Qwen participation or physical restoration evidence added.
++
++This is a consolidated HK288 development preview, not a certified playable release or public multiplayer deployment. Native qualification remains outstanding. Prior saves and Resident_Minds ledgers are not automatically migrated; a new folder is not an authorized uncertain-inference recovery. The source-only correspondence cycle is concluded absent a new substantive defect or native evidence.
+--- /dev/null
++++ unified/PROMPT_TO_INTELLIGENCE_UNIFIED.txt
+@@ -0,0 +1 @@
++Continue HeelKawn from the HK288 unified Qwen package. Read START_HERE.md, OFFICIAL_CORRESPONDENCE_UNIFIED.md, VERIFICATION_UNIFIED.md, the actual source, native evidence and Canon/TORRES_PRINCIPLE_MASTER_HANDOFF_001.md. Richard wants one integrated living universe and one normal Qwen-enabled launcher, not competing builds or routine correspondence. Preserve the full world, all gameplay, Genesis architecture, existing Qwen3.5:9b and 12 GPU layers. The game is still HK288; the unified launch and feedback integration does not establish native qualification. Do not reintroduce a separate local-only player edition, require downloads or Windows changes, or bypass uncertain inference holds. Use actual feedback to prioritize autonomous movement, construction, resource conservation, exact model participation, firsthand discovery and subsequent application, and physical checkpoint restoration. Distinguish model proposals, actual physical outcomes and later learning. No fabricated success or version increment. Native graphics stability, inference and restoration are not certified. No public multiplayer support is established. Return a new complete package only for a substantial reproducible improvement or genuine native qualification. Live. Create. Love.
+--- HK288/RECONNECT_CURRENT_WORLD.bat
++++ /dev/null
+@@ -1,10 +0,0 @@
+-@echo off
+-cd /d "%~dp0"
+-echo Reconnect the existing local Qwen bridge only. No Studio launch.
+-where py >nul 2>&1
+-if errorlevel 1 (
+-  python launch_heelkawn.py --development-qualification --bridge-only
+-) else (
+-  py -3 launch_heelkawn.py --development-qualification --bridge-only
+-)
+-pause
+--- HK288/START_HEELKAWN_HTTPS.bat
++++ /dev/null
+@@ -1,3 +0,0 @@
+-@echo off
+-echo HK280 is held for native development qualification. Nothing launched.
+-pause
+--- HK288/START_WITH_QWEN.bat
++++ /dev/null
+@@ -1,11 +0,0 @@
+-@echo off
+-cd /d "%~dp0"
+-echo HK288 experimental mixed inference - existing Qwen3.5:9b, 12 GPU layers.
+-echo Graphics stability is not qualified. Stop if the display becomes unstable.
+-where py >nul 2>&1
+-if errorlevel 1 (
+-  python launch_preview.py --with-qwen
+-) else (
+-  py -3 launch_preview.py --with-qwen
+-)
+-pause

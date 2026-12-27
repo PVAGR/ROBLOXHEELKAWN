@@ -1,0 +1,3 @@
+PASS 59 embedded scripts identical, one place, source and runtime hashes
+Verified 642 runtime files
+No local world in this folder yet.

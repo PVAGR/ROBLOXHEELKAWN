@@ -1,0 +1,9 @@
+# Native qualification still required
+
+No Roblox Studio, native GPU renderer, Windows launcher or live Qwen model executed here. Use authorized developer hardware with existing model and 12 GPU layers. Retain source-only candidate if unavailable; do not ask Richard to repeatedly play unfinished versions.
+
+1. Named world: create named slot, develop a settlement, Save & title, wait for confirmed generation, stop Studio and launcher, restart and select same name. Compare world identity/branch, saved tick, inhabitants, inventory, buildings, horses, Varkesh, council and resident records. Back up closed world, import to new name and confirm no original overwrite. Test interruption and missing DB refusal.
+2. Capture exact action lifecycle: request, generated, rejection reasons, bound, executor entry, physical consequence and later application. Export native bridge failure log and actual traces (review private contents before sharing). Compare rate and absolute counts with HK304; do not treat all resident choices as model choices.
+3. Observe a naturally missed Fields trial. Confirm diagnosis at a real bed or actual route failure, then a voluntary seed trip or legitimate cooperation/alternative, followed by real sowing/harvest and review. No observation credited as production. Track repeated invalid mix counts and genuine novel successful trials.
+4. Observe two residents with different practiced knowledge. Confirm unknown technique report, consent, actual lesson, application and independent replication. Distinguish covered workshop from township and dedicated uses; inspect physical production, trade and inter-settlement deliveries.
+5. Compare movement commanded/no displacement, retry wait, facility alternatives and actual arrivals per comparable session duration. No teleportation or disabled collision. Retain GPU crash diagnostics and native evidence; do not claim crash resolution.

@@ -1,0 +1,1 @@
+Continue from the complete HK311 startup hotfix. Preserve fresh default startup, Qwen3.5:9b and 12 GPU layers. Read VERIFICATION_311_HOTFIX.md and CHANGES_311_HOTFIX.patch. Retain typed Roblox property checks. Investigate actual native startup and gameplay defects before further feature expansion. Preserve all world and intelligence systems.

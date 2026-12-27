@@ -1,0 +1,1 @@
+Keep HK303 in fresh-test mode until Richard requests a persistent baseline. Preserve prior installations and never clear an old inference marker to start a new world. Verify the actual Studio launch and council turns on the testing machine.

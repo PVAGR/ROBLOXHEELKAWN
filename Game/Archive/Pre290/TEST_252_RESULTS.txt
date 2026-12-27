@@ -1,0 +1,22 @@
+test_category_not_accepted_as_token (__main__.Bridge.test_category_not_accepted_as_token) ... ok
+test_exact_token_enum_and_registration (__main__.Bridge.test_exact_token_enum_and_registration) ... ok
+test_packet_validation (__main__.Bridge.test_packet_validation) ... ok
+test_receipt_commit_and_replay (__main__.Bridge.test_receipt_commit_and_replay) ... ok
+test_reject_wrong_exact_token (__main__.Bridge.test_reject_wrong_exact_token) ... ok
+test_websocket_live_exact_and_receipts (__main__.Bridge.test_websocket_live_exact_and_receipts) ... action | actor | tick 10 | proposal generated | 2cb54bce1990407e89d77c9a7e361b67 | 0.0s
+ok
+test_actual_entry_and_terminal (__main__.LiveLua.test_actual_entry_and_terminal) ... ok
+test_ambiguous_reject (__main__.LiveLua.test_ambiguous_reject) ... ok
+test_changed_target_reject (__main__.LiveLua.test_changed_target_reject) ... ok
+test_entry_expiry (__main__.LiveLua.test_entry_expiry) ... ok
+test_lost_ack_retries_same_events (__main__.LiveLua.test_lost_ack_retries_same_events) ... ok
+test_same_category_exact_lower_weight (__main__.LiveLua.test_same_category_exact_lower_weight) ... ok
+test_scope_change_after_binding (__main__.LiveLua.test_scope_change_after_binding) ... ok
+test_scope_changed_reject (__main__.LiveLua.test_scope_changed_reject) ... ok
+test_source_wiring (__main__.LiveLua.test_source_wiring) ... ok
+test_stale_async_offer_swept (__main__.LiveLua.test_stale_async_offer_swept) ... ok
+
+----------------------------------------------------------------------
+Ran 16 tests in 0.214s
+
+OK

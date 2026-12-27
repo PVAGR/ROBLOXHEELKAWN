@@ -1,0 +1,83 @@
+[HeelKawnDuplication] host ready (EntityDuplication + EntityCombat frameworks armed)
+WARN	[WorldSave] DataStore not available (Studio without API access, or service error)
+[HeelKawnWorld] Kernel.init done, tick=0
+[EnvironmentAlignment] Grid initialized: 25x25 cells, cellSize=50
+[HeelKawn] Founding biomes: 12 cacti, 12 jungle berries, 10 greatwood, 10 frost berries
+[HeelKawn] Sunlight island: 24 berry bushes, 24 stone nodes
+[HeelKawn] Lunar island: 24 berry bushes, 24 stone nodes
+[HeelKawnWorld] No save loaded: DataStore not available
+WARN	[WorldSave] Auto-save disabled — DataStore not available
+[HK286] Session only. Stop ends this world. Live storage is isolated.
+PASS server startup	10	45	68	162
+PASS player registered
+PASS field book	No site chosen
+Early decision	HeelKawnian1 / construct / Genesis: exploration
+Early decision	HeelKawnian2 / chop / elective: practice livelihood
+Early decision	HeelKawnian3 / construct / elective: practice livelihood
+Early decision	HeelKawnian4 / forage / elective: replenish observed settlement supplies
+Early decision	HeelKawnian5 / socialInvite / elective: voluntary conversation
+Early decision	HeelKawnian6 / forage / elective: replenish observed settlement supplies
+Early decision	HeelKawnian7 / storageApproach / artisan: Obtain stone
+Early decision	HeelKawnian8 / storageApproach / artisan: Obtain stone
+Early decision	Wanderer1 / chop / Genesis: evaluated feasible choices
+Early decision	Wanderer2 / chop / elective: practice livelihood
+PASS heartbeat	Running	1
+UI	FirstLight
+UI	HeelKawnPlayerUI
+UI	HeelKawnInterface
+UI	HeelKawnOnboarding
+UI	FieldBook
+UI	Origins
+UI	Chronicle
+UI	CreatorBoardUI
+UI	HeelKawnAmbience
+UI	HeelKawnChatUI
+UI	HeelKawnDreamVeil
+[HeelKawnDuplicateUI] test panel active (Studio only)
+UI	HeelKawnDuplicateUI
+UI	HeelKawnLabels
+UI	HeelKawnObserver
+PASS HUD, state, splash dismissed
+PASS movement through tutorial
+STEP	Wood	Chopped 3 wood
+STEP	Stockpile	Stored 1 wood, 0 stone and 0 food
+STEP	Stone	Mined 1 stone
+STEP	Stone	Mined 1 stone
+STEP	craft	Crafted a stone tool
+STEP	Berries	Foraged 3 red berries + berry seed
+STEP	prepare component	wooden step ready in inventory
+STEP	place component	Placed Wooden step block
+PASS step kit placement and consumption
+PASS second placement rejected without a kit
+PASS out-of-range stock interaction rejected
+PASS first journey, inventory, build, resident list
+PASS observed resident choices	10
+Distinct resident tasks in this fixture	3
+PASS observer mode and return to play
+PASS journal, trade, settings, help, direct field book and compass
+PASS simulation completed through tick sample	50
+Earned in play	3
+PASS selective and full previews, stale refusal, accept, keep, credit and inheritance
+PASS private lineage response
+PASS world projection incl pending draw	71
+ABSENT [] BAD [] KEYS ['accounts', 'activeQuests', 'birthQueue', 'clans', 'communityLaws', 'consequenceChains', 'consequenceCheckCounter', 'construction', 'creatorBoard', 'custodyDrops', 'diseases', 'environment', 'eventCheckCounter', 'familyGraves', 'footpaths', 'gameMode', 'harmony', 'hostLineage', 'kernel', 'knowledge', 'landWorks', 'legends', 'nextBirth', 'nextConsequenceId', 'nextQuestId', 'people', 'questCheckCounter', 'raidCheckCounter', 'reasoningRandom', 'resources', 'riverCouncil', 'settlements', 'simTick', 'stage', 'stockpile', 'time', 'totalBirths', 'totalDeaths', 'trenches', 'usedSurnames', 'weather', 'wildlife']
+Captured bytes 164235
+PASS duplicate, stale writer, same-tick change, damaged checksum, branch and rollback guards
+PASS new Python process reopened exact physical checkpoint
+[HeelKawnDuplication] host ready (EntityDuplication + EntityCombat frameworks armed)
+WARN	[WorldSave] DataStore not available (Studio without API access, or service error)
+[HeelKawnWorld] Kernel.init done, tick=0
+[EnvironmentAlignment] Grid initialized: 25x25 cells, cellSize=50
+[HeelKawn] Founding biomes: 12 cacti, 12 jungle berries, 10 greatwood, 10 frost berries
+[HeelKawn] Sunlight island: 24 berry bushes, 24 stone nodes
+[HeelKawn] Lunar island: 24 berry bushes, 24 stone nodes
+[HeelKawnWorld] Restoring world from save...
+[EnvironmentAlignment] Imported grid: 0 cells, global alignment=0.0
+[WorldPersistence] Imported state: tick=71, Frashokereti achieved=false
+[WorldMemory] Imported 29 chronicle lines, 21 memory units
+[HeelKawnWorld] World restored: 10 people, Year 1, Tick 71
+[Hearth] Shared world and player autosave active
+PASS server startup	10	45	68	162
+[HeelKawnWorld] Restored player TestPlayer from save (alignment=7, profession=Miner)
+PASS player registered
+PASS separate game VM restored account, inventory, building skill, genome, pending preview, population and branch

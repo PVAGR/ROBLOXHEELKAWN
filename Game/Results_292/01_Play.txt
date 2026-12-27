@@ -1,0 +1,102 @@
+[HeelKawnDuplication] host ready (EntityDuplication + EntityCombat frameworks armed)
+[HeelKawnWorld] Kernel.init done, tick=0
+[EnvironmentAlignment] Grid initialized: 25x25 cells, cellSize=50
+[HeelKawn] Founding biomes: 12 cacti, 12 jungle berries, 10 greatwood, 10 frost berries
+[HeelKawn] Sunlight island: 24 berry bushes, 24 stone nodes
+[HeelKawn] Lunar island: 24 berry bushes, 24 stone nodes
+[HeelKawnWorld] Starting fresh world (no save data)
+[Hearth] Shared world and player autosave active
+PASS server startup	10	45	68	162
+PASS player registered
+PASS field book	No site chosen
+Early decision	HeelKawnian1 / construct / Genesis: exploration
+Early decision	HeelKawnian2 / chop / elective: practice livelihood
+Early decision	HeelKawnian3 / construct / Genesis: evaluated feasible choices
+Early decision	HeelKawnian4 / construct / Genesis: evaluated feasible choices
+Early decision	HeelKawnian5 / storageApproach / Genesis: exploration
+Early decision	HeelKawnian6 / chop / Genesis: exploration
+Early decision	HeelKawnian7 / roam / Genesis: exploration
+Early decision	HeelKawnian8 / construct / Genesis: evaluated feasible choices
+Early decision	Wanderer1 / chop / Genesis: evaluated feasible choices
+Early decision	Wanderer2 / chop / elective: practice livelihood
+PASS heartbeat	Running	1
+UI	FirstLight
+UI	HeelKawnPlayerUI
+UI	HeelKawnInterface
+UI	HeelKawnOnboarding
+UI	FieldBook
+UI	Origins
+UI	Chronicle
+UI	CreatorBoardUI
+UI	HeelKawnAmbience
+UI	HeelKawnChatUI
+UI	HeelKawnDreamVeil
+[HeelKawnDuplicateUI] test panel active (Studio only)
+UI	HeelKawnDuplicateUI
+UI	HeelKawnLabels
+UI	HeelKawnObserver
+PASS HUD, state, splash dismissed
+PASS movement through tutorial
+STEP	Wood	Chopped 3 wood
+World committed | generation 1 | bytes 139089
+STEP	Stockpile	Stored 1 wood, 0 stone and 0 food
+STEP	Stone	Mined 1 stone
+STEP	Stone	Mined 1 stone
+STEP	craft	Crafted a stone tool
+STEP	Berries	Foraged 3 red berries + berry seed
+STEP	prepare component	wooden step ready in inventory
+STEP	place component	Placed Wooden step block
+PASS step kit placement and consumption
+PASS second placement rejected without a kit
+PASS out-of-range stock interaction rejected
+PASS first journey, inventory, build, resident list
+PASS observed resident choices	10
+Distinct resident tasks in this fixture	2
+PASS observer mode and return to play
+PASS journal, trade, settings, help, direct field book and compass
+PASS simulation completed through tick sample	50
+World committed | generation 2 | bytes 178449
+PASS resuming a manual save
+World committed | generation 3 | bytes 179108
+PASS third lantern delivered and first build marked in Field book
+World committed | generation 4 | bytes 187534
+[HK279 terrain] tick=125 utc=1797889361 calls=0 failed=0 peakTick=0 kinds=
+PLAY seconds	67	generation	4	VM KB	296669
+World committed | generation 5 | bytes 208575
+[HK279 terrain] tick=250 utc=1797889366 calls=0 failed=0 peakTick=0 kinds=
+PLAY seconds	102	generation	5	VM KB	252949
+World committed | generation 6 | bytes 220508
+PLAY seconds	137	generation	6	VM KB	230726
+World committed | generation 7 | bytes 233820
+[HK279 terrain] tick=375 utc=1797889373 calls=0 failed=0 peakTick=0 kinds=
+PLAY seconds	172	generation	7	VM KB	386650
+World committed | generation 8 | bytes 242906
+[HK279 terrain] tick=500 utc=1797889378 calls=0 failed=0 peakTick=0 kinds=
+PLAY seconds	207	generation	8	VM KB	219895
+World committed | generation 9 | bytes 244814
+PLAY seconds	242	generation	9	VM KB	245282
+[HK279 terrain] tick=625 utc=1797889384 calls=0 failed=0 peakTick=0 kinds=
+World committed | generation 10 | bytes 257599
+PLAY seconds	277	generation	10	VM KB	281616
+World committed | generation 11 | bytes 263891
+[HK279 terrain] tick=750 utc=1797889393 calls=0 failed=0 peakTick=0 kinds=
+PLAY seconds	312	generation	11	VM KB	331138
+World committed | generation 12 | bytes 275925
+PLAY seconds	347	generation	12	VM KB	364375
+[HK279 terrain] tick=875 utc=1797889400 calls=0 failed=0 peakTick=0 kinds=
+World committed | generation 13 | bytes 280791
+PLAY seconds	382	generation	13	VM KB	219048
+World committed | generation 14 | bytes 282530
+[HK279 terrain] tick=1000 utc=1797889409 calls=0 failed=0 peakTick=0 kinds=
+PLAY seconds	417	generation	14	VM KB	270014
+World committed | generation 15 | bytes 285580
+[HK279 terrain] tick=1125 utc=1797889415 calls=0 failed=0 peakTick=0 kinds=
+PLAY seconds	452	generation	15	VM KB	317597
+World committed | generation 16 | bytes 290474
+PLAY seconds	487	generation	16	VM KB	250151
+World committed | generation 17 | bytes 291906
+[HK279 terrain] tick=1250 utc=1797889426 calls=0 failed=0 peakTick=0 kinds=
+PLAY seconds	522	generation	17	VM KB	333656
+World committed | generation 18 | bytes 294268
+PASS save and pause	1305	18
+PASS play generation 18 tick 1305 bytes 294268 socket requests 227

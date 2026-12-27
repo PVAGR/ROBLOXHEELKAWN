@@ -1,0 +1,376 @@
+--- a/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/WorldMemory.luau
++++ b/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/WorldMemory.luau
+@@ -63,6 +63,10 @@
+ 	playerActionEvent.Parent = ReplicatedStorage
+ end
+ 
++-- Legacy observer must never wait indefinitely for this compatibility remote.
++if not ReplicatedStorage:FindFirstChild("HeelKawnMode") then
++ local mode=Instance.new("RemoteEvent");mode.Name="HeelKawnMode";mode.Parent=ReplicatedStorage
++end
+ local WorldMemory = {}
+ local Chronicle = {}  -- recent raw log, bounded to 500 lines
+ local worldState = { year = 1, season = "Spring", day = 1, tick = 0, population = 0 }
+@@ -96,12 +100,14 @@
+  end
+ end
+ 
+--- Batch-send queued logs to all clients (called by main loop periodically)
+-function WorldMemory.flushLogs()
++-- Batch-send only to recipients authorized by the server host. Fail closed.
++function WorldMemory.flushLogs(recipients)
+ 	if #pendingLogs == 0 then return end
+ 	local batch = table.concat(pendingLogs, "\n")
+ 	pendingLogs = {}
+-	logEvent:FireAllClients(batch)
++	for _,player in ipairs(recipients or {}) do
++		if player.Parent then logEvent:FireClient(player,batch) end
++	end
+ end
+ 
+ -- Export the full chronicle as a single text block for the observer/debug menu
+@@ -161,6 +167,8 @@
+ local memoryUnits = {}
+ local memoryUnitById = {}
+ local nextMemoryId = 1
++local decisionUnits, nextDecisionId = {}, 1
++local DECISION_MAX = 240
+ local MEMORY_UNIT_MAX = 5000  -- ring buffer cap to prevent unbounded growth
+ local oathIndex = {}       -- personName -> array of oath memory unit IDs
+ local debtIndex = {}       -- personName -> array of debt memory unit IDs
+@@ -254,12 +262,12 @@
+ end
+ 
+ -- Read-only bounded projection of the existing factual memory, not a second ledger.
+-function WorldMemory.chroniclePage(before,search)
++local function pageUnits(units,nextId,capacity,before,search)
+  local rows={}; local more=false
+  before=type(before)=="number" and before or math.huge
+  search=type(search)=="string" and string.lower(string.sub(search,1,80)) or ""
+- for i=#memoryUnits,1,-1 do
+-  local v=memoryUnits[i]
++ for i=#units,1,-1 do
++  local v=units[i]
+   local label=tostring(v.actor or "unknown").." | "..tostring(v.type or "event").." | "..tostring(v.description or "")
+   local meta=v.metadata or {}; local other=type(meta.otherName)=="string" and meta.otherName or ""
+   local outcome=type(meta.outcome)=="string" and meta.outcome or ""
+@@ -269,10 +277,37 @@
+    local position=v.position
+    rows[#rows+1]={id=v.id,tick=v.tick,actor=v.actor,actorIdentity=v.actorIdentity,kind=v.type,category=v.category,text=string.sub(label,1,320),success=v.success,
+     position=type(position)=="table" and {x=position.x,y=position.y,z=position.z} or nil,
+-    other=other,outcome=string.sub(outcome,1,320),attempt=type(meta.attempt)=="string" and string.sub(meta.attempt,1,256) or nil,said=type(meta.said)=="string" and string.sub(meta.said,1,320) or nil,reply=type(meta.reply)=="string" and string.sub(meta.reply,1,320) or nil}
++    detail=v.category=="meeting" and string.sub(tostring(v.description or ""),1,1600) or nil,participants=v.category=="meeting" and copyFactValue(meta.participants) or nil,other=other,otherIdentity=type(meta.otherIdentity)=="string" and meta.otherIdentity or nil,outcome=string.sub(outcome,1,320),attempt=type(meta.attempt)=="string" and string.sub(meta.attempt,1,256) or nil,said=type(meta.said)=="string" and string.sub(meta.said,1,v.category=="meeting" and 1600 or 320) or nil,reply=type(meta.reply)=="string" and string.sub(meta.reply,1,320) or nil}
+   end
+  end
+- return {rows=rows,more=more,oldest=memoryUnits[1] and memoryUnits[1].id or 0,retained=#memoryUnits,nextId=nextMemoryId,capacity=MEMORY_UNIT_MAX,evicted=math.max(0,nextMemoryId-1-#memoryUnits)}
++ return {rows=rows,more=more,oldest=units[1] and units[1].id or 0,retained=#units,nextId=nextId,capacity=capacity,evicted=math.max(0,nextId-1-#units)}
++end
++function WorldMemory.chroniclePage(before,search)
++ return pageUnits(memoryUnits,nextMemoryId,MEMORY_UNIT_MAX,before,search)
++end
++-- Existing diagnostic decisions, persisted separately so they do not evict world facts.
++function WorldMemory.recordDecision(person,decision)
++ if not person or person.isPlayer or type(person.identityKey)~="string" or not person.fullName then return end
++ local root=person.model and person.model.PrimaryPart;local pos=root and root.Position
++ decisionUnits[#decisionUnits+1]={id=nextDecisionId,tick=decision.tick,type="observed_decision",category="decision",actor=person:fullName(),actorIdentity=person.identityKey,description=tostring(decision.selected).." / "..tostring(decision.reason),position=pos and {x=pos.X,y=pos.Y,z=pos.Z} or nil,metadata={outcome="Selected action only; completion not established"}}
++ nextDecisionId+=1
++ if #decisionUnits>DECISION_MAX then table.remove(decisionUnits,1) end
++end
++function WorldMemory.decisionPage(before,search)
++ return pageUnits(decisionUnits,nextDecisionId,DECISION_MAX,before,search)
++end
++-- Projection of accepted council lifecycle events, not another council authority.
++function WorldMemory.recordMeeting(kind,m,data,tick,report)
++ if not m or (kind~="start" and kind~="turn" and kind~="report" and kind~="end") then return end
++ local member=kind=="turn" and m.people[m.index] or kind=="report" and m.people[m.reporter or m.index] or m.people[1]
++ local person=member and member.person;local root=person and person.model and person.model.PrimaryPart;local pos=root and root.Position
++ local names={};for _,a in ipairs(m.people) do names[#names+1]=a.name end
++ local description,said,outcome,success
++ if kind=="start" then description="Meeting opened: "..table.concat(names,", ");outcome="Attendance verified; no decision yet"
++ elseif kind=="turn" then description=data.text;said=data.text;outcome="Recorded contribution ("..tostring(data.origin or "Model")..")"
++ elseif kind=="report" then description=tostring(data);outcome="Report accepted by Creator Board"..(report and report.priority and ("; priority: "..report.priority) or "");if report and report.ballot and type(report.ballot.votes)=="number" and type(report.ballot.total)=="number" then outcome=outcome.."; recorded ballot: "..report.ballot.votes.." / "..report.ballot.total end;success=true
++ else description=tostring(data);outcome=description;success=data=="report received" end
++ return WorldMemory.storeMemoryUnit({tick=tick,type="village_meeting_"..kind,category="meeting",actor=kind=="turn" and data.name or member and member.name or "Council",actorIdentity=member and member.identity,description=description,success=success,position=pos and {x=pos.X,y=pos.Y,z=pos.Z} or nil,metadata={attempt=m.id,componentId=m.componentId,outcome=outcome,said=said,participants=names,origin=kind=="turn" and data.origin or report and report.origin,traceId=kind=="turn" and data.traceId or report and report.traceId}})
+ end
+ 
+ -- Get total memory unit count.
+@@ -504,6 +539,7 @@
+ 		chronicle = Chronicle,
+         historicalArchive = archiveExport(),
+ 		memoryUnits = memoryUnits,
++        decisionUnits = decisionUnits, nextDecisionId = nextDecisionId,
+ 		nextMemoryId = nextMemoryId,
+ 		worldState = worldState,
+ 	}
+@@ -515,6 +551,15 @@
+ function WorldMemory.importState(state)
+ 	if not state then return end
+     archiveImport(state.historicalArchive)
++ pendingLogs={}
++ decisionUnits={};nextDecisionId=1
++ for _,row in ipairs(type(state.decisionUnits)=="table" and state.decisionUnits or {}) do
++  if type(row)=="table" and type(row.id)=="number" and row.id>=nextDecisionId and row.id%1==0 and row.id<9007199254740990 and row.type=="observed_decision" then
++   decisionUnits[#decisionUnits+1]=copyFactValue(row);nextDecisionId=row.id+1
++   if #decisionUnits>DECISION_MAX then table.remove(decisionUnits,1) end
++  end
++ end
++ if type(state.nextDecisionId)=="number" and state.nextDecisionId%1==0 and state.nextDecisionId>=nextDecisionId and state.nextDecisionId<9007199254740990 then nextDecisionId=state.nextDecisionId end
+ 	Chronicle = state.chronicle or {}
+ 	memoryUnits = state.memoryUnits or {}
+ 	nextMemoryId = state.nextMemoryId or 1
+--- a/Game/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ b/Game/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -164,6 +164,7 @@
+ end
+ function HKDiag.decision(person, reason, desires, roll, total)
+  person.observedDecision={tick=simTick,selected=person.task and person.task.type or "none",reason=reason}
++ WorldMemory.recordDecision(person,person.observedDecision)
+  if not HKDiag.enabled then return end
+ 	local candidates = {}
+ 	for _, d in ipairs(desires or {}) do
+@@ -4954,6 +4955,13 @@
+  local intent=Survival.studyReviewWitnesses(p,s)
+  if not intent or intent.status=="completed" or intent.status=="abandoned" or simTick<(intent.retry or 0) then return end
+  local witness=s.witnesses and s.witnesses[intent.technique]
++ -- A failed search of the same remembered place is not new evidence. Keep the
++ -- learning ambition, but defer selecting it until the teacher is seen again or a new report arrives.
++ local teacher=Survival.studyTeacher(p,intent.teacher,intent.teacherIdentity)
++ local matched=witness and (intent.teacherIdentity and witness.teacherIdentity==intent.teacherIdentity or not intent.teacherIdentity and witness.teacher==intent.teacher)
++ if not teacher and (not matched or not witness.position or witness.searchExhaustedTick==witness.tick) then
++  Survival.count("lessonDeferredNoNewContact");return
++ end
+  local freshReport=witness and witness.method=="conversation_report" and simTick-witness.tick<=40
+  Survival.count("lessonEligibleReviews"); table.insert(desires,{type="knowledgeLearn",lessonTechnique=intent.technique,lessonTeacher=intent.teacherIdentity or intent.teacher,lessonWitnessTick=intent.witnessTick or intent.since,weight=0.22+(traits.curiosity or 0.5)*0.7+(freshReport and .35 or 0)})
+ end
+@@ -5115,10 +5123,11 @@
+   if t.began then Survival.studyPause(p,"Teacher lost during instruction","teacher_lost"); return end
+   local w=s.witnesses[i.technique]; local pos=w and ((i.teacherIdentity and w.teacherIdentity==i.teacherIdentity) or (not i.teacherIdentity and w.teacher==i.teacher)) and w.position
+   -- Follow only a fresh, locally witnessed position of the same teacher.
+-  if move and pos and type(w.tick)=="number" and w.tick<=simTick and w.tick>=(i.witnessTick or i.since or 0) and (not t.searched or w.tick>(t.searchTick or -1)) then
++  if move and pos and type(w.tick)=="number" and w.tick<=simTick and w.tick>=(i.witnessTick or i.since or 0) and w.searchExhaustedTick~=w.tick and (not t.searched or w.tick>(t.searchTick or -1)) then
+    if move(p,Vector3.new(pos.x,pos.y,pos.z),5) then t.searched=true;t.searchTick=w.tick end
+    i.status="seeking"; a.phase="seeking"; return
+   end
++  if w and ((i.teacherIdentity and w.teacherIdentity==i.teacherIdentity) or (not i.teacherIdentity and w.teacher==i.teacher)) then w.searchExhaustedTick=w.tick end
+   Survival.studyPause(p,"Teacher not locally accessible","teacher_not_perceived"); return
+  end
+  if not Survival.studyReady(teacher) or (i.teacherIdentity and teacher.identityKey~=i.teacherIdentity) or not teacher:knowsTechnique(i.technique) or (t.parentInvitation and (teacher~=t.invitingParent or not Survival.careParent(teacher,p) or not Survival.studyInvitationReady(teacher) or not Survival.studyInvitationReady(p))) then Survival.studyPause(p,"Teacher unavailable","teacher_unavailable"); return end
+@@ -29962,7 +29971,11 @@
+ 		task.wait(2)
+         local published,publishError=xpcall(function()
+ 		-- Flush batched logs to clients
+-		WorldMemory.flushLogs()
++        local recipients={}
++        for plr,p in pairs(playerPeople) do
++         if plr.Parent and p.observerMode and (game:GetService("RunService"):IsStudio() or (game.CreatorType==Enum.CreatorType.User and plr.UserId==game.CreatorId)) then recipients[#recipients+1]=plr end
++        end
++		WorldMemory.flushLogs(recipients)
+ 		-- Block C: mirror each player's bestowal onto their own client
+ 		for plr, p in pairs(playerPeople) do
+ 			if plr.Parent then
+@@ -30533,14 +30546,14 @@
+         if not candidate then for _,p in pairs(playerPeople) do if p.alive and p.identityKey==identity and p.model and p.model.PrimaryPart then candidate=p;break end end end
+         if candidate then local pos=candidate.model.PrimaryPart.Position; civDataEvent:FireClient(player,{type="chronicleFocus",requestId=requestId,available=true,name=candidate:fullName(),position={x=pos.X,y=pos.Y,z=pos.Z}})
+         else civDataEvent:FireClient(player,{type="chronicleFocus",requestId=requestId,available=false}) end
+-    elseif action=="chroniclePage" then
++    elseif action=="chroniclePage" or action=="decisionPage" then
+         local actor=playerPeople[player]
+         if not actor or not actor.observerMode or not (game:GetService("RunService"):IsStudio() or (game.CreatorType==Enum.CreatorType.User and player.UserId==game.CreatorId)) then return end
+         local now=os.clock(); if now-(actor.lastChronicleRequest or -100)<0.5 then return end; actor.lastChronicleRequest=now
+         local before,search,requestId=...; if before~=nil and (type(before)~="number" or before~=before or before<1 or before%1~=0 or before>9007199254740991) then return end
+         if search~=nil and (type(search)~="string" or #search>80) then return end
+         if requestId~=nil and not Survival.rainInteger(requestId,1,9007199254740990) then return end
+-        local data=WorldMemory.chroniclePage(before,search); data.type="chroniclePage"; data.before=before; data.search=search or ""; data.requestId=requestId; civDataEvent:FireClient(player,data)
++        local data=action=="decisionPage" and WorldMemory.decisionPage(before,search) or WorldMemory.chroniclePage(before,search); data.type=action; data.before=before; data.search=search or ""; data.requestId=requestId; civDataEvent:FireClient(player,data)
+     elseif action=="recordsPage" or action=="biographyPage" then
+         local actor=playerPeople[player]
+         if not actor or not actor.observerMode or not (game:GetService("RunService"):IsStudio() or (game.CreatorType==Enum.CreatorType.User and player.UserId==game.CreatorId)) then return end
+--- a/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/Conclave.luau
++++ b/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/Conclave.luau
+@@ -1,5 +1,6 @@
+ -- One continuing actor per person. Only numeric route data and IDs cross a checkpoint.
+ local Roads=require(game:GetService("ServerStorage").HeelKawn.OathRoads)
++local WorldMemory=require(game:GetService("ServerStorage").HeelKawn.WorldMemory)
+ local A={}
+ local t,run
+ local v,cf,ang=Vector3.new,CFrame.new,CFrame.Angles
+@@ -524,6 +525,7 @@
+   if run.clock-run.atTable<2 then return true end
+  end
+  local function emit(k,m,data)
++  if k~="report" then WorldMemory.recordMeeting(k,m,data,tick) end
+   if k=="local" then
+    minutes.switch=data;minutes.status="Resident discussion"
+   elseif k=="retry" then
+@@ -586,6 +588,7 @@
+    if planner then planner.open(t,i,row,m,tick) end
+    if x and t.life then t.life.signed(i,x,row,tick) end
+    t.seal(i)
++   WorldMemory.recordMeeting(k,m,data,tick,row)
+   elseif k=="end" then
+    recall(data=="report received" and work.chair.." posted a letter for Richard   /   "..t.title(i) or data,s,brain)
+   end
+--- a/Game/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/Chronicle.luau
++++ b/Game/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/Chronicle.luau
+@@ -117,15 +117,16 @@
+ local latest=button(panel,"Latest",6,4,70,26); local older=button(panel,"Older",80,4,70,26)
+ local search=Instance.new("TextBox"); search.Position=UDim2.fromOffset(156,4); search.Size=UDim2.fromOffset(250,26); search.BackgroundColor3=Color3.fromRGB(34,36,43); search.TextColor3=Color3.fromRGB(240,240,240); search.PlaceholderText="Filter actor, event, category"; search.Text=""; search.ClearTextOnFocus=false; search.TextSize=13; search.Parent=panel
+ local find=button(panel,"Search",410,4,76,26)
+-local records=button(panel,"Records",490,4,84,26); local recordsMode=false; local biographiesMode=false
+-local function historyMode() return biographiesMode and "biographyPage" or recordsMode and "recordsPage" or "chroniclePage" end
+-local list=Instance.new("ScrollingFrame"); list.Position=UDim2.fromOffset(6,36); list.Size=UDim2.new(1,-12,1,-164); list.BackgroundTransparency=1; list.ScrollBarThickness=6; list.CanvasSize=UDim2.new(); list.AutomaticCanvasSize=Enum.AutomaticSize.Y; list.Parent=panel
++local records=button(panel,"Records",490,4,84,26); local recordsMode=false; local biographiesMode=false; local decisionsMode=false
++local function historyMode() return decisionsMode and "decisionPage" or biographiesMode and "biographyPage" or recordsMode and "recordsPage" or "chroniclePage" end
++local list=Instance.new("ScrollingFrame"); list.Position=UDim2.fromOffset(6,36); list.Size=UDim2.new(1,-12,1,-194); list.BackgroundTransparency=1; list.ScrollBarThickness=6; list.CanvasSize=UDim2.new(); list.AutomaticCanvasSize=Enum.AutomaticSize.Y; list.Parent=panel
+ local layout=Instance.new("UIListLayout"); layout.Padding=UDim.new(0,3); layout.SortOrder=Enum.SortOrder.LayoutOrder; layout.Parent=list
+ local detailScroll=Instance.new("ScrollingFrame"); detailScroll.Position=UDim2.new(0,8,1,-124);detailScroll.Size=UDim2.new(1,-16,0,120);detailScroll.BackgroundTransparency=1;detailScroll.ScrollBarThickness=5;detailScroll.CanvasSize=UDim2.new();detailScroll.AutomaticCanvasSize=Enum.AutomaticSize.Y;detailScroll.Parent=panel
+ local detail=Instance.new("TextBox"); detail.Size=UDim2.new(1,-9,0,0);detail.AutomaticSize=Enum.AutomaticSize.Y;detail.BackgroundTransparency=1; detail.TextColor3=Color3.fromRGB(220,220,220); detail.TextSize=13; detail.TextWrapped=true; detail.TextXAlignment=Enum.TextXAlignment.Left; detail.TextYAlignment=Enum.TextYAlignment.Top;detail.TextEditable=false;detail.ClearTextOnFocus=false;detail.MultiLine=true; detail.Text="Observer mode required. Select a recorded event to focus its location."; detail.Parent=detailScroll
+ local before,filter,lastPage=nil,"",nil
+ local requestId,lastSent,focusRequestId=0,-100,0
+ local pending,queued=false,false
++local selectedRow=nil
+ local function authorized()
+  return player:GetAttribute("HeelKawnObserverMode")==true and (game:GetService("RunService"):IsStudio() or (game.CreatorType==Enum.CreatorType.User and player.UserId==game.CreatorId))
+ end
+@@ -140,6 +141,50 @@
+  local delayFor=math.max(0,.65-(os.clock()-lastSent))
+  if delayFor==0 then send() else queued=true; task.delay(delayFor,function() queued=false; send() end) end
+ end
++local function selectedDetail(r)
++ local message=r.detail or r.text or "Recorded event"
++ if r.said then message=r.actor..": "..r.said..((r.reply and r.other~="") and ("\n"..r.other..": "..r.reply) or "") end
++ return message..(type(r.participants)=="table" and #r.participants>0 and ("\nAttendees: "..table.concat(r.participants,", ")) or "")..((r.outcome and r.outcome~="") and "\nOutcome: "..r.outcome or "")..(r.attempt and ("\nEvent / meeting ID: "..r.attempt) or "")
++end
++local placeButton=button(panel,"Recorded place",6,0,137,26);placeButton.Position=UDim2.new(0,6,1,-154)
++local personButton=button(panel,"Current actor",149,0,136,26);personButton.Position=UDim2.new(0,149,1,-154)
++local otherButton=button(panel,"Other participant",291,0,140,26);otherButton.Position=UDim2.new(0,291,1,-154)
++local meetingButton=button(panel,"Related events",437,0,137,26);meetingButton.Position=UDim2.new(0,437,1,-154)
++local function focusRecorded(r)
++ if not r or not authorized() then return end
++ local q=r.position;local event=player.PlayerGui:FindFirstChild("HeelKawnChronicleFocus")
++ if q and type(q.x)=="number" and type(q.y)=="number" and type(q.z)=="number" and event then event:Fire(Vector3.new(q.x,q.y,q.z));detail.Text=selectedDetail(r).."\nRecorded location requested." else detail.Text=selectedDetail(r).."\nNo available recorded location." end
++end
++local function focusPerson(identity)
++ local r=selectedRow
++ if not r or not authorized() then return end
++ if type(identity)~="string" or identity=="" then detail.Text=selectedDetail(r).."\nNo stable identity for this participant.";return end
++ focusRequestId+=1;local wanted=focusRequestId;local connection
++ connection=civ.OnClientEvent:Connect(function(data)
++  if type(data)~="table" or data.type~="chronicleFocus" or data.requestId~=wanted then return end
++  connection:Disconnect();connection=nil
++  if wanted~=focusRequestId or selectedRow~=r or not authorized() then return end
++  local p=data.position;local event=player.PlayerGui:FindFirstChild("HeelKawnChronicleFocus")
++  if data.available==true and type(p)=="table" and type(p.x)=="number" and type(p.y)=="number" and type(p.z)=="number" and event then
++   event:Fire(Vector3.new(p.x,p.y,p.z),"Current participant: "..tostring(data.name));detail.Text=selectedDetail(r).."\nCurrent participant focused: "..tostring(data.name)
++  else detail.Text=selectedDetail(r).."\nParticipant unavailable; use Recorded place." end
++ end)
++ actions:FireServer("chronicleFocus",identity,wanted)
++ task.delay(2,function() if connection then connection:Disconnect();connection=nil;if wanted==focusRequestId and selectedRow==r and authorized() then detail.Text=selectedDetail(r).."\nNo current participant response; retry or use Recorded place." end end end)
++end
++local function selectRow(r)
++ if not authorized() then return end
++ focusRequestId+=1;selectedRow=r;detail.Text=selectedDetail(r);focusRecorded(r)
++end
++placeButton.Activated:Connect(function() focusRequestId+=1;focusRecorded(selectedRow) end)
++personButton.Activated:Connect(function() if selectedRow then focusPerson(selectedRow.actorIdentity) end end)
++otherButton.Activated:Connect(function() if selectedRow then focusPerson(selectedRow.otherIdentity) end end)
++meetingButton.Activated:Connect(function()
++ local r=selectedRow
++ if not r or not authorized() then return end
++ if type(r.attempt)~="string" or #r.attempt>80 then detail.Text=selectedDetail(r).."\nNo searchable event identifier.";return end
++ recordsMode=false;biographiesMode=false;decisionsMode=false;records.Text="Records";filter=r.attempt;search.Text=filter;lastPage=nil;request(nil)
++end)
+ local close=button(frame,"X",4,2,28,26); close.Activated:Connect(function() frame.Visible=false end)
+ local function canShowNotice()
+  local core=gui.Parent:FindFirstChild("HeelKawnPlayerUI")
+@@ -149,50 +194,36 @@
+ local latestEvent,noticeEvent=nil,nil
+ notice.Activated:Connect(function()
+  if not authorized() then return end
+- recordsMode=false;biographiesMode=false; records.Text="Records";filter="";search.Text="";panel.Visible=true;scroll.Visible=false;mode.Text="Raw log";frame.Visible=true;notice.Visible=false;lastPage=nil;request(nil)
++ recordsMode=false;biographiesMode=false;decisionsMode=false; records.Text="Records";filter="";search.Text="";panel.Visible=true;scroll.Visible=false;mode.Text="Raw log";frame.Visible=true;notice.Visible=false;lastPage=nil;request(nil)
+  local r=noticeEvent
+- if r then
+-  detail.Text=(r.said and (r.actor..": "..r.said.."\n"..r.other..": "..(r.reply or "")) or r.text)..((r.outcome and r.outcome~="") and "\nOutcome: "..r.outcome or "")
+-  local q=r.position;local ev=player.PlayerGui:FindFirstChild("HeelKawnChronicleFocus")
+-  if q and type(q.x)=="number" and type(q.y)=="number" and type(q.z)=="number" and ev then ev:Fire(Vector3.new(q.x,q.y,q.z));detail.Text..="\nRecorded location requested." end
+- end
++ if r then selectRow(r) end
+ end)
+ mode.Activated:Connect(function()
+  panel.Visible=not panel.Visible; scroll.Visible=not panel.Visible; mode.Text=panel.Visible and "Raw log" or "History"
+  if panel.Visible then request(nil) else content.Text=table.concat(lines,"\n"):sub(-90000); header.Text="RAW LOG: "..#lines.." retained lines" end
+ end)
+-records.Activated:Connect(function() if biographiesMode then biographiesMode=false; recordsMode=false elseif recordsMode then recordsMode=false; biographiesMode=true else recordsMode=true end; records.Text=biographiesMode and "Events" or recordsMode and "People" or "Records"; lastPage=nil; for _,child in ipairs(list:GetChildren()) do if child:IsA("TextButton") then child:Destroy() end end; request(nil) end)
++records.Activated:Connect(function()
++ if decisionsMode then decisionsMode=false;recordsMode=false;biographiesMode=false
++ elseif biographiesMode then biographiesMode=false;decisionsMode=true
++ elseif recordsMode then recordsMode=false;biographiesMode=true
++ else recordsMode=true end
++ records.Text=decisionsMode and "Events" or biographiesMode and "Decisions" or recordsMode and "People" or "Records"
++ selectedRow=nil;focusRequestId+=1;detail.Text="Select a retained record.";lastPage=nil
++ for _,child in ipairs(list:GetChildren()) do if child:IsA("TextButton") then child:Destroy() end end;request(nil)
++end)
+ latest.Activated:Connect(function() request(nil) end)
+ older.Activated:Connect(function() if not pending and lastPage and lastPage.more and #lastPage.rows>0 then request(lastPage.rows[#lastPage.rows].id) end end)
+ find.Activated:Connect(function() filter=string.sub(search.Text,1,80); request(nil) end)
+ search.FocusLost:Connect(function(enter) if enter then filter=string.sub(search.Text,1,80); request(nil) end end)
+ local function render(data)
+  if not biographiesMode and lastPage and lastPage.type==data.type and lastPage.nextId==data.nextId and lastPage.before==data.before and lastPage.search==data.search then return end
+- lastPage=data; header.Text=biographiesMode and ("HEELKAWNIAN PEOPLE | "..data.retained.." biographies") or recordsMode and ("HEELKAWNIAN RECORDS | "..data.retained.."/"..data.capacity.." | omitted "..data.omitted) or ("CHRONICLE | "..tostring(data.retained).." retained | "..tostring(data.evicted or 0).." older omitted")
++ lastPage=data; header.Text=decisionsMode and ("OBSERVED DECISIONS | "..data.retained.." retained") or biographiesMode and ("HEELKAWNIAN PEOPLE | "..data.retained.." biographies") or recordsMode and ("HEELKAWNIAN RECORDS | "..data.retained.."/"..data.capacity.." | omitted "..data.omitted) or ("CHRONICLE | "..tostring(data.retained).." retained | "..tostring(data.evicted or 0).." older omitted")
+  for _,child in ipairs(list:GetChildren()) do if child:IsA("TextButton") then child:Destroy() end end
+  for index,row in ipairs(data.rows or {}) do
+   local r=row; local b=button(list,"",0,0,1,45); b.LayoutOrder=index; b.Size=UDim2.new(1,-8,0,biographiesMode and 130 or recordsMode and 72 or 45); b.TextWrapped=true; b.TextXAlignment=Enum.TextXAlignment.Left
+   local state=r.success==true and "Completed" or r.success==false and "Ended / failed" or "Recorded"
+   b.Text="Tick "..tostring(r.tick).." | "..tostring(r.category or "event").." / "..state.." | "..r.text
+-  b.Activated:Connect(function()
+-   detail.Text=(r.said and (r.actor..": "..r.said.."\n"..r.other..": "..(r.reply or "")) or r.text)..((r.outcome and r.outcome~="") and "\nOutcome: "..r.outcome or "")
+-   local function focusRecorded()
+-    local q=r.position; local event=player.PlayerGui:FindFirstChild("HeelKawnChronicleFocus")
+-    if q and type(q.x)=="number" and type(q.y)=="number" and type(q.z)=="number" and event and authorized() then event:Fire(Vector3.new(q.x,q.y,q.z)); detail.Text..="\nRecorded location requested." else detail.Text..="\nNo available recorded location." end
+-   end
+-   local identity=r.actorIdentity; local event=player.PlayerGui:FindFirstChild("HeelKawnChronicleFocus")
+-   if type(identity)~="string" or identity=="" or not event or not authorized() then focusRecorded() return end
+-   focusRequestId+=1; local wanted=focusRequestId; local connection
+-   connection=civ.OnClientEvent:Connect(function(data)
+-    if type(data)~="table" or data.type~="chronicleFocus" or data.requestId~=wanted or wanted~=focusRequestId then return end
+-    connection:Disconnect(); connection=nil
+-    local p=data.position
+-    if data.available==true and type(p)=="table" and type(p.x)=="number" and type(p.y)=="number" and type(p.z)=="number" and type(data.name)=="string" then
+-     event:Fire(Vector3.new(p.x,p.y,p.z),"Current participant: "..data.name); detail.Text..="\nCurrent participant focused: "..data.name
+-    else focusRecorded() end
+-   end)
+-   actions:FireServer("chronicleFocus",identity,wanted)
+-   task.delay(2,function() if connection then connection:Disconnect(); connection=nil; if wanted==focusRequestId then focusRequestId+=1; focusRecorded() end end end)
++  b.Activated:Connect(function() selectRow(r)
+   end)
+  end
+  if #data.rows==0 then detail.Text="No matching retained events." end
+@@ -206,7 +237,7 @@
+   if r and (not latestEvent or r.id>latestEvent.id) then
+    local previous=latestEvent and latestEvent.id or 0
+    local preferred=r
+-   for _,row in ipairs(data.rows) do if row.id>previous and row.category=="meeting" and row.kind=="social_conversation" then preferred=row;break end end
++   for _,row in ipairs(data.rows) do if row.id>previous and row.category=="meeting" then preferred=row;break end end
+    local message=preferred.text or "Recorded event";local cut=utf8.offset(message,150)
+    latestEvent=r;noticeEvent=preferred;notice.Text="Tick "..tostring(preferred.tick).." | "..(cut and message:sub(1,cut-1).." ... (click for full event)" or message);notice.Visible=not frame.Visible and canShowNotice()
+   end
+@@ -216,7 +247,7 @@
+ scroll.Visible=false; header.Text="LIVING CHRONICLE"; local function toggle() frame.Visible=not frame.Visible; notice.Visible=false; if frame.Visible then if panel.Visible then request(nil) else content.Text=table.concat(lines,"\n"):sub(-90000) end end end
+ btn.Activated:Connect(toggle)
+ task.spawn(function() local nav=gui.Parent:WaitForChild("HeelKawnUINavigation",60);if nav then nav.Event:Connect(function(command) if command=="Chronicle" then toggle() end end) end end)
+-player:GetAttributeChangedSignal("HeelKawnObserverMode"):Connect(function() if not authorized() then requestId+=1; pending=false; notice.Visible=false; latestEvent=nil; lastPage=nil; for _,child in ipairs(list:GetChildren()) do if child:IsA("TextButton") then child:Destroy() end end; detail.Text="Enter Observer Mode to read factual history." elseif frame.Visible and panel.Visible then request(nil) end end)
++player:GetAttributeChangedSignal("HeelKawnObserverMode"):Connect(function() if not authorized() then requestId+=1; pending=false; focusRequestId+=1;selectedRow=nil;notice.Visible=false;latestEvent=nil;noticeEvent=nil;lastPage=nil;lines={};content.Text=""; for _,child in ipairs(list:GetChildren()) do if child:IsA("TextButton") then child:Destroy() end end; detail.Text="Enter Observer Mode to read factual history." elseif frame.Visible and panel.Visible then request(nil) end end)
+ task.spawn(function()
+  while gui.Parent do
+   task.wait(3)
+@@ -229,7 +260,7 @@
+   elseif not frame.Visible then
+    if pending and before==nil and filter=="" and historyMode()=="chroniclePage" then
+     if not queued and os.clock()-lastSent>=3 then send() end
+-   else recordsMode=false;biographiesMode=false;records.Text="Records";filter="";search.Text="";request(nil) end
++   else recordsMode=false;biographiesMode=false;decisionsMode=false;records.Text="Records";filter="";search.Text="";request(nil) end
+   end
+  end
+ end)

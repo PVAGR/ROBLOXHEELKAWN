@@ -1,0 +1,2 @@
+# HeelKawn — Stage 8 integrated candidate
+The final staged pass prioritizes actual save selection, safe history backup, reduced repeated checkpoint validation and frontier task continuity. No new native evidence was supplied. Earlier Qwen, Amarith, guardian, racial, geography and intelligence changes are preserved. This package is a candidate for local use, not a claim of native qualification. See verification and the start guide. Live. Create. Love.

@@ -1,0 +1,91 @@
+{
+  "LOD0": {
+    "triangles": 19950,
+    "bounds_m": [
+      [
+        -4.826,
+        -5.5487,
+        -0.2571
+      ],
+      [
+        5.5201,
+        4.0089,
+        9.5191
+      ]
+    ],
+    "layers": [
+      "Leaning bole \u2022 Bark",
+      "Fluted buttress \u2022 Root",
+      "Fluted buttress \u2022 Bark",
+      "Cambium seam \u2022 Root",
+      "Cambium seam \u2022 Ridge",
+      "Crown arms \u2022 Bark",
+      "Fan rachis \u2022 Root",
+      "Folded leaves \u2022 Glass",
+      "Folded leaves \u2022 Fern",
+      "Folded leaves \u2022 Moss",
+      "Pendant racemes \u2022 Ridge",
+      "Bell calyx \u2022 Seed",
+      "Bell calyx \u2022 Iris"
+    ]
+  },
+  "LOD1": {
+    "triangles": 5264,
+    "bounds_m": [
+      [
+        -4.6218,
+        -5.2783,
+        -0.2546
+      ],
+      [
+        5.4888,
+        3.7492,
+        9.3798
+      ]
+    ],
+    "layers": [
+      "Leaning bole \u2022 Bark.001",
+      "Fluted buttress \u2022 Root.001",
+      "Fluted buttress \u2022 Bark.001",
+      "Crown arms \u2022 Bark.001",
+      "Fan rachis \u2022 Root.001",
+      "Folded leaves \u2022 Glass.001",
+      "Folded leaves \u2022 Fern.001",
+      "Folded leaves \u2022 Moss.001",
+      "Pendant racemes \u2022 Ridge.001",
+      "Bell calyx \u2022 Seed.001",
+      "Bell calyx \u2022 Iris.001"
+    ]
+  },
+  "Collision": {
+    "triangles": 56,
+    "bounds_m": [
+      [
+        -0.6267,
+        -0.41,
+        -0.0088
+      ],
+      [
+        0.4699,
+        0.41,
+        5.4928
+      ]
+    ],
+    "layers": [
+      "Proxy00 \u2022 Proxy",
+      "Proxy01 \u2022 Proxy"
+    ]
+  },
+  "status": "Review only. No approval or publication.",
+  "materials": [
+    "Bark",
+    "Root",
+    "Ridge",
+    "Glass",
+    "Fern",
+    "Moss",
+    "Seed",
+    "Iris",
+    "Proxy"
+  ]
+}

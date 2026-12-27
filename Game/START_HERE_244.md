@@ -1,0 +1,10 @@
+# HeelKawn 244 — Village deliberation
+
+Keep 243 running until you are ready to leave that session. The new hall and recovery logic require a new Studio Play session; an unsaved simulation cannot be restored from its diagnostic report. Export current resident evidence with START_EVIDENCE_EXPORT.bat in the old bridge directory if desired. Keep your old folder and its Resident_Minds records.
+
+1. Extract 244 into a fresh folder. Close the old bridge console when ready to switch. Double-click START_HEELKAWN.bat; leave the console open. Your existing pinned Qwen3.5:9B is used without a download. Open HeelKawn_244_Village_Deliberation.rbxlx and press Play.
+2. Use 1x or 2x while studying dialogue. The residents must voluntarily fund, place and finish a gathering pavilion, then actually meet. No scripted meeting, letter, head or compulsory report exists. Two residents can contribute in turn and one can voluntarily summarize; either can abstain. If they leave, the pending dialogue is discarded.
+3. Open Creator's Board to read concise personal feedback and meeting reports. Show evidence reveals the original observation and model transcript; reports are claims, not verified facts. Chronicle records actual meeting events.
+4. If residents cease progressing, run NATIVE_244_PROBE.lua in Studio's server Command Bar twice at an interval and capture the AI Report and bridge console. The probe does not force movement, construction or dialogue. Compare tick, hall, report and recovery counters. A hall count includes unfinished construction. Do not disable physical safety holds.
+
+First-stage hall is an open-sided timber pavilion with a paid solid gathering table and decorative noncolliding roof/posts, not a verified weatherproof building. Only one founding hall; existing gathering tables preserved. No guaranteed construction or dialogue schedule. Existing terrain leveling is available when a legal site, tool and materials permit it, not forced. Bridge-only reconnect to 243 does not add the new world systems. Optional HTTPS is unnecessary for the locally working WebSocket route.

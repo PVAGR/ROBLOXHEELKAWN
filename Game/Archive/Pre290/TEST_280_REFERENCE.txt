@@ -1,0 +1,11 @@
+...................................../usr/lib/python3.13/threading.py:1494: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f12c290fb50>
+  def _register_atexit(func, *arg, **kwargs):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/usr/lib/python3.13/threading.py:1494: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f12c2734b80>
+  def _register_atexit(func, *arg, **kwargs):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+...................
+----------------------------------------------------------------------
+Ran 56 tests in 0.720s
+
+OK

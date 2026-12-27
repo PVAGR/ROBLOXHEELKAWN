@@ -1,0 +1,23 @@
+test_async_board_removal_discards_letter (test240.Board.test_async_board_removal_discards_letter) ... ok
+test_destroyed_host_replacement (test240.Board.test_destroyed_host_replacement) ... ok
+test_distinct_villages_cannot_mount_same_host (test240.Board.test_distinct_villages_cannot_mount_same_host) ... ok
+test_letters_village_partition_and_old_archive (test240.Board.test_letters_village_partition_and_old_archive) ... ok
+test_no_board_before_real_completion (test240.Board.test_no_board_before_real_completion) ... ok
+test_one_board_per_village_and_no_replacement (test240.Board.test_one_board_per_village_and_no_replacement) ... ok
+test_only_eligible_board_village_selected (test240.Board.test_only_eligible_board_village_selected) ... ok
+test_physical_click_and_authorization (test240.Board.test_physical_click_and_authorization) ... ok
+test_save_restore_original_host (test240.Board.test_save_restore_original_host) ... ok
+test_silent_or_stale_migrant (test240.Board.test_silent_or_stale_migrant) ... ok
+test_world_candidates_real_geometry_gate (test240.Board.test_world_candidates_real_geometry_gate) ... ok
+test_actual_inventory_key_and_debounce (test240.UI.test_actual_inventory_key_and_debounce) ... ok
+test_actual_inventory_toggle_both_modes (test240.UI.test_actual_inventory_toggle_both_modes) ... ok
+test_default_deck_and_fallback (test240.UI.test_default_deck_and_fallback) ... ok
+test_manifest_and_preservation (test240.UI.test_manifest_and_preservation) ... ok
+test_no_observer_mutation (test240.UI.test_no_observer_mutation) ... ok
+test_no_periodic_observer_inventory_close (test240.UI.test_no_periodic_observer_inventory_close) ... ok
+test_ui_syntax_portable (test240.UI.test_ui_syntax_portable) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 0.281s
+
+OK

@@ -1,0 +1,680 @@
+--- HK257/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ HK257J/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -70,7 +70,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK257-route-continuity", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK257J-host-provenance", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+ Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
+@@ -81,6 +81,7 @@
+ HKDiag.materialExchange = require(ServerStorage.HeelKawn.LocalMaterialExchange)
+ HKDiag.materialWorkOrder = require(ServerStorage.HeelKawn.MaterialWorkOrder)
+ HKDiag.genesis = require(ServerStorage.HeelKawn.GenesisBrain)
++Person.hostObservationScope=HKDiag.genesis.hostContext -- server-only; no model or player setters
+ HKDiag.genesis.shadow.enabled=HKDiag.enabled -- live exact receipts require lifecycle hooks
+ if HKDiag.genesis.shadow.enabled then
+  pcall(function()
+@@ -707,6 +708,7 @@
+ 	local lines = {}
+ 	table.insert(lines, "=== HEELKAWN WORLD STATE ===")
+ 	table.insert(lines, getTimeString())
++	local provenance=HKDiag.genesis.hostContext(); if provenance then table.insert(lines,"World lineage: "..provenance.world.." | Branch: "..provenance.branch.." | Run: "..provenance.run.." | Physical journal: unavailable") end
+ 	table.insert(lines, string.format("Tick: %d | Population: %d | Clans: %d | Births: %d | Deaths: %d | Diseases: %d | Legends: %d", simTick, #people, #clans, totalBirths, totalDeaths, (function() local c = 0 for _ in pairs(diseases) do c += 1 end return c end)(), #legends))
+ 	table.insert(lines, string.format("Stockpile: wood=%d stone=%d food=%d", stockpile.wood, stockpile.stone, stockpile.food))
+ 	table.insert(lines, string.format("Resources: bushes=%d trees=%d stones=%d", #bushes, #trees, #stones))
+@@ -23651,6 +23653,7 @@
+ 		consequenceChains = consequenceChains,
+ 	}
+  snapshot.creatorBoard=HKDiag.creatorBoard.export(HKDiag.creatorLetters)
++ snapshot.hostLineage=HKDiag.genesis.hostCheckpoint(simTick)
+  if HKDiag.residents then assert(not HKDiag.residentError,HKDiag.residentError); assert(not HKDiag.residentTickActive,'checkpoint during tick'); return assert(Person.Residents.snapshot(HKDiag.residents,snapshot)) end
+  return snapshot
+ end
+@@ -24043,6 +24046,8 @@
+  Workspace:SetAttribute("HeelKawnStartupError", tostring(loadErr))
+  error("[HeelKawn] Refusing to start a replacement world after failed load")
+ end
++-- Initialize server-only lineage before applying a checkpoint. No I/O or yield is needed.
++HKDiag.genesis.beginHost(didLoad and savedData or nil,WorldSave.isAvailable())
+ if didLoad and savedData then
+ 	print("[HeelKawnWorld] Restoring world from save...")
+  local restored,reason=pcall(deserializeWorld,savedData)
+@@ -24059,6 +24064,13 @@
+ 		print("[HeelKawnWorld] Starting fresh world (no save data)")
+ 	end
+ end
++end
++
++-- Studio diagnostics only. No RemoteFunction or mutation authority.
++if HKDiag.enabled then
++ local probe=Instance.new("BindableFunction");probe.Name="HeelKawnHostProvenance257J"
++ probe.OnInvoke=function() return {context=HKDiag.genesis.hostContext(),tick=simTick,save=WorldSave.getSaveInfo(),storage=WorldSave.storageAudit(),note="Host lineage is not a durable physical receipt"} end
++ probe.Parent=ServerStorage
+ end
+ 
+ -- ================= COMPONENT CONSTRUCTION WIRING (Phase C1) =================
+--- HK257/Complete_Embedded_Source/ServerStorage/HeelKawn/CreatorBoard.luau
++++ HK257J/Complete_Embedded_Source/ServerStorage/HeelKawn/CreatorBoard.luau
+@@ -50,9 +50,9 @@
+  for i=first-1,1,-1 do
+   local r=events[i];if type(r)=='table' and (r.kind=='projectMaterialReceipt' or r.kind=='physicalPaymentObserved' or r.kind=='physicalGeometryObserved' or r.kind=='physicalAccessObserved' or r.kind=='physicalBenchOutputObserved') then older[#older+1]=i;if #older>=2 then break end end
+  end
+- for i=#older,1,-1 do local r=events[older[i]];e[#e+1]={tick=number(r.tick),kind=text(r.kind,100),data=clean(r.data,2)} end
++ for i=#older,1,-1 do local r=events[older[i]];e[#e+1]={tick=number(r.tick),kind=text(r.kind,100),data=clean(r.data,2),hostRun=text(r.hostRun,32),hostBranch=text(r.hostBranch,32)} end
+  for i=first,#events do
+-  local r=events[i];if type(r)=='table' then e[#e+1]={tick=number(r.tick),kind=text(r.kind,100),data=clean(r.data,2)} end
++  local r=events[i];if type(r)=='table' then e[#e+1]={tick=number(r.tick),kind=text(r.kind,100),data=clean(r.data,2),hostRun=text(r.hostRun,32),hostBranch=text(r.hostBranch,32)} end
+  end
+  local known={};for _,r in pairs(spark.places or {}) do
+   if type(r)=='table' and number(r.tick) then known[#known+1]={tick=r.tick,resource=text(r.resource,80),name=text(r.name,100),amount=number(r.amount),visits=number(r.visits),x=number(r.x),y=number(r.y),z=number(r.z)} end
+--- HK257/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
++++ HK257J/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
+@@ -380,6 +380,59 @@
+  if not sessionId then sessionId=game:GetService('HttpService'):GenerateGUID(false):gsub('-',''):lower() end
+  return sessionId
+ end
++-- HK257J: server-generated provenance. A restored copy always forks; never
++-- resume a prior run's receipt scope. No claim of authenticated or durable mutation storage.
++local hostContext
++local function hostGuid(v)
++ return type(v)=='string' and #v==32 and v:match('^[0-9a-f]+$')~=nil
++end
++local function hostTick(v) return type(v)=='number' and v>=0 and v<10^12 and v%1==0 end
++local function hostValidate(c,at,checkpoint)
++ if type(c)~='table' or c.schema~='heelkawn.host-context/1' then return false end
++ if not hostGuid(c.world) or not hostGuid(c.branch) or not hostGuid(c.run) or c.world==c.branch or c.world==c.run or c.branch==c.run then return false end
++ if c.snapshotStorage~='unavailable' and c.snapshotStorage~='available_not_verified' then return false end
++ if c.mutationJournal~='unavailable' then return false end
++ local allowed={schema=true,world=true,branch=true,run=true,origin=true,snapshotStorage=true,mutationJournal=true}
++ if checkpoint then allowed.checkpointTick=true; if c.checkpointTick~=at then return false end end
++ if c.origin=='fork' or c.origin=='legacy_restore' then
++  allowed.restoredTick=true; if not hostTick(c.restoredTick) or c.restoredTick>at then return false end
++ elseif c.origin~='fresh' then return false end
++ if c.origin=='fork' then
++  allowed.parentBranch=true; allowed.parentRun=true
++  if not hostGuid(c.parentBranch) or not hostGuid(c.parentRun) or c.parentBranch==c.parentRun then return false end
++  for _,id in ipairs({c.world,c.branch,c.run}) do if id==c.parentBranch or id==c.parentRun then return false end end
++ end
++ for k in pairs(c) do if not allowed[k] then return false end end
++ return true
++end
++function B.beginHost(saved,snapshotAvailable)
++ assert(not hostContext,'Host context already initialized; restart to restore another world')
++ assert(type(snapshotAvailable)=='boolean','Unknown snapshot capability')
++ local old,at
++ if saved~=nil then
++  assert(type(saved)=='table','Invalid restore source')
++  at=saved.simTick or (saved.time and saved.time.tick) or 0
++  assert(hostTick(at),'Invalid restore tick')
++  old=saved.hostLineage
++  if old~=nil then assert(hostValidate(old,at,true),'Invalid saved host lineage') end
++ end
++ local function guid() return game:GetService('HttpService'):GenerateGUID(false):gsub('-',''):lower() end
++ local c={schema='heelkawn.host-context/1',world=old and old.world or guid(),branch=guid(),run=B.session(),origin=old and 'fork' or saved and 'legacy_restore' or 'fresh',snapshotStorage=snapshotAvailable and 'available_not_verified' or 'unavailable',mutationJournal='unavailable'}
++ if saved then c.restoredTick=at end
++ if old then c.parentBranch=old.branch;c.parentRun=old.run end
++ assert(hostValidate(c,at or 0,false),'Invalid generated host lineage')
++ hostContext=c
++ return table.clone(c)
++end
++function B.hostContext() return hostContext and table.clone(hostContext) or nil end
++function B.hostCheckpoint(tick)
++ local c=B.hostContext();assert(c and hostTick(tick) and hostValidate(c,tick,false),'Host checkpoint unavailable')
++ c.checkpointTick=tick;return c
++end
++function B.hostObservation(snapshot)
++ if not hostContext or snapshot.worldSession~=hostContext.run or not hostTick(snapshot.tick) or not hostValidate(hostContext,snapshot.tick,false) then return nil end
++ local out=table.clone(snapshot);out.hostContext=B.hostContext();return out
++end
+ function B.available(kind) return not busy and (kind=='meeting' or (not B.meetingActive and os.clock()>=(B.meetingWantedUntil or 0))) and (kind=='meeting' or kind~=lastKind or os.clock()-lastRelease>=2) end
+ function B.reserve(kind) if not B.available(kind) then return false end;busy=true;lastKind=kind;B.stats.activeKind=kind;B.stats.activeSince=os.clock();return true end
+ function B.release() busy=false;lastRelease=os.clock();B.stats.activeKind=nil;B.stats.activeSince=nil end
+@@ -421,6 +474,7 @@
+  return {post=post,close=close}
+ end
+ function B.request(kind,snapshot)
++ if kind~='receipt' then snapshot=B.hostObservation(snapshot); if not snapshot then return {unavailable=true,error='Host lineage unavailable or mismatched'} end end
+  local http=game:GetService('HttpService')
+  local function note(msg)
+   pcall(function() game:GetService('Workspace'):SetAttribute('HeelKawnGenesisConnection',msg) end)
+@@ -492,7 +546,8 @@
+  task.spawn(function()
+   local ok,r=pcall(B.request,'receipt',batch)
+   if ok and type(r)=='table' and type(r.acked)=='table' then
+-   local ids={};for _,id in ipairs(r.acked) do ids[id]=true end
++   local sent={};for _,event in ipairs(batch) do sent[event.event]=true end
++   local ids={};for _,id in ipairs(r.acked) do if type(id)=='string' and sent[id] then ids[id]=true end end
+    for i=#exactQueue,1,-1 do if ids[exactQueue[i].event] then table.remove(exactQueue,i);B.stats.exactAcked=(B.stats.exactAcked or 0)+1 end end
+   end
+   B.stats.exactQueued=#exactQueue;B.stats.exactReceiptError=ok and type(r)=='table' and r.error or (not ok and tostring(r) or nil);exactSync=false
+--- HK257/Complete_Embedded_Source/ServerStorage/HeelKawn/Person.luau
++++ HK257J/Complete_Embedded_Source/ServerStorage/HeelKawn/Person.luau
+@@ -498,7 +498,12 @@
+ end
+ function Person:sparkEvent(tick,kind,data)
+     local s=self:sparkState()
+-    table.insert(s.events,{tick=tick,kind=kind,data=data})
++    local event={tick=tick,kind=kind,data=data}
++    if Person.hostObservationScope and (kind=='projectMaterialReceipt' or kind=='physicalPaymentObserved' or kind=='physicalGeometryObserved' or kind=='physicalAccessObserved' or kind=='physicalBenchOutputObserved' or kind=='purposeFulfilled') then
++        local scope=Person.hostObservationScope()
++        if scope then event.hostRun=scope.run;event.hostBranch=scope.branch end
++    end
++    table.insert(s.events,event)
+     if #s.events>32 then table.remove(s.events,1) end
+ end
+ function Person:sparkObserve(tick,resource,name,x,y,z,amount,harvest)
+--- HK257/model_bridge.py
++++ HK257J/model_bridge.py
+@@ -11,6 +11,7 @@
+ from experience import tokens as outcome_tokens
+ from Review.HK250E.stage2_ledger import Ledger, Outbox, SCHEMA
+ from Review.HK250E.report_evidence import affordability, need_evidence
++from host_provenance import validate_host, bind_run
+ from project_reasoning import legacy_projection, validate_project, typed_projection, recent_exact, measured_project_transfers, project_tradeoffs, physical_observations, physical_stage_comparison
+ 
+ def exact_ledger(root):
+@@ -32,7 +33,7 @@
+ 
+ MODEL='qwen3.5:9b'
+ PROTOCOL=242  # wire-compatible so a running 242 world can reconnect
+-BUILD=257
++BUILD=25701
+ INFERENCE_TIMEOUT=240
+ PIN_PATH=Path(os.environ.get('LOCALAPPDATA',str(ROOT)))/'HeelKawn'/'GenesisBridge'/'model_identity.json'
+ DATA=ROOT/'Resident_Minds'
+@@ -151,8 +152,9 @@
+     if kind not in ('action','letter') or not isinstance(p,dict):raise ValueError('request')
+     if not ident(p.get('worldSession')) or not check_text(p.get('identity'),160) or not check_text(p.get('name'),160):raise ValueError('identity')
+     if type(p.get('tick')) is not int or not 0<=p['tick']<10**12:raise ValueError('tick')
+-    allowed={'worldSession','identity','name','tick','needs','traits','skills','activity','projects','personalEvents','lastDecision','lastOutcome','lastReview','previousLetter','actionReceipts','candidates','weather','ownInventory','storedInventory','knownPlaces','currentBlockers','movement','meeting','tools','terrainPreparation','materialCosts','exactOptions','exactScope','exactExpires','projectEvidence'}
++    allowed={'worldSession','identity','name','tick','needs','traits','skills','activity','projects','personalEvents','lastDecision','lastOutcome','lastReview','previousLetter','actionReceipts','candidates','weather','ownInventory','storedInventory','knownPlaces','currentBlockers','movement','meeting','tools','terrainPreparation','materialCosts','exactOptions','exactScope','exactExpires','projectEvidence','hostContext'}
+     if set(p)-allowed or len(dump(p).encode())>24000:raise ValueError('packet bounds')
++    validate_host(p)
+     stored=p.get('storedInventory',{})
+     if stored==[]:stored={};p['storedInventory']=stored
+     if not isinstance(stored,dict) or len(stored)>100 or any(not isinstance(k,str) or len(k)>64 or type(n) is not int or not 0<=n<=24000000 for k,n in stored.items()):raise ValueError('stored inventory')
+@@ -233,6 +235,7 @@
+ class ResidentMind:
+     """Small host DB contract used by original Genesis Judgment; no personal Mind opened."""
+     def __init__(self,root,p):
++        bind_run(root,p)
+         self.path=Path(root)/p['worldSession']/(fingerprint(p['identity'])+'.sqlite3')
+         self.path.parent.mkdir(parents=True,exist_ok=True)
+         with self.db() as c:
+@@ -318,6 +321,7 @@
+                 if type(amount.get('carried')) in (int,float) and type(stored) is int:amount['shortAfterRememberedStorage']=max(0,amount['required']-amount['carried']-stored)
+             row['storageNote']='Remembered personal chest quantities are not payment or verified current access.'
+         ctx['derivedEvidence']['competingBudgets']=legacy_projection(p)
++        if 'hostContext' in p:ctx['derivedEvidence']['hostContinuityNote']='Host-reported lineage, not authenticated ownership. Physical mutation persistence unavailable. A fork has independent live receipt scope. Older personal events are historical; do not combine physical stages from different run groups or treat unknown legacy scope as current.'
+         measured=physical_observations(p)
+         if measured:ctx['derivedEvidence']['physicalConstruction']=measured
+         stages=physical_stage_comparison(p)
+@@ -361,7 +365,7 @@
+                     system=PURPOSE+' You spoke at the gathering hall. Write a short report to the Creator about this actual exchange. Summarize only the supplied turns: main problem or discovery, evidence, proposed next test or solution, and any disagreement. Distinguish unresolved problems, proposals and demonstrated progress; preserve disagreements; do not invent consensus, votes, completed work or a request. At most 700 characters. Return LETTER on its own first line followed by your nonempty report. No PASS or other output.'
+                 else:
+                     system=PURPOSE+' The Creator wants world-development insights, not diaries or routine tasks. Report a consequential repeated failure, contradiction, design limitation, discovery, or testable improvement that could help other inhabitants or the world. Use concrete observed evidence (counts, costs, tools, or recent outcomes when supplied). Give a specific possible remedy or experiment and expected observable result; distinguish hypothesis from fact. Do not just suggest roaming, eating, chopping or retrying. If no substantial insight is supported, give a brief factual observation instead; no invented defect or solution. First line exactly ADVICE followed by one topic from: '+', '.join(ADVICE_TOPICS)+'. Or first line exactly OBSERVATION for routine information. Next lines: concise nonempty feedback, at most 600 characters. Never PASS.' 
+-            prompt={**ctx,'observation':{k:v for k,v in p.items() if k not in ('worldSession','actionReceipts','previousLetter')}}
++            prompt={**ctx,'observation':{k:v for k,v in p.items() if k not in ('worldSession','actionReceipts','previousLetter','hostContext')}}
+             # Preserve original context in audit, but do not prime the model with its earlier prose.
+             # Keep prior action intentions, verified outcome receipts, and past observations.
+             prompt['pastIntentionsAndLetters']=[r for r in ctx['pastIntentionsAndLetters'] if r['kind']=='action']
+--- HK257/project_reasoning.py
++++ HK257J/project_reasoning.py
+@@ -181,6 +181,9 @@
+     with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro',uri=True,timeout=2)) as c:
+         for ev in reversed(p.get('personalEvents') or []):
+             if not isinstance(ev,dict) or ev.get('kind')!='projectMaterialReceipt':continue
++            if 'hostContext' in p:
++                provenance=observation_scope(p,ev)
++                if provenance is None or provenance[2]!='current_run':continue
+             d=ev.get('data');at=ev.get('tick')
+             if not isinstance(d,dict) or set(d)!=required or not name(d['proposal']) or d['proposal'] not in trace_ids or not quantity(d['projectId']) or not quantity(d['chest']) or not name(d['incarnation']) or not name(d['item']) or type(at) is not int or not 0<=at<=p['tick']:continue
+             if not all(quantity(d[k]) for k in ('beforeCarried','afterCarried','beforeStored','afterStored','requested','revisionBefore','revisionAfter')) or d['revisionAfter']!=d['revisionBefore']+1:continue
+@@ -221,6 +224,20 @@
+     return {'basis':'Hypothetical depletion of shared carried stock; if selected is short/unknown this is not an executable sequence. Nominal alternatives may include the selected recipe; no reserves or chest access inferred.','selectedCarriedSufficiency':('short' if any(known(inv,k) is not None and known(inv,k)<n for k,n in cost.items() if n) else 'unknown' if any(known(inv,k) is None for k,n in cost.items() if n) else 'sufficient_carried_only'),'alternatives':candidates[:3]}
+ 
+ 
++def observation_scope(p,ev):
++    """Reported run/branch, never a durable identity or proof of ancestry."""
++    from host_provenance import guid
++    run,branch=ev.get('hostRun'),ev.get('hostBranch')
++    context=p.get('hostContext')
++    if run is None and branch is None:return ('','','unknown_legacy')
++    if not guid(run) or not guid(branch) or run==branch:return None
++    if not context:return (run,branch,'unverified_context')
++    if run==context['run']:
++        return (run,branch,'current_run') if branch==context['branch'] else None
++    if branch==context['branch']:return None
++    return (run,branch,'other_run_historical')
++
++
+ def physical_observations(p, limit=4):
+     """Bounded host-reported physical facts, not exact ledger terminal states.
+ 
+@@ -236,9 +253,12 @@
+         if not isinstance(ev,dict) or not isinstance(ev.get('kind'),str) or ev.get('kind') not in stages:continue
+         d=ev.get('data');at=ev.get('tick');stage=stages[ev['kind']]
+         if not isinstance(d,dict) or type(at) is not int or not 0<=at<=p['tick']:continue
++        provenance=observation_scope(p,ev)
++        if provenance is None:continue
+         cid,inc,kind=d.get('component'),d.get('incarnation'),d.get('kind')
+         if not quantity(cid) or cid<1 or not name(inc) or not name(kind):continue
+         row={'stage':stage,'component':cid,'incarnation':inc,'kind':kind,'tick':at,'basis':'host observation; not exact terminal or verified prediction'}
++        if 'hostContext' in p or provenance[0]:row.update(hostRun=provenance[0] or None,hostBranch=provenance[1] or None,scopeStatus=provenance[2])
+         if stage in ('placement_payment','paid_tool_output'):
+             try:paid,old,new=(qmap(d.get(k),12) for k in ('paid','before','after'))
+             except ValueError:continue
+@@ -265,7 +285,7 @@
+                 old,new=d.get('beforeProgress'),d.get('afterProgress')
+                 if type(old) not in (float,int) or type(new) not in (float,int) or not 0<=old<1 or new!=1:continue
+             elif name(d.get('activity')):row['activity']=d['activity']
+-        key=(stage,cid,inc,at,row.get('artifact'))
++        key=(stage,cid,inc,at,row.get('artifact'),provenance)
+         if key in seen:continue
+         seen.add(key);out.append(row)
+         if len(out)>=limit:break
+@@ -275,8 +295,8 @@
+ def physical_stage_comparison(p, limit=3):
+     """Compare bounded current-packet observations without claiming exact binding.
+ 
+-    Host spark events lack durable IDs and body/control epochs. Group by component
+-    incarnation only; never join different incarnations or infer project success.
++    Host spark events lack durable IDs and body/control epochs. Group by component incarnation and reported run/branch; unstamped legacy rows
++    remain separate. Never infer project success or ancestry.
+     Contradictory accepted measurements for the same one-time stage or artifact
+     are withheld, not resolved by arrival order. Access is historical only.
+     """
+@@ -293,10 +313,11 @@
+         rows.append(row)
+     groups={}
+     for row in rows:
+-        groups.setdefault((row['component'],row['incarnation']),[]).append(row)
++        groups.setdefault((row['component'],row['incarnation'],row.get('hostRun') or '',row.get('hostBranch') or ''),[]).append(row)
+     out=[]
+-    for (component,inc),group in sorted(groups.items(),key=lambda pair:(-max(r['tick'] for r in pair[1]),pair[0]))[:limit]:
++    for (component,inc,run,branch),group in sorted(groups.items(),key=lambda pair:(-max(r['tick'] for r in pair[1]),pair[0]))[:limit]:
+         kinds={r['kind'] for r in group}; result={'component':component,'incarnation':inc,'latestObservationTick':max(r['tick'] for r in group),'currentAccess':'unknown','habitation':'unknown','laterProductivity':'unknown','predictionGrade':'indeterminate','projectBinding':'unverified','bodyControlBinding':'unverified','stageEvidence':{}}
++        if 'hostContext' in p or run:result.update(hostRun=run or None,hostBranch=branch or None,scopeStatus=group[0]['scopeStatus'])
+         if len(kinds)!=1:
+             result['conflict']='component kind disagreement';out.append(result);continue
+         result['kind']=next(iter(kinds))
+--- HK257/launch_heelkawn.py
++++ HK257J/launch_heelkawn.py
+@@ -3,7 +3,7 @@
+ from pathlib import Path
+ import model_bridge as b
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_257_Route_Continuity.rbxlx'
++WORLD=ROOT/'HeelKawn_257J_Host_Provenance.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+@@ -47,7 +47,7 @@
+     for old,new in [('local relayUrl = ""','local relayUrl = '+json.dumps(url)),('local relayToken = ""','local relayToken = '+json.dumps(token))]:
+         if text.count(old)!=1:raise ValueError('Unexpected place template')
+         text=text.replace(old,new,1)
+-    target=source.with_name('HeelKawn_257_HTTPS_PRIVATE.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
++    target=source.with_name('HeelKawn_257J_HTTPS_PRIVATE.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
+ 
+ def start_relay(fp):
+     print('OPTIONAL INTERNET MODE: world observations and model replies travel through Cloudflare HTTPS. Qwen and its weights remain local. Never share or publish the generated private place.',flush=True)
+--- HK257/test254.py
++++ HK257J/test254.py
+@@ -48,7 +48,7 @@
+   self.assertIn('and Survival.domesticFurnishingFits(person,t,pos,rot) then',W)
+   self.assertIn('if not Survival.domesticFurnishingFits(person,t,t.site,t.rotation or 0) then',W)
+   self.assertIn('person.task=storageTask.intentKind and Survival.taskFromDesire(person,storageTask) or storageTask',W)
+-  self.assertIn('version = "HK257-route-continuity"',W)
++  self.assertIn('version = "HK257J-host-provenance"',W)
+  def test_snapshot_keeps_two_older_receipts_and_recent_order(self):
+   run('local B=(function()\n'+trans(B)+'\nend)();local events={};for i=1,12 do events[i]={tick=i,kind=(i<=4 or i==10) and "projectMaterialReceipt" or "ordinary",data={n=i}} end;local p={identityKey="A",fullName=function()return "A" end,spark={events=events}};local r=B.snapshot(p,12,{}).personalEvents;assert(#r==8 and r[1].tick==3 and r[2].tick==4 and r[3].tick==7 and r[6].tick==10 and r[8].tick==12)')
+ class Bridge(unittest.TestCase):
+--- /dev/null
++++ HK257J/host_provenance.py
+@@ -0,0 +1,50 @@
++"""HK257J: host-reported lineage, never physical mutation durability or authentication."""
++import json, re, sqlite3
++from pathlib import Path
++
++BASE={'schema','world','branch','run','origin','snapshotStorage','mutationJournal'}
++PARENT={'parentBranch','parentRun','restoredTick'}
++SCHEMA='heelkawn.host-context/1'
++
++def guid(v):
++    return isinstance(v,str) and re.fullmatch('[0-9a-f]{32}',v) is not None
++
++def tick(v):
++    return type(v) is int and 0<=v<10**12
++
++def validate_host(p):
++    if 'hostContext' not in p: return None
++    c=p['hostContext']; origin=c.get('origin') if isinstance(c,dict) else None
++    extra=PARENT if origin=='fork' else {'restoredTick'} if origin=='legacy_restore' else set()
++    if not isinstance(c,dict) or set(c)!=BASE|extra or c['schema']!=SCHEMA or origin not in ('fresh','legacy_restore','fork'):
++        raise ValueError('host context envelope')
++    if not all(guid(c[k]) for k in ('world','branch','run')) or len({c[k] for k in ('world','branch','run')})!=3 or c['run']!=p['worldSession']:
++        raise ValueError('host context identity')
++    if c['snapshotStorage'] not in ('unavailable','available_not_verified') or c['mutationJournal']!='unavailable':
++        raise ValueError('unsupported host persistence claim')
++    if origin!='fresh' and (not tick(c['restoredTick']) or c['restoredTick']>p['tick']):
++        raise ValueError('host restore tick')
++    if origin=='fork' and (not all(guid(c[k]) for k in ('parentBranch','parentRun')) or len({c[k] for k in ('world','branch','run','parentBranch','parentRun')})!=5):
++        raise ValueError('host parent identity')
++    return c
++
++def bind_run(root,p):
++    """Atomic consistency fence across residents. Not a credential or ownership proof.
++    No adoption of legacy memories or replay of physical events.
++    """
++    c=validate_host(p)
++    run=p['worldSession']
++    if not guid(run):raise ValueError('invalid run')
++    value=json.dumps(c,sort_keys=True,separators=(',',':'))
++    root=Path(root);root.mkdir(parents=True,exist_ok=True)
++    db=sqlite3.connect(root/'Host_Run_Provenance_257J.sqlite3',timeout=10)
++    try:
++        with db:
++            db.execute('CREATE TABLE IF NOT EXISTS host_runs(run TEXT PRIMARY KEY,context TEXT NOT NULL)')
++            db.execute('BEGIN IMMEDIATE')
++            old=db.execute('SELECT context FROM host_runs WHERE run=?',(run,)).fetchone()
++            if old is None:
++                db.execute('INSERT INTO host_runs VALUES(?,?)',(run,value))
++            elif old[0]!=value:raise ValueError('host run context changed; use a fresh run')
++    finally:db.close()
++    return c
+--- /dev/null
++++ HK257J/test257j.py
+@@ -0,0 +1,82 @@
++"""Actual source excerpts and local SQLite/bridge checks; no Roblox or Qwen."""
++import copy, json, sqlite3, tempfile, unittest
++from pathlib import Path
++from lua_test_harness import run,extract,translate
++from test252 import packet
++from test255h import obs, output
++from model_bridge import validate,ResidentMind
++from host_provenance import bind_run, validate_host
++from project_reasoning import physical_observations, physical_stage_comparison
++P=Path(__file__).parent; R=P/'Complete_Embedded_Source'; B=(R/'ServerStorage/HeelKawn/GenesisBrain.luau').read_text(); W=(R/'ServerScriptService/HeelKawnWorld.luau').read_text(); PERSON=(R/'ServerStorage/HeelKawn/Person.luau').read_text(); BOARD=(R/'ServerStorage/HeelKawn/CreatorBoard.luau').read_text()
++H=extract(B,'function B.session()','function B.available(kind)')
++PRE='''local B={stats={}};local sessionId;local count=0
++local http={GenerateGUID=function()count=count+1;return string.format('%032x',count) end};game={GetService=function()return http end};table.clone=function(x)local out={};for k,v in pairs(x)do out[k]=v end;return out end
++local function freshModule()local B={};local sessionId
++'''+H+'''\nreturn B end\n'''
++
++def context(run='a'*32,world='b'*32,branch='c'*32,**kw):
++ return dict(schema='heelkawn.host-context/1',world=world,branch=branch,run=run,origin='fresh',snapshotStorage='unavailable',mutationJournal='unavailable',**kw)
++
++def modern():
++ p=packet();p['hostContext']=context();return p
++
++class Host(unittest.TestCase):
++ def test_fresh_host_and_detached_copy(self):
++  run(PRE+'''local a=freshModule();local c=a.beginHost(nil,false);assert(c.origin=='fresh' and c.snapshotStorage=='unavailable' and c.mutationJournal=='unavailable' and c.run==a.session() and c.world~=c.branch);c.run='bad';assert(a.hostContext().run==a.session());local p={worldSession=a.session(),tick=0,hostContext={bad=true}};local o=a.hostObservation(p);assert(o.hostContext.run==a.session() and p.hostContext.bad);assert(not a.hostObservation({worldSession='bad',tick=0}));assert(not pcall(a.beginHost,nil,false))''')
++ def test_two_restored_copies_fork_and_no_run_reuse(self):
++  run(PRE+'''local a=freshModule();local c=a.beginHost(nil,false);local snap={simTick=50,hostLineage=a.hostCheckpoint(50)};local b=freshModule();local d=b.beginHost(snap,false);local e=freshModule().beginHost(snap,true);assert(d.world==c.world and e.world==c.world and d.origin=='fork' and e.origin=='fork' and d.parentBranch==c.branch and e.parentRun==c.run and d.restoredTick==50);assert(d.branch~=e.branch and d.run~=e.run and d.run~=c.run and e.snapshotStorage=='available_not_verified');assert(not b.hostObservation({worldSession=b.session(),tick=49}));assert(b.hostCheckpoint(51).checkpointTick==51);assert(snap.hostLineage.run==c.run)''')
++ def test_legacy_checkpoint_no_fabricated_parent(self):
++  run(PRE+'''local a=freshModule();local c=a.beginHost({simTick=80},false);assert(c.origin=='legacy_restore' and c.restoredTick==80 and c.parentRun==nil and c.parentBranch==nil);assert(not a.hostObservation({worldSession=c.run,tick=79}));assert(a.hostObservation({worldSession=c.run,tick=80}));assert(a.hostCheckpoint(81).restoredTick==80)''')
++ def test_invalid_checkpoint_rejected_before_context(self):
++  run(PRE+'''local a=freshModule();a.beginHost(nil,false);local c=a.hostCheckpoint(10);for _,key in ipairs({'world','branch','run','checkpointTick','mutationJournal'}) do local q=table.clone(c);q[key]='bad';local b=freshModule();assert(not pcall(b.beginHost,{simTick=10,hostLineage=q},false));assert(b.hostContext()==nil) end;assert(not pcall(freshModule().beginHost,{simTick=11,hostLineage=c},false));assert(not pcall(freshModule().beginHost,nil,nil))''')
++ def test_acks_only_current_batch_and_lost_reply(self):
++  fn=extract(B,'function B.flushExact()','function B.enterExact')
++  run('''local B={stats={}};local exactQueue={};local exactSync=false;task={spawn=function(f)f()end};for i=1,22 do exactQueue[i]={event='e'..i} end
++'''+fn+'''\nB.request=function(_,batch)assert(#batch==20);return {acked={'e1','e1','e22',false,'bogus'}} end;B.flushExact();assert(#exactQueue==21 and exactQueue[1].event=='e2' and exactQueue[21].event=='e22' and B.stats.exactAcked==1);B.request=function()error('lost reply')end;B.flushExact();assert(#exactQueue==21 and not exactSync);B.request=function(_,batch)return {acked={batch[1].event}}end;B.flushExact();assert(#exactQueue==20 and exactQueue[1].event=='e3')''')
++ def test_real_event_stamp_and_board_projection(self):
++  f=extract(PERSON,'function Person:sparkState()','function Person:sparkObserve')
++  run(PRE+'''local a=freshModule();local c=a.beginHost(nil,false);local Person={hostObservationScope=a.hostContext};'''+f+'''\nlocal p=setmetatable({identityKey='A',fullName=function()return 'A' end},{__index=Person});p:sparkEvent(1,'physicalAccessObserved',{component=1});p:sparkEvent(2,'ordinary',{value=1});assert(p.spark.events[1].hostRun==c.run and p.spark.events[1].hostBranch==c.branch and not p.spark.events[2].hostRun);local board=(function()\n'''+translate(BOARD)+'''\nend)();local snap=board.snapshot(p,2,{});assert(snap.personalEvents[1].hostRun==c.run and snap.personalEvents[1].hostBranch==c.branch and not snap.personalEvents[2].hostRun)''')
++ def test_live_wiring_and_no_v2_receiver(self):
++  self.assertLess(W.index('HKDiag.genesis.beginHost(didLoad'),W.index('pcall(deserializeWorld,savedData)'))
++  self.assertIn('snapshot.hostLineage=HKDiag.genesis.hostCheckpoint(simTick)',W)
++  self.assertIn('Person.hostObservationScope=HKDiag.genesis.hostContext',W)
++  self.assertIn("if kind~='receipt' then snapshot=B.hostObservation(snapshot)",B)
++  self.assertIn('probe.Name="HeelKawnHostProvenance257J"',W)
++  self.assertNotIn('durable_evidence', (P/'model_bridge.py').read_text())
++
++class Bridge(unittest.TestCase):
++ def test_accept_and_reject_forged_durability(self):
++  p=modern();self.assertEqual(validate('action',p)['hostContext'],p['hostContext'])
++  for field,val in [('mutationJournal','durable'),('snapshotStorage','verified'),('run','d'*32),('branch','b'*32),('checkpointTick',10),('origin','bogus')]:
++   q=copy.deepcopy(p);q['hostContext'][field]=val
++   with self.assertRaises(ValueError):validate('action',q)
++ def test_fork_and_tick_bounds(self):
++  p=modern();p['hostContext'].update(origin='fork',parentBranch='d'*32,parentRun='e'*32,restoredTick=10);validate('action',p)
++  for k,v in [('restoredTick',11),('restoredTick',True),('parentRun','c'*32),('parentBranch','e'*32)]:
++   q=copy.deepcopy(p);q['hostContext'][k]=v
++   with self.assertRaises(ValueError):validate('action',q)
++ def test_registry_fence_across_actors_and_restart(self):
++  with tempfile.TemporaryDirectory() as d:
++   p=modern();ResidentMind(d,p);q=copy.deepcopy(p);q['identity']='other';q['exactScope']['actor']='other';ResidentMind(d,q)
++   q['hostContext']['branch']='d'*32
++   with self.assertRaises(ValueError):ResidentMind(d,q)
++   del q['hostContext']
++   with self.assertRaises(ValueError):ResidentMind(d,q)
++   with sqlite3.connect(Path(d)/'Host_Run_Provenance_257J.sqlite3') as c:self.assertEqual(c.execute('SELECT count(*) FROM host_runs').fetchone()[0],1)
++ def test_legacy_then_modern_scope_not_silently_rebound(self):
++  with tempfile.TemporaryDirectory() as d:
++   bind_run(d,packet())
++   with self.assertRaises(ValueError):bind_run(d,modern())
++ def test_new_run_is_independent(self):
++  with tempfile.TemporaryDirectory() as d:
++   p=modern();a=ResidentMind(d,p);q=copy.deepcopy(p);q['worldSession']='e'*32;q['exactScope'].update(world='e'*32,run='e'*32);q['hostContext'].update(run='e'*32,branch='d'*32,origin='fork',parentBranch='c'*32,parentRun='a'*32,restoredTick=10);b=ResidentMind(d,q);self.assertNotEqual(a.path,b.path)
++ def test_current_and_ancestor_artifact_never_joined(self):
++  p=obs(output());p['hostContext']=context();p['worldSession']='a'*32
++  a=copy.deepcopy(p['personalEvents'][0]);b=copy.deepcopy(a);legacy=copy.deepcopy(a)
++  a.update(hostRun='a'*32,hostBranch='c'*32);b.update(hostRun='e'*32,hostBranch='d'*32);p['personalEvents']=[legacy,b,a]
++  rows=physical_stage_comparison(p);self.assertEqual({r['scopeStatus'] for r in rows},{'unknown_legacy','other_run_historical','current_run'});self.assertTrue(all(r['stageEvidence']['paid_tool_output']['status']=='host_reported' for r in rows))
++ def test_invalid_or_inconsistent_event_scope_withheld(self):
++  p=obs(output());p['hostContext']=context();p['worldSession']='a'*32
++  for patch in [dict(hostRun='a'*32,hostBranch='e'*32),dict(hostRun='e'*32,hostBranch='c'*32),dict(hostRun='a'*32),dict(hostRun='bad',hostBranch='c'*32)]:
++   ev=output();ev.update(patch);p['personalEvents']=[ev];self.assertEqual(physical_observations(p),[])
++if __name__=='__main__':unittest.main(verbosity=2)
+--- /dev/null
++++ HK257J/build257j.py
+@@ -0,0 +1,39 @@
++"""Rebuild integrated candidate from unmodified HK257 input and final sources."""
++from pathlib import Path
++from lxml import etree as E
++import zipfile,hashlib,json,difflib,sys
++P=Path(__file__).resolve().parent; sha=lambda b:hashlib.sha256(b).hexdigest(); base=Path(sys.argv[1]);oldname='HeelKawn_257_Route_Continuity.rbxlx';newname='HeelKawn_257J_Host_Provenance.rbxlx'
++expected={'ServerScriptService/HeelKawnWorld','ServerStorage/HeelKawn/GenesisBrain','ServerStorage/HeelKawn/Person','ServerStorage/HeelKawn/CreatorBoard'}
++def scripts(t):
++ d={}
++ for s in t.xpath('//Item/Properties/ProtectedString[@name="Source"]'):
++  x=s.getparent().getparent();n=[]
++  while x is not None and x.tag=='Item':
++   n.append(x.findtext('Properties/string[@name="Name"]') or x.get('class'));x=x.getparent()
++  k='/'.join(reversed(n));assert k not in d;d[k]=s
++ return d
++with zipfile.ZipFile(base) as z:
++ assert z.testzip() is None
++ manifest=json.loads(z.read('MANIFEST_257.json'));raw=z.read(oldname);assert sha(raw)==manifest['candidate_sha256']
++ t=E.fromstring(raw);m=scripts(t);old={k:v.text or '' for k,v in m.items()};assert len(old)==46
++ assert all(z.read('Complete_Embedded_Source/'+k+'.luau').decode()==s and sha(s.encode())==manifest['source_sha256'][k] for k,s in old.items())
++ new={k:(P/'Complete_Embedded_Source'/(k+'.luau')).read_text() for k in m};assert {k for k in m if new[k]!=old[k]}==expected
++ for k in expected:m[k].text=E.CDATA(new[k])
++ E.ElementTree(t).write(str(P/newname),encoding='utf-8',xml_declaration=False)
++ v=E.parse(str(P/newname));assert {k:s.text or '' for k,s in scripts(v).items()}==new
++ a=E.fromstring(raw)
++ for q in (a,v):
++  for item in scripts(q).values():item.text='SOURCE'
++ assert E.tostring(a,method='c14n')==E.tostring(v,method='c14n')
++ g=json.loads(z.read('GENESIS_SOURCE_MANIFEST.json'))['source_sha256'];assert len(g)==161 and all(sha((P/'Genesis_Source'/k).read_bytes())==h for k,h in g.items())
++ ref=[k for k in z.namelist() if k.startswith('Review/') and not k.endswith('/')];assert all((P/k).read_bytes()==z.read(k) for k in ref)
++ patch=[]
++ files=['Complete_Embedded_Source/'+k+'.luau' for k in sorted(expected)]+['model_bridge.py','project_reasoning.py','launch_heelkawn.py','test254.py','host_provenance.py','test257j.py','build257j.py']
++ files += [k for k in ('GenesisBrain.luau','CreatorBoard.luau','host_candidate/HeelKawnWorld.luau','host_candidate/CreatorBoard.luau') if k in z.namelist() and (P/k).read_bytes()!=z.read(k)]
++ for f in files:
++  prior=z.read(f).decode().splitlines(True) if f in z.namelist() else []
++  patch.extend(difflib.unified_diff(prior,(P/f).read_text().splitlines(True),fromfile='HK257/'+f if prior else '/dev/null',tofile='HK257J/'+f))
++ (P/'CHANGES_257J.patch').write_text(''.join(patch))
++ info={**manifest,'destination':'embodiment development conversation','correspondence':'257J','input_archive_sha256':sha(base.read_bytes()),'base_sha256':sha(raw),'candidate_sha256':sha((P/newname).read_bytes()),'changed_scripts':sorted(expected),'unchanged_scripts':42,'source_sha256':{k:sha(s.encode()) for k,s in new.items()},'bridge_build':25701,'native_verified':False,'selected_integration_tests':128,'new_tests':14,'reference_ledger_tests':31,'reference_durable_tests':25,'active_features':manifest['active_features']+['server-generated host lineage and fork provenance','host run registry consistency fence','physical observation run separation','submitted-batch-only legacy acknowledgement removal'],'not_integrated':['global exclusive material holds','durable v2 evidence transport/host outbox','authenticated host identity','atomic physical mutation persistence']}
++ for f in ('MANIFEST_257J.json','MANIFEST.json'):(P/f).write_text(json.dumps(info,indent=2)+'\n')
++ print(f'PASS: 46 embedded scripts; 4 changed, 42 unchanged; equivalent non-source XML; 161 Genesis files and {len(ref)} reference files preserved.')
+--- HK257/GenesisBrain.luau
++++ HK257J/GenesisBrain.luau
+@@ -380,6 +380,59 @@
+  if not sessionId then sessionId=game:GetService('HttpService'):GenerateGUID(false):gsub('-',''):lower() end
+  return sessionId
+ end
++-- HK257J: server-generated provenance. A restored copy always forks; never
++-- resume a prior run's receipt scope. No claim of authenticated or durable mutation storage.
++local hostContext
++local function hostGuid(v)
++ return type(v)=='string' and #v==32 and v:match('^[0-9a-f]+$')~=nil
++end
++local function hostTick(v) return type(v)=='number' and v>=0 and v<10^12 and v%1==0 end
++local function hostValidate(c,at,checkpoint)
++ if type(c)~='table' or c.schema~='heelkawn.host-context/1' then return false end
++ if not hostGuid(c.world) or not hostGuid(c.branch) or not hostGuid(c.run) or c.world==c.branch or c.world==c.run or c.branch==c.run then return false end
++ if c.snapshotStorage~='unavailable' and c.snapshotStorage~='available_not_verified' then return false end
++ if c.mutationJournal~='unavailable' then return false end
++ local allowed={schema=true,world=true,branch=true,run=true,origin=true,snapshotStorage=true,mutationJournal=true}
++ if checkpoint then allowed.checkpointTick=true; if c.checkpointTick~=at then return false end end
++ if c.origin=='fork' or c.origin=='legacy_restore' then
++  allowed.restoredTick=true; if not hostTick(c.restoredTick) or c.restoredTick>at then return false end
++ elseif c.origin~='fresh' then return false end
++ if c.origin=='fork' then
++  allowed.parentBranch=true; allowed.parentRun=true
++  if not hostGuid(c.parentBranch) or not hostGuid(c.parentRun) or c.parentBranch==c.parentRun then return false end
++  for _,id in ipairs({c.world,c.branch,c.run}) do if id==c.parentBranch or id==c.parentRun then return false end end
++ end
++ for k in pairs(c) do if not allowed[k] then return false end end
++ return true
++end
++function B.beginHost(saved,snapshotAvailable)
++ assert(not hostContext,'Host context already initialized; restart to restore another world')
++ assert(type(snapshotAvailable)=='boolean','Unknown snapshot capability')
++ local old,at
++ if saved~=nil then
++  assert(type(saved)=='table','Invalid restore source')
++  at=saved.simTick or (saved.time and saved.time.tick) or 0
++  assert(hostTick(at),'Invalid restore tick')
++  old=saved.hostLineage
++  if old~=nil then assert(hostValidate(old,at,true),'Invalid saved host lineage') end
++ end
++ local function guid() return game:GetService('HttpService'):GenerateGUID(false):gsub('-',''):lower() end
++ local c={schema='heelkawn.host-context/1',world=old and old.world or guid(),branch=guid(),run=B.session(),origin=old and 'fork' or saved and 'legacy_restore' or 'fresh',snapshotStorage=snapshotAvailable and 'available_not_verified' or 'unavailable',mutationJournal='unavailable'}
++ if saved then c.restoredTick=at end
++ if old then c.parentBranch=old.branch;c.parentRun=old.run end
++ assert(hostValidate(c,at or 0,false),'Invalid generated host lineage')
++ hostContext=c
++ return table.clone(c)
++end
++function B.hostContext() return hostContext and table.clone(hostContext) or nil end
++function B.hostCheckpoint(tick)
++ local c=B.hostContext();assert(c and hostTick(tick) and hostValidate(c,tick,false),'Host checkpoint unavailable')
++ c.checkpointTick=tick;return c
++end
++function B.hostObservation(snapshot)
++ if not hostContext or snapshot.worldSession~=hostContext.run or not hostTick(snapshot.tick) or not hostValidate(hostContext,snapshot.tick,false) then return nil end
++ local out=table.clone(snapshot);out.hostContext=B.hostContext();return out
++end
+ function B.available(kind) return not busy and (kind=='meeting' or (not B.meetingActive and os.clock()>=(B.meetingWantedUntil or 0))) and (kind=='meeting' or kind~=lastKind or os.clock()-lastRelease>=2) end
+ function B.reserve(kind) if not B.available(kind) then return false end;busy=true;lastKind=kind;B.stats.activeKind=kind;B.stats.activeSince=os.clock();return true end
+ function B.release() busy=false;lastRelease=os.clock();B.stats.activeKind=nil;B.stats.activeSince=nil end
+@@ -421,6 +474,7 @@
+  return {post=post,close=close}
+ end
+ function B.request(kind,snapshot)
++ if kind~='receipt' then snapshot=B.hostObservation(snapshot); if not snapshot then return {unavailable=true,error='Host lineage unavailable or mismatched'} end end
+  local http=game:GetService('HttpService')
+  local function note(msg)
+   pcall(function() game:GetService('Workspace'):SetAttribute('HeelKawnGenesisConnection',msg) end)
+@@ -492,7 +546,8 @@
+  task.spawn(function()
+   local ok,r=pcall(B.request,'receipt',batch)
+   if ok and type(r)=='table' and type(r.acked)=='table' then
+-   local ids={};for _,id in ipairs(r.acked) do ids[id]=true end
++   local sent={};for _,event in ipairs(batch) do sent[event.event]=true end
++   local ids={};for _,id in ipairs(r.acked) do if type(id)=='string' and sent[id] then ids[id]=true end end
+    for i=#exactQueue,1,-1 do if ids[exactQueue[i].event] then table.remove(exactQueue,i);B.stats.exactAcked=(B.stats.exactAcked or 0)+1 end end
+   end
+   B.stats.exactQueued=#exactQueue;B.stats.exactReceiptError=ok and type(r)=='table' and r.error or (not ok and tostring(r) or nil);exactSync=false
+--- HK257/CreatorBoard.luau
++++ HK257J/CreatorBoard.luau
+@@ -50,9 +50,9 @@
+  for i=first-1,1,-1 do
+   local r=events[i];if type(r)=='table' and (r.kind=='projectMaterialReceipt' or r.kind=='physicalPaymentObserved' or r.kind=='physicalGeometryObserved' or r.kind=='physicalAccessObserved' or r.kind=='physicalBenchOutputObserved') then older[#older+1]=i;if #older>=2 then break end end
+  end
+- for i=#older,1,-1 do local r=events[older[i]];e[#e+1]={tick=number(r.tick),kind=text(r.kind,100),data=clean(r.data,2)} end
++ for i=#older,1,-1 do local r=events[older[i]];e[#e+1]={tick=number(r.tick),kind=text(r.kind,100),data=clean(r.data,2),hostRun=text(r.hostRun,32),hostBranch=text(r.hostBranch,32)} end
+  for i=first,#events do
+-  local r=events[i];if type(r)=='table' then e[#e+1]={tick=number(r.tick),kind=text(r.kind,100),data=clean(r.data,2)} end
++  local r=events[i];if type(r)=='table' then e[#e+1]={tick=number(r.tick),kind=text(r.kind,100),data=clean(r.data,2),hostRun=text(r.hostRun,32),hostBranch=text(r.hostBranch,32)} end
+  end
+  local known={};for _,r in pairs(spark.places or {}) do
+   if type(r)=='table' and number(r.tick) then known[#known+1]={tick=r.tick,resource=text(r.resource,80),name=text(r.name,100),amount=number(r.amount),visits=number(r.visits),x=number(r.x),y=number(r.y),z=number(r.z)} end
+--- HK257/host_candidate/HeelKawnWorld.luau
++++ HK257J/host_candidate/HeelKawnWorld.luau
+@@ -70,7 +70,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK257-route-continuity", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK257J-host-provenance", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+ Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
+@@ -81,6 +81,7 @@
+ HKDiag.materialExchange = require(ServerStorage.HeelKawn.LocalMaterialExchange)
+ HKDiag.materialWorkOrder = require(ServerStorage.HeelKawn.MaterialWorkOrder)
+ HKDiag.genesis = require(ServerStorage.HeelKawn.GenesisBrain)
++Person.hostObservationScope=HKDiag.genesis.hostContext -- server-only; no model or player setters
+ HKDiag.genesis.shadow.enabled=HKDiag.enabled -- live exact receipts require lifecycle hooks
+ if HKDiag.genesis.shadow.enabled then
+  pcall(function()
+@@ -707,6 +708,7 @@
+ 	local lines = {}
+ 	table.insert(lines, "=== HEELKAWN WORLD STATE ===")
+ 	table.insert(lines, getTimeString())
++	local provenance=HKDiag.genesis.hostContext(); if provenance then table.insert(lines,"World lineage: "..provenance.world.." | Branch: "..provenance.branch.." | Run: "..provenance.run.." | Physical journal: unavailable") end
+ 	table.insert(lines, string.format("Tick: %d | Population: %d | Clans: %d | Births: %d | Deaths: %d | Diseases: %d | Legends: %d", simTick, #people, #clans, totalBirths, totalDeaths, (function() local c = 0 for _ in pairs(diseases) do c += 1 end return c end)(), #legends))
+ 	table.insert(lines, string.format("Stockpile: wood=%d stone=%d food=%d", stockpile.wood, stockpile.stone, stockpile.food))
+ 	table.insert(lines, string.format("Resources: bushes=%d trees=%d stones=%d", #bushes, #trees, #stones))
+@@ -23651,6 +23653,7 @@
+ 		consequenceChains = consequenceChains,
+ 	}
+  snapshot.creatorBoard=HKDiag.creatorBoard.export(HKDiag.creatorLetters)
++ snapshot.hostLineage=HKDiag.genesis.hostCheckpoint(simTick)
+  if HKDiag.residents then assert(not HKDiag.residentError,HKDiag.residentError); assert(not HKDiag.residentTickActive,'checkpoint during tick'); return assert(Person.Residents.snapshot(HKDiag.residents,snapshot)) end
+  return snapshot
+ end
+@@ -24043,6 +24046,8 @@
+  Workspace:SetAttribute("HeelKawnStartupError", tostring(loadErr))
+  error("[HeelKawn] Refusing to start a replacement world after failed load")
+ end
++-- Initialize server-only lineage before applying a checkpoint. No I/O or yield is needed.
++HKDiag.genesis.beginHost(didLoad and savedData or nil,WorldSave.isAvailable())
+ if didLoad and savedData then
+ 	print("[HeelKawnWorld] Restoring world from save...")
+  local restored,reason=pcall(deserializeWorld,savedData)
+@@ -24059,6 +24064,13 @@
+ 		print("[HeelKawnWorld] Starting fresh world (no save data)")
+ 	end
+ end
++end
++
++-- Studio diagnostics only. No RemoteFunction or mutation authority.
++if HKDiag.enabled then
++ local probe=Instance.new("BindableFunction");probe.Name="HeelKawnHostProvenance257J"
++ probe.OnInvoke=function() return {context=HKDiag.genesis.hostContext(),tick=simTick,save=WorldSave.getSaveInfo(),storage=WorldSave.storageAudit(),note="Host lineage is not a durable physical receipt"} end
++ probe.Parent=ServerStorage
+ end
+ 
+ -- ================= COMPONENT CONSTRUCTION WIRING (Phase C1) =================
+--- HK257/host_candidate/CreatorBoard.luau
++++ HK257J/host_candidate/CreatorBoard.luau
+@@ -50,9 +50,9 @@
+  for i=first-1,1,-1 do
+   local r=events[i];if type(r)=='table' and (r.kind=='projectMaterialReceipt' or r.kind=='physicalPaymentObserved' or r.kind=='physicalGeometryObserved' or r.kind=='physicalAccessObserved' or r.kind=='physicalBenchOutputObserved') then older[#older+1]=i;if #older>=2 then break end end
+  end
+- for i=#older,1,-1 do local r=events[older[i]];e[#e+1]={tick=number(r.tick),kind=text(r.kind,100),data=clean(r.data,2)} end
++ for i=#older,1,-1 do local r=events[older[i]];e[#e+1]={tick=number(r.tick),kind=text(r.kind,100),data=clean(r.data,2),hostRun=text(r.hostRun,32),hostBranch=text(r.hostBranch,32)} end
+  for i=first,#events do
+-  local r=events[i];if type(r)=='table' then e[#e+1]={tick=number(r.tick),kind=text(r.kind,100),data=clean(r.data,2)} end
++  local r=events[i];if type(r)=='table' then e[#e+1]={tick=number(r.tick),kind=text(r.kind,100),data=clean(r.data,2),hostRun=text(r.hostRun,32),hostBranch=text(r.hostBranch,32)} end
+  end
+  local known={};for _,r in pairs(spark.places or {}) do
+   if type(r)=='table' and number(r.tick) then known[#known+1]={tick=r.tick,resource=text(r.resource,80),name=text(r.name,100),amount=number(r.amount),visits=number(r.visits),x=number(r.x),y=number(r.y),z=number(r.z)} end

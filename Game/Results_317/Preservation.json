@@ -1,0 +1,17 @@
+{
+  "baseline_entries": 2269,
+  "changed_inherited_files": [
+    "Game/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau",
+    "Game/Complete_Embedded_Source/ServerStorage/HeelKawn/Celestial.luau",
+    "Game/Complete_Embedded_Source/ServerStorage/HeelKawn/TerrainStrips.luau",
+    "Game/Complete_Embedded_Source/ServerStorage/HeelKawn/WorldGeo.luau",
+    "Game/HeelKawn_315_BeyondTheVeil.rbxlx",
+    "Game/MANIFEST_UNIFIED.json",
+    "Game/START_HERE.md",
+    "Game/host_candidate/HeelKawnWorld.luau",
+    "READ_ME.txt",
+    "START_HEELKAWN.bat"
+  ],
+  "unchanged_inherited_files": 2259,
+  "missing_inherited_files": []
+}

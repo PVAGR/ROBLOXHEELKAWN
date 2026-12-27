@@ -1,0 +1,66 @@
+"""Build the CURRENT release into a disposable candidate. Never touches the canonical place or MANIFEST_UNIFIED.json. Requires lxml."""
+import hashlib, json
+from pathlib import Path
+from lxml import etree as ET
+
+base=Path(__file__).resolve().parent
+source=base/'Complete_Embedded_Source'
+meta=json.loads((base/'MANIFEST_UNIFIED.json').read_text(encoding='utf8'))
+corr=int(meta['correspondence']); canonical=base/meta['canonical_place']
+place=canonical.with_name(canonical.stem+'_CANDIDATE').with_suffix('.rbxlx')
+out_manifest=base/'MANIFEST_CANDIDATE.json'
+parser=ET.XMLParser(huge_tree=True,resolve_entities=False)
+
+def sha(data): return hashlib.sha256(data).hexdigest()
+
+def scripts(tree):
+    result={}
+    def walk(node,path):
+        for item in node.findall('Item'):
+            name=item.findtext('Properties/string[@name="Name"]') or item.get('class')
+            key=path+name
+            if item.get('class') in ('ModuleScript','LocalScript','Script'):
+                assert key not in result,key
+                result[key]=item
+            walk(item,key+'/')
+    walk(tree.getroot(),'')
+    return result
+
+def structural_hash(tree):
+    nodes=scripts(tree)
+    for item in nodes.values():
+        item.find('Properties/ProtectedString[@name="Source"]').text=''
+    return sha(ET.tostring(tree,method='c14n'))
+
+assert not place.exists(),'candidate already exists; remove it first'
+tree=ET.parse(str(canonical),parser)
+before=structural_hash(ET.parse(str(canonical),parser))
+items=scripts(tree)
+assert set(items)==set(meta['source_sha256']),'place script set != manifest source_sha256'
+hashes={}
+for file in sorted(source.rglob('*.luau')):
+    k=file.relative_to(source).with_suffix('').as_posix()
+    assert k in items,'source not in place: '+k
+    body=file.read_text(encoding='utf8')
+    hashes[k]=sha(body.encode())
+    items[k].find('Properties/ProtectedString[@name="Source"]').text=ET.CDATA(body)
+assert set(hashes)==set(meta['source_sha256']),'missing source files on disk'
+assert len(hashes)==len(items)
+output=ET.tostring(tree,encoding='utf-8',xml_declaration=False)
+verify=ET.ElementTree(ET.fromstring(output,parser))
+assert before==structural_hash(verify),'Unexpected non-script change'
+verify=ET.ElementTree(ET.fromstring(output,parser))
+assert {k:sha(i.findtext('Properties/ProtectedString[@name="Source"]').encode()) for k,i in scripts(verify).items()}==hashes
+terrain=json.loads((base/'WideTerrain/index.json').read_text(encoding='utf8'))
+values={i.findtext('Properties/string[@name="Name"]'):i.findtext('Properties/string[@name="Value"]') for i in verify.iter('Item') if i.get('class')=='StringValue'}
+for page,_,_,digest in terrain['pages']:
+    assert sha(values[page].encode())==digest
+for name,count in [('Config.LOCAL_CHECKPOINT_TOKEN = nil',1),('Config.LOCAL_WORLD_MENU = false',1),('Config.HK304_TUTOR = false',1),('ws://localhost:8767',1),('http://127.0.0.1:8766',1),('ws://localhost:8768',2)]:
+    assert output.count(name.encode())==count,name
+place.write_bytes(output)
+paths=set(meta['launch_sha256'])|{place.name,'REBUILD_CURRENT.py','PROMOTE_CANDIDATE.py','PACKAGE_RELEASE.py'}
+launch={k:sha((base/k).read_bytes()) if (base/k).is_file() else sha((base.parent/k).read_bytes()) for k in sorted(paths)}
+meta.update(correspondence=corr,native_verified=False,prior_manifest='MANIFEST_UNIFIED.json',
+    candidate_place=place.name,candidate_sha256=sha(output),source_sha256=hashes,launch_sha256=launch)
+out_manifest.write_bytes(json.dumps(meta,indent=2).encode())
+print(f'HK{corr}',len(items),'scripts,',len(terrain['pages']),'terrain pages,',len(paths),'release files ->',place.name)

@@ -1,0 +1,9 @@
+# HK316 verification
+
+- TEST_QWEN_316.py: 10/10 focused checks, including actual local WebSocket with mocked model metadata, safe same-boot recovery with mocked Windows process/port evidence, transient startup and pre/post-dispatch metadata timeouts, unchanged digest, uncertain chat hold and duplicate-server prevention.
+- Selected test278.Inference: 13/13 inherited tests (excluded the obsolete HK278 launcher signature test). Includes real local HTTP fixture, exclusive marker and actual child process exit. No Qwen model used.
+- TEST_LAUNCH_316.py: actual local HTTP and both WebSocket services, private staged world at tick zero, automatic reconnection after a mocked metadata failure, checkpoint database retained after launcher return. No Roblox or model launched.
+- STATIC_316.py: 77 adapted scripts and four optional probes compile without execution, 811 runtime hashes, source synchronization and prior static linkage checks. The old static recovery assertion requiring manual mode was updated to verify all three game ports and the model port instead.
+- REBUILD_316.py: non-source XML unchanged, all 229 original terrain pages and 161 original Genesis source hashes preserved. Three embedded scripts changed for status display only.
+
+Native Windows process checks, actual Roblox rendering and Qwen generation are not verified. Full historical regression suites not rerun. The automatic retry period (10 seconds) and conservative digest/hold policy were selected by the intelligence branch. A true ambiguous inference may still require closing Studio, launcher and Ollama before restarting; no automatic termination or replay is permitted. Existing old save files are not modified by this package. The launcher fixture used a temporary empty world only. The stage does not address Amarith terrain or new guardian abilities yet.

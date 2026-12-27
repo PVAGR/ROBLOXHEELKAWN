@@ -1,0 +1,976 @@
+--- HK288/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ HK289/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -71,7 +71,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK288-living-world-preview", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK289-living-world-preview", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+ Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
+@@ -10629,7 +10629,7 @@
+ end
+ function Survival.nextResourcePoint(p,a,reason)
+  a.choice+=1; a.started=simTick; a.deadline=nil; a.failureSeen=p.navigationFailureTick
+- a.progressPos=nil; a.progressTick=nil; a.budgetAllowance=nil; a.budgetAt=nil; a.lastObstacle=reason
++ a.progressPos=nil; a.progressTick=nil; a.budgetAllowance=nil; a.budgetAt=nil; a.bestPointDistance=nil; a.pointProgressExtension=nil; a.lastObstacle=reason
+  -- A different standing point begins a new local physical attempt. Keep
+  -- aggregate journey telemetry and the original bounded trip start intact.
+  local m=p.motionSample
+@@ -10692,6 +10692,15 @@
+   Survival.count("resourceApproachFailures"); Survival.recordWorkOutcome(person,task.type,false,"journey"); Survival.deferResource(person,node); task.resourceApproach=nil; person.task=nil; Survival.routeStop(person); return false
+  end
+  if not a.deadline then a.deadline=simTick+math.max(24,math.ceil((stand-pos).Magnitude/(Config.NPC_WALK_SPEED*Config.TICK))*3+12) end
++ local distance=(stand-pos).Magnitude
++ if not a.bestPointDistance then a.bestPointDistance=distance
++ elseif distance<=a.bestPointDistance-2 then
++  a.bestPointDistance=distance
++  if simTick<=a.deadline and a.deadline-simTick<=10 then
++   local gain=math.min(8,24-(a.pointProgressExtension or 0))
++   if gain>0 then a.pointProgressExtension=(a.pointProgressExtension or 0)+gain; a.deadline=a.deadline+gain; Survival.count("resourcePointProgressExtensions") end
++  end
++ end
+  if not a.progressPos or (pos-a.progressPos).Magnitude>=0.35 then a.progressPos=pos; a.progressTick=simTick; a.budgetAllowance=0; a.budgetAt=nil end
+  local n=person.navigation
+  if n and (person.navigationState=="budget_wait" or person.navigationState=="retry_wait") and (n.target-stand).Magnitude<=2 and a.budgetAt~=simTick then
+@@ -10931,6 +10940,28 @@
+  local lane=(kind=="homeRest" or kind=="seekShelter" or kind=="bedRest" or kind=="eat") and "urgent" or "execution"
+  return Survival.requestStandingRoute(p,n,lane,a,b,range,radius)
+ end
++-- Fair admission to the existing two-search budget. A resident later in the
++-- execution order cannot be perpetually overtaken by fresh requests.
++function Survival.routeAdmission(p,n,tick,consume)
++ if Survival.routeBudgetTick~=tick then Survival.routeBudgetTick=tick; Survival.routeBudget=0 end
++ local demand=Survival.routeDemand
++ if not demand then demand=setmetatable({},{__mode="k"}); Survival.routeDemand=demand end
++ for actor,r in pairs(demand) do
++  if actor.navigation~=r.route or actor.task~=r.task or r.route.path or r.route.awaitingStanding or actor.alive==false or tick-r.seen>2 then demand[actor]=nil end
++ end
++ local row=demand[p]
++ if not row then row={route=n,task=p.task,since=tick}; demand[p]=row end
++ row.seen=tick
++ local slots=2-(Survival.routeBudget or 0)
++ if slots<=0 then return false end
++ local ahead=0
++ for actor,r in pairs(demand) do
++  if actor~=p and (r.since<row.since or r.since==row.since and tostring(actor.identityKey or actor.name)<tostring(p.identityKey or p.name)) then ahead=ahead+1 end
++ end
++ if ahead>=slots then return false end
++ if consume then demand[p]=nil; Survival.routeBudget=(Survival.routeBudget or 0)+1 end
++ return true
++end
+ function Survival.navigationTarget(p,target,range,standingOverride)
+  local root=p.model and p.model.PrimaryPart; if not root then return nil end
+  local pos=root.Position; local radius=Survival.bodyRadius(p)
+@@ -10968,7 +10999,7 @@
+  end
+  -- A deferred search is not a failed physical step. Allow a bounded 16-tick
+  -- scheduling allowance, without changing lastProgress or task deadlines.
+- if not n.path and not n.awaitingStanding and simTick>=(n.retry or 0) and Survival.routeBudgetTick==simTick and (Survival.routeBudget or 0)>=2 and (n.budgetWaitTicks or 0)<16 then
++ if not n.path and not n.awaitingStanding and simTick>=(n.retry or 0) and not Survival.routeAdmission(p,n,simTick,false) and (n.budgetWaitTicks or 0)<16 then
+   if n.budgetWaitAt~=simTick then n.budgetWaitTicks=(n.budgetWaitTicks or 0)+1; n.budgetWaitAt=simTick; Survival.count("navigationBudgetWaitTicks") end
+   p.navigationState="budget_wait"; return nil
+  end
+@@ -10993,12 +11024,10 @@
+   end
+  end
+  if not n.path and simTick>=(n.retry or 0) then
+-  if Survival.routeBudgetTick~=simTick then Survival.routeBudgetTick=simTick; Survival.routeBudget=0 end
+-  if not n.awaitingStanding and (Survival.routeBudget or 0)>=2 then
++  if not n.awaitingStanding and not Survival.routeAdmission(p,n,simTick,true) then
+    if n.budgetWaitAt~=simTick and (n.budgetWaitTicks or 0)<16 then n.budgetWaitTicks=(n.budgetWaitTicks or 0)+1; n.budgetWaitAt=simTick; Survival.count("navigationBudgetWaitTicks") end
+    p.navigationState="budget_wait"; return nil
+   end
+-  if not n.awaitingStanding then Survival.routeBudget+=1 end
+   local began=os.clock(); local path,why; n.supportedPath=false; n.departure=nil; n.departureKind=nil
+   local function standing()
+    if Survival.executionStandingRoute then return Survival.executionStandingRoute(p,n,pos,target,range,radius) end
+@@ -14493,7 +14522,7 @@
+  -- A survey must be in local reach of the person, not a remote world search.
+  if (root.Position-anchor).Magnitude>32 then anchor=root.Position end
+  local best,bestCost
+- for _,off in ipairs({{12,0},{0,12},{-12,0},{0,-12},{20,0},{0,20},{-20,0},{0,-20}}) do
++ for _,off in ipairs({{12,0},{0,12},{-12,0},{0,-12},{20,0},{0,20},{-20,0},{0,-20},{20,20},{20,-20},{-20,20},{-20,-20},{28,0},{0,28},{-28,0},{0,-28}}) do
+   local x=math.floor((anchor.X+off[1])/4)*4; local z=math.floor((anchor.Z+off[2])/4)*4
+   if (Vector3.new(x,root.Position.Y,z)-root.Position).Magnitude<=32 and acceptSite(x,z,8,8) and LandWorks.clearArea(Vector3.new(x,anchor.Y,z),12,false) then
+    local columns,heights={},{}; local valid=true
+@@ -14622,6 +14651,8 @@
+  local reviewKey=Person.Reason.dependencySignature(person,person.settlementId or "founding")..":"..tostring(localRevision)..":"..math.floor(anchor.X/8)..":"..math.floor(anchor.Z/8)
+  if o.status=="blocked" and o.reviewKey==reviewKey and simTick-(o.reviewTick or 0)<120 then return nil,o.obstacle or "No available candidate in bounded search" end
+  o.reviewKey=reviewKey
++ local surveyPass=o.siteSurveyPass or 0
++ o.siteSurveyPass=surveyPass+1
+  local supplies,observation=Survival.believedSupply(person); local belief={carried=person.inventory,supplies=supplies,distance={}}; o.supplyObservationTick=observation and observation.tick or nil
+  for _,r in pairs(person:sparkState().places or {}) do
+   if root and r.amount>0 and (r.resource=="wood" or r.resource=="stone") then
+@@ -14630,7 +14661,7 @@
+  end
+  local rows={}; local barrier="No available candidate in bounded search"; local uneven=false
+  for _,grid in ipairs(o.desiredArea<256 and {8} or {8,16}) do
+-  local a=ConstructionMind.assess(anchor,household,person.rejectedShelterSite,person:sparkState().failedSites,simTick,acceptSite,grid,o.desiredArea,true)
++  local a=ConstructionMind.assess(anchor,household,person.rejectedShelterSite,person:sparkState().failedSites,simTick,acceptSite,grid,o.desiredArea,true,surveyPass)
+   if a and a.best then
+    local spec=ConstructionMind.describeApproach(a.best,grid==16 and "grand envelope" or (o.desiredArea>=384 and "tall envelope" or "wide envelope"))
+    local row=Person.Reason.imagine(spec,belief,o.desiredArea)
+@@ -14650,7 +14681,20 @@
+    rows[#rows+1]={kind=grid==16 and "grand envelope" or (o.desiredArea>=384 and "tall envelope" or "wide envelope"),feasibility="rejected",reason=barrier}
+   end
+  end
+- local selected=Person.Reason.chooseApproach(rows); if not selected and uneven and not barrier:find("capacity",1,true) then barrier="Uneven terrain among locally surveyed alternatives" end
++ local selected=Person.Reason.chooseApproach(rows)
++ -- A modest first home is a real alternative, not a lowered lifetime ambition.
++ -- Keep the original area requirement for evaluation; no false adequate-home credit.
++ if not selected and o.desiredArea>256 and not barrier:find("capacity",1,true) then
++  local a=ConstructionMind.assess(anchor,household,person.rejectedShelterSite,person:sparkState().failedSites,simTick,acceptSite,8,256,true,surveyPass)
++  if a and a.best then
++   a.best.neededArea=o.desiredArea
++   local spec=ConstructionMind.describeApproach(a.best,"compact first shelter")
++   local row=Person.Reason.imagine(spec,belief,o.desiredArea)
++   rows[#rows+1]=row; selected=Person.Reason.chooseApproach(rows)
++   if selected then Survival.count("compactShelterAlternatives") end
++  end
++ end
++ if not selected and uneven and not barrier:find("capacity",1,true) then barrier="Uneven terrain among locally surveyed alternatives" end
+  local previous=o.selected; local nextApproach=selected and selected.kind or nil
+  if previous and nextApproach then local changed=previous~=nextApproach; Survival.count(changed and "imaginationChangedApproaches" or "imaginationConfirmedApproaches"); o.lastComparison={tick=simTick,previous=previous,selected=nextApproach,changed=changed} end
+  o.alternatives=rows; o.reviewTick=simTick; o.selected=nextApproach
+@@ -15325,6 +15369,7 @@
+         -- A fresh search supersedes an old hypothetical recipe. Rebuild the
+         -- missing-material hypothesis only from this search's actual evidence.
+         Survival.resetPendingConstructionMaterials(imagination)
++        if not action then project.nextStep=nil end
+         if planTrace and planTrace.adaptive then
+          local priorKey=imagination.adaptive and imagination.adaptive.key
+          imagination.adaptive=planTrace.adaptive
+@@ -16827,6 +16872,14 @@
+  local def=goal and Construction.getComponentType(goal.kind)
+  local need=(def and def.cost) or (project and project.imagination and project.imagination.pendingCost)
+  if need and not Survival.buildBundleCapacity(p,need) then crowded=true end
++ -- Do not repeatedly send a funded builder to store unrelated surplus merely
++ -- because the backpack is nearly full. Genuine food emergencies still win.
++ local planned=project and project.status~="completed" and project.status~="abandoned" and (project.imagination and project.imagination.pendingCost or project.nextStep and project.nextStep.cost)
++ if type(planned)=="table" and next(planned) and p.needs.hunger>=.55 and p.needs.energy>.45 and Survival.buildBundleCapacity(p,planned) then
++  local funded=true
++  for k,n in pairs(planned) do if not Survival.stockQuantity(n) or (p.inventory[k] or 0)<n then funded=false; break end end
++  if funded and (p.inventory.berries or 0)>=3 then return nil end
++ end
+  if not crowded and (p.inventory.berries or 0)>=3 then return nil end
+  local g,m=Survival.cwMember(p)
+  local root=p.model and p.model.PrimaryPart; if not root then return nil end
+@@ -16878,9 +16931,18 @@
+  local home=not group and p.homeSite or nil
+  return {type="furnish",kind="chest",cwGroup=group,domesticFacility=home~=nil,domesticSite=home and table.clone(home) or nil,intentKind=not group and "chest" or nil,intentReason=not group and "Preserve surplus possessions; inventory congestion" or nil},"Construct needed storage"
+ end
++function Survival.storageJourneyDeadline(p,t,c)
++ local start=p.taskStart or simTick
++ local base=(t.supplyReserve or t.storageSurvey) and 180 or 100
++ local a=t.approach
++ if c and a and a.id==c.id and a.incarnation==c.incarnation and type(a.deadline)=="number" then
++  return math.max(base,math.min(350,a.deadline-start))
++ end
++ return base
++end
+ function Survival.personalStorage(p,t)
+  local c=Construction.getComponent(t.componentId); local g=Survival.cwMember(p)
+- local deadline=(t.supplyReserve or t.storageSurvey) and 180 or 100
++ local deadline=Survival.storageJourneyDeadline(p,t,c)
+  if (t.cwGroup and (not g or g.id~=t.cwGroup or not Survival.groupChest(g,c))) or not Survival.chestScope(c,t.componentIncarnation) or c.progress<1 or (not Survival.domesticChestOwner(p,c) and not Survival.groupChest(g,c)) or simTick-(p.taskStart or simTick)>deadline then
+   if t.foodReserve or t.supplyReserve or t.storageSurvey then Survival.deferReserveFood(p,t) end
+   if simTick-(p.taskStart or simTick)>deadline and not Survival.standingDeferred(p,t) then Survival.noteJourneyFailure(p,"Storage undertaking deadline elapsed") end
+@@ -18522,9 +18584,12 @@
+    local hit=LandWorks.ray(p,c.position); if not hit or LandWorks.hitComponentId(hit)~=c.id then return end
+   end
+   seen[c.id]=true
+-  -- At most six studs of extra travel for predicted sheltered working space.
+-  if d>score+6 then return end
+-  local merit=d-(Survival.productionCover(p,c) and 6 or 0)
++  -- A sheltered dedicated station may be worth a modest detour, especially in rain.
++  local w=Survival.workshop;local ref=w and w.rows and w.rows[6];local extra=w and w.expansion and w.rows and w.rows[7]
++  local dedicated=kind=="workbench" and ((ref and ref.id==c.id and ref.incarnation==c.incarnation) or (extra and extra.id==c.id and extra.incarnation==c.incarnation))
++  local bonus=dedicated and (currentWeather=="rain" or currentWeather=="storm") and 14 or dedicated and 10 or 6
++  if d>score+bonus then return end
++  local merit=d-(Survival.productionCover(p,c) and bonus or 0)
+   if merit<score or merit==score and best and c.id<best.id then best,score=c,merit end
+  end
+  local state=p:sparkState(); local f=state.facilities and state.facilities[kind]; local q=state.projects[kind]
+@@ -18536,6 +18601,12 @@
+  if kind=="workbench" and Survival.workshop then
+   local q=Survival.workshop;local ref=q.rows and q.rows[6];local extra=q.expansion and q.rows and q.rows[7]
+   local function matches(c,r) return c and r and c.id==r.id and c.incarnation==r.incarnation end
++  local contributed=false
++  for _,r in pairs(q.rows or {}) do if r.worker==p.identityKey then contributed=true;break end end
++  if contributed then
++   -- Only the personally participated workshop and exact live component identities.
++   for _,i in ipairs({6,7}) do local c=Survival.workshopRecord(q,i);if c then consider(c,true) end end
++  end
+   if best and (matches(best,ref) or matches(best,extra)) then Survival.count("dedicatedStationRankedFirst")
+   elseif ref or extra then Survival.count("dedicatedStationNotRankedFirst") end
+  end
+@@ -19601,7 +19672,7 @@
+ 				table.insert(desires, { type = "construct", weight = w })
+ 				setConstructStatus(person, "Eligible", "Accessible wood=" .. tostring(wood) .. " stone=" .. tostring(stone))
+ 			else
+-				setConstructStatus(person, "Waiting for materials", "Accessible wood=" .. tostring(wood) .. " stone=" .. tostring(stone))
++				setConstructStatus(person, "Waiting for recovery", "Needs gate: energy/fullness; nominal wood=" .. tostring(wood) .. " stone=" .. tostring(stone))
+ 				-- Material demand must not disappear once legacy BUILD_ORDER ends.
+ 				-- Gathering remains a competing desire, not a mandatory job.
+ 				if person.inventory.wood == 0 then
+@@ -23320,7 +23391,7 @@
+ end
+ function Survival.beginBuildPhase(p,t,phase,tick)
+  if p.task~=t or phase<1 or phase>3 or phase<=(t.buildPhase or 1) then return end
+- t.buildPhase=phase; t.buildPhaseTick=tick; t.progressExtension=nil
++ t.buildPhase=phase; t.buildPhaseTick=tick; t.progressExtension=nil; t.phaseWaitBase=t.buildWaitAllowance or 0
+  Survival.count("buildPhaseAdvance_"..phase)
+ end
+ function Survival.constructionTimeExpired(p,t,tick)
+@@ -23328,7 +23399,8 @@
+  local total=tick-(p.taskStart or tick)
+  local age=tick-(t.buildPhaseTick or p.taskStart or tick)
+  if total>limit*3+100 then return true end
+- return age>limit and not Survival.progressingConstruction(p,t,tick,age,limit)
++ local credited=math.max(0,math.min(32,(t.buildWaitAllowance or 0)-(t.phaseWaitBase or 0)))
++ return age>limit+credited and not Survival.progressingConstruction(p,t,tick,age,limit)
+ end
+ -- Workshop survey, paid placement and labor have distinct bounded windows.
+ -- Extend only when the exact current approach is progressing or awaiting its bounded service.
+@@ -23376,7 +23448,7 @@
+  t.sessionFinished=(t.sessionFinished or 0)+1; t.continuedWork=true
+  t.workId=nil; t.workIncarnation=nil; t.action=nil; t.placementApproach=nil; t.structuralApproach=nil; t.resourceApproach=nil
+  t.lastWorkProgress=nil; t.lastWorkProgressId=nil; t.progressExtension=nil; t.replans=nil; t.surveyBlockedSite=nil
+- t.buildPhase=nil; t.buildPhaseTick=nil; t.buildWaitAllowance=nil; t.buildWaitAt=nil
++ t.buildPhase=nil; t.buildPhaseTick=nil; t.buildWaitAllowance=nil; t.buildWaitAt=nil; t.phaseWaitBase=nil
+  p.taskStart=tick; Survival.routeStop(p); Survival.count("constructionSessionContinuations")
+ end
+ -- These handlers already enforce a bounded deadline (including contact, needs,
+--- HK288/Complete_Embedded_Source/ServerStorage/HeelKawn/ConstructionMind.luau
++++ HK289/Complete_Embedded_Source/ServerStorage/HeelKawn/ConstructionMind.luau
+@@ -494,7 +494,7 @@
+ function ConstructionMind.targetWalkArea(desiredArea)
+  return math.max(48,(desiredArea or 64)*0.7)
+ end
+-function ConstructionMind.assess(anchorPos, household, rejectedSite, failedSites, tick, acceptSite, preferredGrid, desiredArea, strictFamily)
++function ConstructionMind.assess(anchorPos, household, rejectedSite, failedSites, tick, acceptSite, preferredGrid, desiredArea, strictFamily, surveyPass)
+ 	local count,maximum=Construction.capacity(); if count>=maximum then return {best=nil,reason="Technical construction capacity reached ("..maximum..")",barriers={capacity=1}} end
+  local barriers={}
+  local function blocked(reason) barriers[reason]=(barriers[reason] or 0)+1 end
+@@ -513,6 +513,12 @@
+ 		end
+ 	end
+ 
++    -- Keep the anchor first; rotate the remaining finite search window on a new survey.
++    if surveyPass and surveyPass>0 then
++        local rotated={offsets[1]}; local n=#offsets-1
++        for i=1,n do rotated[#rotated+1]=offsets[2+((i-1+surveyPass*7)%n)] end
++        offsets=rotated
++    end
+     local evaluated=0
+     local best=nil
+     local nearby=ConstructionMind._gatherNear(anchorPos.X,anchorPos.Z,SITE_RADIUS+18)
+--- HK288/Complete_Embedded_Source/ServerStorage/HeelKawn/CreatorBoard.luau
++++ HK289/Complete_Embedded_Source/ServerStorage/HeelKawn/CreatorBoard.luau
+@@ -110,6 +110,10 @@
+  if B.costProvider then for kind in pairs(projects) do local cost=B.costProvider(kind);if type(cost)=='table' then costs[kind]=clean(cost,1) end end end
+  local shelter=spark.projects and spark.projects.shelter
+  local step=shelter and shelter.nextStep
++ local pending=shelter and shelter.imagination and shelter.imagination.pendingStep
++ if not step and type(pending)=='table' and type(pending.cost)=='table' and type(pending.kind)=='string' then
++  step={kind='planned_unpaid',component=pending.kind,cost=pending.cost}
++ end
+  if projects.shelter and shelter.status~='completed' and shelter.status~='abandoned' and type(step)=='table' then
+   projects.shelter.nextStep={kind=text(step.kind,80),component=text(step.component,80),cost=clean(step.cost,1)}
+   if type(step.cost)=='table' and next(step.cost) then costs.shelter=clean(step.cost,1) end
+--- HK288/Complete_Embedded_Source/ServerStorage/HeelKawn/Person.luau
++++ HK289/Complete_Embedded_Source/ServerStorage/HeelKawn/Person.luau
+@@ -526,7 +526,15 @@
+ function Person:sparkProject(tick,kind,reason)
+     local s=self:sparkState(); local old=s.projects[kind]
+     if old and (old.status=="active" or old.status=="paused" or old.status=="blocked") then
+-        if old.status~="active" then old.resumptions=(old.resumptions or 0)+1; old.lastBlocker=old.blocker; old.blocker=nil end
++        if old.status~="active" then
++            old.resumptions=(old.resumptions or 0)+1
++            if old.blocker then old.lastBlocker=old.blocker end
++            if kind=="shelter" then
++                if old.blocker and old.blocker.code=="missing_material" and (old.blocker.detail=="Missing material" or old.blocker.detail=="Missing material for planned component") then old.lastMaterialFailure={detail=old.blocker.detail,tick=old.blocker.tick,code=old.blocker.code} end
++                old.lastAttemptDetail=old.detail; old.detail=nil
++            end
++            old.blocker=nil
++        end
+         old.status="active"; old.lastTick=tick; return old
+     end
+     if old then
+@@ -542,6 +550,11 @@
+     local q=self:sparkState().projects[kind]
+     if not q or q.status=="completed" or q.status=="abandoned" then return end
+     if q.status==status and q.detail==reason then return end
++    if kind=="shelter" and status~="blocked" and q.blocker then
++        q.lastBlocker=q.blocker
++        if q.blocker.code=="missing_material" and (q.blocker.detail=="Missing material" or q.blocker.detail=="Missing material for planned component") then q.lastMaterialFailure={detail=q.blocker.detail,tick=q.blocker.tick,code=q.blocker.code} end
++        q.blocker=nil
++    end
+     q.status=status; q.detail=reason; q.lastTick=tick
+     if status=="blocked" then q.failures=q.failures+1; Person.Reason.recordBlock(q,tick,reason) elseif status=="paused" then q.interruptions=(q.interruptions or 0)+1; q.lastInterruption={tick=tick,detail=reason} end
+     self:sparkEvent(tick,"projectStatus",{id=q.id,kind=kind,status=status,reason=reason})
+--- HK288/host_candidate/HeelKawnWorld.luau
++++ HK289/host_candidate/HeelKawnWorld.luau
+@@ -71,7 +71,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK288-living-world-preview", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK289-living-world-preview", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+ Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
+@@ -10629,7 +10629,7 @@
+ end
+ function Survival.nextResourcePoint(p,a,reason)
+  a.choice+=1; a.started=simTick; a.deadline=nil; a.failureSeen=p.navigationFailureTick
+- a.progressPos=nil; a.progressTick=nil; a.budgetAllowance=nil; a.budgetAt=nil; a.lastObstacle=reason
++ a.progressPos=nil; a.progressTick=nil; a.budgetAllowance=nil; a.budgetAt=nil; a.bestPointDistance=nil; a.pointProgressExtension=nil; a.lastObstacle=reason
+  -- A different standing point begins a new local physical attempt. Keep
+  -- aggregate journey telemetry and the original bounded trip start intact.
+  local m=p.motionSample
+@@ -10692,6 +10692,15 @@
+   Survival.count("resourceApproachFailures"); Survival.recordWorkOutcome(person,task.type,false,"journey"); Survival.deferResource(person,node); task.resourceApproach=nil; person.task=nil; Survival.routeStop(person); return false
+  end
+  if not a.deadline then a.deadline=simTick+math.max(24,math.ceil((stand-pos).Magnitude/(Config.NPC_WALK_SPEED*Config.TICK))*3+12) end
++ local distance=(stand-pos).Magnitude
++ if not a.bestPointDistance then a.bestPointDistance=distance
++ elseif distance<=a.bestPointDistance-2 then
++  a.bestPointDistance=distance
++  if simTick<=a.deadline and a.deadline-simTick<=10 then
++   local gain=math.min(8,24-(a.pointProgressExtension or 0))
++   if gain>0 then a.pointProgressExtension=(a.pointProgressExtension or 0)+gain; a.deadline=a.deadline+gain; Survival.count("resourcePointProgressExtensions") end
++  end
++ end
+  if not a.progressPos or (pos-a.progressPos).Magnitude>=0.35 then a.progressPos=pos; a.progressTick=simTick; a.budgetAllowance=0; a.budgetAt=nil end
+  local n=person.navigation
+  if n and (person.navigationState=="budget_wait" or person.navigationState=="retry_wait") and (n.target-stand).Magnitude<=2 and a.budgetAt~=simTick then
+@@ -10931,6 +10940,28 @@
+  local lane=(kind=="homeRest" or kind=="seekShelter" or kind=="bedRest" or kind=="eat") and "urgent" or "execution"
+  return Survival.requestStandingRoute(p,n,lane,a,b,range,radius)
+ end
++-- Fair admission to the existing two-search budget. A resident later in the
++-- execution order cannot be perpetually overtaken by fresh requests.
++function Survival.routeAdmission(p,n,tick,consume)
++ if Survival.routeBudgetTick~=tick then Survival.routeBudgetTick=tick; Survival.routeBudget=0 end
++ local demand=Survival.routeDemand
++ if not demand then demand=setmetatable({},{__mode="k"}); Survival.routeDemand=demand end
++ for actor,r in pairs(demand) do
++  if actor.navigation~=r.route or actor.task~=r.task or r.route.path or r.route.awaitingStanding or actor.alive==false or tick-r.seen>2 then demand[actor]=nil end
++ end
++ local row=demand[p]
++ if not row then row={route=n,task=p.task,since=tick}; demand[p]=row end
++ row.seen=tick
++ local slots=2-(Survival.routeBudget or 0)
++ if slots<=0 then return false end
++ local ahead=0
++ for actor,r in pairs(demand) do
++  if actor~=p and (r.since<row.since or r.since==row.since and tostring(actor.identityKey or actor.name)<tostring(p.identityKey or p.name)) then ahead=ahead+1 end
++ end
++ if ahead>=slots then return false end
++ if consume then demand[p]=nil; Survival.routeBudget=(Survival.routeBudget or 0)+1 end
++ return true
++end
+ function Survival.navigationTarget(p,target,range,standingOverride)
+  local root=p.model and p.model.PrimaryPart; if not root then return nil end
+  local pos=root.Position; local radius=Survival.bodyRadius(p)
+@@ -10968,7 +10999,7 @@
+  end
+  -- A deferred search is not a failed physical step. Allow a bounded 16-tick
+  -- scheduling allowance, without changing lastProgress or task deadlines.
+- if not n.path and not n.awaitingStanding and simTick>=(n.retry or 0) and Survival.routeBudgetTick==simTick and (Survival.routeBudget or 0)>=2 and (n.budgetWaitTicks or 0)<16 then
++ if not n.path and not n.awaitingStanding and simTick>=(n.retry or 0) and not Survival.routeAdmission(p,n,simTick,false) and (n.budgetWaitTicks or 0)<16 then
+   if n.budgetWaitAt~=simTick then n.budgetWaitTicks=(n.budgetWaitTicks or 0)+1; n.budgetWaitAt=simTick; Survival.count("navigationBudgetWaitTicks") end
+   p.navigationState="budget_wait"; return nil
+  end
+@@ -10993,12 +11024,10 @@
+   end
+  end
+  if not n.path and simTick>=(n.retry or 0) then
+-  if Survival.routeBudgetTick~=simTick then Survival.routeBudgetTick=simTick; Survival.routeBudget=0 end
+-  if not n.awaitingStanding and (Survival.routeBudget or 0)>=2 then
++  if not n.awaitingStanding and not Survival.routeAdmission(p,n,simTick,true) then
+    if n.budgetWaitAt~=simTick and (n.budgetWaitTicks or 0)<16 then n.budgetWaitTicks=(n.budgetWaitTicks or 0)+1; n.budgetWaitAt=simTick; Survival.count("navigationBudgetWaitTicks") end
+    p.navigationState="budget_wait"; return nil
+   end
+-  if not n.awaitingStanding then Survival.routeBudget+=1 end
+   local began=os.clock(); local path,why; n.supportedPath=false; n.departure=nil; n.departureKind=nil
+   local function standing()
+    if Survival.executionStandingRoute then return Survival.executionStandingRoute(p,n,pos,target,range,radius) end
+@@ -14493,7 +14522,7 @@
+  -- A survey must be in local reach of the person, not a remote world search.
+  if (root.Position-anchor).Magnitude>32 then anchor=root.Position end
+  local best,bestCost
+- for _,off in ipairs({{12,0},{0,12},{-12,0},{0,-12},{20,0},{0,20},{-20,0},{0,-20}}) do
++ for _,off in ipairs({{12,0},{0,12},{-12,0},{0,-12},{20,0},{0,20},{-20,0},{0,-20},{20,20},{20,-20},{-20,20},{-20,-20},{28,0},{0,28},{-28,0},{0,-28}}) do
+   local x=math.floor((anchor.X+off[1])/4)*4; local z=math.floor((anchor.Z+off[2])/4)*4
+   if (Vector3.new(x,root.Position.Y,z)-root.Position).Magnitude<=32 and acceptSite(x,z,8,8) and LandWorks.clearArea(Vector3.new(x,anchor.Y,z),12,false) then
+    local columns,heights={},{}; local valid=true
+@@ -14622,6 +14651,8 @@
+  local reviewKey=Person.Reason.dependencySignature(person,person.settlementId or "founding")..":"..tostring(localRevision)..":"..math.floor(anchor.X/8)..":"..math.floor(anchor.Z/8)
+  if o.status=="blocked" and o.reviewKey==reviewKey and simTick-(o.reviewTick or 0)<120 then return nil,o.obstacle or "No available candidate in bounded search" end
+  o.reviewKey=reviewKey
++ local surveyPass=o.siteSurveyPass or 0
++ o.siteSurveyPass=surveyPass+1
+  local supplies,observation=Survival.believedSupply(person); local belief={carried=person.inventory,supplies=supplies,distance={}}; o.supplyObservationTick=observation and observation.tick or nil
+  for _,r in pairs(person:sparkState().places or {}) do
+   if root and r.amount>0 and (r.resource=="wood" or r.resource=="stone") then
+@@ -14630,7 +14661,7 @@
+  end
+  local rows={}; local barrier="No available candidate in bounded search"; local uneven=false
+  for _,grid in ipairs(o.desiredArea<256 and {8} or {8,16}) do
+-  local a=ConstructionMind.assess(anchor,household,person.rejectedShelterSite,person:sparkState().failedSites,simTick,acceptSite,grid,o.desiredArea,true)
++  local a=ConstructionMind.assess(anchor,household,person.rejectedShelterSite,person:sparkState().failedSites,simTick,acceptSite,grid,o.desiredArea,true,surveyPass)
+   if a and a.best then
+    local spec=ConstructionMind.describeApproach(a.best,grid==16 and "grand envelope" or (o.desiredArea>=384 and "tall envelope" or "wide envelope"))
+    local row=Person.Reason.imagine(spec,belief,o.desiredArea)
+@@ -14650,7 +14681,20 @@
+    rows[#rows+1]={kind=grid==16 and "grand envelope" or (o.desiredArea>=384 and "tall envelope" or "wide envelope"),feasibility="rejected",reason=barrier}
+   end
+  end
+- local selected=Person.Reason.chooseApproach(rows); if not selected and uneven and not barrier:find("capacity",1,true) then barrier="Uneven terrain among locally surveyed alternatives" end
++ local selected=Person.Reason.chooseApproach(rows)
++ -- A modest first home is a real alternative, not a lowered lifetime ambition.
++ -- Keep the original area requirement for evaluation; no false adequate-home credit.
++ if not selected and o.desiredArea>256 and not barrier:find("capacity",1,true) then
++  local a=ConstructionMind.assess(anchor,household,person.rejectedShelterSite,person:sparkState().failedSites,simTick,acceptSite,8,256,true,surveyPass)
++  if a and a.best then
++   a.best.neededArea=o.desiredArea
++   local spec=ConstructionMind.describeApproach(a.best,"compact first shelter")
++   local row=Person.Reason.imagine(spec,belief,o.desiredArea)
++   rows[#rows+1]=row; selected=Person.Reason.chooseApproach(rows)
++   if selected then Survival.count("compactShelterAlternatives") end
++  end
++ end
++ if not selected and uneven and not barrier:find("capacity",1,true) then barrier="Uneven terrain among locally surveyed alternatives" end
+  local previous=o.selected; local nextApproach=selected and selected.kind or nil
+  if previous and nextApproach then local changed=previous~=nextApproach; Survival.count(changed and "imaginationChangedApproaches" or "imaginationConfirmedApproaches"); o.lastComparison={tick=simTick,previous=previous,selected=nextApproach,changed=changed} end
+  o.alternatives=rows; o.reviewTick=simTick; o.selected=nextApproach
+@@ -15325,6 +15369,7 @@
+         -- A fresh search supersedes an old hypothetical recipe. Rebuild the
+         -- missing-material hypothesis only from this search's actual evidence.
+         Survival.resetPendingConstructionMaterials(imagination)
++        if not action then project.nextStep=nil end
+         if planTrace and planTrace.adaptive then
+          local priorKey=imagination.adaptive and imagination.adaptive.key
+          imagination.adaptive=planTrace.adaptive
+@@ -16827,6 +16872,14 @@
+  local def=goal and Construction.getComponentType(goal.kind)
+  local need=(def and def.cost) or (project and project.imagination and project.imagination.pendingCost)
+  if need and not Survival.buildBundleCapacity(p,need) then crowded=true end
++ -- Do not repeatedly send a funded builder to store unrelated surplus merely
++ -- because the backpack is nearly full. Genuine food emergencies still win.
++ local planned=project and project.status~="completed" and project.status~="abandoned" and (project.imagination and project.imagination.pendingCost or project.nextStep and project.nextStep.cost)
++ if type(planned)=="table" and next(planned) and p.needs.hunger>=.55 and p.needs.energy>.45 and Survival.buildBundleCapacity(p,planned) then
++  local funded=true
++  for k,n in pairs(planned) do if not Survival.stockQuantity(n) or (p.inventory[k] or 0)<n then funded=false; break end end
++  if funded and (p.inventory.berries or 0)>=3 then return nil end
++ end
+  if not crowded and (p.inventory.berries or 0)>=3 then return nil end
+  local g,m=Survival.cwMember(p)
+  local root=p.model and p.model.PrimaryPart; if not root then return nil end
+@@ -16878,9 +16931,18 @@
+  local home=not group and p.homeSite or nil
+  return {type="furnish",kind="chest",cwGroup=group,domesticFacility=home~=nil,domesticSite=home and table.clone(home) or nil,intentKind=not group and "chest" or nil,intentReason=not group and "Preserve surplus possessions; inventory congestion" or nil},"Construct needed storage"
+ end
++function Survival.storageJourneyDeadline(p,t,c)
++ local start=p.taskStart or simTick
++ local base=(t.supplyReserve or t.storageSurvey) and 180 or 100
++ local a=t.approach
++ if c and a and a.id==c.id and a.incarnation==c.incarnation and type(a.deadline)=="number" then
++  return math.max(base,math.min(350,a.deadline-start))
++ end
++ return base
++end
+ function Survival.personalStorage(p,t)
+  local c=Construction.getComponent(t.componentId); local g=Survival.cwMember(p)
+- local deadline=(t.supplyReserve or t.storageSurvey) and 180 or 100
++ local deadline=Survival.storageJourneyDeadline(p,t,c)
+  if (t.cwGroup and (not g or g.id~=t.cwGroup or not Survival.groupChest(g,c))) or not Survival.chestScope(c,t.componentIncarnation) or c.progress<1 or (not Survival.domesticChestOwner(p,c) and not Survival.groupChest(g,c)) or simTick-(p.taskStart or simTick)>deadline then
+   if t.foodReserve or t.supplyReserve or t.storageSurvey then Survival.deferReserveFood(p,t) end
+   if simTick-(p.taskStart or simTick)>deadline and not Survival.standingDeferred(p,t) then Survival.noteJourneyFailure(p,"Storage undertaking deadline elapsed") end
+@@ -18522,9 +18584,12 @@
+    local hit=LandWorks.ray(p,c.position); if not hit or LandWorks.hitComponentId(hit)~=c.id then return end
+   end
+   seen[c.id]=true
+-  -- At most six studs of extra travel for predicted sheltered working space.
+-  if d>score+6 then return end
+-  local merit=d-(Survival.productionCover(p,c) and 6 or 0)
++  -- A sheltered dedicated station may be worth a modest detour, especially in rain.
++  local w=Survival.workshop;local ref=w and w.rows and w.rows[6];local extra=w and w.expansion and w.rows and w.rows[7]
++  local dedicated=kind=="workbench" and ((ref and ref.id==c.id and ref.incarnation==c.incarnation) or (extra and extra.id==c.id and extra.incarnation==c.incarnation))
++  local bonus=dedicated and (currentWeather=="rain" or currentWeather=="storm") and 14 or dedicated and 10 or 6
++  if d>score+bonus then return end
++  local merit=d-(Survival.productionCover(p,c) and bonus or 0)
+   if merit<score or merit==score and best and c.id<best.id then best,score=c,merit end
+  end
+  local state=p:sparkState(); local f=state.facilities and state.facilities[kind]; local q=state.projects[kind]
+@@ -18536,6 +18601,12 @@
+  if kind=="workbench" and Survival.workshop then
+   local q=Survival.workshop;local ref=q.rows and q.rows[6];local extra=q.expansion and q.rows and q.rows[7]
+   local function matches(c,r) return c and r and c.id==r.id and c.incarnation==r.incarnation end
++  local contributed=false
++  for _,r in pairs(q.rows or {}) do if r.worker==p.identityKey then contributed=true;break end end
++  if contributed then
++   -- Only the personally participated workshop and exact live component identities.
++   for _,i in ipairs({6,7}) do local c=Survival.workshopRecord(q,i);if c then consider(c,true) end end
++  end
+   if best and (matches(best,ref) or matches(best,extra)) then Survival.count("dedicatedStationRankedFirst")
+   elseif ref or extra then Survival.count("dedicatedStationNotRankedFirst") end
+  end
+@@ -19601,7 +19672,7 @@
+ 				table.insert(desires, { type = "construct", weight = w })
+ 				setConstructStatus(person, "Eligible", "Accessible wood=" .. tostring(wood) .. " stone=" .. tostring(stone))
+ 			else
+-				setConstructStatus(person, "Waiting for materials", "Accessible wood=" .. tostring(wood) .. " stone=" .. tostring(stone))
++				setConstructStatus(person, "Waiting for recovery", "Needs gate: energy/fullness; nominal wood=" .. tostring(wood) .. " stone=" .. tostring(stone))
+ 				-- Material demand must not disappear once legacy BUILD_ORDER ends.
+ 				-- Gathering remains a competing desire, not a mandatory job.
+ 				if person.inventory.wood == 0 then
+@@ -23320,7 +23391,7 @@
+ end
+ function Survival.beginBuildPhase(p,t,phase,tick)
+  if p.task~=t or phase<1 or phase>3 or phase<=(t.buildPhase or 1) then return end
+- t.buildPhase=phase; t.buildPhaseTick=tick; t.progressExtension=nil
++ t.buildPhase=phase; t.buildPhaseTick=tick; t.progressExtension=nil; t.phaseWaitBase=t.buildWaitAllowance or 0
+  Survival.count("buildPhaseAdvance_"..phase)
+ end
+ function Survival.constructionTimeExpired(p,t,tick)
+@@ -23328,7 +23399,8 @@
+  local total=tick-(p.taskStart or tick)
+  local age=tick-(t.buildPhaseTick or p.taskStart or tick)
+  if total>limit*3+100 then return true end
+- return age>limit and not Survival.progressingConstruction(p,t,tick,age,limit)
++ local credited=math.max(0,math.min(32,(t.buildWaitAllowance or 0)-(t.phaseWaitBase or 0)))
++ return age>limit+credited and not Survival.progressingConstruction(p,t,tick,age,limit)
+ end
+ -- Workshop survey, paid placement and labor have distinct bounded windows.
+ -- Extend only when the exact current approach is progressing or awaiting its bounded service.
+@@ -23376,7 +23448,7 @@
+  t.sessionFinished=(t.sessionFinished or 0)+1; t.continuedWork=true
+  t.workId=nil; t.workIncarnation=nil; t.action=nil; t.placementApproach=nil; t.structuralApproach=nil; t.resourceApproach=nil
+  t.lastWorkProgress=nil; t.lastWorkProgressId=nil; t.progressExtension=nil; t.replans=nil; t.surveyBlockedSite=nil
+- t.buildPhase=nil; t.buildPhaseTick=nil; t.buildWaitAllowance=nil; t.buildWaitAt=nil
++ t.buildPhase=nil; t.buildPhaseTick=nil; t.buildWaitAllowance=nil; t.buildWaitAt=nil; t.phaseWaitBase=nil
+  p.taskStart=tick; Survival.routeStop(p); Survival.count("constructionSessionContinuations")
+ end
+ -- These handlers already enforce a bounded deadline (including contact, needs,
+--- HK288/host_candidate/CreatorBoard.luau
++++ HK289/host_candidate/CreatorBoard.luau
+@@ -110,6 +110,10 @@
+  if B.costProvider then for kind in pairs(projects) do local cost=B.costProvider(kind);if type(cost)=='table' then costs[kind]=clean(cost,1) end end end
+  local shelter=spark.projects and spark.projects.shelter
+  local step=shelter and shelter.nextStep
++ local pending=shelter and shelter.imagination and shelter.imagination.pendingStep
++ if not step and type(pending)=='table' and type(pending.cost)=='table' and type(pending.kind)=='string' then
++  step={kind='planned_unpaid',component=pending.kind,cost=pending.cost}
++ end
+  if projects.shelter and shelter.status~='completed' and shelter.status~='abandoned' and type(step)=='table' then
+   projects.shelter.nextStep={kind=text(step.kind,80),component=text(step.component,80),cost=clean(step.cost,1)}
+   if type(step.cost)=='table' and next(step.cost) then costs.shelter=clean(step.cost,1) end
+--- HK288/CreatorBoard.luau
++++ HK289/CreatorBoard.luau
+@@ -110,6 +110,10 @@
+  if B.costProvider then for kind in pairs(projects) do local cost=B.costProvider(kind);if type(cost)=='table' then costs[kind]=clean(cost,1) end end end
+  local shelter=spark.projects and spark.projects.shelter
+  local step=shelter and shelter.nextStep
++ local pending=shelter and shelter.imagination and shelter.imagination.pendingStep
++ if not step and type(pending)=='table' and type(pending.cost)=='table' and type(pending.kind)=='string' then
++  step={kind='planned_unpaid',component=pending.kind,cost=pending.cost}
++ end
+  if projects.shelter and shelter.status~='completed' and shelter.status~='abandoned' and type(step)=='table' then
+   projects.shelter.nextStep={kind=text(step.kind,80),component=text(step.component,80),cost=clean(step.cost,1)}
+   if type(step.cost)=='table' and next(step.cost) then costs.shelter=clean(step.cost,1) end
+--- HK288/model_bridge.py
++++ HK289/model_bridge.py
+@@ -34,7 +34,7 @@
+ 
+ MODEL='qwen3.5:9b'
+ PROTOCOL=242  # wire-compatible so a running 242 world can reconnect
+-BUILD=286
++BUILD=289
+ INFERENCE_TIMEOUT=240
+ # Mixed CPU/GPU inference, not an unlimited GPU allocation and not CPU-only.
+ # Ollama num_gpu is a layer cap, not a VRAM guarantee. Same weights and context.
+@@ -251,6 +251,30 @@
+         result['reportedBlocker']={'detail':blocker['detail'],'tick':blocker.get('tick') if integer(blocker.get('tick')) and blocker['tick']<=p['tick'] else None,'currentApplicability':'unverified'}
+     elif check_text(detail,240):result['reportedBlocker']={'detail':detail,'currentApplicability':'unverified'}
+     return result
++
++def report_current_project_context(prompt):
++    from copy import deepcopy
++    out=deepcopy(prompt)
++    obs=out.get('observation',{}); q=(obs.get('projects') or {}).get('shelter')
++    derived=out.get('derivedEvidence',{}); scoped=derived.get('currentShelterStep') or {}
++    if isinstance(q,dict):
++        q.pop('lastMaterialFailure',None)
++        if q.get('status') in ('active','completed','abandoned'):
++            if q.get('detail') in ('Construction phase timed out','Computational standing search deadline') or (q.get('detail') in ('Missing material','Missing material for planned component') and not any((scoped.get('current',{}).get('deficit') or {}).values())):
++                q.pop('detail',None)
++            if q.get('status') in ('completed','abandoned'):q.pop('blocker',None)
++        # Only a recorded next-step recipe supports a current material complaint.
++        cost=(obs.get('materialCosts') or {}).get('shelter'); inv=obs.get('ownInventory') or {}
++        if isinstance(cost,dict) and cost and all(type(n) is int and n>=0 and type(inv.get(k)) is int and inv[k]>=0 for k,n in cost.items()):
++            deficit={k:max(0,n-inv[k]) for k,n in cost.items()}
++            if not any(deficit.values()) and q.get('detail') in ('Missing material','Missing material for planned component'):
++                q.pop('detail',None)
++                if isinstance(q.get('blocker'),dict) and q['blocker'].get('code')=='missing_material':q.pop('blocker',None)
++    if isinstance(scoped,dict):
++        scoped.pop('historicalFailure',None)
++        if scoped.get('current',{}).get('nominallyFunded') is True and (scoped.get('reportedBlocker') or {}).get('detail') in ('Missing material','Missing material for planned component'):
++            scoped.pop('reportedBlocker',None)
++    return out
+ 
+ def validate(kind,p):
+     if kind not in ('action','letter') or not isinstance(p,dict):raise ValueError('request')
+@@ -490,10 +514,16 @@
+                 else:
+                     system=PURPOSE+' Write a personal letter addressed to the Creator, Richard, in your own first-person voice as a person living in HeelKawn. Begin the body with a natural greeting to the Creator. Explain what you hoped to accomplish, what you personally experienced, what prevented or helped you, and how it affected your life. If you have a complaint about the world, describe it plainly and respectfully; say what you would ask the Creator to investigate or change and why; a specific possible remedy is welcome, not required. You may express uncertainty or ask a question. Be specific with evidence supplied, not technical jargon or instructions addressed to yourself as you. Distinguish confirmed facts from suspicions. A timeout is an executor deadline, not proof of a physical obstruction or personal failure. Do not blame a lack of capacity without measured free units or a recorded capacity refusal. Stored stock is remembered, not guaranteed; describe actual transfers only if observed. For each material complaint name the particular project or recipe and its actual missing quantity if supplied; distinguish a lack of carried goods from stored goods, a failed route, an empty inspected stockpile, and world-wide scarcity. Consider remembered own chests, communal stock, and known harvestable trees as distinct alternatives. Consider accessible exposed stone and safe quarry work if offered or observed; do not claim unobserved deposits. Use observation.ownInventory as the sole source for quantities presently carried; history and prior receipts are not the present inventory. If a historical quantity contradicts the current snapshot, state the current quantity and explicitly distinguish the earlier event. Do not call a route deadline a terrain or rain problem without evidence. If a remedy such as quarrying, planting, inspecting a chest or gathering is available, describe it as an option, not a completed action. Do not ask the Creator to spawn new resources unless the supplied evidence supports a broader scarcity; do not say the world rejects valid payment just because a site or source failed. Do not claim planting solves furniture placement. You may report progress, discoveries, ordinary experiences or no new concern, without manufacturing a complaint. First line exactly ADVICE followed by one topic from: '+', '.join(ADVICE_TOPICS)+'. Or first line exactly OBSERVATION for ordinary information. Then your own natural letter in one to three paragraphs, ideally 500 to 1100 characters, at most 1400 UTF-8 bytes. Never PASS.' 
+             prompt=pack(ctx,p,kind)
++            # The full raw observation/trace remains intact. Do not feed resolved
++            # historical shortages back as a new complaint on every inference.
++            if not p.get('meeting'):
++                prompt=report_current_project_context(prompt)
+             if kind=='action' and any(k in prompt['derivedEvidence'] for k in ('comparableMining','measuredLifeEvents','currentToolContext')):
+                 system+=' When relevant to an offered action, weigh observed yield per commit, energy, wear, measured repair inputs and present affordability separately. Do not assume custody from past transfers, compare per-time efficiency without timing, or claim a repair/meal occurred from crafting alone. A measured stack gift is a historical transfer, not a price, current peer stock, or future consent. Choose freely; survival needs may take precedence.'
+             if 'settlementExperiences' in prompt['derivedEvidence']:
+                 system+=' SettlementExperiences are earlier observations. A quarry gain is a measured carried change, never present inventory or proof of a remaining deposit. A deferral is not world-wide scarcity. Hearth fuel, sampled warmth and arrival do not establish a meeting or durable heat. A construction deadline and its wait counts are not a causal diagnosis. Do not substitute earlier amounts for current ownInventory.'
++            if kind=='letter' and not p.get('meeting'):
++                system+=' Report the latest observed state and a feasible independent next step, not a request for routine navigation or material help. A historical shortage is not a current flag. If no exact shelter recipe is recorded, say its cost is unknown; do not infer a whole-foundation shortage. A survey failure means only that surveyed alternatives failed, not that all terrain is unsuitable. A deadline is not proof of obstruction. Genuine unresolved concerns remain welcome.'
+             messages=[{'role':'system','content':system},{'role':'user','content':dump(prompt)}]
+             if hasattr(backend,'resident_response'):
+                 count=0
+--- HK288/EXPORT_NATIVE_260.py
++++ HK289/EXPORT_NATIVE_260.py
+@@ -17,7 +17,7 @@
+     except (TypeError,ValueError):return {}
+ 
+ def qualify(root):
+-    root=Path(root);residents=[];errors=[];ledger={};states=Counter();prompt_counts=Counter();raw_attempts=0;trace_count=0
++    root=Path(root);residents=[];errors=[];ledger={};states=Counter();prompt_counts=Counter();failure_reasons=Counter();trace_statuses=Counter();raw_attempts=0;trace_count=0
+     lp=root/'Exact_Receipts_252.sqlite3'
+     if lp.is_file():
+         try:ledger=read_tables(lp,('proposals','events'))
+@@ -31,7 +31,9 @@
+             for row in data.get('inference_attempts',[]):attempts.setdefault(row['trace'],[]).append(row)
+             comparisons=[]
+             for t in data.get('traces',[]):
+-                trace_count+=1;packet=obj(t.get('packet'));o=packet.get('observation') or {};scope=o.get('exactScope');actual=obj(t.get('raw'));opts=o.get('exactOptions') or []
++                trace_count+=1;trace_statuses[str(t.get('kind'))+':'+str(t.get('status'))]+=1
++                if t.get('error'):failure_reasons[str(t.get('kind'))+':'+str(t['error'])[:220]]+=1
++                packet=obj(t.get('packet'));o=packet.get('observation') or {};scope=o.get('exactScope');actual=obj(t.get('raw'));opts=o.get('exactOptions') or []
+                 chosen=None # legacy trace raw.action is a category, not an exact token
+                 r=index.get(t['id']);receipt='not_observed';exact=None
+                 if r:
+@@ -48,7 +50,7 @@
+                 comparisons.append({'trace':t['id'],'tick':t['tick'],'kind':t['kind'],'traceStatus':t['status'],'scope':scope,'offeredCount':len(opts),'chosen':chosen,'receiptJoin':receipt,'receipt':exact,'attempts':raw})
+             residents.append({'file':str(path.relative_to(root)),**data,'qualification':comparisons})
+         except (sqlite3.Error,OSError,ValueError,TypeError,KeyError,AttributeError) as e:errors.append({'file':str(path.relative_to(root)),'error':str(e)})
+-    return {'schema':'heelkawn.native.evidence/260','summary':{'residentDatabases':len(residents),'traces':trace_count,'attempts':raw_attempts,'matchedReceiptStates':dict(states),'promptEvidenceCounts':dict(prompt_counts),'ledgerPresent':lp.is_file(),'ledgerReadable':bool(ledger),'readErrors':len(errors)},'residents':residents,'exactLedger':ledger,'errors':errors,'limitations':['Per-file consistent read snapshots, not a single cross-database atomic snapshot; close Studio and bridge first.','Trace status and matched receipt are not evidence of physical success or improved intelligence. Missing receipt/prompt remains unknown.','Raw resident observations and model responses are included; review before sharing. No model weights, launcher tokens or other personal files are read.']}
++    return {'schema':'heelkawn.native.evidence/260','summary':{'residentDatabases':len(residents),'traces':trace_count,'attempts':raw_attempts,'matchedReceiptStates':dict(states),'traceStatuses':dict(trace_statuses),'topTraceFailureReasons':dict(failure_reasons.most_common(12)),'promptEvidenceCounts':dict(prompt_counts),'ledgerPresent':lp.is_file(),'ledgerReadable':bool(ledger),'readErrors':len(errors)},'residents':residents,'exactLedger':ledger,'errors':errors,'limitations':['Per-file consistent read snapshots, not a single cross-database atomic snapshot; close Studio and bridge first.','Trace status and matched receipt are not evidence of physical success or improved intelligence. Missing receipt/prompt remains unknown.','Raw resident observations and model responses are included; review before sharing. No model weights, launcher tokens or other personal files are read.']}
+ 
+ if __name__=='__main__':
+     here=Path(__file__).resolve().parent;root=Path(sys.argv[1]) if len(sys.argv)>1 else here/'Resident_Minds';out=here/'HK260_NATIVE_EVIDENCE.json';tmp=out.with_suffix('.tmp');report=qualify(root);tmp.write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding='utf-8');os.replace(tmp,out);print(out);print(json.dumps(report['summary'],indent=2))
+--- HK288/launch_heelkawn.py
++++ HK289/launch_heelkawn.py
+@@ -4,7 +4,7 @@
+ import model_bridge as b
+ from verify_release import verify
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_288_Qwen_Preview.rbxlx'
++WORLD=ROOT/'HeelKawn_289_Qwen_Preview.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+@@ -48,7 +48,7 @@
+     for old,new in [('local relayUrl = ""','local relayUrl = '+json.dumps(url)),('local relayToken = ""','local relayToken = '+json.dumps(token))]:
+         if text.count(old)!=1:raise ValueError('Unexpected place template')
+         text=text.replace(old,new,1)
+-    target=source.with_name('HeelKawn_288_HTTPS_PRIVATE_'+secrets.token_hex(8)+'.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
++    target=source.with_name('HeelKawn_289_HTTPS_PRIVATE_'+secrets.token_hex(8)+'.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
+ 
+ def start_relay(fp):
+     print('OPTIONAL INTERNET MODE: world observations and model replies travel through Cloudflare HTTPS. Qwen and its weights remain local. Never share or publish the generated private place.',flush=True)
+@@ -102,7 +102,7 @@
+ 
+ def main():
+     print(f"Release integrity verified: {verify()} files",flush=True)
+-    print("HK288 experimental mixed-inference preview: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.",flush=True)
++    print("HK289 experimental mixed-inference preview: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.",flush=True)
+     if b.hold_path(b.DATA).exists():raise RuntimeError('Prior inference marker present; development review required before starting Ollama or probing')
+     tags=ensure_ollama();names=[x.get('name') for x in tags.get('models',[])];print('Installed models:',', '.join(str(n) for n in names),flush=True)
+     fp=b.installed_digest();b.check_pin(fp)
+@@ -135,7 +135,7 @@
+ 
+ if __name__=='__main__':
+     if not qualification_cli_allowed(sys.argv[1:]):
+-        print('HK288 engineering launcher is held for development qualification. Gameplay is not cleared; no model or Studio was started.',flush=True)
++        print('HK289 engineering launcher is held for development qualification. Gameplay is not cleared; no model or Studio was started.',flush=True)
+         sys.exit(2)
+     try:main()
+     except KeyboardInterrupt:print('Bridge stopped.',flush=True)
+--- HK288/launch_unified.py
++++ HK289/launch_unified.py
+@@ -1,4 +1,4 @@
+-"""One user entry point for HK288; same world and existing Qwen in all routes."""
++"""One user entry point for HK289; same world and existing Qwen in all routes."""
+ import argparse
+ import os
+ import shutil
+@@ -8,7 +8,7 @@
+ 
+ 
+ def main(args=None):
+-    parser=argparse.ArgumentParser(description='HeelKawn HK288 unified development preview')
++    parser=argparse.ArgumentParser(description='HeelKawn HK289 unified development preview')
+     modes=parser.add_mutually_exclusive_group()
+     modes.add_argument('--https',action='store_true',help='Optional authenticated Studio relay; requires existing cloudflared and explicit consent')
+     modes.add_argument('--bridge-only',action='store_true',help='Reconnect the existing Qwen bridge without opening another Studio window')
+@@ -20,7 +20,7 @@
+             import json
+             launch.verify()
+             report=qualify(launch.b.DATA)
+-            path=launch.ROOT/'HK288_NATIVE_EVIDENCE.json'
++            path=launch.ROOT/'HK289_NATIVE_EVIDENCE.json'
+             tmp=path.with_suffix('.tmp')
+             tmp.write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding='utf-8')
+             tmp.replace(path)
+@@ -35,7 +35,7 @@
+                 raise RuntimeError('Optional HTTPS requires an existing cloudflared executable. No download started. Ordinary START_HEELKAWN.bat uses local Qwen.')
+         if launch.b.hold_path(launch.b.DATA).exists():
+             raise RuntimeError('Prior inference marker present. Preserve the existing ledger and marker; no model or Studio started.')
+-        print('HK288 unified world | Qwen3.5:9b | 12 GPU layers | Studio development preview',flush=True)
++        print('HK289 unified world | Qwen3.5:9b | 12 GPU layers | Studio development preview',flush=True)
+         print('Keep this folder and console for resident evidence. No physical save guarantee.',flush=True)
+         previous=sys.argv
+         try:
+--- HK288/local_checkpoint.py
++++ HK289/local_checkpoint.py
+@@ -221,14 +221,14 @@
+     from verify_release import verify
+     verify(ROOT)
+     dest=Path(dest).resolve();dest.mkdir(parents=True,exist_ok=False)
+-    token=secrets.token_hex(32);src=(ROOT/'HeelKawn_288_Qwen_Preview.rbxlx').read_text(encoding='utf-8')
++    token=secrets.token_hex(32);src=(ROOT/'HeelKawn_289_Qwen_Preview.rbxlx').read_text(encoding='utf-8')
+     anchor='Config.LOCAL_CHECKPOINT_TOKEN = nil'
+     if src.count(anchor)!=1:raise ValueError('world template mismatch')
+     src=src.replace(anchor,'Config.LOCAL_CHECKPOINT_TOKEN = "'+token+'"',1)
+     # Dedicated full-world diagnostic, no published or ordinary player launch.
+     from prepare_native_280 import variant
+     src=variant(src,True)
+-    path=dest/'PRIVATE_HK288_LOCAL_CHECKPOINT_NO_INFERENCE.rbxlx';path.write_text(src,encoding='utf-8')
++    path=dest/'PRIVATE_HK289_LOCAL_CHECKPOINT_NO_INFERENCE.rbxlx';path.write_text(src,encoding='utf-8')
+     Store(dest/'physical.sqlite3',create=True)
+     (dest/'local_checkpoint_token.txt').write_text(token,encoding='ascii')
+     (dest/'README.txt').write_text('PRIVATE isolated development only. Do not share the generated place, token or DB. Run local_checkpoint.py serve with this directory only on qualified developer hardware. No inference starts. This path covers ordinary world/NPC state, not separate player saves. Do not use original private saves.\n')
+--- HK288/prepare_native_280.py
++++ HK289/prepare_native_280.py
+@@ -3,7 +3,7 @@
+ import sys, hashlib, json
+ from verify_release import verify
+ ROOT=Path(__file__).resolve().parent
+-WORLD='HeelKawn_288_Qwen_Preview.rbxlx'
++WORLD='HeelKawn_289_Qwen_Preview.rbxlx'
+ ANCHOR='local Workspace = game:GetService("Workspace")\nlocal ReplicatedStorage = game:GetService("ReplicatedStorage")\nWorkspace:SetAttribute("HeelKawnStartup", "Loading modules")'
+ 
+ def variant(source,no_inference):
+--- HK288/test254.py
++++ HK289/test254.py
+@@ -9,7 +9,7 @@
+ B=(P/'host_candidate/CreatorBoard.luau').read_text()
+ FITS=extract(W,'function Survival.domesticFurnishingFits','function Survival.placeFurnishing')
+ BUDGET=extract(W,'function Survival.projectBudgetEvidence','HKDiag.creatorBoard.projectEvidenceProvider')
+-STORE=trans(extract(W,'function Survival.personalStorage','function Survival.forestryPlan'))
++STORE=trans(extract(W,'function Survival.storageJourneyDeadline','function Survival.forestryPlan'))
+ STORAGE_STUB='''
+ simTick=100
+ local c={id=1,incarnation='a',progress=1}
+--- HK288/test284.py
++++ HK289/test284.py
+@@ -11,7 +11,7 @@
+ RESET=extract(W,'function Survival.resetPendingConstructionMaterials','function Survival.imaginationNeed') if 'function Survival.resetPendingConstructionMaterials' in W else ''
+ PLAN=extract(W,'-- PLAN: the single best next component toward the goal','\n\tif not action then\n        if planTrace and planTrace.obstructedPlacement')
+ ADAPT=extract(W,'function Survival.adaptiveContext','function Survival.imagineShelter')
+-PLAN_PRE=test276.CLONE+'''math.clamp=function(x,a,b)return math.max(a,math.min(b,x))end;simTick=100;local reads=0;local pool={wood=2,stone=3};local stored={wood=4};local accessible=true;local deferred=false;Survival={constructionSupplyMemory=function()return pool end,sharedFoodSource=function()return nil,accessible and {} or nil end,resourceDeferred=function()return deferred end,personalStoredEvidence=function()reads=reads+1;return stored end,workAllowed=function()return true end,placementFilter=function()return function()return true end end,count=function()end};local person={name='A',inventory={wood=3,stone=1},needs={energy=.8},freeFor=function()return 8 end,sparkPreference=function()return 1 end};local t={site={}};local imagination={pendingCost={wood=10},pendingStep={kind='old_wall'},currentPrerequisite='materials for old_wall',obstacle='Missing material',dependencies={materials={status='pending'},terrain={status='pending'}}};local HKDiag={enabled=false};local Construction={getComponentType=function()return {cost={stone=7}}end};local ConstructionMind={};local function plan()\n'''
++PLAN_PRE=test276.CLONE+'''math.clamp=function(x,a,b)return math.max(a,math.min(b,x))end;simTick=100;local reads=0;local pool={wood=2,stone=3};local stored={wood=4};local accessible=true;local deferred=false;Survival={constructionSupplyMemory=function()return pool end,sharedFoodSource=function()return nil,accessible and {} or nil end,resourceDeferred=function()return deferred end,personalStoredEvidence=function()reads=reads+1;return stored end,workAllowed=function()return true end,placementFilter=function()return function()return true end end,count=function()end};local person={name='A',inventory={wood=3,stone=1},needs={energy=.8},freeFor=function()return 8 end,sparkPreference=function()return 1 end};local t={site={}};local project={nextStep={component="old"}};local imagination={pendingCost={wood=10},pendingStep={kind='old_wall'},currentPrerequisite='materials for old_wall',obstacle='Missing material',dependencies={materials={status='pending'},terrain={status='pending'}}};local HKDiag={enabled=false};local Construction={getComponentType=function()return {cost={stone=7}}end};local ConstructionMind={};local function plan()\n'''
+ class Planning(unittest.TestCase):
+  def plan(self,mock,checks,extra=''):
+   run(trans(PLAN_PRE.replace('local function plan()\n',FUND+RESET+ADAPT+'\nlocal function plan()\n')+PLAN+'\nend\n'+extra+mock+'\nplan()\n'+checks))
+--- HK288/test_unified.py
++++ HK289/test_unified.py
+@@ -35,7 +35,7 @@
+                 else:l.main();op.assert_called_once()
+     def test_feedback_read_only(self):
+         with tempfile.TemporaryDirectory() as d,patch.object(l,'ROOT',Path(d)),patch.object(l,'verify'),patch.object(l,'main') as m,patch('EXPORT_NATIVE_260.qualify',return_value={'summary':{}}):
+-            self.assertEqual(u.main(['--feedback']),0);m.assert_not_called();self.assertTrue((Path(d)/'HK288_NATIVE_EVIDENCE.json').is_file())
++            self.assertEqual(u.main(['--feedback']),0);m.assert_not_called();self.assertTrue((Path(d)/'HK289_NATIVE_EVIDENCE.json').is_file())
+     def test_data_root_identity(self):
+         self.assertEqual(l.b.data_root_id(l.b.DATA),l.b.data_root_id(l.b.DATA/'.'))
+         self.assertNotEqual(l.b.data_root_id(l.b.DATA),l.b.data_root_id(l.b.DATA/'other'))
+--- /dev/null
++++ HK289/test289.py
+@@ -0,0 +1,49 @@
++"""Focused HK289 source tests; Lua 5.4 excerpts and Python, not native Roblox."""
++import unittest,os,copy
++from pathlib import Path
++from lua_test_harness import run,extract
++from test253 import trans
++from test263 import BASE
++from test276 import CLONE
++import model_bridge as bridge
++P=Path(__file__).parent
++R=P/'Review/HK288_BASE' if os.getenv('HK289_BASELINE')=='1' else P
++W=(R/'host_candidate/HeelKawnWorld.luau').read_text()
++M=(R/'Complete_Embedded_Source/ServerStorage/HeelKawn/ConstructionMind.luau').read_text()
++PERSON=(R/'Complete_Embedded_Source/ServerStorage/HeelKawn/Person.luau').read_text()
++BOARD=(R/'Complete_Embedded_Source/ServerStorage/HeelKawn/CreatorBoard.luau').read_text()
++class Recovery(unittest.TestCase):
++ def test_resumption_clears_old_failure_not_history(self):
++  f=extract(PERSON,'function Person:sparkProject(tick','function Person:sparkOutcome')
++  run('''Person={Reason={recordBlock=function(q,t,r)q.blocker={tick=t,detail=r,code='missing_material'}end}};local p={spark={projects={},nextProject=1},sparkState=function(self)return self.spark end,sparkEvent=function()end};'''+f+'''p.sparkProject=Person.sparkProject;p.sparkProjectStatus=Person.sparkProjectStatus;local q=p:sparkProject(1,'shelter','home');p:sparkProjectStatus(2,'shelter','blocked','Missing material');p:sparkProject(3,'shelter','home');assert(q.status=='active' and not q.detail and not q.blocker and q.lastMaterialFailure.tick==2 and q.lastBlocker.tick==2);p:sparkProjectStatus(4,'shelter','paused','Construction phase timed out');p:sparkProject(5,'shelter','home');assert(not q.detail and q.lastAttemptDetail=='Construction phase timed out' and q.lastMaterialFailure.tick==2);''')
++ def test_current_pause_not_stale_blocker(self):
++  f=extract(PERSON,'function Person:sparkProject(tick','function Person:sparkOutcome')
++  run('''Person={Reason={recordBlock=function(q,t,r)q.blocker={tick=t,detail=r,code='missing_material'}end}};local p={spark={projects={},nextProject=1},sparkState=function(self)return self.spark end,sparkEvent=function()end};'''+f+'''p.sparkProject=Person.sparkProject;p.sparkProjectStatus=Person.sparkProjectStatus;local q=p:sparkProject(1,'shelter','home');p:sparkProjectStatus(2,'shelter','blocked','Missing material');p:sparkProjectStatus(3,'shelter','paused','Survival needs');assert(q.detail=='Survival needs' and not q.blocker and q.lastMaterialFailure.tick==2);''')
++ def test_wait_credit_is_phase_scoped_and_bounded(self):
++  f=extract(W,'function Survival.recentTravelProgress','-- Voluntary short local work continuation')
++  run(BASE+f+'''t.buildWaitAllowance=10;Survival.beginBuildPhase(p,t,2,100);t.buildWaitAllowance=30;assert(not Survival.constructionTimeExpired(p,t,240));assert(Survival.constructionTimeExpired(p,t,241));Survival.beginBuildPhase(p,t,3,240);assert(Survival.constructionTimeExpired(p,t,361));t.buildWaitAllowance=500;assert(Survival.constructionTimeExpired(p,t,461));''')
++ def test_storage_uses_own_facility_deadline_only(self):
++  f=extract(W,'function Survival.storageJourneyDeadline','function Survival.personalStorage')
++  run('''Survival={};simTick=200;local p={taskStart=0};local c={id=1,incarnation='a'};local t={approach={id=1,incarnation='a',deadline=230}};'''+f+'''assert(Survival.storageJourneyDeadline(p,t,c)==230);t.approach.incarnation='b';assert(Survival.storageJourneyDeadline(p,t,c)==100);t.approach.incarnation='a';t.approach.deadline=900;assert(Survival.storageJourneyDeadline(p,t,c)==350);t.supplyReserve=true;t.approach=nil;assert(Survival.storageJourneyDeadline(p,t,c)==180);''')
++ def test_survey_rotates_bounded_ring_window(self):
++  f=extract(M,'-- Candidate offsets:','    local evaluated=0')
++  run('''local function survey(surveyPass)\n'''+f+'''return offsets end;local a,b=survey(0),survey(1);assert(#a==#b and a[1][1]==b[1][1] and a[1][2]==b[1][2]);assert(a[2][1]~=b[2][1] or a[2][2]~=b[2][2]);local seen={};for _,v in ipairs(a)do seen[v[1]..':'..v[2]]=true end;for _,v in ipairs(b)do assert(seen[v[1]..':'..v[2]])end;''')
++ def test_compact_alternative_retains_original_goal(self):
++  f=extract(W,'function Survival.imagineShelter','-- 105: consider all outstanding prerequisites')
++  run(trans(CLONE+'''simTick=100;local o={desiredArea=384,status='imagined'};local p={inventory={},traits={},sparkState=function()return {places={}}end};local q={};local anchor={X=0,Z=0};local calls={};local selected;Person={Reason={habitationOutcome=function()return o end,dependencySignature=function()return 'x'end,chooseApproach=function(rows)for _,r in ipairs(rows)do if r.feasibility~='rejected'then return r end end end,imagine=function(spec,belief,desired)assert(desired==384 and spec.site.neededArea==384);return {kind=spec.kind,site=spec.site,feasibility='observed_geometry'}end,evidence=function()end}};Construction={getNearXZ=function()return {}end};ConstructionMind={initialHabitationArea=function()return 384 end,assess=function(_,_,_,_,_,_,grid,area,_,pass)calls[#calls+1]={grid,area,pass};if area==256 then return {best={hx=8,hz=8,neededArea=256}} end;return {reason='wet or uneven terrain',barriers={['wet or uneven terrain']=1}}end,describeApproach=function(site,kind)return {site=site,kind=kind}end};Survival={believedSupply=function()return {}end,count=function()end};Config={ADAPTIVE_CREATION=false};'''+f+'''local s=Survival.imagineShelter(p,anchor,1,function()return true end,q);assert(s and s.neededArea==384 and o.desiredArea==384 and #calls==3 and o.siteSurveyPass==1);'''))
++ def test_pending_recipe_snapshot_not_full_house(self):
++  run(CLONE+'local B=(function()\n'+trans(BOARD)+'\nend)();'+'''local p={identityKey='A',fullName=function()return 'A'end,spark={projects={shelter={id=1,status='blocked',imagination={pendingStep={kind='tall_wall',cost={wood=5}}}}}},inventory={wood=8}};local r=B.snapshot(p,100,{});assert(r.materialCosts.shelter.wood==5 and r.projects.shelter.nextStep.component=='tall_wall' and r.projects.shelter.nextStep.kind=='planned_unpaid');''')
++ def test_funded_builder_not_sent_to_surplus_storage(self):
++  f=extract(W,'function Survival.storagePlan',' local g,m=Survival.cwMember(p)')
++  run('''simTick=100;local p={needs={hunger=.8,energy=.8},inventory={wood=8,berries=4},slotsUsed=function()return 13 end,slotCapacity=function()return 14 end,sparkState=function()return {projects={shelter={status='blocked',imagination={pendingCost={wood=5}}}}}end};Survival={surplus=function()return 'fiber',4 end,buildBundleCapacity=function()return true end,stockQuantity=function(n)return type(n)=='number' and n>=0 end};Construction={};'''+f+'''return 'storage' end;assert(Survival.storagePlan(p)==nil);p.inventory.wood=4;assert(Survival.storagePlan(p)=='storage');''')
++ def test_prompt_preserves_real_deficit_and_original_trace(self):
++  q={'status':'blocked','detail':'Missing material for planned component','blocker':{'code':'missing_material','tick':2},'lastMaterialFailure':{'tick':1}}
++  p={'observation':{'projects':{'shelter':q},'ownInventory':{'wood':8},'materialCosts':{'shelter':{'wood':5}}},'derivedEvidence':{'currentShelterStep':{'historicalFailure':{'tick':1}}}}
++  before=copy.deepcopy(p);r=bridge.report_current_project_context(p);self.assertEqual(p,before);self.assertNotIn('detail',r['observation']['projects']['shelter']);self.assertNotIn('historicalFailure',r['derivedEvidence']['currentShelterStep']);p['observation']['ownInventory']['wood']=2;self.assertIn('detail',bridge.report_current_project_context(p)['observation']['projects']['shelter']);q['detail']='Cannot reach planned placement';self.assertIn('detail',bridge.report_current_project_context(p)['observation']['projects']['shelter'])
++ def test_route_admission_older_waiter_wins_without_exceeding_budget(self):
++  f=extract(W,'function Survival.routeAdmission','function Survival.navigationTarget')
++  run('''Survival={};local function actor(id)return {identityKey=id,navigation={},task={},alive=true}end;local a,b,c,d=actor('a'),actor('b'),actor('c'),actor('d');'''+f+'''assert(Survival.routeAdmission(a,a.navigation,1,true));assert(Survival.routeAdmission(b,b.navigation,1,true));assert(not Survival.routeAdmission(c,c.navigation,1,true));assert(not Survival.routeAdmission(d,d.navigation,1,true));assert(not Survival.routeAdmission(a,a.navigation,2,true));assert(Survival.routeAdmission(c,c.navigation,2,true));assert(Survival.routeAdmission(d,d.navigation,2,true));assert(Survival.routeBudget==2);assert(not Survival.routeAdmission(b,b.navigation,2,true));c.navigation={};d.navigation={};assert(Survival.routeAdmission(a,a.navigation,3,true));assert(Survival.routeAdmission(b,b.navigation,3,true));''')
++ def test_workshop_participant_can_consider_own_known_station(self):
++  f=extract(W,'function Survival.productionStation','function Survival.productionMaterial')
++  run('''local function v(x)return setmetatable({X=x,Z=0},{__sub=function(a,b)return {Magnitude=math.abs(a.X-b.X)}end})end;local p={identityKey='A',model={PrimaryPart={Position=v(0)}},sparkState=function()return {projects={}}end};local c={id=29,incarnation='a',position=v(40),type='workbench',progress=1};local w={rows={[1]={worker='A'},[6]={id=29,incarnation='a'}}};Survival={workshop=w,facilityDeferred=function()return false end,productionCover=function()return true end,workshopRecord=function(_,i)if i==6 then return c end end,count=function()end};Construction={validIncarnation=function()return true end,getNearXZ=function()return {}end};'''+f+'''assert(Survival.productionStation(p,'workbench',60)==c);assert(not Survival.productionStation(p,'workbench',30));p.identityKey='B';assert(not Survival.productionStation(p,'workbench',60));''')
++if __name__=='__main__':unittest.main(verbosity=2)
+--- /dev/null
++++ HK289/build289.py
+@@ -0,0 +1,51 @@
++from pathlib import Path
++from lxml import etree as E
++import hashlib,zipfile,json,sys,difflib
++P=Path(__file__).resolve().parent;BASE=Path(sys.argv[1]);OUT=Path(sys.argv[2]);OLD='HeelKawn_288_Qwen_Preview.rbxlx';NEW='HeelKawn_289_Qwen_Preview.rbxlx'
++sha=lambda b:hashlib.sha256(b).hexdigest()
++def scripts(t):
++ d={}
++ for s in t.xpath('//Item/Properties/ProtectedString[@name="Source"]'):
++  x=s.getparent().getparent();n=[]
++  while x is not None and x.tag=='Item':n.append(x.findtext('Properties/string[@name="Name"]') or x.get('class'));x=x.getparent()
++  k='/'.join(reversed(n));assert k not in d;d[k]=s
++ return d
++def shape(t):
++ for s in scripts(t).values():s.text='SOURCE'
++ return E.tostring(t,method='c14n')
++with zipfile.ZipFile(BASE) as z:
++ assert z.testzip() is None and len(z.namelist())==len(set(z.namelist()))
++ for row in z.read('SHA256SUMS.txt').decode().splitlines():
++  h,n=row.split('  ',1);assert sha(z.read(n))==h,n
++ m=json.loads(z.read('MANIFEST_UNIFIED.json'));raw=z.read(OLD);assert sha(raw)==m['candidate_sha256'];tree=E.fromstring(raw);src=scripts(tree);old={k:v.text or '' for k,v in src.items()};assert len(old)==46
++ assert all(sha(s.encode())==m['source_sha256'][k] and z.read('Complete_Embedded_Source/'+k+'.luau').decode()==s for k,s in old.items())
++ new={k:(P/'Complete_Embedded_Source'/(k+'.luau')).read_text() for k in src};changed={k for k in old if old[k]!=new[k]};assert changed=={'ServerScriptService/HeelKawnWorld','ServerStorage/HeelKawn/Person','ServerStorage/HeelKawn/ConstructionMind','ServerStorage/HeelKawn/CreatorBoard'},changed
++ for k in new:src[k].text=E.CDATA(new[k])
++ E.ElementTree(tree).write(str(P/NEW),encoding='utf-8',xml_declaration=False)
++ v=E.parse(str(P/NEW));assert {k:s.text or '' for k,s in scripts(v).items()}==new;assert shape(E.fromstring(raw))==shape(v)
++ g=json.loads(z.read('GENESIS_SOURCE_MANIFEST.json'))['source_sha256'];assert len(g)==161 and all(sha((P/'Genesis_Source'/k).read_bytes())==h for k,h in g.items())
++ for n in ['Canon/TORRES_PRINCIPLE_MASTER_HANDOFF_001.md','TORRES_INTEGRATION_CONTRACT_282.md','GenesisBrain.luau']:assert (P/n).read_bytes()==z.read(n)
++ changes=['Complete_Embedded_Source/'+k+'.luau' for k in sorted(changed)]+['host_candidate/HeelKawnWorld.luau','host_candidate/CreatorBoard.luau','CreatorBoard.luau','model_bridge.py','EXPORT_NATIVE_260.py','launch_heelkawn.py','launch_unified.py','local_checkpoint.py','prepare_native_280.py','test254.py','test284.py','test_unified.py','test289.py','build289.py','START_HERE.md','FAMILY_HANDOFF.md','VERIFICATION_REPORT.md']
++ patch=[]
++ for f in changes:
++  prior=z.read(f).decode().splitlines(True) if f in z.namelist() else []
++  patch.extend(difflib.unified_diff(prior,(P/f).read_text().splitlines(True),fromfile='HK288/'+f if prior else '/dev/null',tofile='HK289/'+f))
++ (P/'CHANGES_289.patch').write_text(''.join(patch))
++ (P/OLD).unlink(missing_ok=True)
++ launch={k:sha((P/k).read_bytes()) for k in m['launch_sha256'] if k!=OLD};launch.update({k:sha((P/k).read_bytes()) for k in changes+[NEW]})
++ info={**m,'destination':'Unified Qwen engineering candidate; native qualification outstanding','correspondence':'289','input_archive_sha256':sha(BASE.read_bytes()),'base_sha256':sha(raw),'candidate_sha256':sha((P/NEW).read_bytes()),'changed_scripts':sorted(changed),'unchanged_scripts':42,'source_sha256':{k:sha(s.encode()) for k,s in new.items()},'selected_integration_tests':550,'new_tests':11,'inherited_integration_tests':539,'native_verified':False,'release_hold':True,'preview_launch_allowed':True,'launch_sha256':launch,'bridge_build':289,'canonical_place':NEW,'active_features':m['active_features']+['HK289: fair route admission, bounded construction/storage progress, alternate site survey, accurate current shelter costs, known workshop consideration, stale report correction.']}
++ for f in ('MANIFEST_289.json','MANIFEST.json','MANIFEST_UNIFIED.json'):(P/f).write_text(json.dumps(info,indent=2)+'\n')
++ from verify_release import verify
++ assert verify(P)==len(launch)
++ (P/'BUILD_289_RESULTS.txt').write_text('PASS: original archive hashes, 46 embedded sources, 42 unchanged scripts, identical non-source world XML, 161 original Genesis source hashes. No native launch.\n')
++ names=set(z.namelist())-{OLD,'SHA256SUMS.txt'}
++ names.update([NEW,'CHANGES_289.patch','MANIFEST_289.json','BUILD_289_RESULTS.txt','START_HERE_289.md','FAMILY_HANDOFF_289.md','OFFICIAL_CORRESPONDENCE_289.md','VERIFICATION_289.md','PROMPT_TO_INTELLIGENCE_289.txt',*changes,*[p.name for p in P.glob('TEST_289_*.txt')],*[str(p.relative_to(P)) for p in (P/'Evidence/HK288_4623').glob('*')],*[str(p.relative_to(P)) for p in (P/'Review/HK288_BASE').rglob('*') if p.is_file()]])
++ names={n for n in names if not n.endswith('/')};assert all((P/n).is_file() for n in names)
++ (P/'SHA256SUMS.txt').write_text(''.join(sha((P/n).read_bytes())+'  '+n+'\n' for n in sorted(names)))
++ with zipfile.ZipFile(OUT,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as out:
++  for n in sorted(names|{'SHA256SUMS.txt'}):out.write(P/n,n)
++with zipfile.ZipFile(OUT) as z:
++ assert z.testzip() is None
++ for row in z.read('SHA256SUMS.txt').decode().splitlines():
++  h,n=row.split('  ',1);assert sha(z.read(n))==h,n
++ print('ZIP verified:',len(z.namelist()),'members',sha(OUT.read_bytes()))
+--- HK288/START_HERE.md
++++ HK289/START_HERE.md
+@@ -1,21 +1,20 @@
+-# HeelKawn HK288 — unified Qwen development edition
++# HeelKawn HK289 — unified Qwen development edition
+ 
+-ONE world. ONE normal game launcher. No separate local-only edition. This is the existing full HK288 world, not HK289 and not a native-qualified release.
++One world, one normal launcher, one local Qwen3.5:9b model with the existing 12 GPU layers. This is an engineering correction to the actual HK288 tick-4623 gameplay feedback, not a certified release.
+ 
+-## Launch
+-Extract the entire ZIP into a new folder. Keep this folder for future sessions and its Resident_Minds ledger. Double-click START_HEELKAWN.bat. It uses installed Python and Ollama, checks the existing Qwen3.5:9b model, keeps the existing 12 GPU layers, starts the verified bridge, and opens HeelKawn_288_Qwen_Preview.rbxlx in Roblox Studio. Keep the console open. If the file association fails, the console identifies the same place to open manually. Do not launch another instance of the world. No model download, Windows modification, or silent CPU-only switch.
++## Open the game
++Extract the whole archive into a new folder. Close the previous Studio and bridge consoles normally first. Double-click START_HEELKAWN.bat. It opens HeelKawn_289_Qwen_Preview.rbxlx with the local Qwen bridge. No additional download, Windows modification or silent CPU-only switch. Keep the console open. If a previous inference is uncertain, preserve its ledger and marker; do not bypass it. Existing Resident_Minds data and physical checkpoints are not automatically migrated. Keep the old folder intact. The existing graphics safety warning remains: stop if corruption, reset or device hang occurs.
+ 
+-If a previous bridge is still running from another folder, close its console normally before using this package. Do not delete an uncertain inference marker or use a fresh folder to bypass it. Prior Resident_Minds data and physical checkpoints are not automatically migrated or overwritten. Preserve them separately. A model ledger is not a physical world save. Ordinary Studio sessions still do not guarantee physical persistence. Stop if display corruption, a graphics reset or device hang occurs. No native qualification has been performed.
++## Feedback and continuity
++The same launcher supports --feedback (read-only export HK289_NATIVE_EVIDENCE.json, with top trace failure reasons), --bridge-only (reconnect without opening Studio) and --https (optional existing cloudflared, explicit consent; not public Roblox multiplayer). The export contains resident observations and replies; review before sharing. Ordinary Studio physical persistence is still not qualified. A model ledger is not a physical save. Do not delete old saves or claim native restoration.
+ 
+-## Same launcher, optional developer operations
+-From a command prompt in this folder:
+-- `START_HEELKAWN.bat --bridge-only` reconnects the bridge without opening another Studio window.
+-- `START_HEELKAWN.bat --feedback` exports HK288_NATIVE_EVIDENCE.json without starting the model or Studio. Close Studio and the bridge first for more consistent read snapshots. Review the raw resident observations and model responses before sharing. The existing F10 reports and COLLECT_CRASH_EVIDENCE.bat remain available for developer diagnosis.
+-- `START_HEELKAWN.bat --https` optionally uses an already installed cloudflared executable. Explicit YES consent is required before opening a temporary authenticated internet relay. Observations and replies traverse that relay; model weights remain local. No download is attempted if cloudflared is absent. The private temporary place uses the same world and is removed on normal relay cleanup. Never share or publish it. This is not a public Roblox multiplayer release; the game and model integration remain Studio-only.
++## Changes responding to Richard's actual reports
++- Oak and Dawn: rotate the bounded survey window on later attempts; compare a smaller validated first shelter without reducing the original desired area; expand the local terrain preparation survey without granting free terrain edits.
++- Cliff: clear superseded active project details on resumption, preserve history, replace stale next-step cost after fresh planning, and expose exact pending unpaid component cost rather than a whole-house shortage. Do not recycle resolved shortage history into model prompts. Real deficits and access problems remain visible.
++- Navigation: oldest waiting route request gets fair access to the existing two-search-per-tick budget; credit bounded actual standing-search waits to construction phases; allow storage's own scoped facility deadline; extend a resource point's deadline only on measured approach progress. Physical contact, collision and payment remain required.
++- Workshop: personally participating builders may consider their known exact workshop bench, and verified covered dedicated stations receive a modest travel preference. No forced use or fabricated use credit.
++- Funded construction is not automatically preempted by elective surplus storage when food/energy permit and the bundle fits.
+ 
+-## Development
+-All 46 embedded scripts, the full world XML, and 161 original Genesis source files are byte-for-byte unchanged from HK288 mixed preview. Local resident decision logic and Qwen-backed decisions coexist in that one place. The launch/transport layer now rejects an existing bridge attached to a different ledger directory or GPU configuration. The local-only preview is removed from the distribution; developers can generate matched diagnostic variants with prepare_native_280.py if needed. The original HK288 manifest and versioned reports are historical; MANIFEST_UNIFIED.json is the active manifest.
+-
+-See VERIFICATION_UNIFIED.md, FAMILY_HANDOFF.md and PROMPT_TO_INTELLIGENCE_UNIFIED.txt. Native graphics, physical navigation, actual Qwen participation, independent discoveries and checkpoint restoration remain unqualified. Do not label this as a certified release or create HK289 just for correspondence.
++See VERIFICATION_289.md, FAMILY_HANDOFF.md, OFFICIAL_CORRESPONDENCE_289.md and PROMPT_TO_INTELLIGENCE_289.txt. Original raw gameplay evidence is in Evidence/HK288_4623. Native qualification remains outstanding.
+ 
+ Live. Create. Love.
+--- HK288/FAMILY_HANDOFF.md
++++ HK289/FAMILY_HANDOFF.md
+@@ -1,3 +1,3 @@
+-# HeelKawn HK288 unified handoff
++# Family handoff HK289
+ 
+-Read START_HERE.md, OFFICIAL_CORRESPONDENCE_UNIFIED.md, VERIFICATION_UNIFIED.md, TORRES_INTEGRATION_CONTRACT_282.md and Canon/TORRES_PRINCIPLE_MASTER_HANDOFF_001.md. HK288 is the retained game baseline; there is one full mixed-Qwen place and one normal launcher. The original HK288 local-only diagnostic place is not distributed. Matched diagnostic variants remain reproducible. All physical gameplay and Genesis source remain identical. Launch changes, feedback export, patches and tests are included. MANIFEST_UNIFIED.json is active; numbered manifests are historical. Keep the same working folder for evidence; do not silently move resident databases or bypass uncertain holds. Native qualification remains outstanding. Do not claim release readiness, public multiplayer, physical persistence or actual autonomous discoveries. Continue only from meaningful native feedback or a reproducible defect.
++Current single integrated candidate: HEELKAWN_HK289_UNIFIED_QWEN.zip. One normal launcher START_HEELKAWN.bat. Read START_HERE.md, OFFICIAL_CORRESPONDENCE_289.md, VERIFICATION_289.md and PROMPT_TO_INTELLIGENCE_289.txt. Historical handoffs remain in the archive. Original Torres Principle master handoff is in Canon. Raw native HK288 feedback is in Evidence/HK288_4623. Keep prior user ledgers and checkpoints; no automatic migration or deletion. Preserve the original world and original Genesis architecture. The decisive open work is native graphics, actual physical productivity, Qwen request/receipt diagnosis and checkpoint restoration. Do not manufacture additional versions or claim native results without evidence.
+--- HK288/VERIFICATION_REPORT.md
++++ HK289/VERIFICATION_REPORT.md
+@@ -1,7 +1,5 @@
+-# HK288 unified delivery verification
++# HK289 verification
+ 
+-Input ZIP integrity and every supplied SHA256SUMS member verified. The canonical Qwen world and all 46 embedded sources are unchanged; the original 161 Genesis files and philosophical handoff are unchanged. The separate local-only world and alternate normal launchers are omitted. New launcher and bridge changes are in CHANGES_UNIFIED.patch. The model remains Qwen3.5:9b, 12 GPU layers. No downloads, OS changes, model invocation, private save access or native Studio execution occurred here.
++Actual executed portable tests: 447 inherited integration checks, 85 recent integration checks, 11 focused source/bridge checks, 7 unified launcher checks (see TEST_289_LAUNCH.txt), 56 original reference tests. Lua excerpts run via the existing portable Lua harness, not native Roblox. Python tests use isolated fixtures/SQLite and simulated transport. Baseline comparison: 8 assertion failures and 2 missing-new-function errors in 11 focused tests against original Lua sources; the prompt test used the updated Python bridge and is not a baseline comparison. Two inherited test fixtures were expanded to include the new storage helper and project state, without removing their assertions. Prior legacy failures remain historical and are not claimed fixed.
+ 
+-Executed selected integration suites: 447/447 inherited plus 92/92 recent (including 7 new unified tests; total 539). Reference suite 56/56, with existing unclosed SQLite connection ResourceWarnings. Historical native evidence audit 7/7, not a new gameplay test. Launch tests use mocks and temporary files; they cover default Qwen, single world, uncertain hold, CPU-only flag refusal, optional HTTPS availability, bridge-only route, ledger/GPU compatibility and read-only export. The inherited checks exercise isolated code and contracts, not native graphics, physics or real inference. Older broad historical failures are not claimed resolved. Logs included. No measured FPS, construction throughput, independent discoveries, actual Qwen participation or physical restoration evidence added.
+-
+-This is a consolidated HK288 development preview, not a certified playable release or public multiplayer deployment. Native qualification remains outstanding. Prior saves and Resident_Minds ledgers are not automatically migrated; a new folder is not an authorized uncertain-inference recovery. The source-only correspondence cycle is concluded absent a new substantive defect or native evidence.
++The rebuild checks all original archive hashes, all 46 embedded scripts, non-source XML equality, and all 161 original Genesis source hashes. The active manifest and full archive SHA256SUMS are regenerated. Isolated diagnostic variants and empty local checkpoint preparation passed. No native renderer, physics, Qwen inference, checkpoint capture/restore, FPS or graphics qualification. Native HK288 reports show progress but do not establish HK289 outcomes. The direct-launch package is a development preview, not a certified release. The original landscape, celestial trees, Dreamland and all non-script world objects remain unchanged. No new model download or Windows modification. Smaller shelter is an optional initial alternative with original desired area retained, not automatic adequacy.

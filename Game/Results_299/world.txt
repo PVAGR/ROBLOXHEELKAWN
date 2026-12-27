@@ -1,0 +1,95 @@
+[HeelKawnDuplication] host ready (EntityDuplication + EntityCombat frameworks armed)
+[HeelKawnWorld] Kernel.init done, tick=0
+[EnvironmentAlignment] Grid initialized: 25x25 cells, cellSize=50
+[HeelKawn] Founding biomes: 12 cacti, 12 jungle berries, 10 greatwood, 10 frost berries
+[HeelKawn] Sunlight island: 24 berry bushes, 24 stone nodes
+[HeelKawn] Lunar island: 24 berry bushes, 24 stone nodes
+[HeelKawnWorld] Starting fresh world (no save data)
+[Hearth] Shared world and player autosave active
+PASS server startup	10	135	113	207
+PASS player registered
+PASS heartbeat	Starting simulation	0
+UI	FirstLight
+UI	HeelKawnPlayerUI
+UI	HeelKawnInterface
+UI	HeelKawnOnboarding
+UI	FieldBook
+UI	Origins
+UI	RiverHall
+UI	Peoples
+UI	Chronicle
+UI	CreatorBoardUI
+UI	HeelKawnAmbience
+UI	HeelKawnChatUI
+UI	HeelKawnDreamVeil
+[HeelKawnDuplicateUI] test panel active (Studio only)
+UI	HeelKawnDuplicateUI
+UI	HeelKawnLabels
+UI	HeelKawnObserver
+Town	1	The Fork	4
+Town	2	Emberfell	3
+Town	3	Lapis Ford	3
+PASS funded fixture	1	bed	441.5	1255.0
+PASS funded fixture	1	chest	450.5	1255.0
+PASS funded fixture	3	bed	1579.5	-765.0
+PASS funded fixture	2	bed	-1200.5	-765.0
+PASS funded fixture	2	workbench	-1191.5	-765.0
+PASS funded fixture	3	bed	1588.5	-765.0
+PASS funded fixture	3	workbench	1579.5	-759.0
+PASS reserved workshop bypass and duplicate charge prevention
+PASS plan	4	25	48
+PASS plan	3	19	32
+PASS plan	2	13	24
+PASS plan	1	9	16
+PASS workshop and refusal
+PASS completed hall	1	founding	Wanderer2:0
+PASS completed hall	2	1	HeelKawnian5:0
+PASS completed hall	3	2	HeelKawnian8:0
+PASS completed hall	4	varkesh	varkesh:Zurra
+PASS completed hall	5	concord	varkesh:Zurra
+PASS ride lock, taming, windstep, silver, repeat refusal and dismount
+PASS controlled speaker exchange and leader report	founding	4
+PASS controlled speaker exchange and leader report	1	3
+PASS controlled speaker exchange and leader report	2	3
+PASS controlled speaker exchange and leader report	varkesh	4
+PASS controlled speaker exchange and leader report	concord	4
+PASS five council routes, controlled replies	23
+PASS client order paid
+World committed | generation 1 | bytes 275746
+World committed | generation 2 | bytes 278741
+PASS play generation 2 tick 12 bytes 278741 socket requests 29
+[HeelKawnDuplication] host ready (EntityDuplication + EntityCombat frameworks armed)
+[HeelKawnWorld] Kernel.init done, tick=0
+[EnvironmentAlignment] Grid initialized: 25x25 cells, cellSize=50
+[HeelKawn] Founding biomes: 12 cacti, 12 jungle berries, 10 greatwood, 10 frost berries
+[HeelKawn] Sunlight island: 24 berry bushes, 24 stone nodes
+[HeelKawn] Lunar island: 24 berry bushes, 24 stone nodes
+[HeelKawnWorld] Restoring world from save...
+[EnvironmentAlignment] Imported grid: 0 cells, global alignment=0.0
+[WorldPersistence] Imported state: tick=12, Frashokereti achieved=false
+[WorldMemory] Imported 22 chronicle lines, 18 memory units
+[HeelKawnWorld] World restored: 10 people, Year 1, Tick 12
+[Hearth] Shared world and player autosave active
+PASS server startup	10	135	113	207
+[HeelKawnWorld] Restored player TestPlayer from save (alignment=0, profession=Miner)
+PASS player registered
+PASS heartbeat	Starting simulation	0
+UI	FirstLight
+UI	HeelKawnPlayerUI
+UI	HeelKawnInterface
+UI	HeelKawnOnboarding
+UI	FieldBook
+UI	Origins
+UI	RiverHall
+UI	Peoples
+UI	Chronicle
+UI	CreatorBoardUI
+UI	HeelKawnAmbience
+UI	HeelKawnChatUI
+UI	HeelKawnDreamVeil
+[HeelKawnDuplicateUI] test panel active (Studio only)
+UI	HeelKawnDuplicateUI
+UI	HeelKawnLabels
+UI	HeelKawnObserver
+PASS saved inventory, skills, location, tick, Varkesh, boards, components, plans	12	11	121
+PASS reopen generation 2 tick 12 bytes 278741 socket requests 13

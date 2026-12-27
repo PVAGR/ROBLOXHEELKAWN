@@ -1,0 +1,31 @@
+test_async_http_and_busy (test238.Bridge.test_async_http_and_busy) ... 127.0.0.1 - - [18/Dec/2026 17:47:10] "POST /submit HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 17:47:10] "POST /poll HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 17:47:10] "POST /submit HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 17:47:10] "POST /poll HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 17:47:10] "POST /poll HTTP/1.1" 200 -
+ok
+test_invalid_action_no_proposal (test238.Bridge.test_invalid_action_no_proposal) ... ok
+test_letters_exact_silence_and_trace (test238.Bridge.test_letters_exact_silence_and_trace) ... ok
+test_low_priority_choice_not_overridden_and_original_goal (test238.Bridge.test_low_priority_choice_not_overridden_and_original_goal) ... ok
+test_no_fake_letter_on_model_failure (test238.Bridge.test_no_fake_letter_on_model_failure) ... ok
+test_no_unapplied_or_wrong_person_outcome (test238.Bridge.test_no_unapplied_or_wrong_person_outcome) ... ok
+test_original_genesis_actual_modules (test238.Bridge.test_original_genesis_actual_modules) ... ok
+test_receipts_deduplicate_and_recall (test238.Bridge.test_receipts_deduplicate_and_recall) ... ok
+test_rename_same_identity_new_session_separate (test238.Bridge.test_rename_same_identity_new_session_separate) ... ok
+test_validation (test238.Bridge.test_validation) ... ok
+test_legal_model_choice_no_weight_cutoff (test238.Lua.test_legal_model_choice_no_weight_cutoff) ... ok
+test_actual_async_selection_stale_and_receipts (test238.Lua.test_actual_async_selection_stale_and_receipts) ... ok
+test_no_receipt_for_stale_or_other_action (test238.Lua.test_no_receipt_for_stale_or_other_action) ... ok
+test_board_uses_same_person_and_no_fabrication (test238.Lua.test_board_uses_same_person_and_no_fabrication) ... ok
+test_poll_transport (test238.Lua.test_poll_transport) ... ok
+test_context_learning_preserved (test238.Lua.test_context_learning_preserved) ... ok
+test_defaults (test239.UI.test_defaults) ... ok
+test_bounds_and_invalid_input (test239.UI.test_bounds_and_invalid_input) ... ok
+test_server_roundtrip_parity (test239.UI.test_server_roundtrip_parity) ... ok
+test_layout_geometry (test239.UI.test_layout_geometry) ... ok
+test_hud_and_menu (test239.UI.test_hud_and_menu) ... ok
+
+----------------------------------------------------------------------
+Ran 21 tests in 0.727s
+
+OK

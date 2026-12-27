@@ -1,0 +1,616 @@
+--- HK283/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ HK284/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -70,7 +70,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK282-outcome-lineage-qualification", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK284-decision-funding-qualification", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+ Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
+@@ -95,6 +95,7 @@
+ HKDiag.genesis.proposalObserver=function(payload,result,village) HKDiag.creatorBoard.recordProposal(HKDiag.creatorLetters,payload,result,village) end
+ HKDiag.genesis.proposalStatus=function(id,status) HKDiag.creatorBoard.proposalStatus(HKDiag.creatorLetters,id,status) end
+ HKDiag.creatorBoard.costProvider=function(kind) local def=Construction.getComponentType(kind);return def and def.cost end
++HKDiag.creatorBoard.stackItemProvider=Person.isStackItem
+ function HKDiag.push(key, value, limit)
+ 	local list = HKDiag[key]
+ 	if #list >= limit then
+@@ -13585,6 +13586,17 @@
+  if not memory or type(memory.tick)~="number" or memory.tick>simTick or simTick-memory.tick>180 then return {} end
+  return pool
+ end
++-- A single synchronous planner invocation can compare hundreds of candidate
++-- recipes. Freeze only its nominal beliefs, never a payment or permission.
++function Survival.planFundsSnapshot(actor)
++ local pool=Survival.constructionSupplyMemory(actor)
++ local _,node=Survival.sharedFoodSource(actor)
++ if not node or Survival.resourceDeferred(actor,node) then pool={} end
++ return {pool=table.clone(pool),carried=table.clone(actor.inventory),stored=Survival.personalStoredEvidence(actor)}
++end
++function Survival.snapshotFunds(row,resource)
++ return (row.pool[resource] or 0)+(row.carried[resource] or 0)+(row.stored[resource] or 0)
++end
+ function Survival.planFunds(actor,resource)
+  local pool=Survival.constructionSupplyMemory(actor)
+  local _,node=Survival.sharedFoodSource(actor)
+@@ -13809,7 +13821,8 @@
+   local have=p.inventory[k];if have==nil then have=0 end;if not Survival.stockQuantity(have) or not Survival.stockQuantity(n) then return nil end
+   out.carried[k]=have;out.deficit[k]=math.max(0,n-have);if have<n then out.funded=false end
+  end
+- if not out.funded then out.phase="material_shortfall" end
++ if not out.funded then out.phase="material_shortfall"
++ elseif not row.paid and (row.phase=="material_shortfall" or row.phase=="fetching_materials") then out.phase="funded_pending" end
+  if row.paid then out.placement="previously_paid_component" end
+  return out
+ end
+@@ -14587,11 +14600,12 @@
+  return true
+ end
+ -- The sandbox consumes only scalar observations and configured geometry costs.
+-function Survival.adaptiveContext(person,outcome)
++function Survival.adaptiveContext(person,outcome,fundsSnapshot)
+  local root=person.model and person.model.PrimaryPart
+  local t=person.traits or {}; local needs=person.needs
+  local ambition=t.ambition or 0.5
+- return {funds={wood=Survival.planFunds(person,"wood"),stone=Survival.planFunds(person,"stone")},
++ local funds=fundsSnapshot or Survival.planFundsSnapshot(person)
++ return {funds={wood=Survival.snapshotFunds(funds,"wood"),stone=Survival.snapshotFunds(funds,"stone")},
+   position=root and root.Position,desiredArea=outcome.desiredArea,
+   acquisitionBudget=math.max(6,math.min(30,(person:freeFor("wood")+(person.inventory.wood or 0))*0.5))*(0.5+needs.energy*0.5),
+   horizon=math.clamp(0.45+ambition*0.35+needs.energy*0.15-(currentWeather=="storm" and 0.12 or 0),0.2,1),
+@@ -14836,6 +14850,18 @@
+  if resource~="wood" and resource~="stone" then return end
+  p.prerequisiteSearchTicks=p.prerequisiteSearchTicks or {}; p.prerequisiteSearchTicks[resource]=simTick
+  Survival.count("prerequisiteSearch_"..resource)
++end
++function Survival.resetPendingConstructionMaterials(imagination)
++ local prior=imagination.pendingCost
++ if not prior then return end
++ local step=imagination.pendingStep
++ if step and imagination.currentPrerequisite=="materials for "..tostring(step.kind) then imagination.currentPrerequisite=nil end
++ imagination.pendingCost=nil; imagination.pendingStep=nil
++ local deps=imagination.dependencies
++ if deps and deps.materials and deps.materials.status=="pending" then deps.materials=nil end
++ -- Do not assert the old obstacle has been physically resolved; the new
++ -- plan will assign a current explanation if there is a new shortage.
++ if imagination.obstacle=="Missing material" or imagination.obstacle=="Missing material for adaptive bundle" then imagination.obstacle=nil end
+ end
+ function Survival.imaginationNeed(person)
+  if Survival.spatialDeferred(person) then return nil end
+@@ -15280,21 +15306,24 @@
+   t.surveyBlockedSite=nil
+  end
+ 	-- PLAN: the single best next component toward the goal
+-	local availableWood = Survival.planFunds(person,"wood")
+- local availableStone = Survival.planFunds(person,"stone")
+ 	local action = t.action
+- local planTrace
++ local planTrace,availableWood,availableStone
+ 	if not action then
+         if Survival.nextComponentPlanTick==simTick then return end
+         Survival.nextComponentPlanTick=simTick
++        local funds=Survival.planFundsSnapshot(person)
++        availableWood=Survival.snapshotFunds(funds,"wood"); availableStone=Survival.snapshotFunds(funds,"stone")
+ 		action, planTrace = ConstructionMind.planNextAction(person.name, t.site, function(cost)
+ 			for resource, amount in pairs(cost) do
+-				if Survival.planFunds(person,resource) < amount then return false end
++				if Survival.snapshotFunds(funds,resource) < amount then return false end
+ 			end
+ 			return true
+ 		end, true, function(kind) return person:sparkPreference("build:"..kind) end,function(rec)
+             return Survival.workAllowed(person,rec,t.cwGroup)
+-        end, Survival.adaptiveContext(person,imagination))
++        end, Survival.adaptiveContext(person,imagination,funds))
++        -- A fresh search supersedes an old hypothetical recipe. Rebuild the
++        -- missing-material hypothesis only from this search's actual evidence.
++        Survival.resetPendingConstructionMaterials(imagination)
+         if planTrace and planTrace.adaptive then
+          local priorKey=imagination.adaptive and imagination.adaptive.key
+          imagination.adaptive=planTrace.adaptive
+@@ -19348,11 +19377,11 @@
+ 	end
+ 
+     -- Consider actual nearby social opportunities at a free task boundary; refusal leaves work available.
+-    local socialChoice=Survival.socialReviewOpportunity(person,p)
++    local modelReview=Workspace:GetAttribute("HeelKawnGenesisDisabled")~=true and HKDiag.genesis.pendingReview(person,simTick,currentWeather)
++    local socialChoice=Survival.socialReviewOpportunity(person,p,modelReview)
+     if socialChoice then person.task=socialChoice; Survival.noteEarlyAmbition(person); HKDiag.decision(person,"elective: voluntary conversation"); return end
+     -- Means-end planning: solve carrying and material prerequisites before elective activity.
+     local lightOptions=nil; local materialOptions={}
+-    local modelReview=Workspace:GetAttribute("HeelKawnGenesisDisabled")~=true and HKDiag.genesis.pendingReview(person,simTick,currentWeather)
+     local ordinaryReview=Survival.ordinaryAmbitionDue(person) or simTick<(person.stallOrdinaryUntil or 0) or modelReview
+     if not modelReview and simTick>=(person.hallReviewAfter or 0) then
+      person.hallReviewAfter=simTick+90
+@@ -20398,10 +20427,14 @@
+  return {type="socialInvite",a=Survival.socialSnapshot(p),b=Survival.socialSnapshot(peers[1].actor),weight=.12+.35*(traits.community or .5)}
+ end
+ -- A free task boundary can consider an existing social option before early work selection.
+-function Survival.socialReviewOpportunity(p,traits)
++function Survival.socialReviewOpportunity(p,traits,modelReview)
+  if simTick<(p.socialBoundaryReviewAfter or 0) then return nil end
++ local option=Survival.socialOption(p,traits)
++ -- A new discretionary invitation may wait one review boundary for an
++ -- already generated, still-fresh personal choice. Existing incoming offers
++ -- retain their ordinary voluntary response path. No task is interrupted.
++ if modelReview and option and option.type=="socialInvite" then Survival.count("genesisInvitationReviewDeferred"); return nil end
+  p.socialBoundaryReviewAfter=simTick+20
+- local option=Survival.socialOption(p,traits)
+  if not option then return nil end
+  local choice=Survival.selectElective({option,{type="continuePlans",weight=.9}},function() return Person.Reason.random(Person.Reason.personOwner(p,"decision")) end)
+  if choice~=option then Survival.count("socialBoundaryDeclined"); return nil end
+--- HK283/Complete_Embedded_Source/ServerStorage/HeelKawn/CreatorBoard.luau
++++ HK284/Complete_Embedded_Source/ServerStorage/HeelKawn/CreatorBoard.luau
+@@ -125,7 +125,20 @@
+  if exact and type(exact.carried)=='table' then
+   for k,v in pairs(exact.carried) do if type(k)=='string' and #k<=64 and number(v) and v>=0 and v%1==0 then inventory[k]=v;used=used+1 end end
+  end
+- for k,v in pairs(p.inventory or {}) do if type(k)=='string' and #k<=64 and scalar(v)~=nil and inventory[k]==nil then invKeys[#invKeys+1]=k end end
++ -- Include known recipe stack quantities even if absent from the sparse
++ -- inventory. Unrecognized items and malformed values remain unknown, not zero.
++ local required={}
++ for _,cost in pairs(costs) do if type(cost)=='table' then for k,n in pairs(cost) do
++  if type(k)=='string' and #k<=64 and number(n) and n>=0 and n%1==0 and B.stackItemProvider and B.stackItemProvider(k) then required[k]=true end
++ end end end
++ local recipeKeys={};for k in pairs(required) do recipeKeys[#recipeKeys+1]=k end;table.sort(recipeKeys)
++ for _,k in ipairs(recipeKeys) do
++  if used>=48 then break end
++  if inventory[k]==nil then local v=(p.inventory or {})[k];if v==nil then v=0 end
++   if number(v) and v>=0 and v%1==0 then inventory[k]=v;used=used+1 end
++  end
++ end
++ for k,v in pairs(p.inventory or {}) do if type(k)=='string' and #k<=64 and not required[k] and scalar(v)~=nil and inventory[k]==nil then invKeys[#invKeys+1]=k end end
+  table.sort(invKeys);for i=1,math.min(math.max(0,48-used),#invKeys) do local k=invKeys[i];inventory[k]=scalar(p.inventory[k]) end
+  -- If the exact current cost is funded, the old generic shortage is history,
+  -- not an active access failure. Do not rewrite the resident project here.
+--- HK283/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
++++ HK284/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
+@@ -259,7 +259,19 @@
+  for _,r in ipairs(rows) do local key=r.preconditions;counts[key]=(counts[key] or 0)+1 end
+  for _,r in ipairs(rows) do if counts[r.preconditions]==1 then selected[#selected+1]=r end end
+  table.sort(selected,function(a,b) if a.choice.weight==b.choice.weight then return a.preconditions<b.preconditions end;return a.choice.weight>b.choice.weight end)
+- while #selected>12 do table.remove(selected) end
++ -- Keep the highest-weight eligible concrete option in each action family
++ -- before filling remaining slots with alternatives. The twelve-token bound
++ -- and final exact revalidation remain unchanged. No category is executed
++ -- merely because it is represented; when >12 families, weight decides.
++ if #selected>12 then
++  local picked,used,families={},{},{}
++  for i,r in ipairs(selected) do
++   if not families[r.action] then picked[#picked+1]=r;used[i]=true;families[r.action]=true;if #picked==12 then break end end
++  end
++  if #picked<12 then for i,r in ipairs(selected) do if not used[i] then picked[#picked+1]=r;if #picked==12 then break end end end end
++  table.sort(picked,function(a,b) if a.choice.weight==b.choice.weight then return a.preconditions<b.preconditions end;return a.choice.weight>b.choice.weight end)
++  selected=picked
++ end
+  if #selected<1 then return nil end
+  local reg,offers=Exact.freeze(exactScope(p),selected,tick,tick+2400,function()return exactId('o') end)
+  local visible={};for i,o in ipairs(offers) do visible[i]={token=o.token,action=o.action,target=o.target,incarnation=o.incarnation,detail=selected[i].detail,priority=selected[i].choice.weight} end
+--- HK283/host_candidate/HeelKawnWorld.luau
++++ HK284/host_candidate/HeelKawnWorld.luau
+@@ -70,7 +70,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK282-outcome-lineage-qualification", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK284-decision-funding-qualification", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+ Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
+@@ -95,6 +95,7 @@
+ HKDiag.genesis.proposalObserver=function(payload,result,village) HKDiag.creatorBoard.recordProposal(HKDiag.creatorLetters,payload,result,village) end
+ HKDiag.genesis.proposalStatus=function(id,status) HKDiag.creatorBoard.proposalStatus(HKDiag.creatorLetters,id,status) end
+ HKDiag.creatorBoard.costProvider=function(kind) local def=Construction.getComponentType(kind);return def and def.cost end
++HKDiag.creatorBoard.stackItemProvider=Person.isStackItem
+ function HKDiag.push(key, value, limit)
+ 	local list = HKDiag[key]
+ 	if #list >= limit then
+@@ -13585,6 +13586,17 @@
+  if not memory or type(memory.tick)~="number" or memory.tick>simTick or simTick-memory.tick>180 then return {} end
+  return pool
+ end
++-- A single synchronous planner invocation can compare hundreds of candidate
++-- recipes. Freeze only its nominal beliefs, never a payment or permission.
++function Survival.planFundsSnapshot(actor)
++ local pool=Survival.constructionSupplyMemory(actor)
++ local _,node=Survival.sharedFoodSource(actor)
++ if not node or Survival.resourceDeferred(actor,node) then pool={} end
++ return {pool=table.clone(pool),carried=table.clone(actor.inventory),stored=Survival.personalStoredEvidence(actor)}
++end
++function Survival.snapshotFunds(row,resource)
++ return (row.pool[resource] or 0)+(row.carried[resource] or 0)+(row.stored[resource] or 0)
++end
+ function Survival.planFunds(actor,resource)
+  local pool=Survival.constructionSupplyMemory(actor)
+  local _,node=Survival.sharedFoodSource(actor)
+@@ -13809,7 +13821,8 @@
+   local have=p.inventory[k];if have==nil then have=0 end;if not Survival.stockQuantity(have) or not Survival.stockQuantity(n) then return nil end
+   out.carried[k]=have;out.deficit[k]=math.max(0,n-have);if have<n then out.funded=false end
+  end
+- if not out.funded then out.phase="material_shortfall" end
++ if not out.funded then out.phase="material_shortfall"
++ elseif not row.paid and (row.phase=="material_shortfall" or row.phase=="fetching_materials") then out.phase="funded_pending" end
+  if row.paid then out.placement="previously_paid_component" end
+  return out
+ end
+@@ -14587,11 +14600,12 @@
+  return true
+ end
+ -- The sandbox consumes only scalar observations and configured geometry costs.
+-function Survival.adaptiveContext(person,outcome)
++function Survival.adaptiveContext(person,outcome,fundsSnapshot)
+  local root=person.model and person.model.PrimaryPart
+  local t=person.traits or {}; local needs=person.needs
+  local ambition=t.ambition or 0.5
+- return {funds={wood=Survival.planFunds(person,"wood"),stone=Survival.planFunds(person,"stone")},
++ local funds=fundsSnapshot or Survival.planFundsSnapshot(person)
++ return {funds={wood=Survival.snapshotFunds(funds,"wood"),stone=Survival.snapshotFunds(funds,"stone")},
+   position=root and root.Position,desiredArea=outcome.desiredArea,
+   acquisitionBudget=math.max(6,math.min(30,(person:freeFor("wood")+(person.inventory.wood or 0))*0.5))*(0.5+needs.energy*0.5),
+   horizon=math.clamp(0.45+ambition*0.35+needs.energy*0.15-(currentWeather=="storm" and 0.12 or 0),0.2,1),
+@@ -14836,6 +14850,18 @@
+  if resource~="wood" and resource~="stone" then return end
+  p.prerequisiteSearchTicks=p.prerequisiteSearchTicks or {}; p.prerequisiteSearchTicks[resource]=simTick
+  Survival.count("prerequisiteSearch_"..resource)
++end
++function Survival.resetPendingConstructionMaterials(imagination)
++ local prior=imagination.pendingCost
++ if not prior then return end
++ local step=imagination.pendingStep
++ if step and imagination.currentPrerequisite=="materials for "..tostring(step.kind) then imagination.currentPrerequisite=nil end
++ imagination.pendingCost=nil; imagination.pendingStep=nil
++ local deps=imagination.dependencies
++ if deps and deps.materials and deps.materials.status=="pending" then deps.materials=nil end
++ -- Do not assert the old obstacle has been physically resolved; the new
++ -- plan will assign a current explanation if there is a new shortage.
++ if imagination.obstacle=="Missing material" or imagination.obstacle=="Missing material for adaptive bundle" then imagination.obstacle=nil end
+ end
+ function Survival.imaginationNeed(person)
+  if Survival.spatialDeferred(person) then return nil end
+@@ -15280,21 +15306,24 @@
+   t.surveyBlockedSite=nil
+  end
+ 	-- PLAN: the single best next component toward the goal
+-	local availableWood = Survival.planFunds(person,"wood")
+- local availableStone = Survival.planFunds(person,"stone")
+ 	local action = t.action
+- local planTrace
++ local planTrace,availableWood,availableStone
+ 	if not action then
+         if Survival.nextComponentPlanTick==simTick then return end
+         Survival.nextComponentPlanTick=simTick
++        local funds=Survival.planFundsSnapshot(person)
++        availableWood=Survival.snapshotFunds(funds,"wood"); availableStone=Survival.snapshotFunds(funds,"stone")
+ 		action, planTrace = ConstructionMind.planNextAction(person.name, t.site, function(cost)
+ 			for resource, amount in pairs(cost) do
+-				if Survival.planFunds(person,resource) < amount then return false end
++				if Survival.snapshotFunds(funds,resource) < amount then return false end
+ 			end
+ 			return true
+ 		end, true, function(kind) return person:sparkPreference("build:"..kind) end,function(rec)
+             return Survival.workAllowed(person,rec,t.cwGroup)
+-        end, Survival.adaptiveContext(person,imagination))
++        end, Survival.adaptiveContext(person,imagination,funds))
++        -- A fresh search supersedes an old hypothetical recipe. Rebuild the
++        -- missing-material hypothesis only from this search's actual evidence.
++        Survival.resetPendingConstructionMaterials(imagination)
+         if planTrace and planTrace.adaptive then
+          local priorKey=imagination.adaptive and imagination.adaptive.key
+          imagination.adaptive=planTrace.adaptive
+@@ -19348,11 +19377,11 @@
+ 	end
+ 
+     -- Consider actual nearby social opportunities at a free task boundary; refusal leaves work available.
+-    local socialChoice=Survival.socialReviewOpportunity(person,p)
++    local modelReview=Workspace:GetAttribute("HeelKawnGenesisDisabled")~=true and HKDiag.genesis.pendingReview(person,simTick,currentWeather)
++    local socialChoice=Survival.socialReviewOpportunity(person,p,modelReview)
+     if socialChoice then person.task=socialChoice; Survival.noteEarlyAmbition(person); HKDiag.decision(person,"elective: voluntary conversation"); return end
+     -- Means-end planning: solve carrying and material prerequisites before elective activity.
+     local lightOptions=nil; local materialOptions={}
+-    local modelReview=Workspace:GetAttribute("HeelKawnGenesisDisabled")~=true and HKDiag.genesis.pendingReview(person,simTick,currentWeather)
+     local ordinaryReview=Survival.ordinaryAmbitionDue(person) or simTick<(person.stallOrdinaryUntil or 0) or modelReview
+     if not modelReview and simTick>=(person.hallReviewAfter or 0) then
+      person.hallReviewAfter=simTick+90
+@@ -20398,10 +20427,14 @@
+  return {type="socialInvite",a=Survival.socialSnapshot(p),b=Survival.socialSnapshot(peers[1].actor),weight=.12+.35*(traits.community or .5)}
+ end
+ -- A free task boundary can consider an existing social option before early work selection.
+-function Survival.socialReviewOpportunity(p,traits)
++function Survival.socialReviewOpportunity(p,traits,modelReview)
+  if simTick<(p.socialBoundaryReviewAfter or 0) then return nil end
++ local option=Survival.socialOption(p,traits)
++ -- A new discretionary invitation may wait one review boundary for an
++ -- already generated, still-fresh personal choice. Existing incoming offers
++ -- retain their ordinary voluntary response path. No task is interrupted.
++ if modelReview and option and option.type=="socialInvite" then Survival.count("genesisInvitationReviewDeferred"); return nil end
+  p.socialBoundaryReviewAfter=simTick+20
+- local option=Survival.socialOption(p,traits)
+  if not option then return nil end
+  local choice=Survival.selectElective({option,{type="continuePlans",weight=.9}},function() return Person.Reason.random(Person.Reason.personOwner(p,"decision")) end)
+  if choice~=option then Survival.count("socialBoundaryDeclined"); return nil end
+--- HK283/host_candidate/CreatorBoard.luau
++++ HK284/host_candidate/CreatorBoard.luau
+@@ -125,7 +125,20 @@
+  if exact and type(exact.carried)=='table' then
+   for k,v in pairs(exact.carried) do if type(k)=='string' and #k<=64 and number(v) and v>=0 and v%1==0 then inventory[k]=v;used=used+1 end end
+  end
+- for k,v in pairs(p.inventory or {}) do if type(k)=='string' and #k<=64 and scalar(v)~=nil and inventory[k]==nil then invKeys[#invKeys+1]=k end end
++ -- Include known recipe stack quantities even if absent from the sparse
++ -- inventory. Unrecognized items and malformed values remain unknown, not zero.
++ local required={}
++ for _,cost in pairs(costs) do if type(cost)=='table' then for k,n in pairs(cost) do
++  if type(k)=='string' and #k<=64 and number(n) and n>=0 and n%1==0 and B.stackItemProvider and B.stackItemProvider(k) then required[k]=true end
++ end end end
++ local recipeKeys={};for k in pairs(required) do recipeKeys[#recipeKeys+1]=k end;table.sort(recipeKeys)
++ for _,k in ipairs(recipeKeys) do
++  if used>=48 then break end
++  if inventory[k]==nil then local v=(p.inventory or {})[k];if v==nil then v=0 end
++   if number(v) and v>=0 and v%1==0 then inventory[k]=v;used=used+1 end
++  end
++ end
++ for k,v in pairs(p.inventory or {}) do if type(k)=='string' and #k<=64 and not required[k] and scalar(v)~=nil and inventory[k]==nil then invKeys[#invKeys+1]=k end end
+  table.sort(invKeys);for i=1,math.min(math.max(0,48-used),#invKeys) do local k=invKeys[i];inventory[k]=scalar(p.inventory[k]) end
+  -- If the exact current cost is funded, the old generic shortage is history,
+  -- not an active access failure. Do not rewrite the resident project here.
+--- HK283/CreatorBoard.luau
++++ HK284/CreatorBoard.luau
+@@ -125,7 +125,20 @@
+  if exact and type(exact.carried)=='table' then
+   for k,v in pairs(exact.carried) do if type(k)=='string' and #k<=64 and number(v) and v>=0 and v%1==0 then inventory[k]=v;used=used+1 end end
+  end
+- for k,v in pairs(p.inventory or {}) do if type(k)=='string' and #k<=64 and scalar(v)~=nil and inventory[k]==nil then invKeys[#invKeys+1]=k end end
++ -- Include known recipe stack quantities even if absent from the sparse
++ -- inventory. Unrecognized items and malformed values remain unknown, not zero.
++ local required={}
++ for _,cost in pairs(costs) do if type(cost)=='table' then for k,n in pairs(cost) do
++  if type(k)=='string' and #k<=64 and number(n) and n>=0 and n%1==0 and B.stackItemProvider and B.stackItemProvider(k) then required[k]=true end
++ end end end
++ local recipeKeys={};for k in pairs(required) do recipeKeys[#recipeKeys+1]=k end;table.sort(recipeKeys)
++ for _,k in ipairs(recipeKeys) do
++  if used>=48 then break end
++  if inventory[k]==nil then local v=(p.inventory or {})[k];if v==nil then v=0 end
++   if number(v) and v>=0 and v%1==0 then inventory[k]=v;used=used+1 end
++  end
++ end
++ for k,v in pairs(p.inventory or {}) do if type(k)=='string' and #k<=64 and not required[k] and scalar(v)~=nil and inventory[k]==nil then invKeys[#invKeys+1]=k end end
+  table.sort(invKeys);for i=1,math.min(math.max(0,48-used),#invKeys) do local k=invKeys[i];inventory[k]=scalar(p.inventory[k]) end
+  -- If the exact current cost is funded, the old generic shortage is history,
+  -- not an active access failure. Do not rewrite the resident project here.
+--- HK283/GenesisBrain.luau
++++ HK284/GenesisBrain.luau
+@@ -259,7 +259,19 @@
+  for _,r in ipairs(rows) do local key=r.preconditions;counts[key]=(counts[key] or 0)+1 end
+  for _,r in ipairs(rows) do if counts[r.preconditions]==1 then selected[#selected+1]=r end end
+  table.sort(selected,function(a,b) if a.choice.weight==b.choice.weight then return a.preconditions<b.preconditions end;return a.choice.weight>b.choice.weight end)
+- while #selected>12 do table.remove(selected) end
++ -- Keep the highest-weight eligible concrete option in each action family
++ -- before filling remaining slots with alternatives. The twelve-token bound
++ -- and final exact revalidation remain unchanged. No category is executed
++ -- merely because it is represented; when >12 families, weight decides.
++ if #selected>12 then
++  local picked,used,families={},{},{}
++  for i,r in ipairs(selected) do
++   if not families[r.action] then picked[#picked+1]=r;used[i]=true;families[r.action]=true;if #picked==12 then break end end
++  end
++  if #picked<12 then for i,r in ipairs(selected) do if not used[i] then picked[#picked+1]=r;if #picked==12 then break end end end end
++  table.sort(picked,function(a,b) if a.choice.weight==b.choice.weight then return a.preconditions<b.preconditions end;return a.choice.weight>b.choice.weight end)
++  selected=picked
++ end
+  if #selected<1 then return nil end
+  local reg,offers=Exact.freeze(exactScope(p),selected,tick,tick+2400,function()return exactId('o') end)
+  local visible={};for i,o in ipairs(offers) do visible[i]={token=o.token,action=o.action,target=o.target,incarnation=o.incarnation,detail=selected[i].detail,priority=selected[i].choice.weight} end
+--- HK283/model_bridge.py
++++ HK284/model_bridge.py
+@@ -34,7 +34,7 @@
+ 
+ MODEL='qwen3.5:9b'
+ PROTOCOL=242  # wire-compatible so a running 242 world can reconnect
+-BUILD=280
++BUILD=284
+ INFERENCE_TIMEOUT=240
+ # Mixed CPU/GPU inference, not an unlimited GPU allocation and not CPU-only.
+ # Ollama num_gpu is a layer cap, not a VRAM guarantee. Same weights and context.
+@@ -231,7 +231,7 @@
+     if not isinstance(row,dict):return result or None
+     def integer(x):return type(x) is int and 0<=x<10**12
+     def amounts(x):return x==[] or isinstance(x,dict) and len(x)<=12 and all(check_text(k,64) and integer(v) for k,v in x.items())
+-    if q.get('status')!='active' or not integer(q.get('id')) or not integer(row.get('projectId')) or row['projectId']!=q['id'] or not integer(row.get('observedTick')) or row['observedTick']!=p['tick'] or not integer(row.get('phaseTick')) or row['phaseTick']>p['tick'] or not check_text(row.get('component'),80) or not check_text(row.get('stepKey'),240) or row.get('phase') not in ('funded_travel','fetching_materials','material_shortfall','paid_work') or type(row.get('paid')) is not bool:return result or None
++    if q.get('status')!='active' or not integer(q.get('id')) or not integer(row.get('projectId')) or row['projectId']!=q['id'] or not integer(row.get('observedTick')) or row['observedTick']!=p['tick'] or not integer(row.get('phaseTick')) or row['phaseTick']>p['tick'] or not check_text(row.get('component'),80) or not check_text(row.get('stepKey'),240) or row.get('phase') not in ('funded_travel','funded_pending','fetching_materials','material_shortfall','paid_work') or type(row.get('paid')) is not bool:return result or None
+     if p.get('activity')!='construct':return result or None
+     required=row.get('required');inventory=p.get('ownInventory');costs=p.get('materialCosts')
+     if not amounts(required) or not isinstance(inventory,dict) or not isinstance(costs,dict) or not amounts(costs.get('shelter')):return result or None
+@@ -240,7 +240,7 @@
+     if any(not integer(inventory.get(k)) for k in required):return result or None
+     carried={k:inventory[k] for k in required};deficit={k:max(0,n-carried[k]) for k,n in required.items()};funded=not any(deficit.values())
+     if (row.get('carried') or {})!=carried or (row.get('deficit') or {})!=deficit or row.get('funded') is not funded:return result or None
+-    result['current']={'projectId':q['id'],'stepKey':row['stepKey'],'component':row['component'],'observedTick':p['tick'],'phaseTick':row['phaseTick'],'phase':row['phase'] if funded else 'material_shortfall','required':required,'carried':carried,'deficit':deficit,'nominallyFunded':funded,'paid':row['paid'],'access':'unknown','placement':'previously_paid_component' if row['paid'] else 'unknown'}
++    result['current']={'projectId':q['id'],'stepKey':row['stepKey'],'component':row['component'],'observedTick':p['tick'],'phaseTick':row['phaseTick'],'phase':('funded_pending' if row['phase'] in ('material_shortfall','fetching_materials') else row['phase']) if funded else 'material_shortfall','required':required,'carried':carried,'deficit':deficit,'nominallyFunded':funded,'paid':row['paid'],'access':'unknown','placement':'previously_paid_component' if row['paid'] else 'unknown'}
+     # A current report of a spatial or capacity concern is not resolved by funding.
+     blocker=q.get('blocker');detail=q.get('detail')
+     if isinstance(blocker,dict) and check_text(blocker.get('detail'),240):
+--- HK283/launch_heelkawn.py
++++ HK284/launch_heelkawn.py
+@@ -4,7 +4,7 @@
+ import model_bridge as b
+ from verify_release import verify
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_283_Qualification.rbxlx'
++WORLD=ROOT/'HeelKawn_284_Qualification.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+@@ -102,7 +102,7 @@
+ 
+ def main():
+     print(f"Release integrity verified: {verify()} files",flush=True)
+-    print("HK283 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.",flush=True)
++    print("HK284 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.",flush=True)
+     if b.hold_path(b.DATA).exists():raise RuntimeError('Prior inference marker present; development review required before starting Ollama or probing')
+     tags=ensure_ollama();names=[x.get('name') for x in tags.get('models',[])];print('Installed models:',', '.join(str(n) for n in names),flush=True)
+     fp=b.installed_digest();b.check_pin(fp)
+@@ -133,7 +133,7 @@
+ 
+ if __name__=='__main__':
+     if not qualification_cli_allowed(sys.argv[1:]):
+-        print('HK283 is held for development qualification. Gameplay is not cleared; no model or Studio was started.',flush=True)
++        print('HK284 is held for development qualification. Gameplay is not cleared; no model or Studio was started.',flush=True)
+         sys.exit(2)
+     try:main()
+     except KeyboardInterrupt:print('Bridge stopped.',flush=True)
+--- HK283/local_checkpoint.py
++++ HK284/local_checkpoint.py
+@@ -221,14 +221,14 @@
+     from verify_release import verify
+     verify(ROOT)
+     dest=Path(dest).resolve();dest.mkdir(parents=True,exist_ok=False)
+-    token=secrets.token_hex(32);src=(ROOT/'HeelKawn_283_Qualification.rbxlx').read_text(encoding='utf-8')
++    token=secrets.token_hex(32);src=(ROOT/'HeelKawn_284_Qualification.rbxlx').read_text(encoding='utf-8')
+     anchor='Config.LOCAL_CHECKPOINT_TOKEN = nil'
+     if src.count(anchor)!=1:raise ValueError('world template mismatch')
+     src=src.replace(anchor,'Config.LOCAL_CHECKPOINT_TOKEN = "'+token+'"',1)
+     # Dedicated full-world diagnostic, no published or ordinary player launch.
+     from prepare_native_280 import variant
+     src=variant(src,True)
+-    path=dest/'PRIVATE_HK283_LOCAL_CHECKPOINT_NO_INFERENCE.rbxlx';path.write_text(src,encoding='utf-8')
++    path=dest/'PRIVATE_HK284_LOCAL_CHECKPOINT_NO_INFERENCE.rbxlx';path.write_text(src,encoding='utf-8')
+     Store(dest/'physical.sqlite3',create=True)
+     (dest/'local_checkpoint_token.txt').write_text(token,encoding='ascii')
+     (dest/'README.txt').write_text('PRIVATE isolated development only. Do not share the generated place, token or DB. Run local_checkpoint.py serve with this directory only on qualified developer hardware. No inference starts. This path covers ordinary world/NPC state, not separate player saves. Do not use original private saves.\n')
+--- HK283/prepare_native_280.py
++++ HK284/prepare_native_280.py
+@@ -3,7 +3,7 @@
+ import sys, hashlib, json
+ from verify_release import verify
+ ROOT=Path(__file__).resolve().parent
+-WORLD='HeelKawn_283_Qualification.rbxlx'
++WORLD='HeelKawn_284_Qualification.rbxlx'
+ ANCHOR='local Workspace = game:GetService("Workspace")\nlocal ReplicatedStorage = game:GetService("ReplicatedStorage")\nWorkspace:SetAttribute("HeelKawnStartup", "Loading modules")'
+ 
+ def variant(source,no_inference):
+--- HK283/verify_release.py
++++ HK284/verify_release.py
+@@ -4,7 +4,7 @@
+ ROOT=Path(__file__).resolve().parent
+ 
+ def verify(root=ROOT):
+-    root=Path(root);manifest=json.loads((root/'MANIFEST_283.json').read_text(encoding='utf-8'))
++    root=Path(root);manifest=json.loads((root/'MANIFEST_284.json').read_text(encoding='utf-8'))
+     failures=[]
+     for name,expected in manifest['launch_sha256'].items():
+         path=root/name
+--- /dev/null
++++ HK284/test284.py
+@@ -0,0 +1,44 @@
++"""Actual Lua source excerpts and bridge projection, no native engine/model."""
++import os,unittest
++from pathlib import Path
++from lua_test_harness import run,extract
++from test253 import trans
++import test252,test276,model_bridge as b
++P=Path(__file__).parent;R=P/'Review/HK283_BASE' if os.getenv('HK284_BASELINE')=='1' else P
++W=(R/'host_candidate/HeelKawnWorld.luau').read_text();G=(R/'GenesisBrain.luau').read_text();C=(R/'Complete_Embedded_Source/ServerStorage/HeelKawn/CreatorBoard.luau').read_text()
++PRE=test252.PRE.replace(test252.B,G,1)
++FUND=extract(W,'function Survival.planFundsSnapshot' if 'function Survival.planFundsSnapshot' in W else 'function Survival.planFunds','local function stockpileForActor')
++RESET=extract(W,'function Survival.resetPendingConstructionMaterials','function Survival.imaginationNeed') if 'function Survival.resetPendingConstructionMaterials' in W else ''
++PLAN=extract(W,'-- PLAN: the single best next component toward the goal','\n\tif not action then\n        if planTrace and planTrace.obstructedPlacement')
++ADAPT=extract(W,'function Survival.adaptiveContext','function Survival.imagineShelter')
++PLAN_PRE=test276.CLONE+'''math.clamp=function(x,a,b)return math.max(a,math.min(b,x))end;simTick=100;local reads=0;local pool={wood=2,stone=3};local stored={wood=4};local accessible=true;local deferred=false;Survival={constructionSupplyMemory=function()return pool end,sharedFoodSource=function()return nil,accessible and {} or nil end,resourceDeferred=function()return deferred end,personalStoredEvidence=function()reads=reads+1;return stored end,workAllowed=function()return true end,placementFilter=function()return function()return true end end,count=function()end};local person={name='A',inventory={wood=3,stone=1},needs={energy=.8},freeFor=function()return 8 end,sparkPreference=function()return 1 end};local t={site={}};local imagination={pendingCost={wood=10},pendingStep={kind='old_wall'},currentPrerequisite='materials for old_wall',obstacle='Missing material',dependencies={materials={status='pending'},terrain={status='pending'}}};local HKDiag={enabled=false};local Construction={getComponentType=function()return {cost={stone=7}}end};local ConstructionMind={};local function plan()\n'''
++class Planning(unittest.TestCase):
++ def plan(self,mock,checks,extra=''):
++  run(trans(PLAN_PRE.replace('local function plan()\n',FUND+RESET+ADAPT+'\nlocal function plan()\n')+PLAN+'\nend\n'+extra+mock+'\nplan()\n'+checks))
++ def test_one_snapshot_and_superseded_hypothesis(self):
++  self.plan('ConstructionMind.planNextAction=function(_,_,can,_,_,_,ctx)assert(ctx.funds.wood==9 and ctx.funds.stone==4);for i=1,40 do assert(can({wood=9,stone=4}) and not can({wood=10})) end;return nil,{rejected={overlap=3}}end','assert(reads==1 and not imagination.pendingCost and not imagination.pendingStep and not imagination.dependencies.materials and not imagination.currentPrerequisite and not imagination.obstacle and imagination.dependencies.terrain and not t.action and person.inventory.wood==3)')
++ def test_fresh_hypothesis_replaces_old(self):
++  self.plan('ConstructionMind.planNextAction=function(_,_,can,_,_,_,ctx)if ctx.funds then assert(not can({stone=7}));return nil,{rejected={unaffordable=1}} end;return {kind="place",type="stone_wall",position={X=1,Y=2,Z=3},rotationY=0}end','assert(imagination.pendingCost.stone==7 and not imagination.pendingCost.wood and imagination.pendingStep.kind=="stone_wall" and imagination.dependencies.materials.cost.stone==7 and imagination.currentPrerequisite=="materials for stone_wall" and not t.action)')
++ def test_inaccessible_pool_excluded(self):
++  self.plan('ConstructionMind.planNextAction=function(_,_,can,_,_,_,ctx)assert(ctx.funds.wood==7 and ctx.funds.stone==1 and not can({wood=8}));return nil,{}end','assert(reads==1 and not imagination.pendingCost and pool.wood==2)', 'deferred=true;')
++ def test_retained_action_not_replanned(self):
++  self.plan('ConstructionMind.planNextAction=function()error("should not replan")end','assert(reads==0 and t.action.type=="paid_wall" and imagination.pendingCost.wood==10)','t.action={type="paid_wall"};')
++class Offers(unittest.TestCase):
++ def check(self,changed=False):
++  run(PRE+'''opts={};for i=1,15 do opts[i]={type='construct',kind='wall',componentId=i,weight=40-i}end;opts[16]={type='mine',resource='stone',weight=2};opts[17]={type='roam',weight=1};opts[18]={type='chop',resource='wood',weight=3};B.request=function(kind,payload)offered=payload;assert(#payload.exactOptions==12);local fam={};local token;local last=math.huge;for _,v in ipairs(payload.exactOptions)do assert(v.priority<=last);last=v.priority;fam[v.action]=true;if v.action=='mine'then token=v.token end end;assert(fam.construct and fam.mine and fam.roam and fam.chop and token);assert(payload.exactOptions[1].priority==39);return {focus='mine',proposal=id,exactToken=token}end;assert(not B.advice(p,opts,10,C,'clear'));cb();assert(B.pendingReview(p,11,'clear'));'''+('opts[16].resource="iron";assert(not B.advice(p,opts,11,C,"clear"));assert(B.stats.discarded==1)' if changed else 'local choice,proposal=B.advice(p,opts,11,C,"clear");assert(choice==opts[16] and proposal==id)'))
++ def test_distinct_families_and_exact_selection(self):self.check()
++ def test_changed_choice_rejected(self):self.check(True)
++class Social(unittest.TestCase):
++ def test_discretionary_invite_deferred_not_consumed(self):
++  f=extract(W,'function Survival.socialReviewOpportunity','function Survival.socialReviewIdle');run('''simTick=10;local p={};local choice={type='socialInvite'};local counts={};Survival={socialOption=function()return choice end,count=function(k)counts[k]=true end,selectElective=function(o)return o[1]end,taskFromDesire=function(_,o)return o end};'''+f+'''assert(not Survival.socialReviewOpportunity(p,{},true) and p.socialBoundaryReviewAfter==nil and counts.genesisInvitationReviewDeferred);assert(Survival.socialReviewOpportunity(p,{},false)==choice and p.socialBoundaryReviewAfter==30);simTick=40;choice={type='socialRespond'};assert(Survival.socialReviewOpportunity(p,{},true)==choice)''')
++class Accounting(unittest.TestCase):
++ def test_sparse_known_stack_prioritized_and_malformed_unknown(self):
++  run(test276.CLONE+'local B=(function()\n'+trans(C)+'\nend)()\n'+'''local p={identityKey='a',fullName=function()return 'A' end,spark={projects={workbench={status='active'}}},inventory={wood=3,fiber=1.5}};for i=1,60 do p.inventory['a'..i]=1 end;B.costProvider=function()return {wood=4,stone=2,fiber=2,unknown=1}end;B.stackItemProvider=function(k)return k~='unknown'end;local r=B.snapshot(p,10,{}).ownInventory;local n=0;for _ in pairs(r)do n=n+1 end;assert(r.wood==3 and r.stone==0 and r.fiber==nil and r.unknown==nil and n==48 and p.inventory.stone==nil and p.inventory.fiber==1.5)''')
++ def test_funded_pending_not_travel(self):
++  f=extract(W,'function Survival.shelterStepKey','function Survival.fetchConstructionBundle');run(test276.PRE.replace(test276.HELP,f,1)+'''p.inventory.wood=7;Survival.observeShelterStep(p,t,q,a,cost,'fetching_materials');p.inventory.wood=8;local r=Survival.currentShelterStep(p,simTick);assert(r.funded and r.phase=='funded_pending' and r.access=='unknown' and r.placement=='unknown');p.inventory.wood=6;assert(Survival.currentShelterStep(p,simTick).phase=='material_shortfall')''')
++ def test_bridge_funded_pending(self):
++  p=test276.live_packet();r=p['projects']['shelter']['currentConstruction'];r['phase']='fetching_materials';fn=b.current_shelter_evidence
++  if R!=P:
++   ns={'check_text':b.check_text};exec(extract((R/'model_bridge.py').read_text(),'def current_shelter_evidence','def validate(kind,p)'),ns);fn=ns['current_shelter_evidence']
++  self.assertEqual(fn(p)['current']['phase'],'funded_pending');r['phase']='funded_pending';self.assertEqual(fn(p)['current']['access'],'unknown')
++if __name__=='__main__':unittest.main(verbosity=2)
+--- /dev/null
++++ HK284/build284.py
+@@ -0,0 +1,65 @@
++"""Rebuild integrated HK284 from the exact HK283 input and staged source."""
++from pathlib import Path
++from lxml import etree as E
++import hashlib,zipfile,json,sys,difflib
++P=Path(__file__).resolve().parent
++BASE=Path(sys.argv[1]);OUT=Path(sys.argv[2]);OLD='HeelKawn_283_Qualification.rbxlx';NEW='HeelKawn_284_Qualification.rbxlx'
++KEY='ServerScriptService/HeelKawnWorld';BOARD='ServerStorage/HeelKawn/CreatorBoard';BRAIN='ServerStorage/HeelKawn/GenesisBrain'
++sha=lambda b:hashlib.sha256(b).hexdigest()
++def scripts(t):
++ d={}
++ for s in t.xpath('//Item/Properties/ProtectedString[@name="Source"]'):
++  x=s.getparent().getparent();n=[]
++  while x is not None and x.tag=='Item':n.append(x.findtext('Properties/string[@name="Name"]') or x.get('class'));x=x.getparent()
++  k='/'.join(reversed(n));assert k not in d;d[k]=s
++ return d
++with zipfile.ZipFile(BASE) as z:
++ assert sha(BASE.read_bytes())=='c3d39b4683692d0ba82bf2963be58a1cacaf8524482d87df1456c6e5cf6a55c0'
++ assert z.testzip() is None and len(z.namelist())==len(set(z.namelist()))==1082
++ for row in z.read('SHA256SUMS.txt').decode().splitlines():
++  h,n=row.split('  ',1);assert sha(z.read(n))==h,n
++ m=json.loads(z.read('MANIFEST_283.json'));raw=z.read(OLD);assert sha(raw)==m['candidate_sha256'];tree=E.fromstring(raw);src=scripts(tree);old={k:v.text or '' for k,v in src.items()};assert len(old)==46
++ assert all(sha(s.encode())==m['source_sha256'][k] and z.read('Complete_Embedded_Source/'+k+'.luau').decode()==s for k,s in old.items())
++ new={k:(P/'Complete_Embedded_Source'/(k+'.luau')).read_text() for k in src};assert {k for k in old if old[k]!=new[k]}=={KEY,BOARD,BRAIN};assert (P/'host_candidate/HeelKawnWorld.luau').read_text()==new[KEY]
++ for k in new:src[k].text=E.CDATA(new[k])
++ E.ElementTree(tree).write(str(P/NEW),encoding='utf-8',xml_declaration=False)
++ v=E.parse(str(P/NEW));assert {k:s.text or '' for k,s in scripts(v).items()}==new
++ orig=E.fromstring(raw)
++ for q in (orig,v):
++  for s in scripts(q).values():s.text='SOURCE'
++ assert E.tostring(orig,method='c14n')==E.tostring(v,method='c14n')
++ g=json.loads(z.read('GENESIS_SOURCE_MANIFEST.json'))['source_sha256'];assert len(g)==161 and all(sha((P/'Genesis_Source'/k).read_bytes())==h for k,h in g.items());assert (P/'GenesisBrain.luau').read_text()==new[BRAIN];assert (P/'CreatorBoard.luau').read_text()==new[BOARD]==(P/'host_candidate/CreatorBoard.luau').read_text();assert (P/'model_bridge.py').read_text().count("MODEL='qwen3.5:9b'")==1
++ for n in ['Canon/TORRES_PRINCIPLE_MASTER_HANDOFF_001.md','TORRES_INTEGRATION_CONTRACT_282.md']:assert (P/n).read_bytes()==z.read(n)
++ changes=['Complete_Embedded_Source/'+k+'.luau' for k in (KEY,BOARD,BRAIN)]+['host_candidate/HeelKawnWorld.luau','host_candidate/CreatorBoard.luau','CreatorBoard.luau','GenesisBrain.luau','model_bridge.py','launch_heelkawn.py','local_checkpoint.py','prepare_native_280.py','verify_release.py','test284.py','build284.py']
++ patch=[]
++ for f in changes:
++  prior=z.read(f).decode().splitlines(True) if f in z.namelist() else []
++  patch.extend(difflib.unified_diff(prior,(P/f).read_text().splitlines(True),fromfile='HK283/'+f if prior else '/dev/null',tofile='HK284/'+f))
++ (P/'CHANGES_284.patch').write_text(''.join(patch))
++ launch={k:sha((P/k).read_bytes()) for k in m['launch_sha256'] if k!=OLD};launch[NEW]=sha((P/NEW).read_bytes());launch.update({k:sha((P/k).read_bytes()) for k in changes})
++ info={**m,'destination':'SEND_TO_EMBODIMENT: development hold, DO NOT PLAY','correspondence':'284','bridge_build':284,'input_archive_sha256':sha(BASE.read_bytes()),'base_sha256':sha(raw),'candidate_sha256':sha((P/NEW).read_bytes()),'changed_scripts':[KEY,BOARD,BRAIN],'unchanged_scripts':43,'source_sha256':{k:sha(s.encode()) for k,s in new.items()},'selected_integration_tests':493,'new_tests':10,'inherited_integration_tests':483,'native_verified':False,'release_hold':True,'launch_sha256':launch,'active_features':m['active_features']+['HK284: one nominal funding snapshot per fresh construction search, superseded hypothetical blockers cleared, known recipe stack counts prioritized, funded_pending evidence, diverse exact offers and existing fresh decision review before a new discretionary invitation.']}
++ for f in ('MANIFEST_284.json','MANIFEST.json'):(P/f).write_text(json.dumps(info,indent=2)+'\n')
++ import tempfile,prepare_native_280 as prep,local_checkpoint
++ with tempfile.TemporaryDirectory() as td:
++  dest=Path(td)/'variants';out=prep.prepare(P,dest);assert len(out)==2
++  for fname,flag in [('A_full_world_no_inference.rbxlx',True),('B_full_world_mixed_inference.rbxlx',False)]:
++   vv=E.parse(str(dest/fname));ss={k:s.text or '' for k,s in scripts(vv).items()};assert {k for k in new if new[k]!=ss[k]}=={KEY};assert ss[KEY]==prep.variant(new[KEY],flag)
++   for s in scripts(vv).values():s.text='SOURCE'
++   assert E.tostring(vv,method='c14n')==E.tostring(v,method='c14n')
++  private=Path(td)/'private';place=local_checkpoint.prepare(private);vv=E.parse(str(place));ss={k:s.text or '' for k,s in scripts(vv).items()};assert {k for k in new if new[k]!=ss[k]}=={KEY,'ServerStorage/HeelKawn/Config'};assert local_checkpoint.Store(private/'physical.sqlite3').load()[0]==0
++  for s in scripts(vv).values():s.text='SOURCE'
++  assert E.tostring(vv,method='c14n')==E.tostring(v,method='c14n')
++ msg='PASS: pinned input and member hashes; 3 updated scripts, 43 unchanged; canonical non-source XML identical; all 161 independent Genesis sources and founder handoff unchanged. Native developer variants and isolated checkpoint prepared without launching.'
++ (P/'BUILD_284_RESULTS.txt').write_text(msg+'\n');print(msg)
++ names={n for n in z.namelist() if not n.endswith('/') and n not in (OLD,'SHA256SUMS.txt')}
++ names.update([NEW,'CHANGES_284.patch','MANIFEST_284.json','BUILD_284_RESULTS.txt','START_HERE_284.md','FAMILY_HANDOFF_284.md','OFFICIAL_CORRESPONDENCE_284.md','VERIFICATION_284.md','NATIVE_284_CHECK.md','PROMPT_TO_EMBODIMENT_284.txt',*changes,*[p.name for p in P.glob('TEST_284_*.txt')],*[str(p.relative_to(P)) for p in (P/'Review/HK283_BASE').rglob('*') if p.is_file()]])
++ assert not any('Resident_Minds' in n or '__pycache__' in n or n.endswith('.sqlite3') or n.endswith('local_checkpoint_token.txt') for n in names)
++ (P/'SHA256SUMS.txt').write_text(''.join(f'{sha((P/n).read_bytes())}  {n}\n' for n in sorted(names)));names.add('SHA256SUMS.txt')
++ with zipfile.ZipFile(OUT,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as o:
++  for n in sorted(names):o.write(P/n,n)
++with zipfile.ZipFile(OUT) as z:
++ assert z.testzip() is None and set(z.namelist())==names
++ for row in z.read('SHA256SUMS.txt').decode().splitlines():
++  h,n=row.split('  ',1);assert sha(z.read(n))==h,n
++ assert all(sha(z.read(n))==h for n,h in info['launch_sha256'].items());assert [n for n in z.namelist() if n.endswith('.rbxlx')]==[NEW]
++ print(f'PASS: {OUT.name}, {len(names)} entries, {OUT.stat().st_size:,} bytes')

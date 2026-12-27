@@ -1,0 +1,19 @@
+test_bridge_invalid_transition_not_promoted (test257.Artifacts.test_bridge_invalid_transition_not_promoted) ... ok
+test_bridge_new_and_legacy_separate (test257.Artifacts.test_bridge_new_and_legacy_separate) ... ok
+test_capture_before_debit_and_after_insert (test257.Artifacts.test_capture_before_debit_and_after_insert) ... ok
+test_existing_duplicate_missing_and_changed_membership (test257.Artifacts.test_existing_duplicate_missing_and_changed_membership) ... ok
+test_real_membership_and_new_artifact (test257.Artifacts.test_real_membership_and_new_artifact) ... ok
+test_actor_goal_and_expiry_preserved (test257.Routes.test_actor_goal_and_expiry_preserved) ... ok
+test_all_mutation_types_and_unknown (test257.Routes.test_all_mutation_types_and_unknown) ... ok
+test_boundary_and_negative_cells (test257.Routes.test_boundary_and_negative_cells) ... ok
+test_distant_live_row_keeps_job_and_watermark (test257.Routes.test_distant_live_row_keeps_job_and_watermark) ... ok
+test_entire_query_cell_envelope_property (test257.Routes.test_entire_query_cell_envelope_property) ... ok
+test_missing_truncated_and_reset_journal (test257.Routes.test_missing_truncated_and_reset_journal) ... ok
+test_near_future_unsampled_domain (test257.Routes.test_near_future_unsampled_domain) ... ok
+test_terrain_door_collider_always_cancel (test257.Routes.test_terrain_door_collider_always_cancel) ... ok
+test_wiring_and_constant_contract (test257.Routes.test_wiring_and_constant_contract) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.007s
+
+OK

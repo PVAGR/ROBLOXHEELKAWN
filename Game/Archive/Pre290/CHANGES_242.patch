@@ -1,0 +1,267 @@
+--- 241/ServerStorage/HeelKawn/GenesisBrain
++++ 242/ServerStorage/HeelKawn/GenesisBrain
+@@ -149,26 +149,63 @@
+ function B.enabled()
+  return game:GetService('RunService'):IsStudio() and #game:GetService('Players'):GetPlayers()==1 and game:GetService('Workspace'):GetAttribute('HeelKawnGenesisModel')~=false
+ end
+-local bridgeHost='127.0.0.1'
++-- Only the launcher configures an optional HTTPS endpoint. Never publish that temporary place.
++local relayUrl = ""
++local relayToken = ""
++local function studioSocket(http)
++ local ok,ws=pcall(function()return http:CreateWebStreamClient(Enum.WebStreamClientType.WebSocket,{Url='ws://localhost:8767'})end)
++ if not ok then return nil,tostring(ws) end
++ local err,closed,reply,waiting=nil,false,nil,nil
++ local links={}
++ local function close()
++  for _,c in ipairs(links) do c:Disconnect() end
++  pcall(function()ws:Close()end)
++ end
++ links[#links+1]=ws.Error:Connect(function(_,e)err=tostring(e)end)
++ links[#links+1]=ws.Closed:Connect(function()closed=true end)
++ links[#links+1]=ws.MessageReceived:Connect(function(raw)
++  local good,r=pcall(function()return http:JSONDecode(raw)end)
++  if good and type(r)=='table' and r.id==waiting and type(r.result)=='table' then reply=r.result end
++ end)
++ local deadline=os.clock()+8
++ while ws.ConnectionState~=Enum.WebStreamClientState.Open and not err and not closed and os.clock()<deadline do task.wait(.1) end
++ if ws.ConnectionState~=Enum.WebStreamClientState.Open or err or closed then close();return nil,err or 'Studio WebSocket connection unavailable' end
++ local function post(path,data)
++  waiting=http:GenerateGUID(false);reply=nil
++  local sent,e=pcall(function()ws:Send(http:JSONEncode({id=waiting,path=path,data=data}))end)
++  if not sent then return nil,tostring(e) end
++  local untilTime=os.clock()+10
++  while not reply and not err and not closed and os.clock()<untilTime do task.wait(.1) end
++  if not reply then return nil,err or 'Studio WebSocket response unavailable' end
++  local r=reply;waiting=nil;return r
++ end
++ local hello,e=post('hello',{})
++ if not hello or hello.ready~=true or hello.protocol~=242 then close();return nil,e or 'Incompatible Studio WebSocket bridge' end
++ return {post=post,close=close}
++end
+ function B.request(kind,snapshot)
+  local http=game:GetService('HttpService')
+  local function note(msg)
+   pcall(function() game:GetService('Workspace'):SetAttribute('HeelKawnGenesisConnection',msg) end)
+  end
++ local transport,wsError
++ if relayUrl=='' then transport,wsError=studioSocket(http) end
++ local function close() if transport then transport.close() end end
+  local function fail(msg)
+-  msg=string.sub(tostring(msg or 'Unknown bridge failure'),1,220)
++  close();msg=string.sub(tostring(msg or 'Unknown bridge failure'),1,220)
+   note(msg);return {unavailable=true,error=msg}
+  end
++ local host='http://127.0.0.1:8766'
++ if relayUrl~='' then host=relayUrl end
+  local function post(path,data)
+-  local function send(host)
+-   return http:RequestAsync({Url='http://'..host..':8766/'..path,Method='POST',Headers={['Content-Type']='application/json'},Body=http:JSONEncode(data)})
+-  end
+-  local ok,result=pcall(send,bridgeHost)
+-  -- Only retry a rejected host trust check, not an ambiguous submitted request.
+-  if not ok and bridgeHost=='127.0.0.1' and string.lower(tostring(result)):find('trust check',1,true) then
+-   ok,result=pcall(send,'localhost');if ok then bridgeHost='localhost' end
+-  end
+-  if not ok then return nil,tostring(result) end
++  if transport then return transport.post(path,data) end
++  local function send()
++   local headers={['Content-Type']='application/json'}
++   if relayUrl~='' then headers.Authorization='Bearer '..relayToken end
++   return http:RequestAsync({Url=host..'/'..path,Method='POST',Headers=headers,Body=http:JSONEncode(data)})
++  end
++  local ok,result=pcall(send)
++  if not ok then return nil,tostring(result)..(wsError and (' | WebSocket: '..wsError) or '') end
+   local decoded,r=pcall(function()return http:JSONDecode(result.Body)end)
+   if not result.Success then return nil,(decoded and type(r)=='table' and r.error) or ('Bridge HTTP '..tostring(result.StatusCode)) end
+   if not decoded or type(r)~='table' then return nil,'Invalid bridge JSON' end
+@@ -185,7 +222,7 @@
+   if not r then return fail(e) end
+   if r.pending~=true then
+    if r.unavailable then return fail(r.error or 'Bridge job unavailable') end
+-   note('Qwen response received');return r
++   close();note('Qwen response received');return r
+   end
+  end
+  return fail('Qwen inference exceeded the 300-second polling budget')
+--- 241/ServerScriptService/HeelKawnWorld
++++ 242/ServerScriptService/HeelKawnWorld
+@@ -70,7 +70,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK240-village-board", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK242-studio-bridge", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.wildlifeState = require(ServerStorage.HeelKawn.WildlifeState)
+ HKDiag.wildlifeEcology = require(ServerStorage.HeelKawn.WildlifeEcology)
+ HKDiag.wildlifeActivity = require(ServerStorage.HeelKawn.WildlifeActivity)
+--- 241/model_bridge
++++ 242/model_bridge
+@@ -1,5 +1,5 @@
+ """Roblox embodiment adapter for the creator-supplied Genesis source. Local only."""
+-import contextlib, json, math, os, re, sqlite3, sys, time, uuid, threading
++import hmac, contextlib, json, math, os, re, sqlite3, sys, time, uuid, threading
+ from pathlib import Path
+ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+ ROOT=Path(__file__).resolve().parent
+@@ -9,7 +9,7 @@
+ from judgment import Judgment
+ from active_memory import tokens, excerpt
+ MODEL='qwen3.5:9b'
+-PROTOCOL=241
++PROTOCOL=242
+ INFERENCE_TIMEOUT=240
+ PIN_PATH=Path(os.environ.get('LOCALAPPDATA',str(ROOT)))/'HeelKawn'/'GenesisBridge'/'model_identity.json'
+ DATA=ROOT/'Resident_Minds'
+@@ -193,15 +193,20 @@
+             row=self.jobs.get(job) if ident(job) else None
+             return {'unavailable':True} if not row else {'pending':True} if row['result'] is None else row['result']
+ SERVICE=Service()
++AUTH_TOKEN=None
+ class Handler(BaseHTTPRequestHandler):
+     def send_json(self,status,r):
+         b=dump(r).encode();self.send_response(status);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(b)));self.end_headers()
+         try:self.wfile.write(b)
+         except (BrokenPipeError,ConnectionResetError):pass
++    def authorized(self):
++        return AUTH_TOKEN is None or hmac.compare_digest(self.headers.get("Authorization", "").encode(),("Bearer "+AUTH_TOKEN).encode())
+     def do_GET(self):
++        if not self.authorized():return self.send_json(401,{"error":"Unauthorized"})
+         if self.path!='/health':return self.send_json(404,{'error':'endpoint'})
+         self.send_json(200,{'protocol':PROTOCOL,'model':MODEL,'ready':SERVICE.verified_digest is not None,'digest':SERVICE.verified_digest,'busy':SERVICE.active is not None,'lastError':SERVICE.last_error})
+     def do_POST(self):
++        if not self.authorized():return self.send_json(401,{"error":"Unauthorized"})
+         try:
+             self.connection.settimeout(8);n=int(self.headers.get('Content-Length','0'))
+             if self.headers.get_content_type()!='application/json' or not 0<n<=32000:raise ValueError('body')
+@@ -212,12 +217,18 @@
+             status=200
+         except Exception as e:r={'unavailable':True,'error':safe_error(e)};status=400
+         self.send_json(status,r)
+-def serve(fp,on_ready=None):
+-    global SERVICE
++def serve(fp,on_ready=None,token=None):
++    global SERVICE, AUTH_TOKEN
++    AUTH_TOKEN=token
+     SERVICE=Service(verified_digest=fp)
+     with ThreadingHTTPServer(('127.0.0.1',8766),Handler) as server:
+-        print('HeelKawn Genesis resident bridge READY |',MODEL,'| http://127.0.0.1:8766',flush=True)
+-        if on_ready:on_ready()
+-        server.serve_forever()
++        from studio_transport import start
++        ws=start(SERVICE) if token is None else None
++        try:
++            print('HeelKawn Genesis resident bridge READY |',MODEL,'| local WebSocket + HTTP' if ws else '| authenticated HTTPS origin',flush=True)
++            if on_ready:on_ready()
++            server.serve_forever()
++        finally:
++            if ws:ws.shutdown()
+ if __name__=='__main__':
+     serve(preflight())
+--- 241/launch_heelkawn
++++ 242/launch_heelkawn
+@@ -1,9 +1,9 @@
+ """Local Windows launcher; never downloads, replaces or uploads model weights."""
+-import json, os, shutil, subprocess, sys, time, threading, urllib.request, urllib.error
++import json, os, shutil, subprocess, sys, time, threading, urllib.request, urllib.error, secrets, re, queue
+ from pathlib import Path
+ import model_bridge as b
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_241_Connected.rbxlx'
++WORLD=ROOT/'HeelKawn_242_Studio_Bridge.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+@@ -33,17 +33,77 @@
+     except urllib.error.HTTPError as e:raise RuntimeError('An older or incompatible bridge is running on port 8766. Close its window, then rerun.') from e
+     except (OSError,ValueError):return None
+ 
+-def open_world():
++def open_world(world=None):
++    world=world or WORLD
+     if '--bridge-only' in sys.argv:return
+-    if not WORLD.is_file():raise RuntimeError('World missing: '+str(WORLD))
+-    if os.name!='nt':print('Open this world in Studio:',WORLD,flush=True);return
+-    try:os.startfile(str(WORLD))
+-    except OSError:print('Open this file manually in Roblox Studio:',WORLD,flush=True)
++    if not world.is_file():raise RuntimeError('World missing: '+str(world))
++    if os.name!='nt':print('Open this world in Studio:',world,flush=True);return
++    try:os.startfile(str(world))
++    except OSError:print('Open this file manually in Roblox Studio:',world,flush=True)
++
++def relay_world(url,token,source=WORLD):
++    if not re.fullmatch(r'https://[a-z0-9-]+\.trycloudflare\.com',url) or not re.fullmatch(r'[0-9a-f]{64}',token):raise ValueError('Invalid relay configuration')
++    text=source.read_text(encoding='utf-8')
++    for old,new in [('local relayUrl = ""','local relayUrl = '+json.dumps(url)),('local relayToken = ""','local relayToken = '+json.dumps(token))]:
++        if text.count(old)!=1:raise ValueError('Unexpected place template')
++        text=text.replace(old,new,1)
++    target=source.with_name('HeelKawn_242_HTTPS_PRIVATE.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
++
++def start_relay(fp):
++    print('OPTIONAL INTERNET MODE: world observations and model replies travel through Cloudflare HTTPS. Qwen and its weights remain local. Never share or publish the generated private place.',flush=True)
++    if input('Type YES to authorize this temporary HTTPS connection: ').strip()!='YES':return
++    exe=shutil.which('cloudflared') or str(ROOT/'cloudflared.exe')
++    if not Path(exe).is_file():raise RuntimeError('Install cloudflared with winget install --id Cloudflare.cloudflared -e, reopen the launcher, then retry HTTPS mode.')
++    token=secrets.token_hex(32);errors=[]
++    def origin():
++        try:b.serve(fp,token=token)
++        except Exception as e:errors.append(e)
++    threading.Thread(target=origin,daemon=True).start()
++    def health(url):
++        req=urllib.request.Request(url+'/health',headers={'Authorization':'Bearer '+token})
++        with urllib.request.urlopen(req,timeout=5) as response:return json.load(response)
++    for _ in range(20):
++        if errors:raise errors[0]
++        try:
++            if health('http://127.0.0.1:8766').get('digest')==fp:break
++        except (OSError,ValueError):pass
++        time.sleep(.5)
++    else:raise RuntimeError('Authenticated local origin did not start')
++    proc=subprocess.Popen([exe,'tunnel','--url','http://127.0.0.1:8766'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf-8',errors='replace')
++    messages=queue.Queue();target=None
++    def drain():
++        for line in proc.stdout:
++            m=re.search(r'https://[a-z0-9-]+\.trycloudflare\.com',line)
++            if m:messages.put(m.group())
++    threading.Thread(target=drain,daemon=True).start()
++    try:
++        try:url=messages.get(timeout=60)
++        except queue.Empty:raise RuntimeError('Temporary Cloudflare URL not received; check internet or cloudflared configuration')
++        for _ in range(20):
++            if proc.poll() is not None:raise RuntimeError('Cloudflare tunnel exited')
++            try:
++                response=health(url)
++                if response.get('digest')==fp and response.get('protocol')==b.PROTOCOL and response.get('ready'):break
++            except (OSError,ValueError):pass
++            time.sleep(1)
++        else:raise RuntimeError('Public HTTPS authenticated health check failed')
++        target=relay_world(url,token);print('Authenticated HTTPS route verified. Opening private Studio place. Keep this window open.',flush=True);open_world(target)
++        while proc.poll() is None:time.sleep(1)
++        raise RuntimeError('HTTPS tunnel stopped')
++    finally:
++        if proc.poll() is None:
++            proc.terminate()
++            try:proc.wait(timeout=5)
++            except subprocess.TimeoutExpired:proc.kill();proc.wait()
++        if target:
++            try:target.unlink()
++            except OSError:pass
+ 
+ def main():
+     tags=ensure_ollama();names=[x.get('name') for x in tags.get('models',[])];print('Installed models:',', '.join(str(n) for n in names),flush=True)
+     fp=b.installed_digest();b.check_pin(fp)
+     existing=bridge_status()
++    if '--https' in sys.argv and existing is not None:raise RuntimeError('Close the existing bridge before starting HTTPS mode')
+     if existing is not None:
+         if existing.get('protocol')!=b.PROTOCOL or not existing.get('ready') or existing.get('digest')!=fp or existing.get('model')!=b.MODEL:raise RuntimeError('Existing bridge incompatible or model identity differs. Close the old bridge window and rerun.')
+         print('Verified bridge already running; reusing it.',flush=True);open_world();return
+@@ -56,7 +116,8 @@
+     finally:stop.set()
+     print('Qwen verified:',b.MODEL,verified,flush=True)
+     # Do not open the place before the listening socket has been bound.
+-    b.serve(verified,on_ready=open_world)
++    if '--https' in sys.argv:start_relay(verified)
++    else:b.serve(verified,on_ready=open_world)
+ 
+ if __name__=='__main__':
+     try:main()

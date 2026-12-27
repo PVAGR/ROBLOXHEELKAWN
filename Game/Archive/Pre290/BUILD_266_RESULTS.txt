@@ -1,0 +1,3 @@
+PASS: 46 embedded scripts; 6 changed, 40 unchanged; equivalent non-source XML; 161 Genesis files and 16 reference files preserved. Bridge and recall classification changed intentionally; transport unchanged.
+Input archive SHA256: f8e81af491afded2a93c2fb69708bf84112c9a038b15cf84f792df019dbb1306
+World SHA256: ca6f01abcf36fb56c23e06557dbe52897bf94419e816946d9a9246fee9a47d38

@@ -1,0 +1,152 @@
+test_empty_private_store_requires_fresh (__main__.Lineage.test_empty_private_store_requires_fresh) ... FAIL
+test_lost_ack_same_bytes (__main__.Lineage.test_lost_ack_same_bytes) ... ok
+test_normal_same_run_and_exact_fork (__main__.Lineage.test_normal_same_run_and_exact_fork) ... ok
+test_reopen_detects_validly_encoded_conflicting_history (__main__.Lineage.test_reopen_detects_validly_encoded_conflicting_history) ... FAIL
+test_same_run_changed_branch_rejected (__main__.Lineage.test_same_run_changed_branch_rejected) ... FAIL
+test_same_run_changed_restored_tick_rejected (__main__.Lineage.test_same_run_changed_restored_tick_rejected) ... FAIL
+test_sibling_cannot_overwrite (__main__.Lineage.test_sibling_cannot_overwrite) ... FAIL
+test_stale_parent_tick_rejected (__main__.Lineage.test_stale_parent_tick_rejected) ... FAIL
+test_unrelated_fresh_run_rejected (__main__.Lineage.test_unrelated_fresh_run_rejected) ... FAIL
+test_unrelated_parent_rejected (__main__.Lineage.test_unrelated_parent_rejected) ... FAIL
+test_valid_second_fork_from_latest (__main__.Lineage.test_valid_second_fork_from_latest) ... ok
+test_dark_delay_no_entry_until_dispatch (__main__.Outcomes.test_dark_delay_no_entry_until_dispatch) ... FAIL
+test_invalid_body_no_shadow_entry_even_if_sample_called (__main__.Outcomes.test_invalid_body_no_shadow_entry_even_if_sample_called) ... FAIL
+test_point_transition_retains_exact_binding_and_unknown_terminal (__main__.Outcomes.test_point_transition_retains_exact_binding_and_unknown_terminal) ... ok
+test_pre_entry_observation_not_credited_to_exact_choice (__main__.Outcomes.test_pre_entry_observation_not_credited_to_exact_choice) ... FAIL
+test_real_dispatch_emits_entered_once (__main__.Outcomes.test_real_dispatch_emits_entered_once) ... ok
+test_recovery_bypass_no_entry (__main__.Outcomes.test_recovery_bypass_no_entry) ... FAIL
+test_shadow_sample_at_only_live_dispatch_boundary (__main__.Outcomes.test_shadow_sample_at_only_live_dispatch_boundary) ... FAIL
+
+======================================================================
+FAIL: test_empty_private_store_requires_fresh (__main__.Lineage.test_empty_private_store_requires_fresh)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk282work/test282.py", line 76, in test_empty_private_store_requires_fresh
+    with self.assertRaises(ValueError):self.s.commit(0,fork())
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_reopen_detects_validly_encoded_conflicting_history (__main__.Lineage.test_reopen_detects_validly_encoded_conflicting_history)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk282work/test282.py", line 81, in test_reopen_detects_validly_encoded_conflicting_history
+    with self.assertRaises(ValueError):L.Store(self.path)
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_same_run_changed_branch_rejected (__main__.Lineage.test_same_run_changed_branch_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk282work/test282.py", line 68, in test_same_run_changed_branch_rejected
+    with self.assertRaises(ValueError):self.s.commit(1,raw(11,branch='d'*32))
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_same_run_changed_restored_tick_rejected (__main__.Lineage.test_same_run_changed_restored_tick_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk282work/test282.py", line 71, in test_same_run_changed_restored_tick_rejected
+    with self.assertRaises(ValueError):self.s.commit(2,fork(12,restoredTick=9))
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_sibling_cannot_overwrite (__main__.Lineage.test_sibling_cannot_overwrite)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk282work/test282.py", line 65, in test_sibling_cannot_overwrite
+    with self.assertRaises(ValueError):self.s.commit(2,fork(12,branch='f'*32,run='1'*32))
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_stale_parent_tick_rejected (__main__.Lineage.test_stale_parent_tick_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk282work/test282.py", line 61, in test_stale_parent_tick_rejected
+    with self.assertRaises(ValueError):self.s.commit(2,fork(12))
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_unrelated_fresh_run_rejected (__main__.Lineage.test_unrelated_fresh_run_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk282work/test282.py", line 74, in test_unrelated_fresh_run_rejected
+    with self.assertRaises(ValueError):self.s.commit(1,raw(11,branch='d'*32,run='e'*32))
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_unrelated_parent_rejected (__main__.Lineage.test_unrelated_parent_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk282work/test282.py", line 57, in test_unrelated_parent_rejected
+    with self.assertRaises(ValueError):self.s.commit(1,bad)
+         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^
+AssertionError: ValueError not raised
+
+======================================================================
+FAIL: test_dark_delay_no_entry_until_dispatch (__main__.Outcomes.test_dark_delay_no_entry_until_dispatch)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk282work/test282.py", line 29, in test_dark_delay_no_entry_until_dispatch
+    run(PRE+DISPATCH+'''begin();local t=bind(11);dark=true;simTick=13;Survival.executeLivingTask(p);assert(dispatched==0 and count('executor_entered')==0 and not t.genesisExact.entered);dark=false;simTick=14;Survival.executeLivingTask(p);assert(dispatched==1 and count('executor_entered')==1 and t.genesisExact.entered)''')
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk282work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "table.clone=function(t)local q={};for k,v in ..."]:722: assertion failed!
+
+======================================================================
+FAIL: test_invalid_body_no_shadow_entry_even_if_sample_called (__main__.Outcomes.test_invalid_body_no_shadow_entry_even_if_sample_called)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk282work/test282.py", line 33, in test_invalid_body_no_shadow_entry_even_if_sample_called
+    run(PRE+DISPATCH+'''begin();local t=bind(11);p.bodyEpoch=1;B.shadowCall('sample',p,t,12);executeTask(p);assert(dispatched==0 and count('executor_entered')==0 and not p.task and routeStops==1);B.flushExact();cb();assert(#events==2 and events[1].kind=='bound' and events[2].kind=='interrupted')''')
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk282work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "table.clone=function(t)local q={};for k,v in ..."]:722: assertion failed!
+
+======================================================================
+FAIL: test_pre_entry_observation_not_credited_to_exact_choice (__main__.Outcomes.test_pre_entry_observation_not_credited_to_exact_choice)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk282work/test282.py", line 35, in test_pre_entry_observation_not_credited_to_exact_choice
+    run(PRE+DISPATCH+'''begin();local t=bind(11);B.receiptOutcome(p,t.type,false,12);assert(not t.genesisProposal.done and count('legacy_outcome')==0);executeTask(p);B.receiptOutcome(p,t.type,true,13);assert(t.genesisProposal.done and count('legacy_outcome')==1)''')
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk282work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "table.clone=function(t)local q={};for k,v in ..."]:722: assertion failed!
+
+======================================================================
+FAIL: test_recovery_bypass_no_entry (__main__.Outcomes.test_recovery_bypass_no_entry)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk282work/test282.py", line 31, in test_recovery_bypass_no_entry
+    run(PRE+DISPATCH+'''begin();local t=bind(11);pocket=true;Survival.executeLivingTask(p);assert(dispatched==0 and count('executor_entered')==0 and not t.genesisExact.entered);pocket=false;expired=true;Survival.executeLivingTask(p);assert(dispatched==0 and count('executor_entered')==0)''')
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk282work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "table.clone=function(t)local q={};for k,v in ..."]:722: assertion failed!
+
+======================================================================
+FAIL: test_shadow_sample_at_only_live_dispatch_boundary (__main__.Outcomes.test_shadow_sample_at_only_live_dispatch_boundary)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk282work/test282.py", line 41, in test_shadow_sample_at_only_live_dispatch_boundary
+    self.assertIn('HKDiag.genesis.shadowCall("sample",person,t,simTick)',PREFIX)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'HKDiag.genesis.shadowCall("sample",person,t,simTick)' not found in 'local function executeTask(person)\n if Survival.refugeDeadline(person,person.task) then return end\n if Survival.escapePocket(person) then\n  local t=person.task; local life=t and t.refugeLife\n  if life then life.bypass="pocket_recovery"; life.recoveryTicks=(life.recoveryTicks or 0)+1; life.lastRecovery=simTick end\n  return\n end\n\tlocal t = person.task\n if not t then return end\n local ag=Survival.agriculturalActionKey(t); if ag then Survival.count("agExecuted:"..ag) end\n if t.childSupplyIndex and not Survival.childSupplyValid(person,t) then person.task=nil; Survival.routeStop(person); return end\n if t.maintenanceSupplyId and not Survival.maintenanceSupplyValid(person,t) then person.task=nil; Survival.routeStop(person); return end\n if t.careProvision and (not Survival.careJourneyValid(person,t) or Survival.careHasFood(person)) then t.careAborted=true; person.task=nil; Survival.routeStop(person); return end\n if t.cwGroup then local g=Survival.cwMember(person); if not g or g.id~=t.cwGroup then person.task=nil; return end end\n if (t.type=="furnish" or t.type=="gardenTend" or t.type=="construct" or t.type=="chop" or t.type=="mine" or t.type=="build" or t.type=="plantTree" or t.type=="sowBerry" or t.type=="excavateVoxel" or t.type=="cwAssist") and Survival.illumination(person)<0.5 and simTick%2==1 then Survival.count("darkWorkDelays"); Survival.noteDarkWork(person); return end\n if not HKDiag.genesis.enterExact(person,t,simTick) then person.task=nil;Survival.routeStop(person);return end\n\n dispatched=dispatched+1\nend\n'
+
+----------------------------------------------------------------------
+Ran 18 tests in 0.187s
+
+FAILED (failures=13)

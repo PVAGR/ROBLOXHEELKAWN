@@ -1,0 +1,10 @@
+# Native acceptance · HK304
+
+Use a disposable Studio Play session with one player. Record the build, Studio version, tick, site and first Output error on any failure. Do not publish the staged place.
+
+1. Open the unconfigured place directly. Observe a new world. Check that Audit has a row per living non-player resident and the two display modes have different headings. Confirm no save buttons appear. Wait for five ready halls.
+2. In Councils, call the High Council. Watch all four representatives travel and take their own seats. Read Minutes, follow the chair and verify the chair reaches the physical board. Look for the same identities in the posted roll. A missing participant or missing board must prevent signing.
+3. Watch the field test for 300 simulation ticks after signing. Refresh the board and compare counts with Minutes. Check that reaching zero is reported as a miss. Use Ask for an alternative. Inspect the baseline in the next dispatch.
+4. Start the batch file in a fresh folder. With optional Ollama running, activate Qwen first before the next assembly. Inspect the actual source of each reply. If the tutor fails, the remaining turns should say Resident. If Qwen answers, compare the cited words and argument to the previous turn. A matching receipt only proves the recorded exchange.
+5. Save after people have walked paths and the chair has posted. Verify saved turns in Minutes, then Verify save in Audit. Capture the generation and tick. Use Save & title and wait for its own confirmation. Stop Play, keep the launcher open and press Play again in the same private file. Check the newest generation, choose Load & observe and compare bonds, resident results, construction, paths, supplies and letters. Live Qwen receipts are scoped to one run.
+6. Stop Play before closing the launcher. Relaunch to verify a fresh world. For a longer run, note Studio memory, active delegates, frame time, rejected actions, committed checkpoints and any native errors. No unlimited-duration claim is made.

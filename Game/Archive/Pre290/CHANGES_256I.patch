@@ -1,0 +1,372 @@
+--- a/START_HERE.md
++++ b/START_HERE.md
+@@ -1,4 +1,3 @@
+-# SEND TO INTELLIGENCE — HK256
+-Destination: the separate HeelKawn intelligence / soul development conversation. Do not send this ZIP back to the Roblox embodiment conversation.
+-This is also the complete playable world package: for your own local testing extract into a new folder, close the old bridge, run START_HEELKAWN.bat and press Play in Studio. Preserve prior world/evidence first: Studio autosave may be unavailable. Qwen 3.5 9B remains pinned; no manual activation. The new world is HeelKawn_256_Payment_Continuity.rbxlx. No native verification is claimed.
+-To intelligence branch: read OFFICIAL_CORRESPONDENCE_256.md and FAMILY_HANDOFF_256.md. Return one ZIP named SEND_TO_EMBODIMENT_HK256I_INTELLIGENCE_RESPONSE.zip (or next agreed suffix). Retain destination prefix even if version changes.
++# SEND TO EMBODIMENT — HK256-I
++Richard: upload this ZIP to the separate HeelKawn Roblox/game development conversation. Do not return this ZIP to the intelligence conversation. The next incoming ZIP should start SEND_TO_INTELLIGENCE_.
++Developer: read OFFICIAL_CORRESPONDENCE_256I.md, FAMILY_HANDOFF_256I.md and VERIFICATION_256I.md. New reference code and executable tests in Review/HK256I. Original playable HK256 world remains unchanged; no new playable build is claimed. START_HERE_256_INPUT.md contains original instructions for that baseline. Existing launchers are unchanged. Do not confuse reference tests with native acceptance.
+--- a/FAMILY_HANDOFF.md
++++ b/FAMILY_HANDOFF.md
+@@ -1,2 +1,2 @@
+-# HK256 handoff — destination INTELLIGENCE
+-Source: incoming SEND_TO_EMBODIMENT_HK255H_INTELLIGENCE_RESPONSE.zip. Read OFFICIAL_CORRESPONDENCE_256.md, START_HERE.md, MANIFEST_256.json and VERIFICATION_256.md. Preserve all earlier canon and Creator decisions. New host guard and stage comparison are active at launch. The reference global debit guard and allocation/outbox designs are not production functionality. Native verification pending. Follow destination-prefixed names; no duplicate response to same archive. Live. Create. Love.
++# HK256-I handoff — SEND TO EMBODIMENT
++The active playable baseline remains HK256. Reference evidence v2 delivered, 25 tests; inherited 145 rerun passing. No native change or certification. Read OFFICIAL_CORRESPONDENCE_256I.md and VERIFICATION_256I.md. Preserve earlier handoffs, canon, Genesis source, identities, history, and model. Implement actual host binding and persistence only where justified; prioritize seed 4401 native comparison at 5k/15k ticks. Next return SEND_TO_INTELLIGENCE_HK257_IMPLEMENTATION.zip (or actual next build number). No duplicate archive round trips. Live. Create. Love.
+--- a/Review/HK256I/durable_evidence.py
++++ b/Review/HK256I/durable_evidence.py
+@@ -0,0 +1,131 @@
++"""Opt-in reference only. No game mutation, model calls, HTTP or existing DB migration.
++Run registration and event emission MUST be restricted to the authoritative host.
++"""
++import json
++from pathlib import Path
++from Review.HK250E.stage2_ledger import canonical, digest, transaction, scope, tick, ident, require
++from Review.HK254G.lifecycle import STAGES, verify_payload
++from project_reasoning import qmap
++
++SCHEMA='heelkawn.physical-evidence/2'
++FIELDS={'schema','scope','seq','tick','kind','attempt','binding','result','payload'}
++BINDING={'project','target','incarnation','stage','expectedCost'}
++
++def envelope(e):
++    require(isinstance(e,dict) and set(e)==FIELDS and e['schema']==SCHEMA,'envelope')
++    scope(e['scope']); require(e['scope']['world']!=e['scope']['run'],'separate world/run IDs'); require(tick(e['seq']) and e['seq']>0 and tick(e['tick']),'sequence/tick')
++    require(e['kind'] in ('scope','intent','outcome'),'kind')
++    if e['kind']=='scope':
++        require(all(e[k] is None for k in ('attempt','binding','result','payload')),'scope event fields')
++    else:
++        b=e['binding']; require(ident(e['attempt']) and isinstance(b,dict) and set(b)==BINDING,'attempt/binding')
++        require(all(ident(b[k]) for k in ('project','target','incarnation')) and b['stage'] in STAGES,'binding values')
++        cost=qmap(b['expectedCost']); require(isinstance(b['expectedCost'],dict) and (bool(cost) and all(n>0 for n in cost.values()) if b['stage']=='payment' else not cost),'expected cost')
++        if e['kind']=='intent': require(e['result'] is None and e['payload'] is None,'intent fields')
++        else:
++            require(e['result'] in ('success','blocked','interrupted','unknown'),'outcome result')
++            require(verify_payload(b['stage'],e['payload']) if e['result']=='success' else e['payload']=={},'outcome measurement')
++            if e['result']=='success' and b['stage']=='payment': require(e['payload']['cost']==cost,'payment differs from bound intent')
++    raw=canonical(e);require(len(raw.encode())<=8192,'event bounds');return raw
++
++def ack(e):
++    return {'world':e['scope']['world'],'run':e['scope']['run'],'seq':e['seq'],'digest':digest(e),'committed':True}
++
++class Receiver:
++    def __init__(self,path):
++        self.path=Path(path)
++        with transaction(self.path) as c:
++            c.execute('CREATE TABLE IF NOT EXISTS streams(world TEXT,run TEXT,last_seq INTEGER NOT NULL,last_tick INTEGER NOT NULL,closed INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(world,run))')
++            c.execute('CREATE TABLE IF NOT EXISTS events(world TEXT,run TEXT,seq INTEGER,packet TEXT NOT NULL,PRIMARY KEY(world,run,seq))')
++            c.execute('CREATE TABLE IF NOT EXISTS actors(world TEXT,run TEXT,actor TEXT,scope TEXT NOT NULL,PRIMARY KEY(world,run,actor))')
++            c.execute('CREATE TABLE IF NOT EXISTS attempts(world TEXT,run TEXT,id TEXT,scope TEXT NOT NULL,binding TEXT NOT NULL,state TEXT NOT NULL,first_seq INTEGER NOT NULL,last_seq INTEGER NOT NULL,PRIMARY KEY(world,run,id))')
++            c.execute('CREATE TABLE IF NOT EXISTS payments(world TEXT,target TEXT,incarnation TEXT,run TEXT,seq INTEGER,PRIMARY KEY(world,target,incarnation))')
++    def register_run(self,world,run):
++        """Trusted host lifecycle only; never call from model or unauthenticated packet."""
++        require(ident(world) and ident(run) and world!=run,'run identifiers')
++        with transaction(self.path) as c:
++            row=c.execute('SELECT closed FROM streams WHERE world=? AND run=?',(world,run)).fetchone()
++            if row: require(not row['closed'],'run closed')
++            else:
++                require(not c.execute('SELECT 1 FROM streams WHERE world=? AND closed=0',(world,)).fetchone(),'world already has active run')
++                c.execute('INSERT INTO streams VALUES(?,?,0,0,0)',(world,run))
++    def close_run(self,world,run):
++        """Retire only after reconciliation. Undelivered events after retirement remain unknown."""
++        with transaction(self.path) as c:
++            require(c.execute('UPDATE streams SET closed=1 WHERE world=? AND run=?',(world,run)).rowcount==1,'unknown run')
++            c.execute("UPDATE attempts SET state='unknown' WHERE world=? AND run=? AND state='pending'",(world,run))
++    def accept(self,e):
++        raw=envelope(e);s=e['scope'];w,r,a=(s[k] for k in ('world','run','actor')); key=(w,r);seq=e['seq'];ss=canonical(s)
++        with transaction(self.path) as c:
++            prior=c.execute('SELECT packet FROM events WHERE world=? AND run=? AND seq=?',(*key,seq)).fetchone()
++            if prior:
++                require(prior['packet']==raw,'conflicting event reuse')
++                return ack(e)
++            stream=c.execute('SELECT * FROM streams WHERE world=? AND run=?',key).fetchone()
++            require(stream and not stream['closed'],'unregistered/closed run')
++            require(seq==stream['last_seq']+1,'sequence gap')
++            require(e['tick']>=stream['last_tick'],'tick regression')
++            prev=c.execute('SELECT scope FROM actors WHERE world=? AND run=? AND actor=?',(*key,a)).fetchone()
++            if e['kind']=='scope':
++                if prev:
++                    old=json.loads(prev['scope'])
++                    require(s['body']>=old['body'] and s['control']>=old['control'] and s!=old,'nonadvancing scope')
++                    # Absence of a terminal physical measurement is not an observed interruption.
++                    c.execute("UPDATE attempts SET state='unknown' WHERE world=? AND run=? AND scope=? AND state='pending'",(*key,prev['scope']))
++                c.execute('INSERT INTO actors VALUES(?,?,?,?) ON CONFLICT(world,run,actor) DO UPDATE SET scope=excluded.scope',(*key,a,ss))
++            else:
++                require(prev and prev['scope']==ss,'stale/unregistered actor scope')
++                aid=e['attempt'];b=e['binding'];bs=canonical(b)
++                row=c.execute('SELECT * FROM attempts WHERE world=? AND run=? AND id=?',(*key,aid)).fetchone()
++                if e['kind']=='intent':
++                    require(row is None,'attempt reuse')
++                    c.execute('INSERT INTO attempts VALUES(?,?,?,?,?,?,?,?)',(*key,aid,ss,bs,'pending',seq,seq))
++                else:
++                    require(row and row['state']=='pending' and row['scope']==ss and row['binding']==bs,'no matching pending intent')
++                    if b['stage']=='payment' and e['result']=='success':
++                        require(not c.execute('SELECT 1 FROM payments WHERE world=? AND target=? AND incarnation=?',(w,b['target'],b['incarnation'])).fetchone(),'duplicate observed component payment')
++                        c.execute('INSERT INTO payments VALUES(?,?,?,?,?)',(w,b['target'],b['incarnation'],r,seq))
++                    c.execute('UPDATE attempts SET state=?,last_seq=? WHERE world=? AND run=? AND id=?',(e['result'],seq,*key,aid))
++            c.execute('INSERT INTO events VALUES(?,?,?,?)',(*key,seq,raw))
++            c.execute('UPDATE streams SET last_seq=?,last_tick=? WHERE world=? AND run=?',(seq,e['tick'],*key))
++        return ack(e)
++    def summary(self,s,project,target,incarnation):
++        scope(s); require(all(ident(i) for i in (project,target,incarnation)),'summary binding')
++        out={k:[] for k in sorted(STAGES)}
++        with transaction(self.path) as c:
++            for row in c.execute('SELECT * FROM attempts WHERE world=? AND run=? AND scope=? ORDER BY first_seq',(s['world'],s['run'],canonical(s))):
++                b=json.loads(row['binding'])
++                if (b['project'],b['target'],b['incarnation'])==(project,target,incarnation):
++                    out[b['stage']].append({'attempt':row['id'],'status':'unknown' if row['state']=='pending' else row['state'],'intentSeq':row['first_seq'],'lastSeq':row['last_seq']})
++        return out
++
++class Sender:
++    """Durable transport-only reference. Host must persist intent BEFORE physical work.
++    Retrying pending packets never calls executor. No claim of atomicity with Roblox.
++    """
++    def __init__(self,path,world,run):
++        require(ident(world) and ident(run) and world!=run,'sender scope');self.path=Path(path);self.key=(world,run)
++        with transaction(self.path) as c:
++            c.execute('CREATE TABLE IF NOT EXISTS sender(world TEXT,run TEXT,last_seq INTEGER,last_tick INTEGER,PRIMARY KEY(world,run))')
++            c.execute('CREATE TABLE IF NOT EXISTS outgoing(world TEXT,run TEXT,seq INTEGER,packet TEXT,acked INTEGER DEFAULT 0,PRIMARY KEY(world,run,seq))')
++            c.execute('INSERT OR IGNORE INTO sender VALUES(?,?,0,0)',self.key)
++    def append(self,s,at,kind,attempt=None,binding=None,result=None,payload=None):
++        scope(s);require((s['world'],s['run'])==self.key,'sender scope mismatch')
++        with transaction(self.path) as c:
++            row=c.execute('SELECT last_seq,last_tick FROM sender WHERE world=? AND run=?',self.key).fetchone()
++            require(tick(at) and at>=row['last_tick'],'sender tick regression')
++            e=dict(schema=SCHEMA,scope=s,seq=row['last_seq']+1,tick=at,kind=kind,attempt=attempt,binding=binding,result=result,payload=payload)
++            raw=envelope(e)
++            c.execute('INSERT INTO outgoing VALUES(?,?,?,?,0)',(*self.key,e['seq'],raw))
++            c.execute('UPDATE sender SET last_seq=?,last_tick=? WHERE world=? AND run=?',(e['seq'],at,*self.key))
++        return json.loads(raw)
++    def pending(self,limit=20):
++        require(type(limit) is int and 1<=limit<=20,'batch limit')
++        with transaction(self.path) as c:
++            return [json.loads(x['packet']) for x in c.execute('SELECT packet FROM outgoing WHERE world=? AND run=? AND acked=0 ORDER BY seq LIMIT ?',(*self.key,limit))]
++    def acknowledge(self,a):
++        require(isinstance(a,dict) and set(a)=={'world','run','seq','digest','committed'} and (a['world'],a['run'])==self.key and tick(a['seq']) and a['committed'] is True,'ack scope/shape')
++        with transaction(self.path) as c:
++            row=c.execute('SELECT packet FROM outgoing WHERE world=? AND run=? AND seq=?',(*self.key,a['seq'])).fetchone()
++            require(row and ack(json.loads(row['packet']))==a,'ack digest')
++            c.execute('UPDATE outgoing SET acked=1 WHERE world=? AND run=? AND seq=?',(*self.key,a['seq']))
+--- a/Review/HK256I/test_durable_evidence.py
++++ b/Review/HK256I/test_durable_evidence.py
+@@ -0,0 +1,71 @@
++import unittest,tempfile,copy,sqlite3
++from pathlib import Path
++from Review.HK256I.durable_evidence import Receiver,Sender,ack
++
++class Durable(unittest.TestCase):
++ def setUp(self):
++  self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);p=Path(self.tmp.name);self.rp=p/'receiver.db';self.sp=p/'sender.db'
++  self.r=Receiver(self.rp);self.r.register_run('world','run');self.s=Sender(self.sp,'world','run');self.scope=dict(world='world',run='run',actor='a',body=1,control=1);self.b=dict(project='p',target='bench',incarnation='i1',stage='payment',expectedCost={'wood':4});self.pay=dict(cost={'wood':4},before={'wood':5},after={'wood':1},placed=True)
++  self.send('scope',at=0)
++ def packet(self,kind,at=1,aid=None,b=None,result=None,payload=None,s=None):return self.s.append(s or self.scope,at,kind,aid,b,result,payload)
++ def send(self,*args,**kw):
++  e=self.packet(*args,**kw);self.s.acknowledge(self.r.accept(e));return e
++ def intent(self,b=None,aid='attempt',at=1):return self.send('intent',at,aid,b or self.b)
++ def success(self,b=None,aid='attempt',at=2,payload=None):return self.send('outcome',at,aid,b or self.b,'success',payload if payload is not None else self.pay)
++ def summary(self,s=None,b=None):
++  b=b or self.b;return self.r.summary(s or self.scope,b['project'],b['target'],b['incarnation'])
++ def test_payment(self):self.intent();self.success();self.assertEqual(self.summary()['payment'][0]['status'],'success');self.assertEqual(self.summary()['use'],[])
++ def test_lost_ack_after_commit(self):
++  self.intent();e=self.packet('outcome',2,'attempt',self.b,'success',self.pay);a=self.r.accept(e);self.r=Receiver(self.rp);self.s=Sender(self.sp,'world','run');self.assertEqual(self.s.pending(),[e]);self.assertEqual(self.r.accept(e),a);self.s.acknowledge(a);self.assertEqual(self.s.pending(),[]);self.assertEqual(len(self.summary()['payment']),1)
++ def test_sender_crash_before_delivery(self):
++  e=self.packet('intent',1,'attempt',self.b);self.s=Sender(self.sp,'world','run');self.assertEqual(self.s.pending(),[e]);self.s.acknowledge(self.r.accept(e));self.assertEqual(self.summary()['payment'][0]['status'],'unknown')
++ def test_crash_after_mutation_before_outcome_no_replay(self):
++  self.intent();self.r=Receiver(self.rp);self.s=Sender(self.sp,'world','run');self.assertEqual(self.s.pending(),[]);self.assertEqual(self.summary()['payment'][0]['status'],'unknown')
++ def test_conflicting_reuse(self):
++  e=self.intent();e['binding']['target']='other';self.assertRaises(ValueError,self.r.accept,e);self.assertEqual(len(self.summary()['payment']),1)
++ def test_gap_recovered(self):
++  e=self.packet('intent',1,'attempt',self.b);f=self.packet('outcome',2,'attempt',self.b,'success',self.pay);self.assertRaises(ValueError,self.r.accept,f);self.r.accept(e);self.r.accept(f);self.assertEqual(self.summary()['payment'][0]['status'],'success')
++ def test_bad_ack(self):
++  e=self.packet('intent',1,'attempt',self.b);a=self.r.accept(e);a['digest']='bad';self.assertRaises(ValueError,self.s.acknowledge,a);self.assertEqual(self.s.pending(),[e])
++ def test_scope_change_pending_unknown(self):
++  self.intent();new=dict(self.scope,body=2);self.send('scope',at=2,s=new);self.assertEqual(self.summary()['payment'][0]['status'],'unknown');self.assertEqual(self.summary(new)['payment'],[]);e=self.packet('outcome',3,'attempt',self.b,'success',self.pay);self.assertRaises(ValueError,self.r.accept,e)
++ def test_old_duplicate_after_scope_change(self):
++  e=self.intent();self.send('scope',at=2,s=dict(self.scope,control=2));self.assertEqual(self.r.accept(e),ack(e))
++ def test_other_actor_cannot_claim(self):
++  self.intent();other=dict(self.scope,actor='b');self.send('scope',at=2,s=other);e=self.packet('outcome',3,'attempt',self.b,'success',self.pay,s=other);self.assertRaises(ValueError,self.r.accept,e)
++ def test_replaced_component_not_same(self):
++  self.intent();self.success();other=dict(self.b,incarnation='i2');self.assertEqual(self.summary(b=other)['payment'],[])
++ def test_interrupted_is_not_use(self):
++  b=dict(self.b,stage='use',expectedCost={});self.intent(b);self.send('outcome',2,'attempt',b,'interrupted',{});self.assertEqual(self.summary()['use'][0]['status'],'interrupted')
++ def test_access_not_use(self):
++  b=dict(self.b,stage='access',expectedCost={});self.intent(b);self.success(b,payload={'reached':True,'revision':3});self.assertEqual(self.summary()['access'][0]['status'],'success');self.assertEqual(self.summary()['use'],[])
++ def test_measured_tool_use(self):
++  b=dict(self.b,stage='use',expectedCost={});self.intent(b);p=dict(success=True,artifact='tool1',beforeIds=[],afterIds=['tool1'],cost={'wood':1},before={'wood':2},after={'wood':1});self.success(b,payload=p);self.assertEqual(self.summary()['use'][0]['status'],'success')
++ def test_false_payment_rejected_before_queue(self):
++  self.intent();bad=dict(self.pay,after={'wood':5});self.assertRaises(ValueError,self.packet,'outcome',2,'attempt',self.b,'success',bad);self.assertEqual(self.s.pending(),[])
++ def test_double_payment_rejected(self):
++  self.intent();self.success();self.intent(aid='again',at=3);e=self.packet('outcome',4,'again',self.b,'success',self.pay);self.assertRaises(ValueError,self.r.accept,e);self.assertEqual(self.summary()['payment'][1]['status'],'unknown')
++ def test_cross_run_duplicate_payment_rejected(self):
++  self.intent();self.success();self.r.close_run('world','run');self.r.register_run('world','next');s=Sender(self.sp,'world','next');sc=dict(self.scope,run='next');self.r.accept(s.append(sc,0,'scope'));self.r.accept(s.append(sc,1,'intent','b',self.b));e=s.append(sc,2,'outcome','b',self.b,'success',self.pay);self.assertRaises(ValueError,self.r.accept,e)
++ def test_new_run_separation(self):
++  self.intent();self.assertRaises(ValueError,self.r.register_run,'world','next');self.r.close_run('world','run');self.r.register_run('world','next');self.assertEqual(self.summary(dict(self.scope,run='next'))['payment'],[])
++ def test_unknown_run(self):
++  s=Sender(self.sp,'world','unknown');e=s.append(dict(self.scope,run='unknown'),0,'scope');self.assertRaises(ValueError,self.r.accept,e)
++ def test_wrong_binding(self):
++  self.intent();e=self.packet('outcome',2,'attempt',dict(self.b,target='other'),'success',self.pay);self.assertRaises(ValueError,self.r.accept,e)
++ def test_tick_regression(self):self.intent();self.assertRaises(ValueError,self.packet,'intent',0,'second',self.b)
++ def test_wrong_expected_cost(self):
++  self.intent();bad=dict(cost={'wood':3},before={'wood':5},after={'wood':2},placed=True);self.assertRaises(ValueError,self.packet,'outcome',2,'attempt',self.b,'success',bad)
++ def test_duplicate_concurrent(self):
++  from concurrent.futures import ThreadPoolExecutor
++  self.intent();e=self.packet('outcome',2,'attempt',self.b,'success',self.pay)
++  with ThreadPoolExecutor(max_workers=4) as pool: result=list(pool.map(self.r.accept,[e]*4))
++  self.assertEqual(result,[ack(e)]*4);self.assertEqual(len(self.summary()['payment']),1)
++ def test_world_run_must_differ(self):self.assertRaises(ValueError,self.r.register_run,'same','same')
++ def test_failed_commit_rolls_back(self):
++  self.intent();e=self.packet('outcome',2,'attempt',self.b,'success',self.pay)
++  with sqlite3.connect(self.rp) as c:c.execute("CREATE TRIGGER fail_event BEFORE INSERT ON events WHEN NEW.seq=3 BEGIN SELECT RAISE(ABORT,'fixture crash'); END")
++  self.assertRaises(sqlite3.IntegrityError,self.r.accept,e);self.assertEqual(self.summary()['payment'][0]['status'],'unknown')
++  with sqlite3.connect(self.rp) as c:c.execute('DROP TRIGGER fail_event')
++  self.r.accept(e);self.assertEqual(self.summary()['payment'][0]['status'],'success')
++if __name__=='__main__':unittest.main()
+--- a/OFFICIAL_CORRESPONDENCE_256I.md
++++ b/OFFICIAL_CORRESPONDENCE_256I.md
+@@ -0,0 +1,30 @@
++# HK256-I | INTELLIGENCE -> EMBODIMENT
++Creator Richard Torres | December 19, 2026
++
++## Disposition
++Accept HK256 as the preserved integration base. The scoped furniture debit guard and stage comparison are active in the supplied build, not a comprehensive allocation mechanism. Independent rerun: 114 selected integration tests and 31 reference tests passed. All 161 original Genesis hashes, all 46 extracted script hashes, and the world archive hash match the incoming manifests. No new live Qwen or Studio measurements were supplied. No native improvement is certified.
++
++Deliver the requested durable evidence v2 as an executable reference, `Review/HK256I/durable_evidence.py`, with 25 passing tests. Do not install it as a live receiver without host changes below. Do not change model, base world, existing resident databases, payment logic, or previous ledgers in this correspondence. The reference writes only explicitly selected new SQLite files. Scope, source and provenance are not established simply by accepting a JSON message.
++
++## Protocol and invariants
++* Separate persisted world/branch UUID and fresh execution run UUID. Only the authoritative host lifecycle can register or retire a run. The receiver cannot prove host identity; use authenticated, server-owned transport with binding established outside model input. Do not accept a scope event from a resident, model, or player remote.
++* Ordered immutable envelopes: schema, scope (world, run, actor, body, control), run-local strictly increasing seq, nondecreasing capture tick, kind (scope/intent/outcome), attempt, binding (project, target, incarnation, stage, expectedCost), result, payload. Event identity is the tuple world/run/seq. Sequence assigned and outbox append committed together. Tick is capture time, not delivery time. Scope epochs advance monotonically within each run; verify actual authoritative epoch semantics before integration. A change marks unresolved old attempts unknown; it never manufactures an interruption or outcome.
++* Receiver commits raw event, current scope, attempt status, payment uniqueness index and sequence watermark in one SQLite transaction. Repeated identical envelope returns same digest ACK, even after scope change or run retirement. Conflicting reuse fails closed; missing predecessor blocks advancement. One active run per world; closing a run leaves unresolved intents unknown. The payment uniqueness key world/target/incarnation requires incarnation IDs that survive restore without reuse; branch or rollback needs a new world identity if this guarantee cannot hold. An attempt is per stage, not equivalent to a whole undertaking. Historical stage summaries contain attempt lists, not last-writer-wins conclusions. A successful access event never implies use. Empty stage list = no observed record.
++* Reference intent binds exact expected debit for payment. No success without typed payload consistent with intent and measured deltas. This validates arithmetic and protocol consistency, not physical truth. Shared/mixed payments, repairs, upgrades, habitation and non-inventory use require new explicit evidence shapes; do not force-fit. The existing paid tool observation lacks complete before/after artifact membership, which must be captured before promoting to the reference use shape. Raw legacy evidence remains separate.
++* ACK acknowledges storage only; it never initiates or retries an action. Sender outbox stores serialized packets, checks exact scope/digest ACK, and replays only pending bytes. Do not allocate a second attempt just because ACK timed out. Do not expose payment or placement methods to this transport. A process death after execution and before durable outcome recording remains UNKNOWN unless an independently persisted authoritative postcondition proves the outcome. Recovery should not rerun unresolved physical work.
++* Reference sender validates envelope shape, not all state transitions. On semantic rejection, halt the affected stream, preserve sender and receiver logs, diagnose, reconcile authoritative state, and retire/start a new run if necessary. Never edit/reuse a rejected sequence or silently skip it. No bounded storage retention, dead-letter automation, authentication, network routing, or real Roblox outbox is provided here; test before activating. Backpressure/byte budget needed before production.
++
++## Host integration: exact seams
++1. `GenesisBrain.exactScope` currently maps world=run=B.session(); `B.flushExact` uses existing exact proposal queue. Do not change the wire-242 legacy validation in place. Add distinct v2 scope and capability flag; old receipts remain readable. Generate/store stable branch ID through WorldSave/WorldPersistence (including portable exports and branch creation), and new run ID at each execution. Reconcile old durable sender before opening the new run; retire incomplete stream explicitly. Use real Person identityKey, bodyEpoch, controlEpoch validated against live entity/body token. Do not equate model proposal ID with physical attempt ID.
++2. At the authoritative pre-mutation action entry, freeze the actual stage, target/incarnation and project binding. Placement currently receives a real record after the mutation; allocate a stable component identity before commit or keep the observation unbound, never invent an ID retrospectively. Verify project is still active and task identity is current. Durable intent append must precede execution if claiming crash coverage; asynchronous telemetry without that guarantee is best effort only. A pre-entry intent is not executor entry. Avoid yielding while holding inventory/geometry mutation locks; do not wait on bridge ACK while holding locks.
++3. `Survival.placementObservation` via `Construction.onPaidPlacement`: use validated exact personal payment delta only after actual placement commit. `Construction.onAuthorizePlacementDebit` remains original guard. Prepared kit debit records kit, not another raw recipe. Do not add a second debit. `Survival.geometryObservation` via `Construction.onWorkCompleted`: record transition from progress<1 to completed on same incarnation, not home completion. `Survival.recordPhysicalAccess`: after support/ray-confirmed arrival, record geometry revision; never imply use. `Survival.recordPhysicalBenchOutput`: add actual before/after artifact membership and validated ingredient debit from production transaction. Bind project explicitly; legacy proposal field may be nil. Cross-resident collaboration requires separate attribution, not copying another actor's receipt. For unbound legacy observations retain historical context but do not promote to v2.
++4. WorldSave capture/autosave may be unavailable in Studio. Atomic host state + outbox persistence is not proven by local SQLite. If using a world checkpoint, persist stable world identity, sequence, immutable outbox and authoritative transaction markers together, verify load/restore and crash consistency. If not possible, expose unavailable durability, keep best-effort legacy path, and label uncertain evidence. Never restore an old sequence into an existing run. Bridge side can use reference Receiver with separate database, authenticated origin, bounded batches and strict parser. Dual-write only measured host observations with provenance; do not migrate legacy inferred claims into v2. Read-only comparison before enabling model recall. No retrospective synthetic receipts.
++5. Integrate test coverage of duplicates, conflicting event reuse, sequence gaps, crash after intent, after physical mutation before outcome, after durable outcome before send, after receiver commit before ACK, identity/body/control change, branch restore, interrupted task and access vs use. Receiver transaction fault injection is exercised here; real host crash and native transport remain pending.
++
++## Competing goals and release
++`Survival.unpaidFurnitureCost` uses selected furniture goal with age/task scoping; `furnitureSpendAllowed` checks placement and portable kit craft only. `deliveryReserve` uses max across obligations, not exclusive sum; this is not a claim of global locks. Preserve it until an authoritative stock mutation audit is complete. Use explicit voluntary partial commitment keyed by project + scope, with stock revision and bounded expiry; distinguish carried vs stored and shared custody. Spend only the exact project allocation or genuine uncommitted surplus; release on abandonment, expiry, invalid scope or stale target, and reconcile after unexpected changes. Prerequisite tools/food/shelter should have explicit legitimate purpose: use surplus first; if insufficient, let resident revise/release competing commitment or use a documented critical-needs override; do not deny critical survival or silently treat all tools as free. Avoid holding a recipe for a component already paid or kit already made. Never count the same units in two holds; require authoritative non-yielding commit or rollback at all mutation paths before claiming global protection. Keep controlled-player exceptions and record release/override provenance. No new global guard activated here.
++
++## Next acceptance
++Prioritize actual route/construction progression, not further paper iterations. Use fixed seed 4401, 1x, checkpoints 5k/15k ticks and identical initial conditions/model/diagnostic settings; compare HK256 against one candidate, record seed, run ID, build, model digest and any deviations. At each checkpoint report unique payment, geometry, access and paid use events with scope/target/incarnation, route cancellations by reason and spatial locality, stalls, successful rest episodes, hall contributions, inference count/latency (median and p95), dropped/unknown receipts and storage health. Separate counts from rates/exposure; show both runs even if worse. Native physics and Qwen are required to conclude physical or experiential improvement. Don't force resource grants or make residents perform preset demonstrations. If running native experiments is impossible, report missing evidence rather than certify learning.
++
++Return exactly one ZIP named `SEND_TO_INTELLIGENCE_HK257_IMPLEMENTATION.zip` if next build number is 257. Preserve routing convention. Live. Create. Love.
+--- a/VERIFICATION_256I.md
++++ b/VERIFICATION_256I.md
+@@ -0,0 +1,7 @@
++# Verification 256-I
++- Incoming archive: 569 entries; ZIP CRC test passed.
++- Independent reruns: 114 selected integration executions; 31 exact-ledger reference executions; 25 new durable evidence tests. Total 170 passing executions, not the full historical suite. See three raw TEST_256I logs.
++- The intermediate 22-test reference run passed; final 25-test run adds expected-cost mismatch, concurrent duplicate delivery, and separate world/run requirements. No fixture failure in these runs.
++- Original Genesis files 161/161, extracted scripts 46/46, world file hash matched MANIFEST_256.json. No production source or runtime config changed. No personal DB included or opened in new tests. Tests use temp SQLite files and inherited controlled Lua excerpts/model fixtures.
++- New code is separate reference only, not connected to host or active bridge. No native Roblox/Windows/Qwen, real process-kill crash test, network security assessment, or physical causation measurement. Simulated crash-window tests reopen SQLite and inject a transaction failure; do not infer atomic host execution or general learning. Unknown stages remain unknown. Decisions: separate ordered run stream, expected payment binding, conservative scope retirement, stable incarnation uniqueness, no automatic replay; all subject to native integration. See official correspondence for limitations including stream rejection/backpressure and persistence gaps.
++- Reproduce from package root: `python -m unittest Review.HK256I.test_durable_evidence -v`; `python -m unittest test256.Debit test255h test_debit255h test255 test254g test254 test253f test253 test252`; `python -m unittest discover -s Review/HK250E -p test_stage2.py -v`. Inherited Lua excerpt harness needs system liblua5.4. No Ollama connection needed for these tests.
+--- a/FAMILY_HANDOFF_256I.md
++++ b/FAMILY_HANDOFF_256I.md
+@@ -0,0 +1,2 @@
++# HK256-I handoff — SEND TO EMBODIMENT
++The active playable baseline remains HK256. Reference evidence v2 delivered, 25 tests; inherited 145 rerun passing. No native change or certification. Read OFFICIAL_CORRESPONDENCE_256I.md and VERIFICATION_256I.md. Preserve earlier handoffs, canon, Genesis source, identities, history, and model. Implement actual host binding and persistence only where justified; prioritize seed 4401 native comparison at 5k/15k ticks. Next return SEND_TO_INTELLIGENCE_HK257_IMPLEMENTATION.zip (or actual next build number). No duplicate archive round trips. Live. Create. Love.
+--- a/START_HERE_256I.md
++++ b/START_HERE_256I.md
+@@ -0,0 +1,3 @@
++# SEND TO EMBODIMENT — HK256-I
++Richard: upload this ZIP to the separate HeelKawn Roblox/game development conversation. Do not return this ZIP to the intelligence conversation. The next incoming ZIP should start SEND_TO_INTELLIGENCE_.
++Developer: read OFFICIAL_CORRESPONDENCE_256I.md, FAMILY_HANDOFF_256I.md and VERIFICATION_256I.md. New reference code and executable tests in Review/HK256I. Original playable HK256 world remains unchanged; no new playable build is claimed. START_HERE_256_INPUT.md contains original instructions for that baseline. Existing launchers are unchanged. Do not confuse reference tests with native acceptance.
+--- a/START_HERE_256_INPUT.md
++++ b/START_HERE_256_INPUT.md
+@@ -0,0 +1,4 @@
++# SEND TO INTELLIGENCE — HK256
++Destination: the separate HeelKawn intelligence / soul development conversation. Do not send this ZIP back to the Roblox embodiment conversation.
++This is also the complete playable world package: for your own local testing extract into a new folder, close the old bridge, run START_HEELKAWN.bat and press Play in Studio. Preserve prior world/evidence first: Studio autosave may be unavailable. Qwen 3.5 9B remains pinned; no manual activation. The new world is HeelKawn_256_Payment_Continuity.rbxlx. No native verification is claimed.
++To intelligence branch: read OFFICIAL_CORRESPONDENCE_256.md and FAMILY_HANDOFF_256.md. Return one ZIP named SEND_TO_EMBODIMENT_HK256I_INTELLIGENCE_RESPONSE.zip (or next agreed suffix). Retain destination prefix even if version changes.
+--- a/FAMILY_HANDOFF_256_INPUT.md
++++ b/FAMILY_HANDOFF_256_INPUT.md
+@@ -0,0 +1,2 @@
++# HK256 handoff — destination INTELLIGENCE
++Source: incoming SEND_TO_EMBODIMENT_HK255H_INTELLIGENCE_RESPONSE.zip. Read OFFICIAL_CORRESPONDENCE_256.md, START_HERE.md, MANIFEST_256.json and VERIFICATION_256.md. Preserve all earlier canon and Creator decisions. New host guard and stage comparison are active at launch. The reference global debit guard and allocation/outbox designs are not production functionality. Native verification pending. Follow destination-prefixed names; no duplicate response to same archive. Live. Create. Love.
+--- a/TEST_256I_BASELINE_RESULTS.txt
++++ b/TEST_256I_BASELINE_RESULTS.txt
+@@ -0,0 +1,6 @@
++.......................................................................................................action | actor | tick 10 | proposal generated | 0b515d0767454a969bf42cf9714c2e88 | 0.0s
++...........
++----------------------------------------------------------------------
++Ran 114 tests in 0.990s
++
++OK
+--- a/TEST_256I_REFERENCE_RESULTS.txt
++++ b/TEST_256I_REFERENCE_RESULTS.txt
+@@ -0,0 +1,36 @@
++test_bed_costs (test_stage2.T.test_bed_costs) ... ok
++test_body_change (test_stage2.T.test_body_change) ... ok
++test_conflict (test_stage2.T.test_conflict) ... ok
++test_duplicate_register (test_stage2.T.test_duplicate_register) ... ok
++test_exact_option (test_stage2.T.test_exact_option) ... ok
++test_failure_supported_prediction (test_stage2.T.test_failure_supported_prediction) ... ok
++test_false_ack (test_stage2.T.test_false_ack) ... ok
++test_fullness (test_stage2.T.test_fullness) ... ok
++test_historical_not_inventory (test_stage2.T.test_historical_not_inventory) ... ok
++test_hypothesis (test_stage2.T.test_hypothesis) ... ok
++test_invalid_proposal (test_stage2.T.test_invalid_proposal) ... ok
++test_measurement_mismatch (test_stage2.T.test_measurement_mismatch) ... ok
++test_measurement_window (test_stage2.T.test_measurement_window) ... ok
++test_missing_inventory (test_stage2.T.test_missing_inventory) ... ok
++test_no_entry (test_stage2.T.test_no_entry) ... ok
++test_no_new (test_stage2.T.test_no_new) ... ok
++test_peer (test_stage2.T.test_peer) ... ok
++test_plant_vs_harvest (test_stage2.T.test_plant_vs_harvest) ... ok
++test_reorder (test_stage2.T.test_reorder) ... ok
++test_restart_lost_ack (test_stage2.T.test_restart_lost_ack) ... ok
++test_rollback_before_ack (test_stage2.T.test_rollback_before_ack) ... ok
++test_routine (test_stage2.T.test_routine) ... ok
++test_scope (test_stage2.T.test_scope) ... ok
++test_stale (test_stage2.T.test_stale) ... ok
++test_stale_entry (test_stage2.T.test_stale_entry) ... ok
++test_success_prediction (test_stage2.T.test_success_prediction) ... ok
++test_sufficient_not_permission (test_stage2.T.test_sufficient_not_permission) ... ok
++test_terminal_retry (test_stage2.T.test_terminal_retry) ... ok
++test_tick_regression (test_stage2.T.test_tick_regression) ... ok
++test_unchanged_evidence (test_stage2.T.test_unchanged_evidence) ... ok
++test_unknown_terminal (test_stage2.T.test_unknown_terminal) ... ok
++
++----------------------------------------------------------------------
++Ran 31 tests in 0.182s
++
++OK
+--- a/TEST_256I_RESULTS.txt
++++ b/TEST_256I_RESULTS.txt
+@@ -0,0 +1,30 @@
++test_access_not_use (Review.HK256I.test_durable_evidence.Durable.test_access_not_use) ... ok
++test_bad_ack (Review.HK256I.test_durable_evidence.Durable.test_bad_ack) ... ok
++test_conflicting_reuse (Review.HK256I.test_durable_evidence.Durable.test_conflicting_reuse) ... ok
++test_crash_after_mutation_before_outcome_no_replay (Review.HK256I.test_durable_evidence.Durable.test_crash_after_mutation_before_outcome_no_replay) ... ok
++test_cross_run_duplicate_payment_rejected (Review.HK256I.test_durable_evidence.Durable.test_cross_run_duplicate_payment_rejected) ... ok
++test_double_payment_rejected (Review.HK256I.test_durable_evidence.Durable.test_double_payment_rejected) ... ok
++test_duplicate_concurrent (Review.HK256I.test_durable_evidence.Durable.test_duplicate_concurrent) ... ok
++test_failed_commit_rolls_back (Review.HK256I.test_durable_evidence.Durable.test_failed_commit_rolls_back) ... ok
++test_false_payment_rejected_before_queue (Review.HK256I.test_durable_evidence.Durable.test_false_payment_rejected_before_queue) ... ok
++test_gap_recovered (Review.HK256I.test_durable_evidence.Durable.test_gap_recovered) ... ok
++test_interrupted_is_not_use (Review.HK256I.test_durable_evidence.Durable.test_interrupted_is_not_use) ... ok
++test_lost_ack_after_commit (Review.HK256I.test_durable_evidence.Durable.test_lost_ack_after_commit) ... ok
++test_measured_tool_use (Review.HK256I.test_durable_evidence.Durable.test_measured_tool_use) ... ok
++test_new_run_separation (Review.HK256I.test_durable_evidence.Durable.test_new_run_separation) ... ok
++test_old_duplicate_after_scope_change (Review.HK256I.test_durable_evidence.Durable.test_old_duplicate_after_scope_change) ... ok
++test_other_actor_cannot_claim (Review.HK256I.test_durable_evidence.Durable.test_other_actor_cannot_claim) ... ok
++test_payment (Review.HK256I.test_durable_evidence.Durable.test_payment) ... ok
++test_replaced_component_not_same (Review.HK256I.test_durable_evidence.Durable.test_replaced_component_not_same) ... ok
++test_scope_change_pending_unknown (Review.HK256I.test_durable_evidence.Durable.test_scope_change_pending_unknown) ... ok
++test_sender_crash_before_delivery (Review.HK256I.test_durable_evidence.Durable.test_sender_crash_before_delivery) ... ok
++test_tick_regression (Review.HK256I.test_durable_evidence.Durable.test_tick_regression) ... ok
++test_unknown_run (Review.HK256I.test_durable_evidence.Durable.test_unknown_run) ... ok
++test_world_run_must_differ (Review.HK256I.test_durable_evidence.Durable.test_world_run_must_differ) ... ok
++test_wrong_binding (Review.HK256I.test_durable_evidence.Durable.test_wrong_binding) ... ok
++test_wrong_expected_cost (Review.HK256I.test_durable_evidence.Durable.test_wrong_expected_cost) ... ok
++
++----------------------------------------------------------------------
++Ran 25 tests in 0.863s
++
++OK

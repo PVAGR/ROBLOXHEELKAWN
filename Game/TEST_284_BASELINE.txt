@@ -1,0 +1,138 @@
+test_bridge_funded_pending (__main__.Accounting.test_bridge_funded_pending) ... FAIL
+test_funded_pending_not_travel (__main__.Accounting.test_funded_pending_not_travel) ... FAIL
+test_sparse_known_stack_prioritized_and_malformed_unknown (__main__.Accounting.test_sparse_known_stack_prioritized_and_malformed_unknown) ... FAIL
+test_changed_choice_rejected (__main__.Offers.test_changed_choice_rejected) ... FAIL
+test_distinct_families_and_exact_selection (__main__.Offers.test_distinct_families_and_exact_selection) ... FAIL
+test_fresh_hypothesis_replaces_old (__main__.Planning.test_fresh_hypothesis_replaces_old) ... ok
+test_inaccessible_pool_excluded (__main__.Planning.test_inaccessible_pool_excluded) ... FAIL
+test_one_snapshot_and_superseded_hypothesis (__main__.Planning.test_one_snapshot_and_superseded_hypothesis) ... FAIL
+test_retained_action_not_replanned (__main__.Planning.test_retained_action_not_replanned) ... FAIL
+test_discretionary_invite_deferred_not_consumed (__main__.Social.test_discretionary_invite_deferred_not_consumed) ... FAIL
+
+======================================================================
+FAIL: test_bridge_funded_pending (__main__.Accounting.test_bridge_funded_pending)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk284work/test284.py", line 43, in test_bridge_funded_pending
+    self.assertEqual(fn(p)['current']['phase'],'funded_pending');r['phase']='funded_pending';self.assertEqual(fn(p)['current']['access'],'unknown')
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'fetching_materials' != 'funded_pending'
+- fetching_materials
++ funded_pending
+
+
+======================================================================
+FAIL: test_funded_pending_not_travel (__main__.Accounting.test_funded_pending_not_travel)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk284work/test284.py", line 38, in test_funded_pending_not_travel
+    f=extract(W,'function Survival.shelterStepKey','function Survival.fetchConstructionBundle');run(test276.PRE.replace(test276.HELP,f,1)+'''p.inventory.wood=7;Survival.observeShelterStep(p,t,q,a,cost,'fetching_materials');p.inventory.wood=8;local r=Survival.currentShelterStep(p,simTick);assert(r.funded and r.phase=='funded_pending' and r.access=='unknown' and r.placement=='unknown');p.inventory.wood=6;assert(Survival.currentShelterStep(p,simTick).phase=='material_shortfall')''')
+                                                                                                ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk284work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "table.clone=function(t)local r={};for k,v in ..."]:107: assertion failed!
+
+======================================================================
+FAIL: test_sparse_known_stack_prioritized_and_malformed_unknown (__main__.Accounting.test_sparse_known_stack_prioritized_and_malformed_unknown)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk284work/test284.py", line 36, in test_sparse_known_stack_prioritized_and_malformed_unknown
+    run(test276.CLONE+'local B=(function()\n'+trans(C)+'\nend)()\n'+'''local p={identityKey='a',fullName=function()return 'A' end,spark={projects={workbench={status='active'}}},inventory={wood=3,fiber=1.5}};for i=1,60 do p.inventory['a'..i]=1 end;B.costProvider=function()return {wood=4,stone=2,fiber=2,unknown=1}end;B.stackItemProvider=function(k)return k~='unknown'end;local r=B.snapshot(p,10,{}).ownInventory;local n=0;for _ in pairs(r)do n=n+1 end;assert(r.wood==3 and r.stone==0 and r.fiber==nil and r.unknown==nil and n==48 and p.inventory.stone==nil and p.inventory.fiber==1.5)''')
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk284work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "table.clone=function(t)local r={};for k,v in ..."]:394: assertion failed!
+
+======================================================================
+FAIL: test_changed_choice_rejected (__main__.Offers.test_changed_choice_rejected)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk284work/test284.py", line 30, in test_changed_choice_rejected
+    def test_changed_choice_rejected(self):self.check(True)
+                                           ~~~~~~~~~~^^^^^^
+  File "/mnt/data/hk284work/test284.py", line 28, in check
+    run(PRE+'''opts={};for i=1,15 do opts[i]={type='construct',kind='wall',componentId=i,weight=40-i}end;opts[16]={type='mine',resource='stone',weight=2};opts[17]={type='roam',weight=1};opts[18]={type='chop',resource='wood',weight=3};B.request=function(kind,payload)offered=payload;assert(#payload.exactOptions==12);local fam={};local token;local last=math.huge;for _,v in ipairs(payload.exactOptions)do assert(v.priority<=last);last=v.priority;fam[v.action]=true;if v.action=='mine'then token=v.token end end;assert(fam.construct and fam.mine and fam.roam and fam.chop and token);assert(payload.exactOptions[1].priority==39);return {focus='mine',proposal=id,exactToken=token}end;assert(not B.advice(p,opts,10,C,'clear'));cb();assert(B.pendingReview(p,11,'clear'));'''+('opts[16].resource="iron";assert(not B.advice(p,opts,11,C,"clear"));assert(B.stats.discarded==1)' if changed else 'local choice,proposal=B.advice(p,opts,11,C,"clear");assert(choice==opts[16] and proposal==id)'))
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk284work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "table.clone=function(t)local q={};for k,v in ..."]:683: no pending response
+
+======================================================================
+FAIL: test_distinct_families_and_exact_selection (__main__.Offers.test_distinct_families_and_exact_selection)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk284work/test284.py", line 29, in test_distinct_families_and_exact_selection
+    def test_distinct_families_and_exact_selection(self):self.check()
+                                                         ~~~~~~~~~~^^
+  File "/mnt/data/hk284work/test284.py", line 28, in check
+    run(PRE+'''opts={};for i=1,15 do opts[i]={type='construct',kind='wall',componentId=i,weight=40-i}end;opts[16]={type='mine',resource='stone',weight=2};opts[17]={type='roam',weight=1};opts[18]={type='chop',resource='wood',weight=3};B.request=function(kind,payload)offered=payload;assert(#payload.exactOptions==12);local fam={};local token;local last=math.huge;for _,v in ipairs(payload.exactOptions)do assert(v.priority<=last);last=v.priority;fam[v.action]=true;if v.action=='mine'then token=v.token end end;assert(fam.construct and fam.mine and fam.roam and fam.chop and token);assert(payload.exactOptions[1].priority==39);return {focus='mine',proposal=id,exactToken=token}end;assert(not B.advice(p,opts,10,C,'clear'));cb();assert(B.pendingReview(p,11,'clear'));'''+('opts[16].resource="iron";assert(not B.advice(p,opts,11,C,"clear"));assert(B.stats.discarded==1)' if changed else 'local choice,proposal=B.advice(p,opts,11,C,"clear");assert(choice==opts[16] and proposal==id)'))
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk284work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "table.clone=function(t)local q={};for k,v in ..."]:683: no pending response
+
+======================================================================
+FAIL: test_inaccessible_pool_excluded (__main__.Planning.test_inaccessible_pool_excluded)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk284work/test284.py", line 23, in test_inaccessible_pool_excluded
+    self.plan('ConstructionMind.planNextAction=function(_,_,can,_,_,_,ctx)assert(ctx.funds.wood==7 and ctx.funds.stone==1 and not can({wood=8}));return nil,{}end','assert(reads==1 and not imagination.pendingCost and pool.wood==2)', 'deferred=true;')
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk284work/test284.py", line 17, in plan
+    run(trans(PLAN_PRE.replace('local function plan()\n',FUND+RESET+ADAPT+'\nlocal function plan()\n')+PLAN+'\nend\n'+extra+mock+'\nplan()\n'+checks))
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk284work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "table.clone=function(t)local r={};for k,v in ..."]:68: assertion failed!
+
+======================================================================
+FAIL: test_one_snapshot_and_superseded_hypothesis (__main__.Planning.test_one_snapshot_and_superseded_hypothesis)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk284work/test284.py", line 19, in test_one_snapshot_and_superseded_hypothesis
+    self.plan('ConstructionMind.planNextAction=function(_,_,can,_,_,_,ctx)assert(ctx.funds.wood==9 and ctx.funds.stone==4);for i=1,40 do assert(can({wood=9,stone=4}) and not can({wood=10})) end;return nil,{rejected={overlap=3}}end','assert(reads==1 and not imagination.pendingCost and not imagination.pendingStep and not imagination.dependencies.materials and not imagination.currentPrerequisite and not imagination.obstacle and imagination.dependencies.terrain and not t.action and person.inventory.wood==3)')
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk284work/test284.py", line 17, in plan
+    run(trans(PLAN_PRE.replace('local function plan()\n',FUND+RESET+ADAPT+'\nlocal function plan()\n')+PLAN+'\nend\n'+extra+mock+'\nplan()\n'+checks))
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk284work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "table.clone=function(t)local r={};for k,v in ..."]:68: assertion failed!
+
+======================================================================
+FAIL: test_retained_action_not_replanned (__main__.Planning.test_retained_action_not_replanned)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk284work/test284.py", line 25, in test_retained_action_not_replanned
+    self.plan('ConstructionMind.planNextAction=function()error("should not replan")end','assert(reads==0 and t.action.type=="paid_wall" and imagination.pendingCost.wood==10)','t.action={type="paid_wall"};')
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk284work/test284.py", line 17, in plan
+    run(trans(PLAN_PRE.replace('local function plan()\n',FUND+RESET+ADAPT+'\nlocal function plan()\n')+PLAN+'\nend\n'+extra+mock+'\nplan()\n'+checks))
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk284work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "table.clone=function(t)local r={};for k,v in ..."]:68: assertion failed!
+
+======================================================================
+FAIL: test_discretionary_invite_deferred_not_consumed (__main__.Social.test_discretionary_invite_deferred_not_consumed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk284work/test284.py", line 33, in test_discretionary_invite_deferred_not_consumed
+    f=extract(W,'function Survival.socialReviewOpportunity','function Survival.socialReviewIdle');run('''simTick=10;local p={};local choice={type='socialInvite'};local counts={};Survival={socialOption=function()return choice end,count=function(k)counts[k]=true end,selectElective=function(o)return o[1]end,taskFromDesire=function(_,o)return o end};'''+f+'''assert(not Survival.socialReviewOpportunity(p,{},true) and p.socialBoundaryReviewAfter==nil and counts.genesisInvitationReviewDeferred);assert(Survival.socialReviewOpportunity(p,{},false)==choice and p.socialBoundaryReviewAfter==30);simTick=40;choice={type='socialRespond'};assert(Survival.socialReviewOpportunity(p,{},true)==choice)''')
+                                                                                                  ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk284work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "simTick=10;local p={};local choice={type='soc..."]:10: assertion failed!
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.031s
+
+FAILED (failures=9)

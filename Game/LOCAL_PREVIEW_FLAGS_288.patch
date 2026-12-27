@@ -1,0 +1,16 @@
+--- mixed/HeelKawnWorld.luau
++++ local/HeelKawnWorld.luau
+@@ -9,6 +9,13 @@
+ local Workspace = game:GetService("Workspace")
+ local ReplicatedStorage = game:GetService("ReplicatedStorage")
+ Workspace:SetAttribute("HeelKawnStartup", "Loading modules")
++assert(game:GetService("RunService"):IsStudio(), "Development qualification is Studio-only")
++Workspace:SetAttribute("HeelKawnQualificationNoInference", true)
++Workspace:SetAttribute("HeelKawnGenesisModel", false)
++Workspace:SetAttribute("HeelKawnCreatorBoardDisabled", true)
++Workspace:SetAttribute("HeelKawnGenesisDisabled", false)
++Workspace:SetAttribute("HeelKawnAllowTestMutations", false)
++
+ assert(game:GetService("RunService"):IsStudio(), "HK288 development preview is Studio-only")
+ Workspace:SetAttribute("HeelKawnStartupError", "")
+ Workspace:SetAttribute("HeelKawnLiveTick", 0)

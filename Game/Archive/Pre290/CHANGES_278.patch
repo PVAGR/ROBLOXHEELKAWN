@@ -1,0 +1,584 @@
+--- HK277/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ HK278/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -70,7 +70,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK277-joint-regression-qualification", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK278-route-inference-qualification", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+ Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
+@@ -10795,14 +10795,19 @@
+  s.tick=simTick
+  for i=#s.rows,1,-1 do local r=s.rows[i]; local valid,why=Survival.standingRowValid(r); if not valid then Survival.standingRemove(r,why) end end
+  local left=s.unitsPerTick; local beganService=os.clock(); local sequence={"urgent","execution","planning","execution","urgent","execution","planning","execution","urgent","execution"}
+- for _,lane in ipairs(sequence) do
++ -- Carry the weighted lane cursor across ticks. A frame budget exhausted
++ -- after one slice must not restart at the urgent lane indefinitely.
++ for _=1,#sequence do
+   if left<=0 or #s.queue==0 or (left<s.unitsPerTick and os.clock()-beganService>=.005) then break end
++  local cursor=s.nextLaneIndex or 1; local lane=sequence[cursor]
++  s.nextLaneIndex=cursor%#sequence+1
+   local index=1
+   for i,r in ipairs(s.queue) do if r.lane==lane then index=i; break end end
+   local r=table.remove(s.queue,index)
+   local valid,why=Survival.standingRowValid(r)
+   if not valid then Survival.standingRemove(r,why)
+   else
++   s.stats.laneSlices=s.stats.laneSlices or {};s.stats.laneSlices[r.lane]=(s.stats.laneSlices[r.lane] or 0)+1
+    local gap=simTick-(r.lastService or r.created); s.stats.maxServiceGap=math.max(s.stats.maxServiceGap,gap); r.lastService=simTick
+    local began=os.clock(); local done,path,reason,used=Construction.resumeStandingSearch(r.job,math.min(left,s.quantum)); local ms=(os.clock()-began)*1000
+    left=left-used; s.stats.units=s.stats.units+used; s.stats.slices=s.stats.slices+1
+--- HK277/Complete_Embedded_Source/ServerStorage/HeelKawn/Construction.luau
++++ HK278/Complete_Embedded_Source/ServerStorage/HeelKawn/Construction.luau
+@@ -1072,6 +1072,12 @@
+ function Construction.workPoints(c,origin,groundY,radius)
+  local b=aabb(c); if not b then return {} end
+  local pad=radius+0.35; local out,seen={},{}
++ -- Synchronous search-local memo only. No result survives a world mutation.
++ local memo={boxes={},surfaces={}}; local probes,checked={},{}
++ local feet,footSeen={},{}
++ for _,foot in ipairs({origin.Y-3,groundY or origin.Y-3,b.minY}) do
++  if not footSeen[foot] then footSeen[foot]=true;feet[#feet+1]=foot end
++ end
+  local horizontal={}
+  for _,z in ipairs({b.minZ+0.2,c.position.Z,b.maxZ-0.2}) do horizontal[#horizontal+1]={b.minX-pad,z}; horizontal[#horizontal+1]={b.maxX+pad,z} end
+  for _,x in ipairs({b.minX+0.2,c.position.X,b.maxX-0.2}) do horizontal[#horizontal+1]={x,b.minZ-pad}; horizontal[#horizontal+1]={x,b.maxZ+pad} end
+@@ -1079,15 +1085,21 @@
+  horizontal[#horizontal+1]={math.clamp(origin.X,b.minX,b.maxX),math.clamp(origin.Z,b.minZ,b.maxZ)}
+  horizontal[#horizontal+1]={c.position.X,c.position.Z}
+  for _,xy in ipairs(horizontal) do
+-  for _,foot in ipairs({origin.Y-3,groundY or origin.Y-3,b.minY}) do
+-   local y=standSurface(xy[1],xy[2],foot,false)
++  local x,z=xy[1],xy[2];local byZ=probes[x] or {};probes[x]=byZ
++  if not byZ[z] then
++   byZ[z]=true
++   for _,foot in ipairs(feet) do
++   local y=standSurface(x,z,foot,false,memo)
+    if y then
+     local q=Vector3.new(xy[1],y+3,xy[2]); local key=string.format("%.3f:%.3f:%.3f",q.X,q.Y,q.Z)
+-    if not seen[key] and Construction.workStanding(c,q,radius) then
++    local atX=checked[x] or {};checked[x]=atX;local atZ=atX[z] or {};atX[z]=atZ
++    local first=not atZ[y];atZ[y]=true
++    if first and not seen[key] and Construction.workStanding(c,q,radius) then
+      local aim=Construction.workAim(c,q+Vector3.new(0,1.5,0))[1]
+      if aim and (aim-(q+Vector3.new(0,1.5,0))).Magnitude<=Construction.workReach(c) then seen[key]=true; out[#out+1]=q end
+     end
+    end
++  end
+   end
+  end
+  table.sort(out,function(a,b) local da,db=(a-origin).Magnitude,(b-origin).Magnitude; if da~=db then return da<db end; if a.X~=b.X then return a.X<b.X end; if a.Y~=b.Y then return a.Y<b.Y end; return a.Z<b.Z end)
+--- HK277/host_candidate/HeelKawnWorld.luau
++++ HK278/host_candidate/HeelKawnWorld.luau
+@@ -70,7 +70,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK277-joint-regression-qualification", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK278-route-inference-qualification", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+ Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
+@@ -10795,14 +10795,19 @@
+  s.tick=simTick
+  for i=#s.rows,1,-1 do local r=s.rows[i]; local valid,why=Survival.standingRowValid(r); if not valid then Survival.standingRemove(r,why) end end
+  local left=s.unitsPerTick; local beganService=os.clock(); local sequence={"urgent","execution","planning","execution","urgent","execution","planning","execution","urgent","execution"}
+- for _,lane in ipairs(sequence) do
++ -- Carry the weighted lane cursor across ticks. A frame budget exhausted
++ -- after one slice must not restart at the urgent lane indefinitely.
++ for _=1,#sequence do
+   if left<=0 or #s.queue==0 or (left<s.unitsPerTick and os.clock()-beganService>=.005) then break end
++  local cursor=s.nextLaneIndex or 1; local lane=sequence[cursor]
++  s.nextLaneIndex=cursor%#sequence+1
+   local index=1
+   for i,r in ipairs(s.queue) do if r.lane==lane then index=i; break end end
+   local r=table.remove(s.queue,index)
+   local valid,why=Survival.standingRowValid(r)
+   if not valid then Survival.standingRemove(r,why)
+   else
++   s.stats.laneSlices=s.stats.laneSlices or {};s.stats.laneSlices[r.lane]=(s.stats.laneSlices[r.lane] or 0)+1
+    local gap=simTick-(r.lastService or r.created); s.stats.maxServiceGap=math.max(s.stats.maxServiceGap,gap); r.lastService=simTick
+    local began=os.clock(); local done,path,reason,used=Construction.resumeStandingSearch(r.job,math.min(left,s.quantum)); local ms=(os.clock()-began)*1000
+    left=left-used; s.stats.units=s.stats.units+used; s.stats.slices=s.stats.slices+1
+--- HK277/model_bridge.py
++++ HK278/model_bridge.py
+@@ -34,7 +34,7 @@
+ 
+ MODEL='qwen3.5:9b'
+ PROTOCOL=242  # wire-compatible so a running 242 world can reconnect
+-BUILD=277
++BUILD=278
+ INFERENCE_TIMEOUT=240
+ # Mixed CPU/GPU inference, not an unlimited GPU allocation and not CPU-only.
+ # Ollama num_gpu is a layer cap, not a VRAM guarantee. Same weights and context.
+@@ -48,9 +48,25 @@
+     """A request might still be running. No automatic resubmission."""
+ 
+ def hold_path(root):return Path(root)/'HK276_inference_uncertain.json'
+-def write_hold(root,reason):
++# An exclusive marker precedes dispatch, not merely a reported timeout.
++# An incomplete marker is deliberately a hold. Only its owner may clear it.
++chat_state=threading.local()
++def claim_inference(root,kind):
+     target=hold_path(root);target.parent.mkdir(parents=True,exist_ok=True)
+-    tmp=target.with_suffix('.tmp');tmp.write_text(json.dumps({'time':time.time(),'reason':safe_error(reason)}),encoding='utf-8');tmp.replace(target)
++    token=uuid.uuid4().hex
++    try:
++        with target.open('x',encoding='utf-8') as f:
++            json.dump({'token':token,'time':time.time(),'kind':kind,'pid':os.getpid()},f)
++            f.flush();os.fsync(f.fileno())
++    except FileExistsError as e:
++        raise InferenceUncertain('Prior inference active or completion uncertain; development review required') from e
++    return token
++
++def release_inference(root,token):
++    target=hold_path(root)
++    if json.loads(target.read_text(encoding='utf-8')).get('token')!=token:
++        raise InferenceUncertain('Inference marker ownership changed')
++    target.unlink()
+ 
+ def runner_residency():
+     # /api/ps is residency, not proof of GPU availability, cancellation or idle.
+@@ -77,6 +93,7 @@
+         if payload and payload.get('model')!=MODEL: raise ValueError('unexpected model')
+         if path=='/api/chat' and payload is not None:
+             payload={**payload,'keep_alive':'2m','options':{**payload.get('options',{}),'num_gpu':gpu_layers(),'num_ctx':8192}}
++        if path=='/api/chat':chat_state.pending=True
+         try:
+             result=super().call(path,payload,min(timeout,INFERENCE_TIMEOUT))
+         except urllib.error.HTTPError as e:
+@@ -88,7 +105,11 @@
+         except Exception as e:
+             if path=='/api/chat':raise InferenceUncertain(f'Chat transport uncertain: {safe_error(e)}') from e
+             raise
+-        if path=='/api/chat' and result.get('model')!=MODEL: raise ValueError('unexpected model response')
++        if path=='/api/chat':
++            if not isinstance(result,dict) or result.get('done') is not True:
++                raise InferenceUncertain('Chat response lacks explicit terminal completion')
++            chat_state.pending=False
++            if result.get('model')!=MODEL:raise ValueError('unexpected model response')
+         return result
+ 
+ 
+@@ -181,9 +202,15 @@
+     if hold_path(DATA).exists():raise InferenceUncertain('Prior chat completion uncertain; development review required before another probe')
+     fp=installed_digest(backend);check_pin(fp,path)
+     schema={'type':'object','properties':{'ready':{'type':'string','enum':['ready']}},'required':['ready'],'additionalProperties':False}
+-    try:raw=backend.structured_response(MODEL,[{'role':'system','content':'Return the requested JSON.'},{'role':'user','content':'Return the JSON object with ready set to ready.'}],schema,num_predict=64)
+-    except InferenceUncertain as e:
+-        write_hold(DATA,e);raise
++    token=claim_inference(DATA,'startup_probe');chat_state.pending=False
++    try:
++        raw=backend.structured_response(MODEL,[{'role':'system','content':'Return the requested JSON.'},{'role':'user','content':'Return the JSON object with ready set to ready.'}],schema,num_predict=64)
++    except Exception as e:
++        if not getattr(chat_state,'pending',False) and not isinstance(e,(InferenceUncertain,TimeoutError)):
++            release_inference(DATA,token)
++        raise
++    if getattr(chat_state,'pending',False):raise InferenceUncertain('Probe did not establish terminal completion')
++    release_inference(DATA,token)
+     if json.loads(raw)!={'ready':'ready'}:raise ValueError('Qwen structured inference probe returned invalid output')
+     if installed_digest(backend)!=fp:raise ValueError('Model changed during startup probe')
+     check_pin(fp,path,create=True);return fp
+@@ -505,16 +532,19 @@
+     def status(self):
+         with self.lock:
+             row=self.jobs.get(self.active) if self.active else None
+-            return {'queueDepth':0,'configuredGpuLayers':gpu_layers(),'activeKind':row.get('kind') if row else None,'activeAgeSeconds':round(time.monotonic()-row['time'],3) if row else None,'busyRefusals':self.busy_refusals,'uncertainHold':self.uncertain,'retryAfterSeconds':max(0,round(self.retry_after-time.monotonic(),3)),'lastJob':self.last_job,'runnerResidency':self.residency}
++            return {'queueDepth':0,'configuredGpuLayers':gpu_layers(),'activeKind':row.get('kind') if row else None,'activeAgeSeconds':round(time.monotonic()-row['time'],3) if row else None,'busyRefusals':self.busy_refusals,'uncertainHold':self.uncertain or (not self.active and hold_path(self.root).exists()),'retryAfterSeconds':max(0,round(self.retry_after-time.monotonic(),3)),'lastJob':self.last_job,'runnerResidency':self.residency}
+     def submit(self,kind,p):
+         validate(kind,p)
+         with self.lock:
+             if self.uncertain:return {'unavailable':True,'error':'Prior inference completion uncertain; development review required'}
+             if self.active or time.monotonic()<self.retry_after:
+                 self.busy_refusals+=1;return {'busy':True}
++            try:marker=claim_inference(self.root,kind)
++            except (OSError,InferenceUncertain) as e:
++                self.uncertain=True;self.last_error=safe_error(e);return {'unavailable':True,'error':self.last_error}
+             now=time.monotonic();self.jobs={k:v for k,v in self.jobs.items() if now-v['time']<600};job=uuid.uuid4().hex;self.jobs[job]={'time':now,'result':None,'kind':kind};self.active=job
+         def work():
+-            started=time.monotonic();uncertain=False
++            started=time.monotonic();uncertain=False;chat_state.pending=False
+             try:
+                 if self.verified_digest is not None and installed_digest(self.backend)!=self.verified_digest:raise ValueError('Installed Qwen identity changed; refusing inference')
+                 r=ResidentMind(self.root,p).infer(kind,p,self.backend)
+@@ -523,11 +553,15 @@
+                 status=('proposal generated' if kind=='action' else 'letter generated (delivery unconfirmed)' if r.get('write') else 'missing requested report')
+                 print(f"{kind} | {p['identity']} | tick {p['tick']} | {status} | {r.get('traceId')} | {time.monotonic()-started:.1f}s",flush=True)
+             except Exception as e:
+-                uncertain=isinstance(e,(InferenceUncertain,TimeoutError))
+-                if uncertain:
+-                    try:write_hold(self.root,e)
+-                    except OSError as marker_error:print('HK276 hold marker failed:',safe_error(marker_error),flush=True)
++                uncertain=isinstance(e,(InferenceUncertain,TimeoutError)) or getattr(chat_state,'pending',False)
+                 self.last_error=safe_error(e);r={'unavailable':True,'error':self.last_error};print(kind,'unavailable:',self.last_error,f'| {time.monotonic()-started:.1f}s',flush=True)
++            uncertain=uncertain or getattr(chat_state,'pending',False)
++            if not uncertain:
++                try:release_inference(self.root,marker)
++                except Exception as e:
++                    uncertain=True;self.last_error=safe_error(e);r={'unavailable':True,'error':self.last_error}
++            if uncertain and not r.get('unavailable'):
++                self.last_error='Inference completion or marker ownership uncertain';r={'unavailable':True,'error':self.last_error}
+             elapsed=time.monotonic()-started
+             residency=runner_residency() if self.backend is Backend and not uncertain else None
+             with self.lock:
+@@ -541,7 +575,12 @@
+                 telemetry={'job':dict(self.last_job),'residency':residency}
+             try:print('HK276 inference telemetry',dump(telemetry),flush=True)
+             except OSError:pass
+-        threading.Thread(target=work,daemon=True).start();return {'job':job}
++        try:threading.Thread(target=work,daemon=True).start()
++        except Exception as e:
++            with self.lock:
++                self.uncertain=True;self.active=None;self.last_error=safe_error(e);self.jobs[job]['result']={'unavailable':True,'error':self.last_error}
++            return {'unavailable':True,'error':self.last_error}
++        return {'job':job}
+     def receipt(self,events):return receipt_batch(self.root,events)
+     def poll(self,job):
+         with self.lock:
+@@ -587,4 +626,4 @@
+         finally:
+             if ws:ws.shutdown()
+ if __name__=='__main__':
+-    serve(preflight())
++    raise SystemExit('Development hold: use the authorized qualification launcher; no inference started.')
+--- HK277/launch_heelkawn.py
++++ HK278/launch_heelkawn.py
+@@ -4,7 +4,7 @@
+ import model_bridge as b
+ from verify_release import verify
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_277_Qualification.rbxlx'
++WORLD=ROOT/'HeelKawn_278_Qualification.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+@@ -102,7 +102,8 @@
+ 
+ def main():
+     print(f"Release integrity verified: {verify()} files",flush=True)
+-    print("HK277 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.",flush=True)
++    print("HK278 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.",flush=True)
++    if b.hold_path(b.DATA).exists():raise RuntimeError('Prior inference marker present; development review required before starting Ollama or probing')
+     tags=ensure_ollama();names=[x.get('name') for x in tags.get('models',[])];print('Installed models:',', '.join(str(n) for n in names),flush=True)
+     fp=b.installed_digest();b.check_pin(fp)
+     existing=bridge_status()
+@@ -132,7 +133,7 @@
+ 
+ if __name__=='__main__':
+     if not qualification_cli_allowed(sys.argv[1:]):
+-        print('HK277 is held for development qualification. Gameplay is not cleared; no model or Studio was started.',flush=True)
++        print('HK278 is held for development qualification. Gameplay is not cleared; no model or Studio was started.',flush=True)
+         sys.exit(2)
+     try:main()
+     except KeyboardInterrupt:print('Bridge stopped.',flush=True)
+--- HK277/verify_release.py
++++ HK278/verify_release.py
+@@ -4,7 +4,7 @@
+ ROOT=Path(__file__).resolve().parent
+ 
+ def verify(root=ROOT):
+-    root=Path(root);manifest=json.loads((root/'MANIFEST_277.json').read_text(encoding='utf-8'))
++    root=Path(root);manifest=json.loads((root/'MANIFEST_278.json').read_text(encoding='utf-8'))
+     failures=[]
+     for name,expected in manifest['launch_sha256'].items():
+         path=root/name
+--- HK277/START_HEELKAWN_HTTPS.bat
++++ HK278/START_HEELKAWN_HTTPS.bat
+@@ -1,3 +1,3 @@
+ @echo off
+-echo HK277 is held for native development qualification. Nothing launched.
++echo HK278 is held for native development qualification. Nothing launched.
+ pause
+--- HK277/test275.py
++++ HK278/test275.py
+@@ -31,7 +31,7 @@
+  def test_background_and_foreground_terrain_wiring(self):self.assertIn('LandWorks.lastBackgroundTerrainWall or -999)<0.75',W);self.assertIn('LandWorks.lastBackgroundTerrainWall=os.clock();return -- at most one voxel mutation per service',W);self.assertIn('if simTick%50~=0 then LandWorks.rainStep',W);self.assertIn('Footpaths.paintBudget=1',W)
+ class Model(unittest.TestCase):
+  def test_mixed_gpu_options_no_new_model(self):
+-  with patch.object(b.LocalModel,'call',return_value={'model':b.MODEL}) as parent:
++  with patch.object(b.LocalModel,'call',return_value={'model':b.MODEL,'done':True}) as parent:
+    b.Backend.call('/api/chat',{'model':b.MODEL,'options':{'num_ctx':4096,'temperature':.2}},timeout=20)
+    payload=parent.call_args.args[1];self.assertEqual(payload['options'],{'num_ctx':8192,'temperature':.2,'num_gpu':12});self.assertEqual(payload['keep_alive'],'2m');self.assertEqual(b.MODEL,'qwen3.5:9b');self.assertNotIn('num_thread',payload['options'])
+  def test_letter_markup(self):
+--- /dev/null
++++ HK278/test278.py
+@@ -0,0 +1,136 @@
++"""Actual scheduler excerpt and mocked inference transport; no native execution."""
++import unittest,tempfile,threading,time,json,subprocess,sys
++from pathlib import Path
++from unittest.mock import patch
++from lua_test_harness import run,extract
++from test276 import packet
++import model_bridge as b
++P=Path(__file__).resolve().parent
++W=(P/'Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau').read_text()
++SERVICE=extract(W,'function Survival.standingService()','function Survival.requestStandingRoute(')
++PRE='''local now=0;local sliceTime=.006;local serviced={};simTick=0;os.clock=function()return now end
++local function row(lane,id) return {lane=lane,caller=lane,created=0,id=id,job={total=0}} end
++local u,e,p=row('urgent','u'),row('execution','e'),row('planning','p')
++local s={rows={u,e,p},queue={u,e,p},stats={units=0,slices=0,completed=0,maxServiceGap=0},unitsPerTick=320,quantum=32}
++Survival={standingWork=s,standingRowValid=function(r)return true end,standingRemove=function()error('unexpected cancellation')end}
++Construction={resumeStandingSearch=function(job,units)now=now+sliceTime;job.total=job.total+units;return false,nil,nil,units end}
++'''
++class Routes(unittest.TestCase):
++ def test_one_slice_per_tick_still_serves_all_lanes(self):
++  run(PRE+SERVICE+'''for i=1,10 do simTick=i;Survival.standingService();Survival.standingService() end;assert(s.stats.slices==10 and s.stats.laneSlices.urgent==3 and s.stats.laneSlices.execution==5 and s.stats.laneSlices.planning==2);assert(p.job.total==64 and s.nextLaneIndex==1)''')
++ def test_full_budget_weights_and_no_extra_work(self):
++  run(PRE+SERVICE+'''sliceTime=0;simTick=1;Survival.standingService();assert(s.stats.lastTickUnits==320 and s.stats.slices==10 and s.stats.laneSlices.urgent==3 and s.stats.laneSlices.execution==5 and s.stats.laneSlices.planning==2);assert(s.nextLaneIndex==1)''')
++ def test_no_queue_does_not_advance_cursor(self):
++  run(PRE+SERVICE+'''s.queue={};simTick=1;Survival.standingService();assert(not s.nextLaneIndex and s.stats.slices==0);s.queue={u};simTick=2;Survival.standingService();assert(s.nextLaneIndex==2 and u.job.total==32)''')
++ def test_fifo_within_lane_under_one_slice_budget(self):
++  run(PRE+SERVICE+'''local p2=row('planning','p2');s.rows[#s.rows+1]=p2;s.queue[#s.queue+1]=p2;for i=1,10 do simTick=i;Survival.standingService() end;assert(p.job.total==32 and p2.job.total==32)''')
++ def test_completed_and_invalidated_still_respected(self):
++  run(PRE+SERVICE+'''local removed=0;Survival.standingRowValid=function(r)return r~=u,'actor_changed' end;Survival.standingRemove=function(r,why)assert(why=='actor_changed');removed=removed+1;for i=#s.rows,1,-1 do if s.rows[i]==r then table.remove(s.rows,i)end end;for i=#s.queue,1,-1 do if s.queue[i]==r then table.remove(s.queue,i)end end end;Construction.resumeStandingSearch=function(job,units)now=now+.006;return true,{'path'},nil,1 end;simTick=1;Survival.standingService();assert(removed==1 and e.done and e.path[1]=='path' and not e.job and #s.queue==1 and s.stats.completed==1)''')
++class ConstructionQueries(unittest.TestCase):
++ def test_workpoint_query_reduction_and_exact_output(self):
++  old=(P/'Review/HK277/workPoints_277.luau').read_text();new=extract((P/'Complete_Embedded_Source/ServerStorage/HeelKawn/Construction.luau').read_text(),'function Construction.workPoints(','function Construction.furnishingCandidates')
++  setup='''local Construction={};local calls={surface=0,stand=0,aim=0};local mt={};local function v(x,y,z)return setmetatable({X=x,Y=y,Z=z,Magnitude=math.sqrt(x*x+y*y+z*z)},mt)end
++mt.__add=function(a,b)return v(a.X+b.X,a.Y+b.Y,a.Z+b.Z)end;mt.__sub=function(a,b)return v(a.X-b.X,a.Y-b.Y,a.Z-b.Z)end;Vector3={new=v};math.clamp=function(x,a,b)return math.max(a,math.min(b,x))end
++local function aabb(c)return {minX=-2,maxX=2,minZ=-2,maxZ=2,minY=c.bottom}end
++local function standSurface(x,z,foot,highest,memo)calls.surface=calls.surface+1;if x<0 and z<0 then return nil end;if foot<0 then return nil end;return foot>=1 and 1 or 0 end
++function Construction.workStanding(c,q,r)calls.stand=calls.stand+1;return q.X>=0 end
++function Construction.workAim(c,q)calls.aim=calls.aim+1;return {v(0,q.Y,0)}end
++function Construction.workReach(c)return 8 end
++local function signature(rows)local a={};for _,q in ipairs(rows)do a[#a+1]=string.format('%.3f,%.3f,%.3f',q.X,q.Y,q.Z)end;return table.concat(a,';')end
++'''
++  run(setup+old+'''local baseline=Construction.workPoints;'''+new+'''for _,case in ipairs({{0,0,3,0,0},{0,0,3,1,1},{1,-1,4,0,1},{2,0,3,nil,-2}})do local c={position=v(0,0,0),bottom=case[5]};local origin=v(case[1],case[3],case[2]);calls={surface=0,stand=0,aim=0};local a=baseline(c,origin,case[4],1);local first=calls.surface;local st=calls.stand;calls={surface=0,stand=0,aim=0};local r=Construction.workPoints(c,origin,case[4],1);assert(signature(a)==signature(r));assert(calls.surface<first and calls.stand<=st)end''')
++class Inference(unittest.TestCase):
++ def setUp(self):
++  self.t=tempfile.TemporaryDirectory();self.addCleanup(self.t.cleanup);self.root=Path(self.t.name);b.chat_state.pending=False
++ def wait(self,s,job):
++  until=time.monotonic()+3
++  while time.monotonic()<until:
++   r=s.poll(job)
++   if not r.get('pending'):return r
++   time.sleep(.005)
++  self.fail('worker timeout')
++ def test_claim_exclusive_and_owned_release(self):
++  token=b.claim_inference(self.root,'action');self.assertEqual(json.loads(b.hold_path(self.root).read_text())['token'],token)
++  with self.assertRaises(b.InferenceUncertain):b.claim_inference(self.root,'letter')
++  with self.assertRaises(b.InferenceUncertain):b.release_inference(self.root,'other')
++  b.release_inference(self.root,token);self.assertFalse(b.hold_path(self.root).exists())
++ def test_restart_during_dispatch_refuses_without_inference(self):
++  s=b.Service(self.root,object());gate=threading.Event();seen=threading.Event()
++  def work(*a):self.assertTrue(b.hold_path(self.root).is_file());seen.set();gate.wait(2);return {'traceId':'fixture'}
++  with patch.object(b.ResidentMind,'infer',side_effect=work) as infer:
++   j=s.submit('action',packet())['job'];self.assertTrue(seen.wait(1));self.assertTrue(b.Service(self.root,object()).submit('action',packet())['unavailable']);gate.set();self.assertEqual(self.wait(s,j)['traceId'],'fixture');self.assertEqual(infer.call_count,1)
++  self.assertFalse(b.hold_path(self.root).exists())
++ def test_process_exit_after_claim_is_held(self):
++  r=subprocess.run([sys.executable,'-c','import model_bridge as b,os,sys;b.claim_inference(sys.argv[1],"action");os._exit(17)',str(self.root)],cwd=P,capture_output=True,timeout=5)
++  self.assertEqual(r.returncode,17);self.assertTrue(b.Service(self.root,object()).submit('action',packet())['unavailable'])
++ def test_corrupt_existing_marker_fails_closed(self):
++  b.hold_path(self.root).write_text('');s=b.Service(self.root,object())
++  with patch.object(b.ResidentMind,'infer') as m:self.assertTrue(s.submit('action',packet())['unavailable']);m.assert_not_called()
++ def test_marker_io_failure_refuses_before_inference(self):
++  s=b.Service(self.root,object())
++  with patch.object(b,'claim_inference',side_effect=OSError('disk full')),patch.object(b.ResidentMind,'infer') as m:self.assertTrue(s.submit('action',packet())['unavailable']);m.assert_not_called()
++ def test_incomplete_terminal_response_retains_marker(self):
++  for done in (None,False,1):
++   with patch.object(b.LocalModel,'call',return_value={'model':b.MODEL,'done':done}):
++    with self.assertRaises(b.InferenceUncertain):b.Backend.call('/api/chat',{'model':b.MODEL})
++ def test_completed_response_clears_pending_even_if_wrong_model(self):
++  with patch.object(b.LocalModel,'call',return_value={'model':'wrong','done':True}):
++   with self.assertRaises(ValueError):b.Backend.call('/api/chat',{'model':b.MODEL})
++  self.assertFalse(b.chat_state.pending)
++ def test_masked_transport_failure_still_holds(self):
++  s=b.Service(self.root,object())
++  def fail(*a):
++   try:b.Backend.call('/api/chat',{'model':b.MODEL})
++   except b.InferenceUncertain:raise ValueError('audit write failed')
++  with patch.object(b.LocalModel,'call',side_effect=TimeoutError('timeout')),patch.object(b.ResidentMind,'infer',side_effect=fail):
++   self.assertTrue(self.wait(s,s.submit('action',packet())['job'])['unavailable'])
++  self.assertTrue(s.status()['uncertainHold']);self.assertTrue(b.hold_path(self.root).exists())
++ def test_probe_marker_before_call_and_removal_after_completion(self):
++  class Fake:
++   @staticmethod
++   def model_fingerprint(model):return 'fixture'
++   def structured_response(inner,*a,**kw):
++    self.assertTrue(b.hold_path(self.root).exists());return '{"ready":"ready"}'
++  with patch.object(b,'DATA',self.root):self.assertEqual(b.preflight(Fake(),self.root/'pin.json'),'fixture')
++  self.assertFalse(b.hold_path(self.root).exists())
++ def test_probe_interrupted_retains_marker(self):
++  class Fake:
++   @staticmethod
++   def model_fingerprint(model):return 'fixture'
++   def structured_response(inner,*a,**kw):raise KeyboardInterrupt()
++  with patch.object(b,'DATA',self.root):
++   with self.assertRaises(KeyboardInterrupt):b.preflight(Fake(),self.root/'pin.json')
++  self.assertTrue(b.hold_path(self.root).exists())
++ def test_worker_start_failure_holds(self):
++  s=b.Service(self.root,object())
++  with patch.object(b.threading.Thread,'start',side_effect=RuntimeError('thread failed')):self.assertTrue(s.submit('action',packet())['unavailable'])
++  self.assertTrue(b.hold_path(self.root).exists());self.assertIsNone(s.active)
++ def test_launcher_marker_blocks_before_ollama(self):
++  import launch_heelkawn as l
++  b.claim_inference(self.root,'action')
++  with patch.object(b,'DATA',self.root),patch.object(l,'verify',return_value=1),patch.object(l,'ensure_ollama') as start:
++   with self.assertRaisesRegex(RuntimeError,'marker present'):l.main()
++   start.assert_not_called()
++ def test_real_loopback_terminal_and_nonterminal_contract(self):
++  from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
++  root=self.root;seen=[]
++  class Handler(BaseHTTPRequestHandler):
++   def log_message(self,*a):pass
++   def do_POST(self):
++    req=json.loads(self.rfile.read(int(self.headers['Content-Length'])));seen.append((b.hold_path(root).is_file(),req['stream']))
++    payload=json.dumps({'model':b.MODEL,'done':len(seen)==1,'done_reason':'stop','message':{'content':'{"ready":"ready"}'}}).encode()
++    self.send_response(200);self.send_header('Content-Length',str(len(payload)));self.end_headers();self.wfile.write(payload)
++  server=ThreadingHTTPServer(('127.0.0.1',0),Handler);t=threading.Thread(target=server.serve_forever,daemon=True);t.start()
++  class Fixture(b.Backend):
++   base='http://127.0.0.1:'+str(server.server_port)
++   @classmethod
++   def model_fingerprint(cls,model):return 'fixture'
++  try:
++   with patch.object(b,'DATA',root):
++    self.assertEqual(b.preflight(Fixture,root/'pin.json'),'fixture');self.assertFalse(b.hold_path(root).exists())
++    with self.assertRaises(b.InferenceUncertain):b.preflight(Fixture,root/'pin.json')
++   self.assertEqual(seen,[(True,False),(True,False)]);self.assertTrue(b.hold_path(root).exists())
++  finally:server.shutdown();server.server_close();t.join()
++ def test_direct_script_does_not_launch(self):
++  r=subprocess.run([sys.executable,str(P/'model_bridge.py')],capture_output=True,text=True,timeout=5);self.assertNotEqual(r.returncode,0);self.assertIn('no inference started',r.stderr)
++if __name__=='__main__':unittest.main(verbosity=2)
+--- /dev/null
++++ HK278/RUN_278_REGRESSIONS.py
+@@ -0,0 +1,4 @@
++import unittest,sys
++names=[f'test{i}' for i in range(252,269)]+['test253f','test254g','test255h','test257j','test258k','test259l','test259l_extra','test_debit255h','test274.Restoration','test275','test276','test277','test278']
++print('Selected modules:', ' '.join(names),flush=True)
++r=unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromNames(names));sys.exit(not r.wasSuccessful())
+--- /dev/null
++++ HK278/prepare_native_278.py
+@@ -0,0 +1,33 @@
++"""Developer-only preparation of matched Studio places. No launch or inference."""
++from pathlib import Path
++import sys, hashlib, json
++from verify_release import verify
++ROOT=Path(__file__).resolve().parent
++WORLD='HeelKawn_278_Qualification.rbxlx'
++ANCHOR='local Workspace = game:GetService("Workspace")\nlocal ReplicatedStorage = game:GetService("ReplicatedStorage")\nWorkspace:SetAttribute("HeelKawnStartup", "Loading modules")'
++
++def variant(source,no_inference):
++    if source.count(ANCHOR)!=1:raise ValueError('Unexpected place source')
++    flag='true' if no_inference else 'false'
++    inverse='false' if no_inference else 'true'
++    addition='\nassert(game:GetService("RunService"):IsStudio(), "Development qualification is Studio-only")\n'
++    addition+=f'Workspace:SetAttribute("HeelKawnQualificationNoInference", {flag})\nWorkspace:SetAttribute("HeelKawnGenesisModel", {inverse})\nWorkspace:SetAttribute("HeelKawnCreatorBoardDisabled", {flag})\n'
++    # Keep the Genesis deterministic/local choice path enabled in both modes.
++    addition+='Workspace:SetAttribute("HeelKawnGenesisDisabled", false)\nWorkspace:SetAttribute("HeelKawnAllowTestMutations", false)\n'
++    return source.replace(ANCHOR,ANCHOR+addition,1)
++
++def prepare(root,dest):
++    root=Path(root);dest=Path(dest)
++    verify(root)
++    source=(root/WORLD).read_text(encoding='utf-8')
++    if dest.exists():raise FileExistsError('Use a new empty destination; no overwrite')
++    dest.mkdir(parents=True)
++    out={}
++    for name,disabled in [('A_full_world_no_inference.rbxlx',True),('B_full_world_mixed_inference.rbxlx',False)]:
++        data=variant(source,disabled).encode('utf-8');(dest/name).write_bytes(data);out[name]=hashlib.sha256(data).hexdigest()
++    (dest/'qualification_manifest.json').write_text(json.dumps({'native_verified':False,'source_sha256':hashlib.sha256((root/WORLD).read_bytes()).hexdigest(),'variants':out,'purpose':'Development only; no launch performed'},indent=2)+'\n')
++    return out
++
++if __name__=='__main__':
++    if len(sys.argv)!=2:raise SystemExit('Developer only: python prepare_native_278.py NEW_DIRECTORY')
++    print(json.dumps(prepare(ROOT,sys.argv[1]),indent=2));print('No application or model started. Not a player assignment.')
+--- /dev/null
++++ HK278/build278.py
+@@ -0,0 +1,68 @@
++"""Rebuild held HK278 from exact incoming HK277 archive and this source tree. Offline only."""
++from pathlib import Path
++from lxml import etree as E
++import hashlib,zipfile,json,sys,difflib,tempfile
++P=Path(__file__).resolve().parent;BASE=Path(sys.argv[1]);OUT=Path(sys.argv[2]);OLD='HeelKawn_277_Qualification.rbxlx';NEW='HeelKawn_278_Qualification.rbxlx'
++sha=lambda b:hashlib.sha256(b).hexdigest()
++def scripts(t):
++ d={}
++ for s in t.xpath('//Item/Properties/ProtectedString[@name="Source"]'):
++  x=s.getparent().getparent();n=[]
++  while x is not None and x.tag=='Item':n.append(x.findtext('Properties/string[@name="Name"]') or x.get('class'));x=x.getparent()
++  k='/'.join(reversed(n));assert k not in d;d[k]=s
++ return d
++with zipfile.ZipFile(BASE) as z:
++ assert sha(BASE.read_bytes())=='44b7c359a6b5aae710de9a5dd19b8d003b508bf4b6eaaa821c992212ae9f1bd2'
++ assert z.testzip() is None
++ for row in z.read('SHA256SUMS.txt').decode().splitlines():
++  h,n=row.split('  ',1);assert sha(z.read(n))==h,n
++ m=json.loads(z.read('MANIFEST_277.json'));raw=z.read(OLD);assert sha(raw)==m['candidate_sha256']
++ a=E.fromstring(raw);src=scripts(a);old={k:v.text or '' for k,v in src.items()};assert len(old)==46
++ assert all(z.read('Complete_Embedded_Source/'+k+'.luau').decode()==s and sha(s.encode())==m['source_sha256'][k] for k,s in old.items())
++ new={k:(P/'Complete_Embedded_Source'/(k+'.luau')).read_text() for k in src};changed={k for k in old if old[k]!=new[k]};assert changed=={'ServerScriptService/HeelKawnWorld','ServerStorage/HeelKawn/Construction'},changed
++ assert 'version = "HK278-route-inference-qualification"' in new['ServerScriptService/HeelKawnWorld']
++ construction=old['ServerStorage/HeelKawn/Construction'];start=construction.index('function Construction.workPoints(');end=construction.index('function Construction.furnishingCandidates',start)
++ assert (P/'Review/HK277/workPoints_277.luau').read_text()==construction[start:end]
++ for k in new:src[k].text=E.CDATA(new[k])
++ E.ElementTree(a).write(str(P/NEW),encoding='utf-8',xml_declaration=False)
++ v=E.parse(str(P/NEW));assert {k:s.text or '' for k,s in scripts(v).items()}==new
++ original=E.fromstring(raw)
++ for q in (original,v):
++  for s in scripts(q).values():s.text='SOURCE'
++ assert E.tostring(original,method='c14n')==E.tostring(v,method='c14n'),'Unexpected non-source changes'
++ g=json.loads(z.read('GENESIS_SOURCE_MANIFEST.json'))['source_sha256'];assert len(g)==161 and all(sha((P/'Genesis_Source'/k).read_bytes())==h for k,h in g.items())
++ assert all(new[k]==old[k] for k in ('ServerStorage/HeelKawn/WorldGeo','ServerStorage/HeelKawn/Celestial'))
++ mirrors={'host_candidate/HeelKawnWorld.luau':'ServerScriptService/HeelKawnWorld','host_candidate/CreatorBoard.luau':'ServerStorage/HeelKawn/CreatorBoard','CreatorBoard.luau':'ServerStorage/HeelKawn/CreatorBoard','GenesisBrain.luau':'ServerStorage/HeelKawn/GenesisBrain','CreatorBoardUI.luau':'StarterPlayer/StarterPlayerScripts/CreatorBoardUI'}
++ assert all((P/k).read_text()==new[v] for k,v in mirrors.items())
++ files=['Complete_Embedded_Source/'+k+'.luau' for k in sorted(changed)]+['host_candidate/HeelKawnWorld.luau','model_bridge.py','launch_heelkawn.py','verify_release.py','START_HEELKAWN_HTTPS.bat','test275.py','test278.py','RUN_278_REGRESSIONS.py','prepare_native_278.py','build278.py','Review/HK277/workPoints_277.luau']
++ patch=[]
++ for f in files:
++  prior=z.read(f).decode().splitlines(True) if f in z.namelist() else []
++  patch.extend(difflib.unified_diff(prior,(P/f).read_text().splitlines(True),fromfile='HK277/'+f if prior else '/dev/null',tofile='HK278/'+f))
++ (P/'CHANGES_278.patch').write_text(''.join(patch))
++ launch={k:sha((P/k).read_bytes()) for k in m['launch_sha256'] if k!=OLD};launch[NEW]=sha((P/NEW).read_bytes())
++ for k in ('test278.py','RUN_278_REGRESSIONS.py','prepare_native_278.py','build278.py','Review/HK277/workPoints_277.luau',*mirrors):launch[k]=sha((P/k).read_bytes())
++ info={**m,'destination':'SEND_TO_EMBODIMENT: development hold, DO NOT PLAY','correspondence':'278','input_archive_sha256':sha(BASE.read_bytes()),'base_sha256':sha(raw),'candidate_sha256':sha((P/NEW).read_bytes()),'changed_scripts':sorted(changed),'unchanged_scripts':46-len(changed),'source_sha256':{k:sha(s.encode()) for k,s in new.items()},'bridge_build':278,'native_verified':False,'release_hold':True,'bridge_disabled':False,'selected_integration_tests':416,'new_tests':20,'inherited_integration_tests':396,'reference_ledger_tests':31,'reference_durable_tests':25,'native_report_audit_tests':7,'launch_sha256':launch,'active_features':['HK277 full geography and accepted physical systems, material state and qualification hold preserved; HK278 weighted route cursor, exact duplicate-free work point enumeration, exclusive pre-dispatch inference marker, explicit terminal response check and launcher guard.'],'not_integrated':['Native GPU crash root cause, native stability, physical detours, verified autonomous participation and durable world saves remain unqualified. Cross-root external inference is not governed by the per-root marker.']}
++ for f in ('MANIFEST_278.json','MANIFEST.json'):(P/f).write_text(json.dumps(info,indent=2)+'\n')
++ import prepare_native_278 as prep
++ with tempfile.TemporaryDirectory() as td:
++  dest=Path(td)/'variants';out=prep.prepare(P,dest);assert len(out)==2
++  for fname,flag in [('A_full_world_no_inference.rbxlx',True),('B_full_world_mixed_inference.rbxlx',False)]:
++   vv=E.parse(str(dest/fname));ss={k:s.text or '' for k,s in scripts(vv).items()};assert {k for k in new if new[k]!=ss[k]}=={'ServerScriptService/HeelKawnWorld'}
++   assert ss['ServerScriptService/HeelKawnWorld']==prep.variant(new['ServerScriptService/HeelKawnWorld'],flag)
++   for s in scripts(vv).values():s.text='SOURCE'
++   assert E.tostring(vv,method='c14n')==E.tostring(v,method='c14n')
++ msg='PASS: 2 embedded scripts updated, 44 unchanged; original non-source XML, terrain, WorldGeo/Celestial preserved; 161 Genesis hashes verified; active mirrors synchronized; matched developer variants prepared offline and compared.'
++ (P/'BUILD_278_RESULTS.txt').write_text(msg+'\n');print(msg)
++ names={n for n in z.namelist() if not n.endswith('/') and n not in (OLD,'SHA256SUMS.txt')}
++ names.update([NEW,'CHANGES_278.patch','MANIFEST_278.json','BUILD_278_RESULTS.txt','START_HERE_278.md','FAMILY_HANDOFF_278.md','OFFICIAL_CORRESPONDENCE_278.md','VERIFICATION_278.md','NATIVE_278_CHECK.md','START_HERE_277_INPUT.md','FAMILY_HANDOFF_277_INPUT.md','VERIFICATION_REPORT_277_INPUT.md','TEST_278_FOCUSED_INITIAL.txt','TEST_278_WORKPOINTS.txt','TEST_278_REGRESSION_INITIAL.txt','TEST_278_REGRESSION.txt','TEST_278_REFERENCE_INITIAL.txt','TEST_278_REFERENCE.txt','TEST_278_NATIVE_REPORT_AUDIT.txt','test278.py','RUN_278_REGRESSIONS.py','prepare_native_278.py','build278.py','Review/HK277/workPoints_277.luau'])
++ assert not any('Resident_Minds' in n or '__pycache__' in n for n in names)
++ (P/'SHA256SUMS.txt').write_text(''.join(f'{sha((P/n).read_bytes())}  {n}\n' for n in sorted(names)));names.add('SHA256SUMS.txt')
++ with zipfile.ZipFile(OUT,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as o:
++  for n in sorted(names):o.write(P/n,n)
++with zipfile.ZipFile(OUT) as z:
++ assert z.testzip() is None and set(z.namelist())==names
++ for row in z.read('SHA256SUMS.txt').decode().splitlines():
++  h,n=row.split('  ',1);assert sha(z.read(n))==h,n
++ assert all(sha(z.read(n))==h for n,h in info['launch_sha256'].items());assert [n for n in z.namelist() if n.endswith('.rbxlx')]==[NEW]
++ print(f'PASS: {OUT.name}, {len(names)} entries, {len(names)-1} SHA-256 checks, {OUT.stat().st_size:,} bytes')
+--- /dev/null
++++ HK278/Review/HK277/workPoints_277.luau
+@@ -0,0 +1,24 @@
++function Construction.workPoints(c,origin,groundY,radius)
++ local b=aabb(c); if not b then return {} end
++ local pad=radius+0.35; local out,seen={},{}
++ local horizontal={}
++ for _,z in ipairs({b.minZ+0.2,c.position.Z,b.maxZ-0.2}) do horizontal[#horizontal+1]={b.minX-pad,z}; horizontal[#horizontal+1]={b.maxX+pad,z} end
++ for _,x in ipairs({b.minX+0.2,c.position.X,b.maxX-0.2}) do horizontal[#horizontal+1]={x,b.minZ-pad}; horizontal[#horizontal+1]={x,b.maxZ+pad} end
++ -- Under a roof, a clear supported position within the footprint is useful.
++ horizontal[#horizontal+1]={math.clamp(origin.X,b.minX,b.maxX),math.clamp(origin.Z,b.minZ,b.maxZ)}
++ horizontal[#horizontal+1]={c.position.X,c.position.Z}
++ for _,xy in ipairs(horizontal) do
++  for _,foot in ipairs({origin.Y-3,groundY or origin.Y-3,b.minY}) do
++   local y=standSurface(xy[1],xy[2],foot,false)
++   if y then
++    local q=Vector3.new(xy[1],y+3,xy[2]); local key=string.format("%.3f:%.3f:%.3f",q.X,q.Y,q.Z)
++    if not seen[key] and Construction.workStanding(c,q,radius) then
++     local aim=Construction.workAim(c,q+Vector3.new(0,1.5,0))[1]
++     if aim and (aim-(q+Vector3.new(0,1.5,0))).Magnitude<=Construction.workReach(c) then seen[key]=true; out[#out+1]=q end
++    end
++   end
++  end
++ end
++ table.sort(out,function(a,b) local da,db=(a-origin).Magnitude,(b-origin).Magnitude; if da~=db then return da<db end; if a.X~=b.X then return a.X<b.X end; if a.Y~=b.Y then return a.Y<b.Y end; return a.Z<b.Z end)
++ return out
++end

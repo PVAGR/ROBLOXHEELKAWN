@@ -1,0 +1,18 @@
+# HK363 - Autonomous architecture candidate
+
+Baseline: consolidated HK362 ROBLOXHEELKAWN archive. No new canon or art. Internal compatibility correspondence remains 347. The three edited Luau scripts are HeelKawnWorld, ConstructionMind, and Township; Game/CHANGES_363.patch records the exact edits.
+
+## Active changes
+- Autonomous housing uses the existing local survey, alternative comparison, incremental component plan, funds/capacity checks, payment and incarnation-bound work. A material shortage records the actual component cost. Old 16-wood whole-house demands are not valid for new offers. Resume paid incomplete work without charging again. A geometric residence does not establish occupancy; assignment still goes through canAdoptHome.
+- The adaptive bay preference no longer suppresses the best affordable legal component when the preferred bay cannot be funded. Group work retains accepted membership and exact project/paid-work identity. No appropriation of private homes.
+- Ordinary furnishing uses individual paid placement and work, not whole-lodge creation. The Township installer rejects autonomous non-workshop blueprint requests. Existing explicit player commissions remain available.
+- Initial Township placement/reset is fresh-world-only; founder professions are not assigned to fill a settlement roster. Civic duty is a weighted elective competing with personal intentions, rather than an automatic first assignment. The obsolete community-law build-order override was removed.
+
+## Executed checks
+- 12 HK363 source-connected tests (including original HK362 planner failure reproduction). Controlled substitutes for Roblox contact, geometry and payment; planner selection tail and authorization functions are real source. See HK363_TEST_RESULTS.txt.
+- 63 previous regression cases from HK356-361 passed against HK363. The 8 HK362 tests specific to the superseded template path were run with the original HK362 World source, not counted as HK363 tests. See the log for separate totals. The original archive is not bundled again; set HK363_PREVIOUS_ZIP or HK362_BASELINE to an independently retained prior baseline when rerunning historical comparisons.
+- Rebuilt actual place, compared non-script XML structure, checked 80 embedded scripts and 229 terrain pages, promoted candidate; launcher --check passed 896 runtime files. 65 Art files and all 230 WideTerrain files (229 pages plus index) byte-identical with HK362.
+- No native Luau compiler or Roblox Studio available. Controlled fixtures do not prove physical placement, complete dwellings, native scheduling/performance, occupancy, or real saved-world migration. Existing user saves untouched.
+
+## Remaining constraints / next acceptance
+The legacy communal Workshop commission still installs a predefined plan; player-requested blueprints and authored landmarks are intentionally retained. The modular planner still uses bounded component vocabulary, rectangular surveyed regions, layout families, preferences, budgets, thresholds and existing physical laws; it is not unlimited invention. Initial settlement geography and other scripted/weighted subsystems remain; no exhaustive removal of predetermined behavior is claimed. Civic tasks still select from existing civic duties after the voluntary gate. Existing old whole-house/lodge objects are not deleted or silently converted. Native test a fresh world and a disposable copied save: observe first paid placements, interruption and resumed work, actual door traversal and occupancy, viable alternate component selection, furnishing without a lodge, and no change to personal vocation on restore. Compare tick performance to HK362. Keep HK362 archive for rollback until accepted; do not overwrite user saves. 

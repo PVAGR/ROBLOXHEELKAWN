@@ -1,0 +1,2 @@
+# HK279 — SEND TO INTELLIGENCE, DEVELOPMENT HOLD
+Send this package to the HeelKawn intelligence-development conversation. Do not launch Studio or Ollama from it. Read OFFICIAL_CORRESPONDENCE_279.md and VERIFICATION_279.md. The complete held Roblox place, original Genesis sources, inherited history, patch, executable tests and offline native-qualification preparation are included. Normal launcher is still held. No player testing requested. No model downloads. See PROMPT_TO_INTELLIGENCE_279.txt for the companion prompt.

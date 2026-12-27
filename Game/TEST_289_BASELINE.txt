@@ -1,0 +1,134 @@
+test_compact_alternative_retains_original_goal (__main__.Recovery.test_compact_alternative_retains_original_goal) ... FAIL
+test_current_pause_not_stale_blocker (__main__.Recovery.test_current_pause_not_stale_blocker) ... FAIL
+test_funded_builder_not_sent_to_surplus_storage (__main__.Recovery.test_funded_builder_not_sent_to_surplus_storage) ... FAIL
+test_pending_recipe_snapshot_not_full_house (__main__.Recovery.test_pending_recipe_snapshot_not_full_house) ... FAIL
+test_prompt_preserves_real_deficit_and_original_trace (__main__.Recovery.test_prompt_preserves_real_deficit_and_original_trace) ... ok
+test_resumption_clears_old_failure_not_history (__main__.Recovery.test_resumption_clears_old_failure_not_history) ... FAIL
+test_route_admission_older_waiter_wins_without_exceeding_budget (__main__.Recovery.test_route_admission_older_waiter_wins_without_exceeding_budget) ... ERROR
+test_storage_uses_own_facility_deadline_only (__main__.Recovery.test_storage_uses_own_facility_deadline_only) ... ERROR
+test_survey_rotates_bounded_ring_window (__main__.Recovery.test_survey_rotates_bounded_ring_window) ... FAIL
+test_wait_credit_is_phase_scoped_and_bounded (__main__.Recovery.test_wait_credit_is_phase_scoped_and_bounded) ... FAIL
+test_workshop_participant_can_consider_own_known_station (__main__.Recovery.test_workshop_participant_can_consider_own_known_station) ... FAIL
+
+======================================================================
+ERROR: test_route_admission_older_waiter_wins_without_exceeding_budget (__main__.Recovery.test_route_admission_older_waiter_wins_without_exceeding_budget)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/hk289/test289.py", line 44, in test_route_admission_older_waiter_wins_without_exceeding_budget
+    f=extract(W,'function Survival.routeAdmission','function Survival.navigationTarget')
+  File "/tmp/hk289/lua_test_harness.py", line 24, in extract
+    def extract(s,start,end):return s[s.index(start):s.index(end,s.index(start))]
+                                      ~~~~~~~^^^^^^^
+ValueError: substring not found
+
+======================================================================
+ERROR: test_storage_uses_own_facility_deadline_only (__main__.Recovery.test_storage_uses_own_facility_deadline_only)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/hk289/test289.py", line 26, in test_storage_uses_own_facility_deadline_only
+    f=extract(W,'function Survival.storageJourneyDeadline','function Survival.personalStorage')
+  File "/tmp/hk289/lua_test_harness.py", line 24, in extract
+    def extract(s,start,end):return s[s.index(start):s.index(end,s.index(start))]
+                                      ~~~~~~~^^^^^^^
+ValueError: substring not found
+
+======================================================================
+FAIL: test_compact_alternative_retains_original_goal (__main__.Recovery.test_compact_alternative_retains_original_goal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/hk289/test289.py", line 33, in test_compact_alternative_retains_original_goal
+    run(trans(CLONE+'''simTick=100;local o={desiredArea=384,status='imagined'};local p={inventory={},traits={},sparkState=function()return {places={}}end};local q={};local anchor={X=0,Z=0};local calls={};local selected;Person={Reason={habitationOutcome=function()return o end,dependencySignature=function()return 'x'end,chooseApproach=function(rows)for _,r in ipairs(rows)do if r.feasibility~='rejected'then return r end end end,imagine=function(spec,belief,desired)assert(desired==384 and spec.site.neededArea==384);return {kind=spec.kind,site=spec.site,feasibility='observed_geometry'}end,evidence=function()end}};Construction={getNearXZ=function()return {}end};ConstructionMind={initialHabitationArea=function()return 384 end,assess=function(_,_,_,_,_,_,grid,area,_,pass)calls[#calls+1]={grid,area,pass};if area==256 then return {best={hx=8,hz=8,neededArea=256}} end;return {reason='wet or uneven terrain',barriers={['wet or uneven terrain']=1}}end,describeApproach=function(site,kind)return {site=site,kind=kind}end};Survival={believedSupply=function()return {}end,count=function()end};Config={ADAPTIVE_CREATION=false};'''+f+'''local s=Survival.imagineShelter(p,anchor,1,function()return true end,q);assert(s and s.neededArea==384 and o.desiredArea==384 and #calls==3 and o.siteSurveyPass==1);'''))
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/hk289/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "table.clone=function(t)local r={};for k,v in ..."]:48: assertion failed!
+
+======================================================================
+FAIL: test_current_pause_not_stale_blocker (__main__.Recovery.test_current_pause_not_stale_blocker)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/hk289/test289.py", line 21, in test_current_pause_not_stale_blocker
+    run('''Person={Reason={recordBlock=function(q,t,r)q.blocker={tick=t,detail=r,code='missing_material'}end}};local p={spark={projects={},nextProject=1},sparkState=function(self)return self.spark end,sparkEvent=function()end};'''+f+'''p.sparkProject=Person.sparkProject;p.sparkProjectStatus=Person.sparkProjectStatus;local q=p:sparkProject(1,'shelter','home');p:sparkProjectStatus(2,'shelter','blocked','Missing material');p:sparkProjectStatus(3,'shelter','paused','Survival needs');assert(q.detail=='Survival needs' and not q.blocker and q.lastMaterialFailure.tick==2);''')
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/hk289/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "Person={Reason={recordBlock=function(q,t,r)q...."]:24: assertion failed!
+
+======================================================================
+FAIL: test_funded_builder_not_sent_to_surplus_storage (__main__.Recovery.test_funded_builder_not_sent_to_surplus_storage)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/hk289/test289.py", line 38, in test_funded_builder_not_sent_to_surplus_storage
+    run('''simTick=100;local p={needs={hunger=.8,energy=.8},inventory={wood=8,berries=4},slotsUsed=function()return 13 end,slotCapacity=function()return 14 end,sparkState=function()return {projects={shelter={status='blocked',imagination={pendingCost={wood=5}}}}}end};Survival={surplus=function()return 'fiber',4 end,buildBundleCapacity=function()return true end,stockQuantity=function(n)return type(n)=='number' and n>=0 end};Construction={};'''+f+'''return 'storage' end;assert(Survival.storagePlan(p)==nil);p.inventory.wood=4;assert(Survival.storagePlan(p)=='storage');''')
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/hk289/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "simTick=100;local p={needs={hunger=.8,energy=..."]:10: assertion failed!
+
+======================================================================
+FAIL: test_pending_recipe_snapshot_not_full_house (__main__.Recovery.test_pending_recipe_snapshot_not_full_house)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/hk289/test289.py", line 35, in test_pending_recipe_snapshot_not_full_house
+    run(CLONE+'local B=(function()\n'+trans(BOARD)+'\nend)();'+'''local p={identityKey='A',fullName=function()return 'A'end,spark={projects={shelter={id=1,status='blocked',imagination={pendingStep={kind='tall_wall',cost={wood=5}}}}}},inventory={wood=8}};local r=B.snapshot(p,100,{});assert(r.materialCosts.shelter.wood==5 and r.projects.shelter.nextStep.component=='tall_wall' and r.projects.shelter.nextStep.kind=='planned_unpaid');''')
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/hk289/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "table.clone=function(t)local r={};for k,v in ..."]:406: attempt to index a nil value (field 'shelter')
+
+======================================================================
+FAIL: test_resumption_clears_old_failure_not_history (__main__.Recovery.test_resumption_clears_old_failure_not_history)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/hk289/test289.py", line 18, in test_resumption_clears_old_failure_not_history
+    run('''Person={Reason={recordBlock=function(q,t,r)q.blocker={tick=t,detail=r,code='missing_material'}end}};local p={spark={projects={},nextProject=1},sparkState=function(self)return self.spark end,sparkEvent=function()end};'''+f+'''p.sparkProject=Person.sparkProject;p.sparkProjectStatus=Person.sparkProjectStatus;local q=p:sparkProject(1,'shelter','home');p:sparkProjectStatus(2,'shelter','blocked','Missing material');p:sparkProject(3,'shelter','home');assert(q.status=='active' and not q.detail and not q.blocker and q.lastMaterialFailure.tick==2 and q.lastBlocker.tick==2);p:sparkProjectStatus(4,'shelter','paused','Construction phase timed out');p:sparkProject(5,'shelter','home');assert(not q.detail and q.lastAttemptDetail=='Construction phase timed out' and q.lastMaterialFailure.tick==2);''')
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/hk289/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "Person={Reason={recordBlock=function(q,t,r)q...."]:24: assertion failed!
+
+======================================================================
+FAIL: test_survey_rotates_bounded_ring_window (__main__.Recovery.test_survey_rotates_bounded_ring_window)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/hk289/test289.py", line 30, in test_survey_rotates_bounded_ring_window
+    run('''local function survey(surveyPass)\n'''+f+'''return offsets end;local a,b=survey(0),survey(1);assert(#a==#b and a[1][1]==b[1][1] and a[1][2]==b[1][2]);assert(a[2][1]~=b[2][1] or a[2][2]~=b[2][2]);local seen={};for _,v in ipairs(a)do seen[v[1]..':'..v[2]]=true end;for _,v in ipairs(b)do assert(seen[v[1]..':'..v[2]])end;''')
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/hk289/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "local function survey(surveyPass)..."]:13: assertion failed!
+
+======================================================================
+FAIL: test_wait_credit_is_phase_scoped_and_bounded (__main__.Recovery.test_wait_credit_is_phase_scoped_and_bounded)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/hk289/test289.py", line 24, in test_wait_credit_is_phase_scoped_and_bounded
+    run(BASE+f+'''t.buildWaitAllowance=10;Survival.beginBuildPhase(p,t,2,100);t.buildWaitAllowance=30;assert(not Survival.constructionTimeExpired(p,t,240));assert(Survival.constructionTimeExpired(p,t,241));Survival.beginBuildPhase(p,t,3,240);assert(Survival.constructionTimeExpired(p,t,361));t.buildWaitAllowance=500;assert(Survival.constructionTimeExpired(p,t,461));''')
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/hk289/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "local counts={};Survival={count=function(k)co..."]:60: assertion failed!
+
+======================================================================
+FAIL: test_workshop_participant_can_consider_own_known_station (__main__.Recovery.test_workshop_participant_can_consider_own_known_station)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/hk289/test289.py", line 48, in test_workshop_participant_can_consider_own_known_station
+    run('''local function v(x)return setmetatable({X=x,Z=0},{__sub=function(a,b)return {Magnitude=math.abs(a.X-b.X)}end})end;local p={identityKey='A',model={PrimaryPart={Position=v(0)}},sparkState=function()return {projects={}}end};local c={id=29,incarnation='a',position=v(40),type='workbench',progress=1};local w={rows={[1]={worker='A'},[6]={id=29,incarnation='a'}}};Survival={workshop=w,facilityDeferred=function()return false end,productionCover=function()return true end,workshopRecord=function(_,i)if i==6 then return c end end,count=function()end};Construction={validIncarnation=function()return true end,getNearXZ=function()return {}end};'''+f+'''assert(Survival.productionStation(p,'workbench',60)==c);assert(not Survival.productionStation(p,'workbench',30));p.identityKey='B';assert(not Survival.productionStation(p,'workbench',60));''')
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/hk289/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "local function v(x)return setmetatable({X=x,Z..."]:33: assertion failed!
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.022s
+
+FAILED (failures=8, errors=2)

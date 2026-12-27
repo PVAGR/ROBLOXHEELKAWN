@@ -1,0 +1,1 @@
+Continue from HK292 Homecoming. Test a 15-minute solo Studio session with the installed Qwen3.5:9b and 12 GPU layers. Verify applied decisions, Save & pause, two returns, character and world continuity, and the third lantern. Investigate any crash using native logs and the last checkpoint. Preserve earlier installs and return one verified ZIP.

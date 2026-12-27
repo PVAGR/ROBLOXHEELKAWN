@@ -1,0 +1,519 @@
+--- 251/ServerScriptService/HeelKawnWorld
++++ 252/ServerScriptService/HeelKawnWorld
+@@ -70,7 +70,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK251-executor-evidence", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK252-live-exact", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=HKDiag.routeEvidenceEnabled
+ HKDiag.wildlifeState = require(ServerStorage.HeelKawn.WildlifeState)
+@@ -80,7 +80,7 @@
+ HKDiag.materialExchange = require(ServerStorage.HeelKawn.LocalMaterialExchange)
+ HKDiag.materialWorkOrder = require(ServerStorage.HeelKawn.MaterialWorkOrder)
+ HKDiag.genesis = require(ServerStorage.HeelKawn.GenesisBrain)
+-HKDiag.genesis.shadow.enabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnShadowDisabled")~=true
++HKDiag.genesis.shadow.enabled=HKDiag.enabled -- live exact receipts require lifecycle hooks
+ if HKDiag.genesis.shadow.enabled then
+  pcall(function()
+   local export=Instance.new("BindableFunction");export.Name="HeelKawnShadowExport248"
+@@ -18747,9 +18747,9 @@
+   selected,roll,totalWeight=Survival.selectElective(desires,random)
+  else
+   HKDiag.genesis.applyContext(person,desires,currentWeather,simTick)
+-  local modelOK,focus,proposal=pcall(HKDiag.genesis.advice,person,desires,simTick,HKDiag.creatorBoard,currentWeather)
+-  if not modelOK then focus=nil;proposal=nil;Survival.count("genesisBridgeError") end
+-  selected,totalWeight=HKDiag.genesis.modelChoice(desires,focus)
++  local modelOK,exactChoice,proposal=pcall(HKDiag.genesis.advice,person,desires,simTick,HKDiag.creatorBoard,currentWeather)
++  if not modelOK then exactChoice=nil;proposal=nil;Survival.count("genesisBridgeError") end
++  selected=exactChoice;totalWeight=0;for _,d in ipairs(desires) do if type(d.weight)=="number" and d.weight>0 then totalWeight=totalWeight+d.weight end end
+   if selected then genesisReason="model-advised feasible choice";genesisProposal=proposal
+   else selected,roll,totalWeight,genesisReason=HKDiag.genesis.choose(desires,random,Survival.selectElective,nil,HKDiag.genesis.exploration(person)) end
+   if selected then HKDiag.genesis.record(person,selected.type,genesisReason or "weighted choice",simTick,desires); Survival.count("genesisDecision"); if genesisReason=="model-advised feasible choice" then Survival.count("genesisModelDecision") end end
+@@ -21537,6 +21537,7 @@
+  if t.careProvision and (not Survival.careJourneyValid(person,t) or Survival.careHasFood(person)) then t.careAborted=true; person.task=nil; Survival.routeStop(person); return end
+  if t.cwGroup then local g=Survival.cwMember(person); if not g or g.id~=t.cwGroup then person.task=nil; return end end
+  if (t.type=="furnish" or t.type=="gardenTend" or t.type=="construct" or t.type=="chop" or t.type=="mine" or t.type=="build" or t.type=="plantTree" or t.type=="sowBerry" or t.type=="excavateVoxel" or t.type=="cwAssist") and Survival.illumination(person)<0.5 and simTick%2==1 then Survival.count("darkWorkDelays"); Survival.noteDarkWork(person); return end
++ if not HKDiag.genesis.enterExact(person,t,simTick) then person.task=nil;Survival.routeStop(person);return end
+  if t.type=="wildlifeHunt" then if HKDiag.huntStep then HKDiag.huntStep(person,t) else person.task=nil end; return end
+  if t.type=="familyDecision" then Survival.familyStep(person,t); return end
+  if t.type=="familyVisit" then Survival.familyVisitStep(person,t,moveTo); return end
+@@ -25445,6 +25446,9 @@
+    Workspace:SetAttribute("HeelKawnRequestedSpeed",Config.TIME_SPEED)
+    Workspace:SetAttribute("HeelKawnRuntimeStatus",Survival.clockFault and "Fault - paused" or HKDiag.residentError and "Resident fault - paused" or speed<=0 and "Paused" or speed<Config.TIME_SPEED and "Safety or mode speed restriction" or "Running")
+    local gs=HKDiag.genesis.stats
++   Workspace:SetAttribute("HeelKawnExactDecisionEnabled",HKDiag.genesis.enabled() and Workspace:GetAttribute("HeelKawnGenesisDisabled")~=true)
++   Workspace:SetAttribute("HeelKawnExactBound",gs.exactBound or 0);Workspace:SetAttribute("HeelKawnExactEntered",gs.exactEntered or 0);Workspace:SetAttribute("HeelKawnExactAcked",gs.exactAcked or 0);Workspace:SetAttribute("HeelKawnExactQueued",gs.exactQueued or 0);Workspace:SetAttribute("HeelKawnExactReceiptError",gs.exactReceiptError or "");Workspace:SetAttribute("HeelKawnExactReceiptOverflow",gs.exactReceiptOverflow or 0)
++   HKDiag.genesis.flushExact()
+    Workspace:SetAttribute("HeelKawnModelWork",gs.activeKind and (gs.activeKind.." "..math.floor(os.clock()-(gs.activeSince or os.clock())).."s") or "Ready")
+    Workspace:SetAttribute("HeelKawnModelProposals",gs.received);Workspace:SetAttribute("HeelKawnModelApplied",gs.applied);Workspace:SetAttribute("HeelKawnModelDiscarded",gs.discarded);Workspace:SetAttribute("HeelKawnModelFailures",gs.failed)
+   end
+--- 251/ServerStorage/HeelKawn/CreatorBoard
++++ 252/ServerStorage/HeelKawn/CreatorBoard
+@@ -135,9 +135,11 @@
+ function B.recordProposal(s,payload,result,village)
+  local a=result.advice
+  if type(a)~='table' or a.action~=result.focus or not text(a.action,64) or not text(a.goal,1000) or not text(a.prediction,1000) or not text(a.reflection,1000) or not text(result.model,100) or not text(result.traceId,32) or result.traceId~=result.proposal or not text(result.contextDigest,64) then return false end
++ local chosen;for _,o in ipairs(payload.exactOptions or {}) do if o.token==result.exactToken then chosen=o;break end end
++ local extra=chosen and ('\nExact option: '..chosen.token..' | '..(chosen.target~='' and chosen.target or 'target determined by executor')..(chosen.detail~='' and (' | '..chosen.detail) or '')) or ''
+  local rows=s.proposals
+  for _,old in ipairs(rows) do if old.traceId==result.traceId then return false end end
+- rows[#rows+1]={id=s.proposalNext,village=village,authorId=payload.identity,author=payload.name,observedTick=payload.tick,model=result.model,traceId=result.traceId,contextDigest=result.contextDigest,evidence=payload,actionProposal=true,proposalStatus='Generated; application not confirmed',text='Action: '..a.action..'\nGoal: '..a.goal..'\nPrediction: '..a.prediction..'\nReflection: '..a.reflection}
++ rows[#rows+1]={id=s.proposalNext,village=village,authorId=payload.identity,author=payload.name,observedTick=payload.tick,model=result.model,traceId=result.traceId,contextDigest=result.contextDigest,evidence=payload,actionProposal=true,proposalStatus='Generated; application not confirmed',text='Action: '..a.action..extra..'\nGoal: '..a.goal..'\nPrediction: '..a.prediction..'\nReflection: '..a.reflection}
+  s.proposalNext=s.proposalNext+1
+  if #rows>PROPOSAL_LIMIT then table.remove(rows,1);s.proposalEvicted=s.proposalEvicted+1 end
+  return true
+--- 251/ServerStorage/HeelKawn/GenesisBrain
++++ 252/ServerStorage/HeelKawn/GenesisBrain
+@@ -152,6 +152,110 @@
+  if S.size<S.capacity then local i=(S.head+S.size-1)%S.capacity+1;S.ring[i]=r;S.size=S.size+1
+  else S.ring[S.head]=r;S.head=S.head%S.capacity+1;scount('evicted') end
+ end
++-- HK252: exact option authority, enabled in the normal Studio run.
++local Exact=(function()
++-- Isolated executable candidate. Not required by the running world.
++-- Host supplies trusted opaque token issuance and current eligible concrete options.
++-- Only primitive descriptors cross the model boundary; a token is never authority.
++local M={}
++local fields={"world","run","actor","body","control"}
++local optionFields={"action","target","incarnation","preconditions"}
++local function same(a,b,keys)
++ if type(a)~="table" or type(b)~="table" then return false end
++ for _,key in ipairs(keys) do if a[key]==nil or a[key]~=b[key] then return false end end
++ return true
++end
++local function copy(a,keys)
++ local b={};for _,k in ipairs(keys) do local v=a[k];assert(type(v)=="string" or type(v)=="number","missing primitive field: "..k);b[k]=v end;return b
++end
++function M.freeze(scope,options,observed,expires,issue)
++ assert(type(observed)=="number" and type(expires)=="number" and expires>=observed and #options>=1 and #options<=40)
++ local registry={scope=copy(scope,fields),observed=observed,expires=expires,options={}}
++ local offer={};for _,option in ipairs(options) do
++  local d=copy(option,optionFields);local token=issue();assert(type(token)=="string" and #token>0 and not registry.options[token],"invalid or duplicate token")
++  registry.options[token]=d;local visible=copy(d,optionFields);visible.token=token;offer[#offer+1]=visible
++ end
++ return registry,offer
++end
++function M.resolve(registry,token,liveScope,tick,eligible)
++ if not registry or type(token)~="string" or not registry.options[token] then return nil,"unknown_option" end
++ if not same(registry.scope,liveScope,fields) then return nil,"scope_changed" end
++ if type(tick)~="number" or tick<registry.observed or tick>registry.expires then return nil,"expired_or_invalid_tick" end
++ local chosen=registry.options[token];local matched
++ for _,candidate in ipairs(eligible) do
++  if same(chosen,candidate,optionFields) then if matched then return nil,"ambiguous_exact_option" end;matched=candidate end
++ end
++ if not matched then return nil,"no_longer_eligible" end
++ return matched,"exact_match_only"
++end
++return M
++
++end)()
++local exactQueue,exactSync={},false
++local exactSerial,objectSerial=0,0
++local objects=setmetatable({},{__mode='k'})
++local function exactId(prefix) exactSerial=exactSerial+1;return prefix..tostring(exactSerial) end
++local function objectId(v) if not objects[v] then objectSerial=objectSerial+1;objects[v]=objectSerial end;return tostring(objects[v]) end
++local function exactScope(p)
++ local run=B.session();return {world=run,run=run,actor=p.identityKey,body=p.bodyEpoch or 0,control=p.controlEpoch or 0}
++end
++-- Freeze every executor-affecting field, not just the action name. References
++-- stay server-side; opaque identity is stable only for this live session.
++local function encodeOption(v,depth,seen,budget)
++ budget.n=budget.n+1;if budget.n>160 or depth>5 then error('option too complex') end
++ local k=type(v);local rt=typeof and typeof(v) or k
++ if k=='string' then if #v>512 then error('option string too long') end;return 's'..#v..':'..v end
++ if k=='number' then if not finite(v) then error('nonfinite option') end;return 'n'..string.format('%.17g',v) end
++ if k=='boolean' then return v and 'true' or 'false' end
++ if rt=='Vector3' then return 'v:'..string.format('%.17g,%.17g,%.17g',v.X,v.Y,v.Z) end
++ if rt=='Instance' then return 'i:'..objectId(v) end
++ if rt=='CFrame' then local a={v:GetComponents()};return 'c:'..encodeOption(a,depth+1,seen,budget) end
++ if k~='table' then error('unsupported option value') end
++ if v.identityKey or v.model or getmetatable(v) then return 'r:'..objectId(v)..':'..tostring(v.identityKey or '')..':'..tostring(v.bodyEpoch or '') end
++ if seen[v] then error('cyclic option') end;seen[v]=true
++ local rows={};for key,val in pairs(v) do
++  if type(key)~='string' and type(key)~='number' then error('unsupported key') end
++  rows[#rows+1]=encodeOption(key,depth+1,seen,budget)..'='..encodeOption(val,depth+1,seen,budget)
++ end
++ table.sort(rows);seen[v]=nil;return '{'..table.concat(rows,';')..'}'
++end
++local function describe(d)
++ local copy={};for k,v in pairs(d) do if k~='weight' and k~='intentReason' then copy[k]=v end end
++ local ok,frozen=pcall(encodeOption,copy,0,{}, {n=0});if not ok or #frozen>2400 then return nil end
++ local target=d.resourceTarget or d.target or d.site or d.peer or (type(d.action)=='table' and d.action.position)
++ local label=''
++ if target then
++  local rt=typeof and typeof(target) or type(target)
++  if rt=='Vector3' then label=string.format('(%.1f, %.1f, %.1f)',target.X,target.Y,target.Z)
++  elseif rt=='Instance' then label=target.Name
++  elseif type(target)=='table' then label=tostring(target.identityKey or target.name or target.id or '') end
++ end
++ local parts={};for _,k in ipairs({'kind','intentKind','componentId','seekResource','resource','op','recipe','supplyItem','role'}) do local v=d[k];if type(v)=='string' or type(v)=='number' then parts[#parts+1]=k..'='..tostring(v) end end
++ return {action=d.type,target=(label~='' and label or table.concat(parts,', ')):sub(1,180),incarnation=tostring(d.componentIncarnation or (target and ((typeof and typeof(target)=='Instance') or type(target)=='table') and objectId(target)) or 'none'),preconditions=frozen,detail=table.concat(parts,', '):sub(1,180),choice=d}
++end
++local function exactEligible(options)
++ local rows={};for _,d in ipairs(options) do if type(d.type)=='string' and finite(d.weight) and d.weight>0 then local r=describe(d);if r then rows[#rows+1]=r end end end
++ return rows
++end
++local function exactOffer(options,p,tick)
++ local rows=exactEligible(options);local selected={};local counts={}
++ for _,r in ipairs(rows) do local key=r.preconditions;counts[key]=(counts[key] or 0)+1 end
++ for _,r in ipairs(rows) do if counts[r.preconditions]==1 then selected[#selected+1]=r end end
++ table.sort(selected,function(a,b) if a.choice.weight==b.choice.weight then return a.preconditions<b.preconditions end;return a.choice.weight>b.choice.weight end)
++ while #selected>12 do table.remove(selected) end
++ if #selected<1 then return nil end
++ local reg,offers=Exact.freeze(exactScope(p),selected,tick,tick+2400,function()return exactId('o') end)
++ local visible={};for i,o in ipairs(offers) do visible[i]={token=o.token,action=o.action,target=o.target,incarnation=o.incarnation,detail=selected[i].detail,priority=selected[i].choice.weight} end
++ return reg,visible
++end
++local function queueExact(meta,kind,tick,reason)
++ if not meta or meta.terminal then return end
++ if #exactQueue>=1024 then B.stats.exactReceiptOverflow=(B.stats.exactReceiptOverflow or 0)+1;meta.terminal=true;return end
++ meta.seq=meta.seq+1
++ exactQueue[#exactQueue+1]={schema='heelkawn.receipt/1',event=B.session()..':'..exactId('e'),proposal=meta.proposal,scope=meta.scope,option=meta.token,seq=meta.seq,tick=tick,kind=kind,reason=reason:sub(1,150)}
++ if kind~='bound' and kind~='entered' then meta.terminal=true end
++ B.stats.exactQueued=#exactQueue
++end
+ local function scope(p)
+  return {worldRun=sessionId or 'not_yet_assigned',actor=p.identityKey or p.name or 'unknown',bodyEpoch=p.bodyEpoch or 0,controlEpoch=p.controlEpoch or 0}
+ end
+@@ -167,17 +271,16 @@
+ end
+ function S.request(p,row,options,tick)
+  S.requestSerial=S.requestSerial+1;local id='observation:'..S.requestSerial;row.shadowId=id;row.shadowScope=scope(p)
+- local rows,omitted=optionsCopy(options,id)
+- emit('requested',tick,row.shadowScope,{observation=id,mode='legacy_category_advisory',options=rows,omitted=omitted})
++ local rows=row.offers or {};emit('requested',tick,row.shadowScope,{observation=id,mode='exact_option',options=rows,omitted=math.max(0,#options-#rows)})
+ end
+ function S.response(row,result,valid,tick,elapsed)
+  if not row.shadowId then return end
+- local d={observation=row.shadowId,seconds=elapsed,valid=valid,proposal=type(result)=='table' and result.proposal or nil,focus=type(result)=='table' and result.focus or nil}
++ local d={observation=row.shadowId,seconds=elapsed,valid=valid,proposal=type(result)=='table' and result.proposal or nil,focus=type(result)=='table' and result.focus or nil,exactToken=type(result)=='table' and result.exactToken or nil}
+  if not valid then d.reason=type(result)=='table' and tostring(result.error or 'invalid or superseded response'):sub(1,220) or 'request failed' end
+  S.latencies[#S.latencies+1]=elapsed;if #S.latencies>256 then table.remove(S.latencies,1) end
+  d.observedTick=tick;emit(valid and 'generated' or 'response_unavailable',S.lastTick or tick,row.shadowScope,d)
+ end
+-function S.attachRejected(p,tick,proposal) emit('not_applied',tick,scope(p),{proposal=proposal,reason='legacy attachDecision declined'}) end
++function S.attachRejected(p,tick,proposal) local row=advisory[p];if row and row.binding and row.binding.proposal==proposal then queueExact(row.binding,'rejected',tick,'task binding declined');row.binding=nil end;emit('not_applied',tick,scope(p),{proposal=proposal,reason='legacy attachDecision declined'}) end
+ function S.rejected(row,tick,proposal)
+  if row.shadowId then emit('not_applied',tick,row.shadowScope,{observation=row.shadowId,proposal=proposal,reason='legacy freshness or category feasibility check failed'}) end
+ end
+@@ -185,6 +288,7 @@
+  if not a then return end
+  local status=a.outcome~=nil and 'observed_outcome_then_end' or explicit and 'interrupted' or 'terminal_unknown'
+  emit(status,tick,a.scope,{proposal=a.proposal,taskId=a.id,reason=reason,phase=a.phase,phaseTicks=a.phaseTicks,activityCounts=a.activityCounts,motion=a.motion,lastFact=a.lastFact,observed=a.outcome})
++ if a.exact then queueExact(a.exact,explicit and 'interrupted' or 'unknown',tick,reason) end
+  S.active[p]=nil
+ end
+ function S.bind(p,t,proposal,selected,options,tick)
+@@ -192,9 +296,9 @@
+  if S.active[p] then closeTask(p,S.active[p],tick,'new binding replaced tracked task',false) end
+  S.taskSerial=S.taskSerial+1;local id='task:'..S.taskSerial;local row=advisory[p];local prefix=id..':host';local actual
+  for i,d in ipairs(options or {}) do if d==selected then actual=option(d,i,prefix..':'..i);break end end
+- local a={id=id,task=t,body=p.model,scope=scope(p),proposal=proposal,phaseTicks={},started=false}
++ local a={id=id,task=t,body=p.model,scope=scope(p),proposal=proposal,phaseTicks={},started=false,exact=t.genesisExact}
+  S.active[p]=a
+- emit('bound',tick,a.scope,{proposal=proposal,taskId=id,observation=row and row.shadowId,mode='legacy_category_advisory',hostOption=actual,action=t.type})
++ emit('bound',tick,a.scope,{proposal=proposal,taskId=id,observation=row and row.shadowId,mode=t.genesisExact and 'exact_option' or 'legacy_category_advisory',exactToken=t.genesisExact and t.genesisExact.token,hostOption=actual,action=t.type})
+ end
+ function S.phase(p,t)
+  if p.navigationState=='budget_wait' or (t.navigationDeferredTick and S.lastTick and S.lastTick-t.navigationDeferredTick<=8) then return 'computational_wait' end
+@@ -238,6 +342,13 @@
+ end
+ function S.sweep(people,tick)
+  S.lastTick=tick
++ for p,row in pairs(advisory) do
++  if row.focus and (not p.alive or p.isPlayer or p.model~=row.body or (p.bodyEpoch or 0)~=row.bodyEpoch or (p.controlEpoch or 0)~=row.epoch or tick>row.registry.expires or os.clock()-row.started>120) then
++   queueExact({proposal=row.proposal,token=row.token,scope=row.registry.scope,seq=0},'rejected',tick,'resident or offer expired before binding');row.focus=nil;B.stats.discarded=B.stats.discarded+1
++   if B.proposalStatus then pcall(B.proposalStatus,row.proposal,'Not applied: resident or offer expired') end
++  end
++ end
++ if not S.lastFlush or os.clock()-S.lastFlush>=5 then S.lastFlush=os.clock();B.flushExact() end
+  local present={};for _,p in ipairs(people) do present[p]=true end
+  for p,a in pairs(S.active) do
+   if not present[p] or not p.alive then closeTask(p,a,tick,'resident absent or dead',true)
+@@ -306,7 +417,7 @@
+   local r=reply;waiting=nil;return r
+  end
+  local hello,e=post('hello',{})
+- if not hello or hello.ready~=true or hello.protocol~=242 then close();return nil,e or 'Incompatible Studio WebSocket bridge' end
++ if not hello or hello.ready~=true or hello.protocol~=242 or hello.exactDecision~=true then close();return nil,e or 'Incompatible Studio WebSocket bridge' end
+  return {post=post,close=close}
+ end
+ function B.request(kind,snapshot)
+@@ -336,6 +447,9 @@
+   if not result.Success then return nil,(decoded and type(r)=='table' and r.error) or ('Bridge HTTP '..tostring(result.StatusCode)) end
+   if not decoded or type(r)~='table' then return nil,'Invalid bridge JSON' end
+   return r
++ end
++ if kind=='receipt' then
++  local result,err=post('receipt',{events=snapshot});close();return result or {unavailable=true,error=err}
+  end
+  local start,err=post('submit',{kind=kind,record=snapshot})
+  if not start then return fail(err) end
+@@ -372,9 +486,33 @@
+  end
+  return rows
+ end
++function B.flushExact()
++ if exactSync or #exactQueue==0 then return end
++ exactSync=true;local batch={};for i=1,math.min(20,#exactQueue) do batch[i]=exactQueue[i] end
++ task.spawn(function()
++  local ok,r=pcall(B.request,'receipt',batch)
++  if ok and type(r)=='table' and type(r.acked)=='table' then
++   local ids={};for _,id in ipairs(r.acked) do ids[id]=true end
++   for i=#exactQueue,1,-1 do if ids[exactQueue[i].event] then table.remove(exactQueue,i);B.stats.exactAcked=(B.stats.exactAcked or 0)+1 end end
++  end
++  B.stats.exactQueued=#exactQueue;B.stats.exactReceiptError=ok and type(r)=='table' and r.error or (not ok and tostring(r) or nil);exactSync=false
++ end)
++end
++function B.enterExact(p,t,tick)
++ local m=t.genesisExact;if not m then return true end;if m.terminal then return false end
++ local live=exactScope(p);local same=true;for k,v in pairs(m.scope) do if live[k]~=v then same=false end end
++ if not same or p.isPlayer or p.alive~=true or p.model~=m.body or (not m.entered and tick>m.expires) then
++  queueExact(m,'interrupted',tick,'scope changed or exact entry expired');return false
++ end
++ if not m.entered and t.resourceTarget and typeof and typeof(t.resourceTarget)=='Instance' and not t.resourceTarget.Parent then queueExact(m,'interrupted',tick,'offered resource target removed before entry');return false end
++ if not m.entered then m.entered=true;queueExact(m,'entered',tick,'actual executor dispatcher entered');B.stats.exactEntered=(B.stats.exactEntered or 0)+1 end
++ return true
++end
+ function B.attachDecision(p,t,proposal,action,tick)
+  if type(t)~='table' or t.type~=action or not validId(proposal) or p.isPlayer then return false end
+  t.genesisProposal={id=proposal,action=action,epoch=p.controlEpoch or 0,bodyEpoch=p.bodyEpoch or 0,session=B.session()}
++ local row=advisory[p];local m=row and row.binding
++ if m and m.proposal==proposal then row.binding=nil;t.genesisExact=m;queueExact(m,'bound',tick,'live exact option selected');B.stats.exactBound=(B.stats.exactBound or 0)+1 end
+  receipt(p,{kind='applied',proposal=proposal,action=action,tick=tick});B.stats.applied=B.stats.applied+1;if B.proposalStatus then pcall(B.proposalStatus,proposal,'Applied at tick '..tostring(tick)..'; outcome not confirmed') end;return true
+ end
+ function B.receiptOutcome(p,action,success,tick)
+@@ -401,30 +539,29 @@
+  if not B.enabled() or type(p.identityKey)~='string' or p.alive~=true or p.isPlayer or not p.model then return nil end
+  local row=advisory[p];local now=os.clock();local sig=signature(p);local epoch=p.controlEpoch or 0;local bodyEpoch=p.bodyEpoch or 0
+  if row and row.focus then
+-  local fresh=B.pendingReview(p,tick,weather);local focus,proposal=row.focus,row.proposal;row.focus=nil
+-  -- At 16x, 300 simulation ticks expire in 7.5 seconds. Recheck the current
+-  -- legal action category, body, control, needs and climate, not a stale target.
+-  if fresh and B.modelChoice(options,focus) then return focus,proposal end
+-  B.shadowCall("rejected",row,tick,proposal);B.stats.discarded=B.stats.discarded+1;if B.proposalStatus then pcall(B.proposalStatus,proposal,'Not applied: stale or no longer feasible') end
++  local fresh=B.pendingReview(p,tick,weather);local proposal=row.proposal;row.focus=nil
++  local match,reason=Exact.resolve(row.registry,row.token,exactScope(p),tick,exactEligible(options))
++  local meta={proposal=proposal,token=row.token,scope=row.registry.scope,expires=row.registry.expires,body=p.model,seq=0}
++  if fresh and match and #exactQueue<980 then row.binding=meta;return match.choice,proposal end
++  queueExact(meta,'rejected',tick,not fresh and 'freshness changed' or reason or 'receipt queue pressure');B.shadowCall('rejected',row,tick,proposal);B.stats.discarded=B.stats.discarded+1
++  if B.proposalStatus then pcall(B.proposalStatus,proposal,'Not applied: '..(not fresh and 'freshness changed' or reason or 'receipt queue pressure')) end
+  end
+  if row and now-row.started<45 then return nil end
+- local candidates,seen={},{}
+- for _,r in ipairs(B.rows(options)) do
+-  if r.action:match('^[A-Za-z][A-Za-z0-9_]*$') and #r.action<=64 and not seen[r.action] and #candidates<40 then seen[r.action]=true;candidates[#candidates+1]={action=r.action,priority=r.priority} end
+- end
+- if #candidates<2 then return nil end
+- if not B.fairTurn(p,now) or not B.available('action') or now<nextRequest then return nil end
++ if not B.fairTurn(p,now) or not B.available('action') or now<nextRequest or #exactQueue>=980 then return nil end
++ local registry,offers=exactOffer(options,p,tick);if not registry then return nil end
++ local candidates,seen={},{};for _,o in ipairs(offers) do if not seen[o.action] then seen[o.action]=true;candidates[#candidates+1]={action=o.action,priority=o.priority} end end
+  local payload=board.snapshot(p,tick,{});payload.worldSession=B.session();payload.actionReceipts=B.receipts(p);payload.candidates=candidates;payload.weather=weather
+- row={identity=p.identityKey,epoch=epoch,bodyEpoch=bodyEpoch,body=p.model,signature=sig,weather=weather,tick=tick,started=now};advisory[p]=row
++ payload.exactOptions=offers;payload.exactScope=registry.scope;payload.exactExpires=registry.expires
++ row={identity=p.identityKey,epoch=epoch,bodyEpoch=bodyEpoch,body=p.model,signature=sig,weather=weather,tick=tick,started=now,registry=registry,offers=offers};advisory[p]=row
+  if not B.reserve('action') then return nil end;nextRequest=now+3;lastServed=p;demand[p]=nil;B.stats.requested=B.stats.requested+1
+- local village=board.village(p)
+- B.shadowCall("request",p,row,options,tick)
++ local village=board.village(p);B.shadowCall('request',p,row,options,tick)
+  task.spawn(function()
+   local ok,result=pcall(B.request,'action',payload)
+   if ok and type(result)=='table' and B.proposalObserver then pcall(B.proposalObserver,payload,result,village) end
+-  local valid=ok and type(result)=='table' and type(result.focus)=='string' and seen[result.focus] and validId(result.proposal) and advisory[p]==row or false
++  local chosen=ok and type(result)=='table' and registry.options[result.exactToken]
++  local valid=chosen and result.focus==chosen.action and validId(result.proposal) and advisory[p]==row or false
+   B.shadowCall('response',row,result,valid,tick,os.clock()-row.started)
+-  if valid then row.focus=result.focus;row.proposal=result.proposal;row.completed=os.clock();B.stats.received=B.stats.received+1 else B.stats.failed=B.stats.failed+1 end
++  if valid then row.focus=result.focus;row.token=result.exactToken;row.proposal=result.proposal;row.completed=os.clock();B.stats.received=B.stats.received+1 else B.stats.failed=B.stats.failed+1 end
+   B.release()
+  end)
+  return nil
+--- 251/model_bridge.py
++++ 252/model_bridge.py
+@@ -9,9 +9,29 @@
+ from judgment import Judgment
+ from active_memory import tokens, excerpt
+ from experience import tokens as outcome_tokens
++from Review.HK250E.stage2_ledger import Ledger, Outbox, SCHEMA
++from Review.HK250E.report_evidence import affordability, need_evidence
++
++def exact_ledger(root):
++    path=Path(root);path.mkdir(parents=True,exist_ok=True)
++    return Ledger(path/'Exact_Receipts_252.sqlite3')
++
++def receipt_batch(root,events):
++    if not isinstance(events,list) or not 1<=len(events)<=20:raise ValueError('receipt batch bounds')
++    ledger=exact_ledger(root);outbox=Outbox(Path(root)/'Exact_Receipt_Inbox_252.sqlite3');acked=[];errors=[]
++    for event in events:
++        try:
++            if not isinstance(event,dict):raise ValueError('event')
++            event=dict(event);event.setdefault('measurement',None)
++            ack=ledger.accept(event) # authoritative transaction; duplicate safe
++            outbox.enqueue(event);outbox.ack(ack) # durable mirror, no execution replay
++            acked.append(ack['event'])
++        except Exception as e:errors.append(safe_error(e))
++    return {'acked':acked,'error':'; '.join(errors)[:220] if errors else None}
++
+ MODEL='qwen3.5:9b'
+ PROTOCOL=242  # wire-compatible so a running 242 world can reconnect
+-BUILD=248
++BUILD=252
+ INFERENCE_TIMEOUT=240
+ PIN_PATH=Path(os.environ.get('LOCALAPPDATA',str(ROOT)))/'HeelKawn'/'GenesisBridge'/'model_identity.json'
+ DATA=ROOT/'Resident_Minds'
+@@ -130,7 +150,7 @@
+     if kind not in ('action','letter') or not isinstance(p,dict):raise ValueError('request')
+     if not ident(p.get('worldSession')) or not check_text(p.get('identity'),160) or not check_text(p.get('name'),160):raise ValueError('identity')
+     if type(p.get('tick')) is not int or not 0<=p['tick']<10**12:raise ValueError('tick')
+-    allowed={'worldSession','identity','name','tick','needs','traits','skills','activity','projects','personalEvents','lastDecision','lastOutcome','lastReview','previousLetter','actionReceipts','candidates','weather','ownInventory','knownPlaces','currentBlockers','movement','meeting','tools','terrainPreparation','materialCosts'}
++    allowed={'worldSession','identity','name','tick','needs','traits','skills','activity','projects','personalEvents','lastDecision','lastOutcome','lastReview','previousLetter','actionReceipts','candidates','weather','ownInventory','knownPlaces','currentBlockers','movement','meeting','tools','terrainPreparation','materialCosts','exactOptions','exactScope','exactExpires'}
+     if set(p)-allowed or len(dump(p).encode())>24000:raise ValueError('packet bounds')
+     receipts=p.get('actionReceipts',[])
+     if receipts=={}:receipts=[];p['actionReceipts']=[]
+@@ -148,6 +168,18 @@
+             x=(p.get('needs') or {}).get(k)
+             if type(x) not in (int,float) or not math.isfinite(x) or not 0<=x<=1:raise ValueError('needs')
+     elif 'candidates' in p:raise ValueError('letter candidates')
++    exact_keys={'exactOptions','exactScope','exactExpires'}
++    if exact_keys & set(p):
++        if kind!='action' or not exact_keys<=set(p):raise ValueError('exact offer envelope')
++        scope=p['exactScope'];opts=p['exactOptions'];expires=p['exactExpires']
++        if not isinstance(scope,dict) or set(scope)!={'world','run','actor','body','control'} or scope['world']!=p['worldSession'] or scope['run']!=p['worldSession'] or scope['actor']!=p['identity'] or any(type(scope[k]) is not int or not 0<=scope[k]<10**12 for k in ('body','control')):raise ValueError('exact scope')
++        if type(expires) is not int or not p['tick']<=expires<=p['tick']+2400:raise ValueError('exact expiry')
++        if not isinstance(opts,list) or not 1<=len(opts)<=20:raise ValueError('exact option count')
++        tokens=set();categories={r['action'] for r in p['candidates']}
++        for o in opts:
++            if not isinstance(o,dict) or set(o)!={'token','action','target','incarnation','detail','priority'} or not isinstance(o['token'],str) or not re.fullmatch(r'o[0-9]{1,15}',o['token']) or o['token'] in tokens or o['action'] not in categories:raise ValueError('exact option')
++            if any(not isinstance(o[k],str) or len(o[k].encode())>720 for k in ('target','incarnation','detail')) or type(o['priority']) not in (int,float) or not math.isfinite(o['priority']) or not 0<o['priority']<1e9:raise ValueError('exact option fields')
++            tokens.add(o['token'])
+     if 'meeting' in p:
+         m=p['meeting']
+         if kind!='letter' or not isinstance(m,dict) or set(m)!={'id','phase','participants','turns','componentId'} or not check_text(m['id'],128) or m['phase'] not in ('turn','report') or type(m['componentId']) is not int or m['componentId']<1:raise ValueError('meeting envelope')
+@@ -272,6 +304,9 @@
+     def infer(self,kind,p,backend):
+         self.verify_meeting_turns(p)
+         self.receipts(p);ctx=self.context(p)
++        # Host observations only: material availability is not access or completion.
++        ctx['derivedEvidence']={'affordability':{k:affordability(p,k) for k in (p.get('materialCosts') or {})},'needs':{k:need_evidence(p,k) for k in ('hunger','energy','warmth')},'forestrySemantics':'Harvesting wood and finding a clear planting site are distinct; a successful harvest does not resolve a planting-site blocker.'}
++        exact={o['token']:o for o in p.get('exactOptions',[])} if kind=='action' else {}
+         # Context budget is bounded before sending, never silently truncate original current observation.
+         for key in ('pastRecordedObservations','pastIntentionsAndLetters','recordedOutcomes'):
+             while len(dump(ctx).encode())>32000 and ctx[key]:ctx[key].pop()
+@@ -283,9 +318,10 @@
+             fp=backend.model_fingerprint(MODEL)
+             if not fp:raise ValueError('local model not installed')
+             if kind=='action':
+-                choices=[r['action'] for r in p['candidates']];schema={'type':'object','properties':{k:{'type':'string'} for k in FIELDS},'required':list(FIELDS),'additionalProperties':False};schema['properties']['action']['enum']=choices
++                choices=list(exact) if exact else [r['action'] for r in p['candidates']];schema={'type':'object','properties':{k:{'type':'string'} for k in FIELDS},'required':list(FIELDS),'additionalProperties':False};schema['properties']['action']['enum']=choices
+                 for field in ('goal','prediction','reflection'):schema['properties'][field]['maxLength']=300
+                 system=PURPOSE+' Choose your own goal and one available action. Predict its consequences and reflect on prior experience. The world controller alone executes actions. Earlier proposals may not have been executed. Return only JSON with action, goal, prediction, reflection; use brief distinct statements (one sentence each). The action must be one of the available names.'
++                if exact:system=PURPOSE+' Choose one concrete offered undertaking from observation.exactOptions. Return JSON with action equal to its exact token (not the category), goal, prediction, reflection. Read action, target and detail together. Empty target means the engine must discover the target during execution; do not invent one. Compare carried resources and requirements using derivedEvidence. Give short distinct sentences. The engine validates the selected option again before executing.'
+             else:
+                 schema={'type':'object','properties':{'write':{'type':'boolean'},'text':{'type':'string','maxLength':1600}},'required':['write','text'],'additionalProperties':False}
+                 m=p.get('meeting')
+@@ -322,9 +358,17 @@
+             if backend.model_fingerprint(MODEL)!=fp:raise ValueError('model changed during inference')
+             if kind=='action':
+                 if not isinstance(data,dict) or set(data)!=set(FIELDS) or data['action'] not in choices or any(not check_text(data[k],1000) for k in FIELDS):raise ValueError('invalid proposal')
++                token=data['action'] if exact else None
++                if token:
++                    selected=exact[token]
++                    exact_ledger(self.path.parent.parent).register({'schema':SCHEMA,'proposal':rid,'scope':p['exactScope'],'observed':p['tick'],'expires':p['exactExpires'],'offered':list(exact),'chosen':token,'prediction':None})
++                    # Keep the original token in receipt ledger and exactOptions in trace;
++                    # old category receipt reader still expects a category in raw.action.
++                    data={**data,'action':selected['action']};raw=dump(data)
+                 # Original Genesis prospective judgment recorder; this is a proposal, never a claimed action.
+                 record=self.judgment.record(dump({'activity':p.get('activity'),'needs':p.get('needs'),'candidates':choices})[:1900],data['action'],data['reflection'],data['prediction'])
+                 status='proposed';result={'focus':data['action'],'proposal':rid,'advice':data}
++                if token:result['exactToken']=token
+             else:
+                 validate_response('letter',data)
+                 if p.get('meeting') and 'adviceTopic' in data:raise ValueError('meeting response must be an actual contribution or report')
+@@ -355,6 +399,7 @@
+                 self.last_error=safe_error(e);r={'unavailable':True,'error':self.last_error};print(kind,'unavailable:',self.last_error,f'| {time.monotonic()-started:.1f}s',flush=True)
+             with self.lock:self.jobs[job]['result']=r;self.active=None
+         threading.Thread(target=work,daemon=True).start();return {'job':job}
++    def receipt(self,events):return receipt_batch(self.root,events)
+     def poll(self,job):
+         with self.lock:
+             row=self.jobs.get(job) if ident(job) else None
+@@ -371,7 +416,7 @@
+     def do_GET(self):
+         if not self.authorized():return self.send_json(401,{"error":"Unauthorized"})
+         if self.path!='/health':return self.send_json(404,{'error':'endpoint'})
+-        self.send_json(200,{'protocol':PROTOCOL,'bridgeBuild':BUILD,'model':MODEL,'ready':SERVICE.verified_digest is not None,'digest':SERVICE.verified_digest,'busy':SERVICE.active is not None,'lastError':SERVICE.last_error})
++        self.send_json(200,{'protocol':PROTOCOL,'bridgeBuild':BUILD,'model':MODEL,'ready':SERVICE.verified_digest is not None,'digest':SERVICE.verified_digest,'busy':SERVICE.active is not None,'lastError':SERVICE.last_error,'exactDecision':True})
+     def do_POST(self):
+         if not self.authorized():return self.send_json(401,{"error":"Unauthorized"})
+         try:
+@@ -380,6 +425,7 @@
+             p=json.loads(self.rfile.read(n))
+             if self.path=='/submit':r=SERVICE.submit(p['kind'],p['record'])
+             elif self.path=='/poll':r=SERVICE.poll(p['job'])
++            elif self.path=='/receipt':r=SERVICE.receipt(p['events'])
+             else:raise ValueError('endpoint')
+             status=200
+         except Exception as e:r={'unavailable':True,'error':safe_error(e)};status=400
+--- 251/studio_transport.py
++++ 252/studio_transport.py
+@@ -14,9 +14,10 @@
+                     if not isinstance(raw,str) or len(raw.encode())>32000:raise ValueError('body')
+                     p=json.loads(raw);request_id=p['id']
+                     if not isinstance(request_id,str) or len(request_id)>64:raise ValueError('request id')
+-                    if p['path']=='hello':r={'ready':True,'protocol':242}
++                    if p['path']=='hello':r={'ready':True,'protocol':242,'exactDecision':True}
+                     elif p['path']=='submit':r=service.submit(p['data']['kind'],p['data']['record'])
+                     elif p['path']=='poll':r=service.poll(p['data']['job'])
++                    elif p['path']=='receipt':r=service.receipt(p['data']['events'])
+                     else:raise ValueError('endpoint')
+                 except Exception as e:r={'unavailable':True,'error':str(e)[:220]}
+                 ws.send(json.dumps({'id':request_id,'result':r},ensure_ascii=True))
+--- 251/launch_heelkawn.py
++++ 252/launch_heelkawn.py
+@@ -3,7 +3,7 @@
+ from pathlib import Path
+ import model_bridge as b
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_251_Executor_Evidence.rbxlx'
++WORLD=ROOT/'HeelKawn_252_Live_Intelligence.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+@@ -47,7 +47,7 @@
+     for old,new in [('local relayUrl = ""','local relayUrl = '+json.dumps(url)),('local relayToken = ""','local relayToken = '+json.dumps(token))]:
+         if text.count(old)!=1:raise ValueError('Unexpected place template')
+         text=text.replace(old,new,1)
+-    target=source.with_name('HeelKawn_251_HTTPS_PRIVATE.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
++    target=source.with_name('HeelKawn_252_HTTPS_PRIVATE.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
+ 
+ def start_relay(fp):
+     print('OPTIONAL INTERNET MODE: world observations and model replies travel through Cloudflare HTTPS. Qwen and its weights remain local. Never share or publish the generated private place.',flush=True)
+@@ -83,7 +83,7 @@
+             if proc.poll() is not None:raise RuntimeError('Cloudflare tunnel exited')
+             try:
+                 response=health(url)
+-                if response.get('digest')==fp and response.get('protocol')==b.PROTOCOL and response.get('ready'):break
++                if response.get('digest')==fp and response.get('protocol')==b.PROTOCOL and response.get('ready') and response.get('exactDecision'):break
+             except (OSError,ValueError):pass
+             time.sleep(1)
+         else:raise RuntimeError('Public HTTPS authenticated health check failed')
+@@ -105,7 +105,7 @@
+     existing=bridge_status()
+     if '--https' in sys.argv and existing is not None:raise RuntimeError('Close the existing bridge before starting HTTPS mode')
+     if existing is not None:
+-        if existing.get('bridgeBuild')!=b.BUILD or existing.get('protocol')!=b.PROTOCOL or not existing.get('ready') or existing.get('digest')!=fp or existing.get('model')!=b.MODEL:raise RuntimeError('Existing bridge incompatible or model identity differs. Close the old bridge window and rerun.')
++        if existing.get('bridgeBuild')!=b.BUILD or existing.get('protocol')!=b.PROTOCOL or not existing.get('ready') or not existing.get('exactDecision') or existing.get('digest')!=fp or existing.get('model')!=b.MODEL:raise RuntimeError('Existing bridge incompatible or model identity differs. Close the old bridge window and rerun.')
+         print('Verified bridge already running; reusing it.',flush=True)
+         if '--bridge-only' not in sys.argv:open_world()
+         return
+@@ -117,6 +117,7 @@
+     try:verified=b.preflight()
+     finally:stop.set()
+     print('Qwen verified:',b.MODEL,verified,flush=True)
++    print('Live exact decisions and receipt ledger enabled by default.',flush=True)
+     # Do not open the place before the listening socket has been bound.
+     if '--https' in sys.argv:start_relay(verified)
+     else:b.serve(verified,on_ready=None if '--bridge-only' in sys.argv else open_world)

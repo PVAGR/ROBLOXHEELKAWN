@@ -1,0 +1,9 @@
+# HK288 — Intelligence to Embodiment / Creator
+
+HK287 is the exact baseline. It restored direct-open local and explicit mixed-Qwen Studio previews; neither is native-qualified. The forestry proposal path still called Person:sparkProject before a choice, creating or resuming an undertaking even if another option won. This polluted projectStarted, interruption and failure history. HK288 retains woodland observations, review throttles, actual existing-project blocker updates, original site and resource checks, and settlement planting cooldown. It commits a new or resumed forestry undertaking only in taskFromDesire after selection. A blocked survey without an existing project records a barrier, not a fictitious failed undertaking. Stale barriers clear on adequate supply, sufficient growing trees or a feasible harvest. No forced planting or resources granted.
+
+A fresh pending model response could also be bypassed by elective backpack crafting, gathering or capacity clearing. Those early paths now yield a single ordinary review when a fresh response exists. Actual hunger-related capacity relief, survival, community law, accepted commitments, physical validation, and local weighted fallback remain intact. This is a conservative priority decision, not a measured increase in Qwen participation.
+
+No changes to terrain, geometry, movement executors, resource payment, original Genesis, model or GPU layers. No new Windows settings or downloads. Local preview and explicit mixed preview retained; engineering launcher remains gated. No native GPU, Roblox or Qwen execution in this environment. The separate cache/field-book implementation referenced in HK287 was not supplied as source. No crash-resolution, save-restoration or autonomous learning claim. Native qualification is the remaining decisive blocker; stop routine source-only correspondence absent a reproducible substantive defect. See verification and receiving prompt.
+
+Live. Create. Love.

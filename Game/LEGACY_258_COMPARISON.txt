@@ -1,0 +1,22 @@
+Identical failing/error test names on untouched input and HK258.
+Incoming: 68 tests, 10 failures, 9 errors. Candidate broad: 211 tests, 10 failures, 9 errors (before final added integration test).
+ERROR: test_empty_receipt_object_and_context (test243.Inference.test_empty_receipt_object_and_context)
+ERROR: test_silence_not_retried_or_letter (test243.Inference.test_silence_not_retried_or_letter)
+ERROR: test_preservation (test243.World.test_preservation)
+ERROR: test_world_and_ui_integrity (test247.Board.test_world_and_ui_integrity)
+ERROR: test_empty_receipt_object_and_context (test247.Feedback.test_empty_receipt_object_and_context)
+ERROR: test_silence_not_retried_or_letter (test247.Feedback.test_silence_not_retried_or_letter)
+ERROR: test_empty_receipt_object_and_context (test243.Inference.test_empty_receipt_object_and_context)
+ERROR: test_silence_not_retried_or_letter (test243.Inference.test_silence_not_retried_or_letter)
+ERROR: test_archive_invariants (test248.Shadow.test_archive_invariants)
+FAIL: test_500_fallback_then_letter (test243.Inference.test_500_fallback_then_letter)
+FAIL: test_real_ws_242_compatibility_and_letter (test243.Inference.test_real_ws_242_compatibility_and_letter)
+FAIL: test_accelerated_advice_still_legal (test243.World.test_accelerated_advice_still_legal)
+FAIL: test_500_fallback_then_letter (test247.Feedback.test_500_fallback_then_letter)
+FAIL: test_real_ws_242_compatibility_and_letter (test247.Feedback.test_real_ws_242_compatibility_and_letter)
+FAIL: test_500_fallback_then_letter (test243.Inference.test_500_fallback_then_letter)
+FAIL: test_real_ws_242_compatibility_and_letter (test243.Inference.test_real_ws_242_compatibility_and_letter)
+FAIL: test_options_cap (test248.Shadow.test_options_cap)
+FAIL: test_scope_and_copy (test248.Shadow.test_scope_and_copy)
+FAIL: test_world_hooks (test248.Shadow.test_world_hooks)
+Historical expectations include superseded protocol/manifest/diagnostic behavior; not all historical behaviors independently certified.

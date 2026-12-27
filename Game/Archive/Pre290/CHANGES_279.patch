@@ -1,0 +1,777 @@
+--- HK278/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ HK279/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -70,7 +70,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK278-route-inference-qualification", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK279-terrain-workload-qualification", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+ Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
+@@ -802,6 +802,8 @@
+ 	else
+ 		genStats = WorldGeo.generateTerrain(Workspace.Terrain, upgradeUnderground, WorldGeo.getGenerationRegions(), true)
+ 	end
++	local evidence=WorldGeo.generationWriteEvidence or {}
++	print(string.format("[HK279 terrain generation] complete calls=%d completed=%d voxels=%d maxHostMs=%.2f",evidence.calls or 0,evidence.completed or 0,evidence.voxels or 0,evidence.maxMs or 0))
+ 	Workspace.Terrain:SetAttribute("HeelKawnSeed", WorldGeo.getSeed())
+ 	Workspace.Terrain:SetAttribute("HeelKawnTerrainRev", TERRAIN_REV)
+ 	WorldMemory.log(string.format(
+@@ -908,17 +910,29 @@
+ 		return cx .. "," .. cz
+ 	end
+ 
++    -- The same elapsed-wall-time admission used by voxel work. Restore bypasses
++    -- admission, but every API call is still measured. Never defer half a commit.
++    function Trench.terrainReady(background)
++        if not LandWorks then return false end
++        local now=os.clock(); local gap=background and 1 or .75
++        return now-math.max(LandWorks.lastRuntimeWriteWall or -999,LandWorks.lastExcavateWall or -999,LandWorks.lastBackgroundTerrainWall or -999,Footpaths.lastPaintWall or -999)>=gap
++    end
++    local restoring=false
++    local function fillBlock(cf,size,material)
++        LandWorks.writeObserved(restoring and "trench_restore" or "trench_runtime",nil,nil,nil,nil,nil,function() terrain:FillBlock(cf,size,material) end)
++    end
++
+ 	-- Carve one channel cell: an air pocket TRENCH_DEPTH below the recorded
+ 	-- surface, plus standing water TRENCH_WATER_DEPTH deep when wet.
+ 	local function carve(cell)
+-		terrain:FillBlock(
++		fillBlock(
+ 			CFrame.new(cell.x, cell.groundY + (1 - Config.TRENCH_DEPTH) / 2, cell.z),
+ 			Vector3.new(S, Config.TRENCH_DEPTH + 1, S),
+ 			Enum.Material.Air
+ 		)
+ 		if LandWorks then LandWorks.terrainRevision=(LandWorks.terrainRevision or 0)+1; if HKDiag.routeEvidenceEnabled then Construction.recordRevisionEvidence("terrain",LandWorks.terrainRevision,"trench_carve",nil,{minX=cell.x-(S/2),maxX=cell.x+(S/2),minZ=cell.z-(S/2),maxZ=cell.z+(S/2)}) end end
+ 		if cell.wet then
+-			terrain:FillBlock(
++			fillBlock(
+ 				CFrame.new(cell.x, cell.groundY - Config.TRENCH_DEPTH + Config.TRENCH_WATER_DEPTH / 2, cell.z),
+ 				Vector3.new(S, Config.TRENCH_WATER_DEPTH, S),
+ 				Enum.Material.Water
+@@ -929,7 +943,7 @@
+ 	-- Fill a channel cell back with earth. Channels that carried water
+ 	-- return as mud — the soil state changes with what flowed through it.
+ 	local function fillEarth(cell)
+-		terrain:FillBlock(
++		fillBlock(
+ 			CFrame.new(cell.x, cell.groundY + (1 - Config.TRENCH_DEPTH) / 2, cell.z),
+ 			Vector3.new(S, Config.TRENCH_DEPTH + 1, S),
+ 			cell.wet and Enum.Material.Mud or Enum.Material.Ground
+@@ -944,23 +958,23 @@
+ 		local band = 1.5
+ 		local half = S / 2
+ 		local y = cell.groundY
+-		terrain:FillBlock(
++		fillBlock(
+ 			CFrame.new(cell.x, y, cell.z + half + band / 2),
+ 			Vector3.new(S, 1.5, band),
+ 			Enum.Material.Mud
+ 		)
+ 		if LandWorks then LandWorks.terrainRevision=(LandWorks.terrainRevision or 0)+1; if HKDiag.routeEvidenceEnabled then Construction.recordRevisionEvidence("terrain",LandWorks.terrainRevision,"trench_banks",nil,{minX=cell.x-(S/2+band),maxX=cell.x+(S/2+band),minZ=cell.z-(S/2+band),maxZ=cell.z+(S/2+band)}) end end
+-		terrain:FillBlock(
++		fillBlock(
+ 			CFrame.new(cell.x, y, cell.z - half - band / 2),
+ 			Vector3.new(S, 1.5, band),
+ 			Enum.Material.Mud
+ 		)
+-		terrain:FillBlock(
++		fillBlock(
+ 			CFrame.new(cell.x + half + band / 2, y, cell.z),
+ 			Vector3.new(band, 1.5, S),
+ 			Enum.Material.Mud
+ 		)
+-		terrain:FillBlock(
++		fillBlock(
+ 			CFrame.new(cell.x - half - band / 2, y, cell.z),
+ 			Vector3.new(band, 1.5, S),
+ 			Enum.Material.Mud
+@@ -1036,10 +1050,11 @@
+ 	function Trench.digAt(x,z)
+ 		local cell,why = Trench.probeDig(x,z)
+ 		if not cell then return nil,why end
++		if not Trench.terrainReady(false) then return nil,"Terrain work is busy; retry shortly" end
+ 		local k=key(cell.cx,cell.cz)
++		carve(cell)
+ 		trenchCells[k] = cell
+ 		trenchCount += 1
+-		carve(cell)
+ 		return cell
+ 	end
+ 
+@@ -1091,6 +1106,7 @@
+ 		local cell = trenchCells[k]
+ 		if not cell then return nil, "No channel here to fill" end
+ 		if Construction.hasComponentsNearXZ(cell.x, cell.z, S) then return nil, "Channel is near construction" end
++		if not Trench.terrainReady(false) then return nil,"Terrain work is busy; retry shortly" end
+ 		fillEarth(cell)
+ 		trenchCells[k] = nil
+ 		trenchCount -= 1
+@@ -1103,7 +1119,7 @@
+ 	-- Water never climbs uphill. Rain and storms additionally top up a few
+ 	-- exposed channels anywhere — the homeland plain drinks from the sky.
+ 	function Trench.processFlow(weather)
+-		if trenchCount == 0 then return end
++		if trenchCount == 0 or not Trench.terrainReady(true) then return end
+ 		local queue = {}
+ 		local dry = {}
+ 		local ordered = {}
+@@ -1136,7 +1152,7 @@
+ 				if cell.sourcePresent then table.insert(queue,cell) end
+ 			end
+ 		end
+-		local budget = Config.TRENCH_FLOW_PER_TICK
++		local budget = math.min(1,Config.TRENCH_FLOW_PER_TICK) -- one whole wet-cell transition per wall-time window
+ 		local i = 1
+ 		while i <= #queue and budget > 0 do
+ 			local cell = queue[i]
+@@ -1146,11 +1162,8 @@
+ 				budget -= 1
+ 				carve(cell)
+ 				darkenBanks(cell)
+-				for _, n in ipairs(neighbors(cell)) do
+-					if not n.wet and n.groundY <= cell.groundY + 0.5 then
+-						table.insert(queue, n)
+-					end
+-				end
++				LandWorks.lastBackgroundTerrainWall=os.clock()
++				return -- propagate the next cell at a later service
+ 			end
+ 		end
+ 		if (weather == "rain" or weather == "storm") and #dry > 0 then
+@@ -1160,6 +1173,8 @@
+ 					cell.wet = true
+ 					carve(cell)
+ 					darkenBanks(cell)
++					LandWorks.lastBackgroundTerrainWall=os.clock()
++					return
+ 				end
+ 			end
+ 		end
+@@ -1195,6 +1210,7 @@
+ 	function Trench.importState(list)
+ 		trenchCells = {}
+ 		trenchCount = 0
++		restoring=true
+ 		for _, t in ipairs(list or {}) do
+ 			local cell = { cx = t.cx, cz = t.cz, x = t.x, z = t.z, groundY = t.groundY, wet = t.wet or false }
+ 			trenchCells[key(cell.cx, cell.cz)] = cell
+@@ -1202,6 +1218,7 @@
+ 			carve(cell)
+ 			if cell.wet then darkenBanks(cell) end
+ 		end
++		restoring=false
+ 		return trenchCount
+ 	end
+ end
+@@ -2297,16 +2314,18 @@
+ 	local m,o = Workspace.Terrain:ReadVoxels(LandWorks.region(x,y,z),4)
+ 	return m[1][1][1],o[1][1][1]
+ end
+--- Runtime voxel calls only; startup migration and other modules are not counted here.
++-- Host voxel and trench FillBlock API calls; WorldGeo generation measured separately.
+ -- Measure host API duration, NOT GPU execution or rendering pressure.
+-function LandWorks.writeObserved(kind,x,y,z,material,occupancy)
++function LandWorks.writeObserved(kind,x,y,z,material,occupancy,operation)
+  local all=LandWorks.writeTelemetry or {totalCalls=0,completed=0,failed=0,byKind={},peakCallsPerTick=0};LandWorks.writeTelemetry=all
+  if all.lastTick~=simTick then all.lastTick=simTick;all.tickCalls=0 end
+  all.totalCalls=all.totalCalls+1;all.tickCalls=all.tickCalls+1;all.peakCallsPerTick=math.max(all.peakCallsPerTick,all.tickCalls)
+  local row=all.byKind[kind] or {calls=0,completed=0,failed=0,totalMs=0,maxMs=0};all.byKind[kind]=row;row.calls=row.calls+1
+  local started=os.clock()
+- local ok,err=pcall(function() Workspace.Terrain:WriteVoxels(LandWorks.region(x,y,z),4,{{{material}}},{{{occupancy}}}) end)
++ LandWorks.lastRuntimeWriteWall=started -- attempts, including failed API calls; never gate a rollback here
++ local ok,err=pcall(function() if operation then operation() else Workspace.Terrain:WriteVoxels(LandWorks.region(x,y,z),4,{{{material}}},{{{occupancy}}}) end end)
+  local ms=math.max(0,(os.clock()-started)*1000);row.totalMs=row.totalMs+ms;row.maxMs=math.max(row.maxMs,ms)
++ LandWorks.lastRuntimeWriteWall=os.clock()
+  if not ok then row.failed=row.failed+1;all.failed=all.failed+1;error(err,0) end
+  row.completed=row.completed+1;all.completed=all.completed+1
+ end
+@@ -2353,7 +2372,7 @@
+ end
+ function LandWorks.rainStep(weather,season)
+     local started=os.clock()
+-    if started-(LandWorks.lastExcavateWall or -999)<1 or started-(LandWorks.lastBackgroundTerrainWall or -999)<1 or (Footpaths and started-(Footpaths.lastPaintWall or -999)<1) then return end
++    if started-(LandWorks.lastRuntimeWriteWall or -999)<1 or started-(LandWorks.lastExcavateWall or -999)<1 or started-(LandWorks.lastBackgroundTerrainWall or -999)<1 or (Footpaths and started-(Footpaths.lastPaintWall or -999)<1) then return end
+     -- Only a few depressions per ten seconds at 1x; no world-sized voxel scan.
+     local ok,err=pcall(function()
+         local keys={}; for k in pairs(LandWorks.edits) do table.insert(keys,k) end; table.sort(keys)
+@@ -2423,7 +2442,7 @@
+  return old
+ end
+ function LandWorks.moistureStep(weather,season)
+- if os.clock()-(LandWorks.lastExcavateWall or -999)<1 or os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)<1 or (Footpaths and os.clock()-(Footpaths.lastPaintWall or -999)<1) then return end
++ if os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<1 or os.clock()-(LandWorks.lastExcavateWall or -999)<1 or os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)<1 or (Footpaths and os.clock()-(Footpaths.lastPaintWall or -999)<1) then return end
+  local keys={}; for k,r in pairs(LandWorks.fills) do if r.tilled then table.insert(keys,k) end end; table.sort(keys)
+  if #keys==0 then return end
+  local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Exclude; params.IgnoreWater=true
+@@ -2612,7 +2631,7 @@
+ 	if Survival and Survival.near(center,5,false) then return false,"Too close to a light fixture" end
+ 	-- One recovered unit per sufficiently occupied voxel, matching the backfill cost.
+ 	local before=person.inventory[resource] or 0
+- if os.clock()-(LandWorks.lastExcavateWall or -999)<0.75 or os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)<0.75 or (Footpaths and os.clock()-(Footpaths.lastPaintWall or -999)<0.75) then return false,"Terrain work is busy; retry shortly" end
++ if os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<0.75 or os.clock()-(LandWorks.lastExcavateWall or -999)<0.75 or os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)<0.75 or (Footpaths and os.clock()-(Footpaths.lastPaintWall or -999)<0.75) then return false,"Terrain work is busy; retry shortly" end
+  local success=pcall(LandWorks.write,x,y,z,Enum.Material.Air,0)
+  if not success then return false,"Terrain edit failed; inventory retained" end
+  local added,amount=pcall(function() return person:addItem(resource,1) end)
+@@ -2671,7 +2690,7 @@
+  if simTick-(person.lastVoxelWork or -999)<1 then return false,"Wait for next earthwork tick" end
+  local cell,why=LandWorks.fillTarget(person,hit,resource); if not cell then return false,why end
+  local material=cell.resource=="stone" and Enum.Material.Rock or Enum.Material.Ground
+- if os.clock()-(LandWorks.lastExcavateWall or -999)<.75 or os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)<.75 or (Footpaths and os.clock()-(Footpaths.lastPaintWall or -999)<.75) then return false,"Terrain work is busy; retry shortly" end
++ if os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<.75 or os.clock()-(LandWorks.lastExcavateWall or -999)<.75 or os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)<.75 or (Footpaths and os.clock()-(Footpaths.lastPaintWall or -999)<.75) then return false,"Terrain work is busy; retry shortly" end
+  if not pcall(LandWorks.write,cell.x,cell.y,cell.z,material,1) then return false,"Terrain placement failed; materials retained" end
+  LandWorks.lastExcavateWall=os.clock()
+  LandWorks.edits[cell.key]=nil
+@@ -2825,6 +2844,7 @@
+  if WorldGeo.fertilityAt(pos.X,pos.Z)<0.15 then return false,"This soil is too infertile" end
+  local ok,why=LandWorks.clearArea(hit.Position,1,false); if not ok then return false,why end
+  local count=0; for _ in pairs(LandWorks.fills) do count+=1 end; if count>=LandWorks.maxEdits then return false,"Terrain edit cap reached" end
++ if os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<.75 then return false,"Terrain work is busy; retry shortly" end
+  if not pcall(LandWorks.write,x,y,z,Enum.Material.Ground,occ) then return false,"Could not till this cell" end
+  LandWorks.fills[key]={x=x,y=y,z=z,material="Ground",resource="earth",occupancy=occ,tilled=true,creator=person.name,tick=simTick}
+  person.needs.energy=math.max(0,person.needs.energy-0.006); Survival.wearArtifact(person,tool); Survival.count("toolTerrainUses"); person.lastVoxelWork=simTick; person:gainSkill("farming",0.5)
+@@ -8878,6 +8898,7 @@
+  end
+  if not e then return false,"Use a working well or collected rainwater" end
+  local old=LandWorks.rainCells[key]; if old<0.125 then return false,"Not enough collected water" end
++ if os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<.75 then return false,"Terrain work is busy; retry shortly" end
+  if person:freeFor("water")<1 then return false,"Inventory full" end
+  local before=person.inventory.water or 0
+  local got,amount=pcall(function() return person:addItem("water",1) end)
+@@ -25977,7 +25998,7 @@
+  if Footpaths.traffic[key]>=Config.FOOTPATH_TRAFFIC_THRESHOLD and (Footpaths.paintedCount or 0)<Config.FOOTPATH_MAX_CELLS then
+   Footpaths.paintRetry=Footpaths.paintRetry or {};if (Footpaths.paintRetry[key] or 0)>simTick then return end
+   if Footpaths.paintBudget~=nil then
+-   if Footpaths.paintBudget<=0 or os.clock()-(LandWorks.lastExcavateWall or -999)<1 or os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)<1 or os.clock()-(Footpaths.lastPaintWall or -999)<1 then return end
++   if Footpaths.paintBudget<=0 or os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<1 or os.clock()-(LandWorks.lastExcavateWall or -999)<1 or os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)<1 or os.clock()-(Footpaths.lastPaintWall or -999)<1 then return end
+    Footpaths.paintBudget-=1;Footpaths.lastPaintWall=os.clock()
+   end
+   Footpaths.paint(key);Footpaths.paintRetry[key]=not Footpaths.cells[key] and simTick+80 or nil
+@@ -26023,7 +26044,7 @@
+  if simTick%100==0 then
+   local count,erased=0,0
+   for key,part in pairs(Footpaths.cells) do
+-   if erased<1 and Footpaths.paintBudget>0 and os.clock()-(Footpaths.lastPaintWall or -999)>=1 and os.clock()-(LandWorks.lastExcavateWall or -999)>=1 and os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)>=1 and (not part.Parent or Construction.hasComponentsNearXZ(part.Position.X,part.Position.Z,Config.FOOTPATH_CELL_SIZE*0.65)) then Footpaths.erase(key);erased+=1;Footpaths.lastPaintWall=os.clock() else count+=1 end
++   if erased<1 and Footpaths.paintBudget>0 and os.clock()-(LandWorks.lastRuntimeWriteWall or -999)>=1 and os.clock()-(Footpaths.lastPaintWall or -999)>=1 and os.clock()-(LandWorks.lastExcavateWall or -999)>=1 and os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)>=1 and (not part.Parent or Construction.hasComponentsNearXZ(part.Position.X,part.Position.Z,Config.FOOTPATH_CELL_SIZE*0.65)) then Footpaths.erase(key);erased+=1;Footpaths.lastPaintWall=os.clock() else count+=1 end
+   end
+   Footpaths.paintedCount=count
+  end
+@@ -26111,6 +26132,11 @@
+      if closed>0 then for _=1,closed do Survival.count("npcDoorsClosed") end end
+     end
+ 	Trench.processFlow(currentWeather)
++    if HKDiag.enabled and simTick%125==0 then
++     local t=LandWorks.writeTelemetry or {}; local kinds={}
++     for name,row in pairs(t.byKind or {}) do kinds[#kinds+1]=name..":"..row.calls.."/"..row.failed end;table.sort(kinds)
++     print(string.format("[HK279 terrain] tick=%d calls=%d failed=%d peakTick=%d kinds=%s",simTick,t.totalCalls or 0,t.failed or 0,t.peakCallsPerTick or 0,table.concat(kinds,",")))
++    end
+     LandWorks.rainStats.weatherTicks[currentWeather]=(LandWorks.rainStats.weatherTicks[currentWeather] or 0)+1
+     if simTick%25==0 then
+      -- Alternate the first service so neither water nor soil starves the other.
+--- HK278/Complete_Embedded_Source/ServerStorage/HeelKawn/WorldGeo.luau
++++ HK279/Complete_Embedded_Source/ServerStorage/HeelKawn/WorldGeo.luau
+@@ -840,7 +840,12 @@
+ 					Vector3.new((minV + ca - 1) * VOXEL_RES, yv0 * VOXEL_RES, (minVZ + cb - 1) * VOXEL_RES),
+ 					Vector3.new((minV + ca - 1 + nx) * VOXEL_RES, topV * VOXEL_RES, (minVZ + cb - 1 + nz) * VOXEL_RES)
+ 				)
++                local evidence=WorldGeo.generationWriteEvidence or {calls=0,completed=0,voxels=0,totalMs=0,maxMs=0};WorldGeo.generationWriteEvidence=evidence
++                evidence.calls+=1;evidence.voxels+=nx*ny*nz
++                local writeStarted=os.clock()
++                if evidence.calls==1 or evidence.calls%16==0 then print(string.format("[HK279 terrain generation] starting chunk %d voxels=%d",evidence.calls,nx*ny*nz)) end
+ 				terrain:WriteVoxels(region, VOXEL_RES, materials, occupancy)
++                local elapsed=(os.clock()-writeStarted)*1000;evidence.completed+=1;evidence.totalMs+=elapsed;evidence.maxMs=math.max(evidence.maxMs,elapsed)
+ 				chunksWritten += 1
+ 				task.wait() -- yield every chunk, including the deeper underground pass
+ 			end
+--- HK278/host_candidate/HeelKawnWorld.luau
++++ HK279/host_candidate/HeelKawnWorld.luau
+@@ -70,7 +70,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK278-route-inference-qualification", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK279-terrain-workload-qualification", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+ Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
+@@ -802,6 +802,8 @@
+ 	else
+ 		genStats = WorldGeo.generateTerrain(Workspace.Terrain, upgradeUnderground, WorldGeo.getGenerationRegions(), true)
+ 	end
++	local evidence=WorldGeo.generationWriteEvidence or {}
++	print(string.format("[HK279 terrain generation] complete calls=%d completed=%d voxels=%d maxHostMs=%.2f",evidence.calls or 0,evidence.completed or 0,evidence.voxels or 0,evidence.maxMs or 0))
+ 	Workspace.Terrain:SetAttribute("HeelKawnSeed", WorldGeo.getSeed())
+ 	Workspace.Terrain:SetAttribute("HeelKawnTerrainRev", TERRAIN_REV)
+ 	WorldMemory.log(string.format(
+@@ -908,17 +910,29 @@
+ 		return cx .. "," .. cz
+ 	end
+ 
++    -- The same elapsed-wall-time admission used by voxel work. Restore bypasses
++    -- admission, but every API call is still measured. Never defer half a commit.
++    function Trench.terrainReady(background)
++        if not LandWorks then return false end
++        local now=os.clock(); local gap=background and 1 or .75
++        return now-math.max(LandWorks.lastRuntimeWriteWall or -999,LandWorks.lastExcavateWall or -999,LandWorks.lastBackgroundTerrainWall or -999,Footpaths.lastPaintWall or -999)>=gap
++    end
++    local restoring=false
++    local function fillBlock(cf,size,material)
++        LandWorks.writeObserved(restoring and "trench_restore" or "trench_runtime",nil,nil,nil,nil,nil,function() terrain:FillBlock(cf,size,material) end)
++    end
++
+ 	-- Carve one channel cell: an air pocket TRENCH_DEPTH below the recorded
+ 	-- surface, plus standing water TRENCH_WATER_DEPTH deep when wet.
+ 	local function carve(cell)
+-		terrain:FillBlock(
++		fillBlock(
+ 			CFrame.new(cell.x, cell.groundY + (1 - Config.TRENCH_DEPTH) / 2, cell.z),
+ 			Vector3.new(S, Config.TRENCH_DEPTH + 1, S),
+ 			Enum.Material.Air
+ 		)
+ 		if LandWorks then LandWorks.terrainRevision=(LandWorks.terrainRevision or 0)+1; if HKDiag.routeEvidenceEnabled then Construction.recordRevisionEvidence("terrain",LandWorks.terrainRevision,"trench_carve",nil,{minX=cell.x-(S/2),maxX=cell.x+(S/2),minZ=cell.z-(S/2),maxZ=cell.z+(S/2)}) end end
+ 		if cell.wet then
+-			terrain:FillBlock(
++			fillBlock(
+ 				CFrame.new(cell.x, cell.groundY - Config.TRENCH_DEPTH + Config.TRENCH_WATER_DEPTH / 2, cell.z),
+ 				Vector3.new(S, Config.TRENCH_WATER_DEPTH, S),
+ 				Enum.Material.Water
+@@ -929,7 +943,7 @@
+ 	-- Fill a channel cell back with earth. Channels that carried water
+ 	-- return as mud — the soil state changes with what flowed through it.
+ 	local function fillEarth(cell)
+-		terrain:FillBlock(
++		fillBlock(
+ 			CFrame.new(cell.x, cell.groundY + (1 - Config.TRENCH_DEPTH) / 2, cell.z),
+ 			Vector3.new(S, Config.TRENCH_DEPTH + 1, S),
+ 			cell.wet and Enum.Material.Mud or Enum.Material.Ground
+@@ -944,23 +958,23 @@
+ 		local band = 1.5
+ 		local half = S / 2
+ 		local y = cell.groundY
+-		terrain:FillBlock(
++		fillBlock(
+ 			CFrame.new(cell.x, y, cell.z + half + band / 2),
+ 			Vector3.new(S, 1.5, band),
+ 			Enum.Material.Mud
+ 		)
+ 		if LandWorks then LandWorks.terrainRevision=(LandWorks.terrainRevision or 0)+1; if HKDiag.routeEvidenceEnabled then Construction.recordRevisionEvidence("terrain",LandWorks.terrainRevision,"trench_banks",nil,{minX=cell.x-(S/2+band),maxX=cell.x+(S/2+band),minZ=cell.z-(S/2+band),maxZ=cell.z+(S/2+band)}) end end
+-		terrain:FillBlock(
++		fillBlock(
+ 			CFrame.new(cell.x, y, cell.z - half - band / 2),
+ 			Vector3.new(S, 1.5, band),
+ 			Enum.Material.Mud
+ 		)
+-		terrain:FillBlock(
++		fillBlock(
+ 			CFrame.new(cell.x + half + band / 2, y, cell.z),
+ 			Vector3.new(band, 1.5, S),
+ 			Enum.Material.Mud
+ 		)
+-		terrain:FillBlock(
++		fillBlock(
+ 			CFrame.new(cell.x - half - band / 2, y, cell.z),
+ 			Vector3.new(band, 1.5, S),
+ 			Enum.Material.Mud
+@@ -1036,10 +1050,11 @@
+ 	function Trench.digAt(x,z)
+ 		local cell,why = Trench.probeDig(x,z)
+ 		if not cell then return nil,why end
++		if not Trench.terrainReady(false) then return nil,"Terrain work is busy; retry shortly" end
+ 		local k=key(cell.cx,cell.cz)
++		carve(cell)
+ 		trenchCells[k] = cell
+ 		trenchCount += 1
+-		carve(cell)
+ 		return cell
+ 	end
+ 
+@@ -1091,6 +1106,7 @@
+ 		local cell = trenchCells[k]
+ 		if not cell then return nil, "No channel here to fill" end
+ 		if Construction.hasComponentsNearXZ(cell.x, cell.z, S) then return nil, "Channel is near construction" end
++		if not Trench.terrainReady(false) then return nil,"Terrain work is busy; retry shortly" end
+ 		fillEarth(cell)
+ 		trenchCells[k] = nil
+ 		trenchCount -= 1
+@@ -1103,7 +1119,7 @@
+ 	-- Water never climbs uphill. Rain and storms additionally top up a few
+ 	-- exposed channels anywhere — the homeland plain drinks from the sky.
+ 	function Trench.processFlow(weather)
+-		if trenchCount == 0 then return end
++		if trenchCount == 0 or not Trench.terrainReady(true) then return end
+ 		local queue = {}
+ 		local dry = {}
+ 		local ordered = {}
+@@ -1136,7 +1152,7 @@
+ 				if cell.sourcePresent then table.insert(queue,cell) end
+ 			end
+ 		end
+-		local budget = Config.TRENCH_FLOW_PER_TICK
++		local budget = math.min(1,Config.TRENCH_FLOW_PER_TICK) -- one whole wet-cell transition per wall-time window
+ 		local i = 1
+ 		while i <= #queue and budget > 0 do
+ 			local cell = queue[i]
+@@ -1146,11 +1162,8 @@
+ 				budget -= 1
+ 				carve(cell)
+ 				darkenBanks(cell)
+-				for _, n in ipairs(neighbors(cell)) do
+-					if not n.wet and n.groundY <= cell.groundY + 0.5 then
+-						table.insert(queue, n)
+-					end
+-				end
++				LandWorks.lastBackgroundTerrainWall=os.clock()
++				return -- propagate the next cell at a later service
+ 			end
+ 		end
+ 		if (weather == "rain" or weather == "storm") and #dry > 0 then
+@@ -1160,6 +1173,8 @@
+ 					cell.wet = true
+ 					carve(cell)
+ 					darkenBanks(cell)
++					LandWorks.lastBackgroundTerrainWall=os.clock()
++					return
+ 				end
+ 			end
+ 		end
+@@ -1195,6 +1210,7 @@
+ 	function Trench.importState(list)
+ 		trenchCells = {}
+ 		trenchCount = 0
++		restoring=true
+ 		for _, t in ipairs(list or {}) do
+ 			local cell = { cx = t.cx, cz = t.cz, x = t.x, z = t.z, groundY = t.groundY, wet = t.wet or false }
+ 			trenchCells[key(cell.cx, cell.cz)] = cell
+@@ -1202,6 +1218,7 @@
+ 			carve(cell)
+ 			if cell.wet then darkenBanks(cell) end
+ 		end
++		restoring=false
+ 		return trenchCount
+ 	end
+ end
+@@ -2297,16 +2314,18 @@
+ 	local m,o = Workspace.Terrain:ReadVoxels(LandWorks.region(x,y,z),4)
+ 	return m[1][1][1],o[1][1][1]
+ end
+--- Runtime voxel calls only; startup migration and other modules are not counted here.
++-- Host voxel and trench FillBlock API calls; WorldGeo generation measured separately.
+ -- Measure host API duration, NOT GPU execution or rendering pressure.
+-function LandWorks.writeObserved(kind,x,y,z,material,occupancy)
++function LandWorks.writeObserved(kind,x,y,z,material,occupancy,operation)
+  local all=LandWorks.writeTelemetry or {totalCalls=0,completed=0,failed=0,byKind={},peakCallsPerTick=0};LandWorks.writeTelemetry=all
+  if all.lastTick~=simTick then all.lastTick=simTick;all.tickCalls=0 end
+  all.totalCalls=all.totalCalls+1;all.tickCalls=all.tickCalls+1;all.peakCallsPerTick=math.max(all.peakCallsPerTick,all.tickCalls)
+  local row=all.byKind[kind] or {calls=0,completed=0,failed=0,totalMs=0,maxMs=0};all.byKind[kind]=row;row.calls=row.calls+1
+  local started=os.clock()
+- local ok,err=pcall(function() Workspace.Terrain:WriteVoxels(LandWorks.region(x,y,z),4,{{{material}}},{{{occupancy}}}) end)
++ LandWorks.lastRuntimeWriteWall=started -- attempts, including failed API calls; never gate a rollback here
++ local ok,err=pcall(function() if operation then operation() else Workspace.Terrain:WriteVoxels(LandWorks.region(x,y,z),4,{{{material}}},{{{occupancy}}}) end end)
+  local ms=math.max(0,(os.clock()-started)*1000);row.totalMs=row.totalMs+ms;row.maxMs=math.max(row.maxMs,ms)
++ LandWorks.lastRuntimeWriteWall=os.clock()
+  if not ok then row.failed=row.failed+1;all.failed=all.failed+1;error(err,0) end
+  row.completed=row.completed+1;all.completed=all.completed+1
+ end
+@@ -2353,7 +2372,7 @@
+ end
+ function LandWorks.rainStep(weather,season)
+     local started=os.clock()
+-    if started-(LandWorks.lastExcavateWall or -999)<1 or started-(LandWorks.lastBackgroundTerrainWall or -999)<1 or (Footpaths and started-(Footpaths.lastPaintWall or -999)<1) then return end
++    if started-(LandWorks.lastRuntimeWriteWall or -999)<1 or started-(LandWorks.lastExcavateWall or -999)<1 or started-(LandWorks.lastBackgroundTerrainWall or -999)<1 or (Footpaths and started-(Footpaths.lastPaintWall or -999)<1) then return end
+     -- Only a few depressions per ten seconds at 1x; no world-sized voxel scan.
+     local ok,err=pcall(function()
+         local keys={}; for k in pairs(LandWorks.edits) do table.insert(keys,k) end; table.sort(keys)
+@@ -2423,7 +2442,7 @@
+  return old
+ end
+ function LandWorks.moistureStep(weather,season)
+- if os.clock()-(LandWorks.lastExcavateWall or -999)<1 or os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)<1 or (Footpaths and os.clock()-(Footpaths.lastPaintWall or -999)<1) then return end
++ if os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<1 or os.clock()-(LandWorks.lastExcavateWall or -999)<1 or os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)<1 or (Footpaths and os.clock()-(Footpaths.lastPaintWall or -999)<1) then return end
+  local keys={}; for k,r in pairs(LandWorks.fills) do if r.tilled then table.insert(keys,k) end end; table.sort(keys)
+  if #keys==0 then return end
+  local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Exclude; params.IgnoreWater=true
+@@ -2612,7 +2631,7 @@
+ 	if Survival and Survival.near(center,5,false) then return false,"Too close to a light fixture" end
+ 	-- One recovered unit per sufficiently occupied voxel, matching the backfill cost.
+ 	local before=person.inventory[resource] or 0
+- if os.clock()-(LandWorks.lastExcavateWall or -999)<0.75 or os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)<0.75 or (Footpaths and os.clock()-(Footpaths.lastPaintWall or -999)<0.75) then return false,"Terrain work is busy; retry shortly" end
++ if os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<0.75 or os.clock()-(LandWorks.lastExcavateWall or -999)<0.75 or os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)<0.75 or (Footpaths and os.clock()-(Footpaths.lastPaintWall or -999)<0.75) then return false,"Terrain work is busy; retry shortly" end
+  local success=pcall(LandWorks.write,x,y,z,Enum.Material.Air,0)
+  if not success then return false,"Terrain edit failed; inventory retained" end
+  local added,amount=pcall(function() return person:addItem(resource,1) end)
+@@ -2671,7 +2690,7 @@
+  if simTick-(person.lastVoxelWork or -999)<1 then return false,"Wait for next earthwork tick" end
+  local cell,why=LandWorks.fillTarget(person,hit,resource); if not cell then return false,why end
+  local material=cell.resource=="stone" and Enum.Material.Rock or Enum.Material.Ground
+- if os.clock()-(LandWorks.lastExcavateWall or -999)<.75 or os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)<.75 or (Footpaths and os.clock()-(Footpaths.lastPaintWall or -999)<.75) then return false,"Terrain work is busy; retry shortly" end
++ if os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<.75 or os.clock()-(LandWorks.lastExcavateWall or -999)<.75 or os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)<.75 or (Footpaths and os.clock()-(Footpaths.lastPaintWall or -999)<.75) then return false,"Terrain work is busy; retry shortly" end
+  if not pcall(LandWorks.write,cell.x,cell.y,cell.z,material,1) then return false,"Terrain placement failed; materials retained" end
+  LandWorks.lastExcavateWall=os.clock()
+  LandWorks.edits[cell.key]=nil
+@@ -2825,6 +2844,7 @@
+  if WorldGeo.fertilityAt(pos.X,pos.Z)<0.15 then return false,"This soil is too infertile" end
+  local ok,why=LandWorks.clearArea(hit.Position,1,false); if not ok then return false,why end
+  local count=0; for _ in pairs(LandWorks.fills) do count+=1 end; if count>=LandWorks.maxEdits then return false,"Terrain edit cap reached" end
++ if os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<.75 then return false,"Terrain work is busy; retry shortly" end
+  if not pcall(LandWorks.write,x,y,z,Enum.Material.Ground,occ) then return false,"Could not till this cell" end
+  LandWorks.fills[key]={x=x,y=y,z=z,material="Ground",resource="earth",occupancy=occ,tilled=true,creator=person.name,tick=simTick}
+  person.needs.energy=math.max(0,person.needs.energy-0.006); Survival.wearArtifact(person,tool); Survival.count("toolTerrainUses"); person.lastVoxelWork=simTick; person:gainSkill("farming",0.5)
+@@ -8878,6 +8898,7 @@
+  end
+  if not e then return false,"Use a working well or collected rainwater" end
+  local old=LandWorks.rainCells[key]; if old<0.125 then return false,"Not enough collected water" end
++ if os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<.75 then return false,"Terrain work is busy; retry shortly" end
+  if person:freeFor("water")<1 then return false,"Inventory full" end
+  local before=person.inventory.water or 0
+  local got,amount=pcall(function() return person:addItem("water",1) end)
+@@ -25977,7 +25998,7 @@
+  if Footpaths.traffic[key]>=Config.FOOTPATH_TRAFFIC_THRESHOLD and (Footpaths.paintedCount or 0)<Config.FOOTPATH_MAX_CELLS then
+   Footpaths.paintRetry=Footpaths.paintRetry or {};if (Footpaths.paintRetry[key] or 0)>simTick then return end
+   if Footpaths.paintBudget~=nil then
+-   if Footpaths.paintBudget<=0 or os.clock()-(LandWorks.lastExcavateWall or -999)<1 or os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)<1 or os.clock()-(Footpaths.lastPaintWall or -999)<1 then return end
++   if Footpaths.paintBudget<=0 or os.clock()-(LandWorks.lastRuntimeWriteWall or -999)<1 or os.clock()-(LandWorks.lastExcavateWall or -999)<1 or os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)<1 or os.clock()-(Footpaths.lastPaintWall or -999)<1 then return end
+    Footpaths.paintBudget-=1;Footpaths.lastPaintWall=os.clock()
+   end
+   Footpaths.paint(key);Footpaths.paintRetry[key]=not Footpaths.cells[key] and simTick+80 or nil
+@@ -26023,7 +26044,7 @@
+  if simTick%100==0 then
+   local count,erased=0,0
+   for key,part in pairs(Footpaths.cells) do
+-   if erased<1 and Footpaths.paintBudget>0 and os.clock()-(Footpaths.lastPaintWall or -999)>=1 and os.clock()-(LandWorks.lastExcavateWall or -999)>=1 and os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)>=1 and (not part.Parent or Construction.hasComponentsNearXZ(part.Position.X,part.Position.Z,Config.FOOTPATH_CELL_SIZE*0.65)) then Footpaths.erase(key);erased+=1;Footpaths.lastPaintWall=os.clock() else count+=1 end
++   if erased<1 and Footpaths.paintBudget>0 and os.clock()-(LandWorks.lastRuntimeWriteWall or -999)>=1 and os.clock()-(Footpaths.lastPaintWall or -999)>=1 and os.clock()-(LandWorks.lastExcavateWall or -999)>=1 and os.clock()-(LandWorks.lastBackgroundTerrainWall or -999)>=1 and (not part.Parent or Construction.hasComponentsNearXZ(part.Position.X,part.Position.Z,Config.FOOTPATH_CELL_SIZE*0.65)) then Footpaths.erase(key);erased+=1;Footpaths.lastPaintWall=os.clock() else count+=1 end
+   end
+   Footpaths.paintedCount=count
+  end
+@@ -26111,6 +26132,11 @@
+      if closed>0 then for _=1,closed do Survival.count("npcDoorsClosed") end end
+     end
+ 	Trench.processFlow(currentWeather)
++    if HKDiag.enabled and simTick%125==0 then
++     local t=LandWorks.writeTelemetry or {}; local kinds={}
++     for name,row in pairs(t.byKind or {}) do kinds[#kinds+1]=name..":"..row.calls.."/"..row.failed end;table.sort(kinds)
++     print(string.format("[HK279 terrain] tick=%d calls=%d failed=%d peakTick=%d kinds=%s",simTick,t.totalCalls or 0,t.failed or 0,t.peakCallsPerTick or 0,table.concat(kinds,",")))
++    end
+     LandWorks.rainStats.weatherTicks[currentWeather]=(LandWorks.rainStats.weatherTicks[currentWeather] or 0)+1
+     if simTick%25==0 then
+      -- Alternate the first service so neither water nor soil starves the other.
+--- HK278/model_bridge.py
++++ HK279/model_bridge.py
+@@ -34,7 +34,7 @@
+ 
+ MODEL='qwen3.5:9b'
+ PROTOCOL=242  # wire-compatible so a running 242 world can reconnect
+-BUILD=278
++BUILD=279
+ INFERENCE_TIMEOUT=240
+ # Mixed CPU/GPU inference, not an unlimited GPU allocation and not CPU-only.
+ # Ollama num_gpu is a layer cap, not a VRAM guarantee. Same weights and context.
+--- HK278/launch_heelkawn.py
++++ HK279/launch_heelkawn.py
+@@ -4,7 +4,7 @@
+ import model_bridge as b
+ from verify_release import verify
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_278_Qualification.rbxlx'
++WORLD=ROOT/'HeelKawn_279_Qualification.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+@@ -102,7 +102,7 @@
+ 
+ def main():
+     print(f"Release integrity verified: {verify()} files",flush=True)
+-    print("HK278 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.",flush=True)
++    print("HK279 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.",flush=True)
+     if b.hold_path(b.DATA).exists():raise RuntimeError('Prior inference marker present; development review required before starting Ollama or probing')
+     tags=ensure_ollama();names=[x.get('name') for x in tags.get('models',[])];print('Installed models:',', '.join(str(n) for n in names),flush=True)
+     fp=b.installed_digest();b.check_pin(fp)
+@@ -133,7 +133,7 @@
+ 
+ if __name__=='__main__':
+     if not qualification_cli_allowed(sys.argv[1:]):
+-        print('HK278 is held for development qualification. Gameplay is not cleared; no model or Studio was started.',flush=True)
++        print('HK279 is held for development qualification. Gameplay is not cleared; no model or Studio was started.',flush=True)
+         sys.exit(2)
+     try:main()
+     except KeyboardInterrupt:print('Bridge stopped.',flush=True)
+--- HK278/verify_release.py
++++ HK279/verify_release.py
+@@ -4,7 +4,7 @@
+ ROOT=Path(__file__).resolve().parent
+ 
+ def verify(root=ROOT):
+-    root=Path(root);manifest=json.loads((root/'MANIFEST_278.json').read_text(encoding='utf-8'))
++    root=Path(root);manifest=json.loads((root/'MANIFEST_279.json').read_text(encoding='utf-8'))
+     failures=[]
+     for name,expected in manifest['launch_sha256'].items():
+         path=root/name
+--- HK278/START_HEELKAWN_HTTPS.bat
++++ HK279/START_HEELKAWN_HTTPS.bat
+@@ -1,3 +1,3 @@
+ @echo off
+-echo HK278 is held for native development qualification. Nothing launched.
++echo HK279 is held for native development qualification. Nothing launched.
+ pause
+--- /dev/null
++++ HK279/test279.py
+@@ -0,0 +1,44 @@
++"""Executable Lua excerpts with fake terrain and clock. Not native rendering."""
++import unittest,re
++from pathlib import Path
++from lua_test_harness import run,extract,translate
++P=Path(__file__).resolve().parent
++W=(P/'Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau').read_text()
++G=(P/'Complete_Embedded_Source/ServerStorage/HeelKawn/WorldGeo.luau').read_text()
++WR=extract(W,'function LandWorks.writeObserved','-- Rainfall only modifies')
++TR=extract(W,'local Trench = {}','-- Seeded streams initialized')
++TR=re.sub(r'\b(\w+)\s*-=\s*',r'\1 = \1 - ',translate(TR))
++PRE='''local now=100;os.clock=function()return now end;simTick=10;local calls={};local fail=false
++Workspace={Terrain={FillBlock=function(_,cf,size,mat) calls[#calls+1]=mat;if fail then error('terrain error') end end,WriteVoxels=function(_,r,s,m,o)calls[#calls+1]=m[1][1][1];if fail then error('terrain error')end end},Raycast=function()return nil end}
++LandWorks={region=function()return {}end};HKDiag={routeEvidenceEnabled=false};Footpaths={};Construction={hasComponentsNearXZ=function()return false end};Config={TRENCH_CELL_SIZE=4,TRENCH_DEPTH=4,TRENCH_WATER_DEPTH=2,TRENCH_FLOW_PER_TICK=3,TRENCH_RAIN_FILL=1};Enum={Material={Air='Air',Water='Water',Ground='Ground',Mud='Mud'},RaycastFilterType={Include='Include'}};CFrame={new=function(...)return {...}end};Vector3={new=function(...)return {...}end};RaycastParams={new=function()return {}end}
++'''
++class Terrain(unittest.TestCase):
++ def test_failed_write_also_cools_down(self):
++  run(PRE+WR+TR+'''fail=true;assert(not pcall(LandWorks.write,0,0,0,'Ground',1));assert(not Trench.terrainReady(false));assert(LandWorks.writeTelemetry.failed==1);now=100.75;assert(Trench.terrainReady(false));assert(not Trench.terrainReady(true))''')
++ def test_wet_flow_single_cell_and_other_work_exclusion(self):
++  run(PRE+WR+TR+'''local function cell(x,wet)return {cx=x,cz=0,x=x*4,z=0,groundY=10,wet=wet}end
++Trench.importState({cell(0,true),cell(1,false),cell(2,false),cell(3,false)});assert(LandWorks.writeTelemetry.byKind.trench_restore.calls==9);local n=#calls;Trench.processFlow('rain');assert(#calls==n);now=101;Trench.processFlow('rain');assert(#calls==n+6);assert(LandWorks.writeTelemetry.byKind.trench_runtime.calls==6);assert(not Trench.terrainReady(false));Trench.processFlow('rain');assert(#calls==n+6);now=102;Trench.processFlow('clear');assert(#calls==n+12);local wet=0;for _,c in ipairs(Trench.exportState())do if c.wet then wet=wet+1 end end;assert(wet==3)''')
++ def test_dig_and_fill_guard_retains_state(self):
++  run(PRE+WR+TR+'''Trench.probeDig=function(x,z)return {cx=1,cz=0,x=4,z=0,groundY=10,wet=false}end;LandWorks.write(0,0,0,'Ground',1);assert(not Trench.digAt(4,0));assert(#Trench.exportState()==0);now=101;assert(Trench.digAt(4,0));assert(#Trench.exportState()==1);assert(not Trench.fillAt(4,0));assert(#Trench.exportState()==1);now=102;assert(Trench.fillAt(4,0));assert(#Trench.exportState()==0);assert(LandWorks.writeTelemetry.byKind.trench_runtime.calls==2)''')
++ def test_failed_dig_does_not_record_success(self):
++  run(PRE+WR+TR+'''Trench.probeDig=function(x,z)return {cx=1,cz=0,x=4,z=0,groundY=10,wet=false}end;fail=true;assert(not pcall(Trench.digAt,4,0));assert(#Trench.exportState()==0);assert(LandWorks.writeTelemetry.byKind.trench_runtime.failed==1)''')
++ def test_rollback_not_throttled_inside_low_level_write(self):
++  run(PRE+WR+'''LandWorks.write(0,0,0,'Air',0);LandWorks.write(0,0,0,'Rock',1);assert(#calls==2 and LandWorks.terrainRevision==2)''')
++ def test_rain_draw_busy_does_not_debit(self):
++  draw=extract(W,'function Survival.drawRain','function Survival.interact')
++  run('''local now=100;os.clock=function()return now end;local pos=setmetatable({X=4,Y=4,Z=4},{__sub=function(a,b)return a end});local norm=setmetatable({},{__mul=function(a,b)return a end});Workspace={Terrain={}};Enum={Material={Water='Water',Air='Air'}};LandWorks={lastRuntimeWriteWall=99.9,rainCells={k=.5},edits={k={x=1,y=1,z=1}},key=function()return 'k'end};Survival={};local p={inventory={water=0},freeFor=function()error('busy must precede inventory')end};'''+draw+'''local ok,why=Survival.drawRain(p,{Instance=Workspace.Terrain,Material='Water',Position=pos,Normal=norm});assert(not ok and why:find('busy') and p.inventory.water==0 and LandWorks.rainCells.k==.5)''')
++ def test_cross_lane_wiring(self):
++  for start,end in [('function LandWorks.rainStep','function LandWorks.exportRain'),('function LandWorks.moistureStep','function LandWorks.till'),('function LandWorks.till','function LandWorks.resizeBerry'),('function Survival.drawRain','function Survival.interact'),('function Footpaths.credit','function Footpaths.')]:
++   # Use explicit source range for footpath below; other ranges cover actual call sites.
++   if start.startswith('function Footpaths'):continue
++   self.assertIn('lastRuntimeWriteWall',extract(W,start,end))
++  self.assertIn('Footpaths.paintBudget<=0 or os.clock()-(LandWorks.lastRuntimeWriteWall',W)
++  self.assertIn('if erased<1 and Footpaths.paintBudget>0 and os.clock()-(LandWorks.lastRuntimeWriteWall',W)
++  self.assertEqual(W.count('terrain:FillBlock('),1)
++  self.assertIn('Config.SKIP_FLOOR_COSMETIC_PAINT then return end',W)
++ def test_generation_telemetry_retains_actual_write(self):
++  self.assertEqual(G.count('terrain:WriteVoxels(region, VOXEL_RES, materials, occupancy)'),1)
++  self.assertIn('evidence.calls+=1;evidence.voxels+=nx*ny*nz',G)
++  self.assertIn('evidence.completed+=1',G)
++  self.assertIn('task.wait() -- yield every chunk',G)
++if __name__=='__main__':unittest.main(verbosity=2)
+--- /dev/null
++++ HK279/RUN_279_REGRESSIONS.py
+@@ -0,0 +1,4 @@
++import unittest,sys
++names=[f'test{i}' for i in range(252,269)]+['test253f','test254g','test255h','test257j','test258k','test259l','test259l_extra','test_debit255h','test274.Restoration','test275','test276','test277','test278','test279']
++print('Selected modules:', ' '.join(names),flush=True)
++r=unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromNames(names));sys.exit(not r.wasSuccessful())
+--- /dev/null
++++ HK279/prepare_native_279.py
+@@ -0,0 +1,33 @@
++"""Developer-only preparation of matched Studio places. No launch or inference."""
++from pathlib import Path
++import sys, hashlib, json
++from verify_release import verify
++ROOT=Path(__file__).resolve().parent
++WORLD='HeelKawn_279_Qualification.rbxlx'
++ANCHOR='local Workspace = game:GetService("Workspace")\nlocal ReplicatedStorage = game:GetService("ReplicatedStorage")\nWorkspace:SetAttribute("HeelKawnStartup", "Loading modules")'
++
++def variant(source,no_inference):
++    if source.count(ANCHOR)!=1:raise ValueError('Unexpected place source')
++    flag='true' if no_inference else 'false'
++    inverse='false' if no_inference else 'true'
++    addition='\nassert(game:GetService("RunService"):IsStudio(), "Development qualification is Studio-only")\n'
++    addition+=f'Workspace:SetAttribute("HeelKawnQualificationNoInference", {flag})\nWorkspace:SetAttribute("HeelKawnGenesisModel", {inverse})\nWorkspace:SetAttribute("HeelKawnCreatorBoardDisabled", {flag})\n'
++    # Keep the Genesis deterministic/local choice path enabled in both modes.
++    addition+='Workspace:SetAttribute("HeelKawnGenesisDisabled", false)\nWorkspace:SetAttribute("HeelKawnAllowTestMutations", false)\n'
++    return source.replace(ANCHOR,ANCHOR+addition,1)
++
++def prepare(root,dest):
++    root=Path(root);dest=Path(dest)
++    verify(root)
++    source=(root/WORLD).read_text(encoding='utf-8')
++    if dest.exists():raise FileExistsError('Use a new empty destination; no overwrite')
++    dest.mkdir(parents=True)
++    out={}
++    for name,disabled in [('A_full_world_no_inference.rbxlx',True),('B_full_world_mixed_inference.rbxlx',False)]:
++        data=variant(source,disabled).encode('utf-8');(dest/name).write_bytes(data);out[name]=hashlib.sha256(data).hexdigest()
++    (dest/'qualification_manifest.json').write_text(json.dumps({'native_verified':False,'source_sha256':hashlib.sha256((root/WORLD).read_bytes()).hexdigest(),'variants':out,'purpose':'Development only; no launch performed'},indent=2)+'\n')
++    return out
++
++if __name__=='__main__':
++    if len(sys.argv)!=2:raise SystemExit('Developer only: python prepare_native_279.py NEW_DIRECTORY')
++    print(json.dumps(prepare(ROOT,sys.argv[1]),indent=2));print('No application or model started. Not a player assignment.')
+--- /dev/null
++++ HK279/build279.py
+@@ -0,0 +1,69 @@
++"""Rebuild HK279 from exact HK278 archive, preserving place geometry. Offline."""
++from pathlib import Path
++from lxml import etree as E
++import hashlib,zipfile,json,sys,difflib,tempfile
++P=Path(__file__).resolve().parent;BASE=Path(sys.argv[1]);OUT=Path(sys.argv[2]);OLD='HeelKawn_278_Qualification.rbxlx';NEW='HeelKawn_279_Qualification.rbxlx'
++sha=lambda b:hashlib.sha256(b).hexdigest()
++def scripts(t):
++ d={}
++ for s in t.xpath('//Item/Properties/ProtectedString[@name="Source"]'):
++  x=s.getparent().getparent();n=[]
++  while x is not None and x.tag=='Item':n.append(x.findtext('Properties/string[@name="Name"]') or x.get('class'));x=x.getparent()
++  k='/'.join(reversed(n));assert k not in d;d[k]=s
++ return d
++with zipfile.ZipFile(BASE) as z:
++ assert sha(BASE.read_bytes())=='7f7d5cbe3252acaf54abc22d619e64dd3f6dd93cbe740d78bd13bba31997dea9'
++ assert z.testzip() is None
++ for row in z.read('SHA256SUMS.txt').decode().splitlines():
++  h,n=row.split('  ',1);assert sha(z.read(n))==h,n
++ m=json.loads(z.read('MANIFEST_278.json'));raw=z.read(OLD);assert sha(raw)==m['candidate_sha256']
++ a=E.fromstring(raw);src=scripts(a);old={k:v.text or '' for k,v in src.items()};assert len(old)==46
++ assert all(z.read('Complete_Embedded_Source/'+k+'.luau').decode()==s and sha(s.encode())==m['source_sha256'][k] for k,s in old.items())
++ new={k:(P/'Complete_Embedded_Source'/(k+'.luau')).read_text() for k in src};changed={k for k in old if old[k]!=new[k]};assert changed=={'ServerScriptService/HeelKawnWorld','ServerStorage/HeelKawn/WorldGeo'},changed
++ assert 'version = "HK279-terrain-workload-qualification"' in new['ServerScriptService/HeelKawnWorld']
++ # WorldGeo must contain only the four added telemetry statements, with original write and yield identical.
++ geo='ServerStorage/HeelKawn/WorldGeo';g=new[geo].splitlines(True);removed=[l for l in g if any(t in l for t in ('local evidence=WorldGeo.generationWriteEvidence','evidence.calls+=1;evidence.voxels+=','local writeStarted=os.clock()','[HK279 terrain generation] starting chunk','local elapsed=(os.clock()-writeStarted)'))];assert len(removed)==5
++ assert ''.join(l for l in g if l not in removed)==old[geo]
++ assert new['ServerStorage/HeelKawn/Celestial']==old['ServerStorage/HeelKawn/Celestial']
++ for k in new:src[k].text=E.CDATA(new[k])
++ E.ElementTree(a).write(str(P/NEW),encoding='utf-8',xml_declaration=False)
++ v=E.parse(str(P/NEW));assert {k:s.text or '' for k,s in scripts(v).items()}==new
++ original=E.fromstring(raw)
++ for q in (original,v):
++  for s in scripts(q).values():s.text='SOURCE'
++ assert E.tostring(original,method='c14n')==E.tostring(v,method='c14n')
++ g=json.loads(z.read('GENESIS_SOURCE_MANIFEST.json'))['source_sha256'];assert len(g)==161 and all(sha((P/'Genesis_Source'/k).read_bytes())==h for k,h in g.items())
++ mirrors={'host_candidate/HeelKawnWorld.luau':'ServerScriptService/HeelKawnWorld','host_candidate/CreatorBoard.luau':'ServerStorage/HeelKawn/CreatorBoard','CreatorBoard.luau':'ServerStorage/HeelKawn/CreatorBoard','GenesisBrain.luau':'ServerStorage/HeelKawn/GenesisBrain','CreatorBoardUI.luau':'StarterPlayer/StarterPlayerScripts/CreatorBoardUI'}
++ assert all((P/k).read_text()==new[v] for k,v in mirrors.items())
++ files=['Complete_Embedded_Source/'+k+'.luau' for k in sorted(changed)]+['host_candidate/HeelKawnWorld.luau','model_bridge.py','launch_heelkawn.py','verify_release.py','START_HEELKAWN_HTTPS.bat','test279.py','RUN_279_REGRESSIONS.py','prepare_native_279.py','build279.py']
++ patch=[]
++ for f in files:
++  prior=z.read(f).decode().splitlines(True) if f in z.namelist() else []
++  patch.extend(difflib.unified_diff(prior,(P/f).read_text().splitlines(True),fromfile='HK278/'+f if prior else '/dev/null',tofile='HK279/'+f))
++ (P/'CHANGES_279.patch').write_text(''.join(patch))
++ launch={k:sha((P/k).read_bytes()) for k in m['launch_sha256'] if k!=OLD};launch[NEW]=sha((P/NEW).read_bytes())
++ for k in ('test279.py','RUN_279_REGRESSIONS.py','prepare_native_279.py','build279.py',*mirrors):launch[k]=sha((P/k).read_bytes())
++ info={**m,'destination':'SEND_TO_INTELLIGENCE: development hold, DO NOT PLAY','correspondence':'279','input_archive_sha256':sha(BASE.read_bytes()),'base_sha256':sha(raw),'candidate_sha256':sha((P/NEW).read_bytes()),'changed_scripts':sorted(changed),'unchanged_scripts':46-len(changed),'source_sha256':{k:sha(s.encode()) for k,s in new.items()},'bridge_build':279,'native_verified':False,'release_hold':True,'bridge_disabled':False,'selected_integration_tests':424,'new_tests':8,'inherited_integration_tests':416,'reference_ledger_tests':31,'reference_durable_tests':25,'native_report_audit_tests':7,'launch_sha256':launch,'active_features':['HK278 held full world and all inherited behavior retained; HK279 common terrain call cooldown, trench operation admission, runtime and startup call telemetry.'],'not_integrated':['Native GPU crash root cause and stability, fair cross-operation scheduling, physical detours, verified autonomous participation, durable world saves remain unqualified.']}
++ for f in ('MANIFEST_279.json','MANIFEST.json'):(P/f).write_text(json.dumps(info,indent=2)+'\n')
++ import prepare_native_279 as prep
++ with tempfile.TemporaryDirectory() as td:
++  dest=Path(td)/'variants';out=prep.prepare(P,dest);assert len(out)==2
++  for fname,flag in [('A_full_world_no_inference.rbxlx',True),('B_full_world_mixed_inference.rbxlx',False)]:
++   vv=E.parse(str(dest/fname));ss={k:s.text or '' for k,s in scripts(vv).items()};assert {k for k in new if new[k]!=ss[k]}=={'ServerScriptService/HeelKawnWorld'}
++   assert ss['ServerScriptService/HeelKawnWorld']==prep.variant(new['ServerScriptService/HeelKawnWorld'],flag)
++   for s in scripts(vv).values():s.text='SOURCE'
++   assert E.tostring(vv,method='c14n')==E.tostring(v,method='c14n')
++ msg='PASS: 2 scripts updated, 44 unchanged; non-source XML identical canonically; WorldGeo generation unchanged after removing only telemetry; Celestial byte-identical; all 161 Genesis hashes verified; active mirrors synchronized; matched developer variants prepared offline.'
++ (P/'BUILD_279_RESULTS.txt').write_text(msg+'\n');print(msg)
++ names={n for n in z.namelist() if not n.endswith('/') and n not in (OLD,'SHA256SUMS.txt')}
++ names.update([NEW,'CHANGES_279.patch','MANIFEST_279.json','BUILD_279_RESULTS.txt','START_HERE_279.md','FAMILY_HANDOFF_279.md','OFFICIAL_CORRESPONDENCE_279.md','VERIFICATION_279.md','NATIVE_279_CHECK.md','PROMPT_TO_INTELLIGENCE_279.txt','TEST_279_FOCUSED.txt','TEST_279_REGRESSION_INITIAL.txt','TEST_279_REGRESSION.txt','TEST_279_REFERENCE.txt','TEST_279_NATIVE_REPORT_AUDIT.txt','test279.py','RUN_279_REGRESSIONS.py','prepare_native_279.py','build279.py'])
++ assert not any('Resident_Minds' in n or '__pycache__' in n for n in names)
++ (P/'SHA256SUMS.txt').write_text(''.join(f'{sha((P/n).read_bytes())}  {n}\n' for n in sorted(names)));names.add('SHA256SUMS.txt')
++ with zipfile.ZipFile(OUT,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as o:
++  for n in sorted(names):o.write(P/n,n)
++with zipfile.ZipFile(OUT) as z:
++ assert z.testzip() is None and set(z.namelist())==names
++ for row in z.read('SHA256SUMS.txt').decode().splitlines():
++  h,n=row.split('  ',1);assert sha(z.read(n))==h,n
++ assert all(sha(z.read(n))==h for n,h in info['launch_sha256'].items());assert [n for n in z.namelist() if n.endswith('.rbxlx')]==[NEW]
++ print(f'PASS: {OUT.name}, {len(names)} entries, {len(names)-1} SHA-256 checks, {OUT.stat().st_size:,} bytes')

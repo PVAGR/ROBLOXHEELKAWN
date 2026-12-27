@@ -1,0 +1,432 @@
+--- HK284/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ HK285/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -17279,16 +17279,16 @@
+  if Survival.individualWorkContact(p,c) then Survival.routeStop(p); return true end
+  local now=p.model.PrimaryPart.Position; local radius=Survival.bodyRadius(p); local rev=Construction.geometryRevision()
+  local a=t.structuralApproach
+- local key=a and a.id==c.id and a.revision==rev and a.geometry or Construction.localGeometryKey(c.position.X,c.position.Z,20,20)
+- if not a or a.id~=c.id or a.geometry~=key then
+-  a={id=c.id,revision=rev,geometry=key,points=Construction.workPoints(c,now,groundY,radius),index=1,since=simTick}; t.structuralApproach=a
++ local key=a and a.id==c.id and a.incarnation==c.incarnation and a.revision==rev and a.geometry or Construction.localGeometryKey(c.position.X,c.position.Z,20,20)
++ if not a or a.id~=c.id or a.incarnation~=c.incarnation or a.geometry~=key then
++  a={id=c.id,incarnation=c.incarnation,revision=rev,geometry=key,points=Construction.workPoints(c,now,groundY,radius),index=1,since=simTick}; t.structuralApproach=a
+   Survival.routeStop(p)
+  else a.revision=rev end
+  local stand=a.points[a.index]
+  if not stand then return false,"No supported reachable work position" end
+  if a.budgetIndex~=a.index then a.budgetIndex=a.index; a.deadline=simTick+Survival.workTravelBudget(now,stand); a.failureSeen=p.navigationFailureTick end
+  Survival.buildStandingAllowance(p,t,a,stand)
+- if not Construction.workStanding(c,stand,radius) or (now-stand).Magnitude<=1.25 or simTick>a.deadline or (p.navigationFailureTick~=a.failureSeen) then
++ if not Construction.workStanding(c,stand,radius) or Construction.navigationStandingArrival(now,stand,0.9,radius) or simTick>a.deadline or (p.navigationFailureTick~=a.failureSeen) then
+   if simTick>a.deadline and Survival.standingDeferred and Survival.standingDeferred(p,t) then t.navigationDeferredTick=simTick; Survival.count("placementComputationalTimeouts"); return false,"Computational standing search deadline" end
+   a.index+=1; a.since=simTick; Survival.routeStop(p); return false
+  end
+@@ -17371,7 +17371,7 @@
+  end
+  if a.budgetIndex~=a.index then a.budgetIndex=a.index; a.deadline=simTick+Survival.workTravelBudget(now,stand); a.failureSeen=p.navigationFailureTick end
+  Survival.buildStandingAllowance(p,t,a,stand)
+- if not Construction.workStanding(c,stand,radius) or (now-stand).Magnitude<=1.25 or simTick>a.deadline or (p.navigationFailureTick~=a.failureSeen) then
++ if not Construction.workStanding(c,stand,radius) or Construction.navigationStandingArrival(now,stand,0.9,radius) or simTick>a.deadline or (p.navigationFailureTick~=a.failureSeen) then
+   if simTick>a.deadline and Survival.standingDeferred and Survival.standingDeferred(p,t) then t.navigationDeferredTick=simTick; Survival.count("placementComputationalTimeouts"); return false,"Computational standing search deadline" end
+   a.index+=1; a.since=simTick; Survival.routeStop(p); return false
+  end
+@@ -17947,9 +17947,16 @@
+  if i==7 and not c and not Survival.workshopExpansionFunds(p) then return nil end
+  if c and not Survival.paidWorkActor(p,c) then return nil end
+  local step=Survival.workshopSteps(q)[i]; local cost=Construction.getComponentType(step.kind).cost
+- if not c and Survival.planFunds(p,"wood")<(cost.wood or 0) then
+-  local tree=nearestTree(p); if tree and p:freeFor("wood")>0 then return {type="chop",resourceTarget=tree,weight=1.2+(traits.community or 0)} end
+-  return nil
++ if not c then
++  local funds=Survival.planFundsSnapshot(p)
++  for _,item in ipairs(Person.Reason.sortedKeys(cost)) do
++   if Survival.snapshotFunds(funds,item)<cost[item] then
++    local option,canSearch=Survival.prerequisiteGather(p,item)
++    if not option and canSearch then option=Survival.prerequisiteSearchOption(p,item) end
++    if option then option.weight=1.2+(traits.community or 0) end
++    return option
++   end
++  end
+  end
+  return {type="workshopBuild",weight=2.0+(traits.community or 0),workshopIndex=i}
+ end
+@@ -17973,6 +17980,7 @@
+  if Person.Reason.random("simulation")>=math.clamp(.55*p:sparkPreference("build:"..step.kind),.35,.7) then return false end
+  t.workshopSessionFinished=(t.workshopSessionFinished or 0)+1; t.workshopIndex=i
+  t.action=nil; t.placementApproach=nil; t.structuralApproach=nil; t.resourceApproach=nil
++ t.buildWaitAt=nil; t.buildWaitAllowance=nil; t.workshopLastLaborTick=nil
+  p.taskStart=simTick; Survival.routeStop(p); Survival.count("workshopSessionContinuations")
+  return true
+ end
+@@ -18012,6 +18020,8 @@
+   end
+   Survival.workshop=q; Survival.count("workshopPlotsSurveyed"); if q.layout=="grand" then Survival.count("grandWorkshopPlans") end
+   t.workshopSurveyGround=nil; t.workshopSurveyDeadline=nil; t.workshopSurveyOrientation=nil
++  -- The survey has ended successfully. The first paid stage gets its own bounded work window.
++  p.taskStart=simTick; t.buildWaitAt=nil; t.buildWaitAllowance=nil
+  end
+  if t.workshopExpansion and not q.expansion then
+   if not Survival.workshopExpansionReady(p,q) then stop("Workshop expansion no longer justified");return end
+@@ -18026,8 +18036,10 @@
+   if not Survival.paidWorkActor(p,c) then stop("Workshop stage belongs to another worker"); return end
+   local reached,why=Survival.individualWorkApproach(p,t,c,q.y)
+   if not reached then if why then stop(why) end; return end
++  local before=c.progress
+   local r=Construction.advanceProgress(c.id,Config.CONSTRUCT_PROGRESS_PER_TICK,p,simTick)
+   if not r.success then stop(r.reason or "Workshop work rejected"); return end
++  if r.progress>before then t.workshopLastLaborTick=simTick end
+   p.needs.energy=math.max(0,p.needs.energy-.008); p:gainSkill("building",1)
+   if r.progress>=1 then
+    Survival.count("workshopComponentsCompleted"); if i==6 then Survival.count("workshopsCompleted") elseif i==7 then Survival.count("workshopExtraBenchesCompleted") end
+@@ -18051,6 +18063,8 @@
+  if not r.success then if #q.rows==0 then Survival.workshop=nil end; stop(r.reason or "Workshop placement rejected"); return end
+  local placed=Construction.getComponent(r.id); if not placed then stop("Workshop component missing"); return end
+  q.rows[i]={id=placed.id,incarnation=placed.incarnation,worker=Survival.cwKey(p)}; t.action=nil; t.placementApproach=nil
++ -- Payment has actually succeeded. Preserve the paid record and allow a fresh bounded labor phase.
++ p.taskStart=simTick; t.structuralApproach=nil; t.resourceApproach=nil; t.buildWaitAt=nil; t.buildWaitAllowance=nil; t.workshopLastLaborTick=nil
+  Survival.count("workshopComponentsPlaced")
+  pcall(LandWorks.record,p,"constructPlace",{category="construct",action="place",componentType=placed.type,componentId=placed.id,materials=r.materials,npc=true},p:fullName().." began workshop "..placed.type)
+ end
+@@ -23287,6 +23301,21 @@
+  if total>limit*3+100 then return true end
+  return age>limit and not Survival.progressingConstruction(p,t,tick,age,limit)
+ end
++-- Workshop survey, paid placement and labor have distinct bounded windows.
++-- Extend only when the exact current approach is progressing or awaiting its bounded service.
++function Survival.workshopTimeExpired(p,t,tick)
++ local age=tick-(p.taskStart or tick)
++ if age<=180 then return false end
++ if age>280 then return true end
++ if t.workshopLastLaborTick and tick>=t.workshopLastLaborTick and tick-t.workshopLastLaborTick<=2 then return false end
++ local a=t.resourceApproach or t.structuralApproach or t.placementApproach
++ if not a or not a.deadline or tick>a.deadline then return true end
++ local point=a.travelTarget or (a.points and a.points[a.choice or a.index])
++ if not point then return true end
++ local n=p.navigation
++ local waiting=Survival.standingDeferred(p,t) and n and n.awaitingStanding and n.target and (n.target-point).Magnitude<=2 and (t.buildWaitAllowance or 0)<32
++ return not (Survival.recentTravelProgress(p,point,tick) or waiting)
++end
+ function Survival.furnishingTimeExpired(p,t,tick)
+  local total=tick-(p.taskStart or tick)
+  local age=tick-(t.buildPhaseTick or p.taskStart or tick)
+@@ -23364,7 +23393,9 @@
+   -- Quarry executor owns separate bounded travel/work deadlines and records the reason.
+   if age<=270 then return false end
+  elseif kind=="marketVisit" and age<=110 then return false
+- elseif (kind=="supplyShed" or kind=="workshopBuild") and age<=180 then return false
++ elseif kind=="workshopBuild" then
++  if not Survival.workshopTimeExpired(p,t,simTick) then return false end
++ elseif kind=="supplyShed" and age<=180 then return false
+  elseif kind=="custodyJourney" or kind=="caravan" or kind=="cargoReturn" or kind=="seekShelter" or kind=="homeRest" or kind=="founderTravel" then return false
+  elseif kind=="help" and t.offer and t.offer.status=="pending" and simTick<t.offer.expires then return false
+  elseif t.resourceApproach and age<=240 then return false
+--- HK284/host_candidate/HeelKawnWorld.luau
++++ HK285/host_candidate/HeelKawnWorld.luau
+@@ -17279,16 +17279,16 @@
+  if Survival.individualWorkContact(p,c) then Survival.routeStop(p); return true end
+  local now=p.model.PrimaryPart.Position; local radius=Survival.bodyRadius(p); local rev=Construction.geometryRevision()
+  local a=t.structuralApproach
+- local key=a and a.id==c.id and a.revision==rev and a.geometry or Construction.localGeometryKey(c.position.X,c.position.Z,20,20)
+- if not a or a.id~=c.id or a.geometry~=key then
+-  a={id=c.id,revision=rev,geometry=key,points=Construction.workPoints(c,now,groundY,radius),index=1,since=simTick}; t.structuralApproach=a
++ local key=a and a.id==c.id and a.incarnation==c.incarnation and a.revision==rev and a.geometry or Construction.localGeometryKey(c.position.X,c.position.Z,20,20)
++ if not a or a.id~=c.id or a.incarnation~=c.incarnation or a.geometry~=key then
++  a={id=c.id,incarnation=c.incarnation,revision=rev,geometry=key,points=Construction.workPoints(c,now,groundY,radius),index=1,since=simTick}; t.structuralApproach=a
+   Survival.routeStop(p)
+  else a.revision=rev end
+  local stand=a.points[a.index]
+  if not stand then return false,"No supported reachable work position" end
+  if a.budgetIndex~=a.index then a.budgetIndex=a.index; a.deadline=simTick+Survival.workTravelBudget(now,stand); a.failureSeen=p.navigationFailureTick end
+  Survival.buildStandingAllowance(p,t,a,stand)
+- if not Construction.workStanding(c,stand,radius) or (now-stand).Magnitude<=1.25 or simTick>a.deadline or (p.navigationFailureTick~=a.failureSeen) then
++ if not Construction.workStanding(c,stand,radius) or Construction.navigationStandingArrival(now,stand,0.9,radius) or simTick>a.deadline or (p.navigationFailureTick~=a.failureSeen) then
+   if simTick>a.deadline and Survival.standingDeferred and Survival.standingDeferred(p,t) then t.navigationDeferredTick=simTick; Survival.count("placementComputationalTimeouts"); return false,"Computational standing search deadline" end
+   a.index+=1; a.since=simTick; Survival.routeStop(p); return false
+  end
+@@ -17371,7 +17371,7 @@
+  end
+  if a.budgetIndex~=a.index then a.budgetIndex=a.index; a.deadline=simTick+Survival.workTravelBudget(now,stand); a.failureSeen=p.navigationFailureTick end
+  Survival.buildStandingAllowance(p,t,a,stand)
+- if not Construction.workStanding(c,stand,radius) or (now-stand).Magnitude<=1.25 or simTick>a.deadline or (p.navigationFailureTick~=a.failureSeen) then
++ if not Construction.workStanding(c,stand,radius) or Construction.navigationStandingArrival(now,stand,0.9,radius) or simTick>a.deadline or (p.navigationFailureTick~=a.failureSeen) then
+   if simTick>a.deadline and Survival.standingDeferred and Survival.standingDeferred(p,t) then t.navigationDeferredTick=simTick; Survival.count("placementComputationalTimeouts"); return false,"Computational standing search deadline" end
+   a.index+=1; a.since=simTick; Survival.routeStop(p); return false
+  end
+@@ -17947,9 +17947,16 @@
+  if i==7 and not c and not Survival.workshopExpansionFunds(p) then return nil end
+  if c and not Survival.paidWorkActor(p,c) then return nil end
+  local step=Survival.workshopSteps(q)[i]; local cost=Construction.getComponentType(step.kind).cost
+- if not c and Survival.planFunds(p,"wood")<(cost.wood or 0) then
+-  local tree=nearestTree(p); if tree and p:freeFor("wood")>0 then return {type="chop",resourceTarget=tree,weight=1.2+(traits.community or 0)} end
+-  return nil
++ if not c then
++  local funds=Survival.planFundsSnapshot(p)
++  for _,item in ipairs(Person.Reason.sortedKeys(cost)) do
++   if Survival.snapshotFunds(funds,item)<cost[item] then
++    local option,canSearch=Survival.prerequisiteGather(p,item)
++    if not option and canSearch then option=Survival.prerequisiteSearchOption(p,item) end
++    if option then option.weight=1.2+(traits.community or 0) end
++    return option
++   end
++  end
+  end
+  return {type="workshopBuild",weight=2.0+(traits.community or 0),workshopIndex=i}
+ end
+@@ -17973,6 +17980,7 @@
+  if Person.Reason.random("simulation")>=math.clamp(.55*p:sparkPreference("build:"..step.kind),.35,.7) then return false end
+  t.workshopSessionFinished=(t.workshopSessionFinished or 0)+1; t.workshopIndex=i
+  t.action=nil; t.placementApproach=nil; t.structuralApproach=nil; t.resourceApproach=nil
++ t.buildWaitAt=nil; t.buildWaitAllowance=nil; t.workshopLastLaborTick=nil
+  p.taskStart=simTick; Survival.routeStop(p); Survival.count("workshopSessionContinuations")
+  return true
+ end
+@@ -18012,6 +18020,8 @@
+   end
+   Survival.workshop=q; Survival.count("workshopPlotsSurveyed"); if q.layout=="grand" then Survival.count("grandWorkshopPlans") end
+   t.workshopSurveyGround=nil; t.workshopSurveyDeadline=nil; t.workshopSurveyOrientation=nil
++  -- The survey has ended successfully. The first paid stage gets its own bounded work window.
++  p.taskStart=simTick; t.buildWaitAt=nil; t.buildWaitAllowance=nil
+  end
+  if t.workshopExpansion and not q.expansion then
+   if not Survival.workshopExpansionReady(p,q) then stop("Workshop expansion no longer justified");return end
+@@ -18026,8 +18036,10 @@
+   if not Survival.paidWorkActor(p,c) then stop("Workshop stage belongs to another worker"); return end
+   local reached,why=Survival.individualWorkApproach(p,t,c,q.y)
+   if not reached then if why then stop(why) end; return end
++  local before=c.progress
+   local r=Construction.advanceProgress(c.id,Config.CONSTRUCT_PROGRESS_PER_TICK,p,simTick)
+   if not r.success then stop(r.reason or "Workshop work rejected"); return end
++  if r.progress>before then t.workshopLastLaborTick=simTick end
+   p.needs.energy=math.max(0,p.needs.energy-.008); p:gainSkill("building",1)
+   if r.progress>=1 then
+    Survival.count("workshopComponentsCompleted"); if i==6 then Survival.count("workshopsCompleted") elseif i==7 then Survival.count("workshopExtraBenchesCompleted") end
+@@ -18051,6 +18063,8 @@
+  if not r.success then if #q.rows==0 then Survival.workshop=nil end; stop(r.reason or "Workshop placement rejected"); return end
+  local placed=Construction.getComponent(r.id); if not placed then stop("Workshop component missing"); return end
+  q.rows[i]={id=placed.id,incarnation=placed.incarnation,worker=Survival.cwKey(p)}; t.action=nil; t.placementApproach=nil
++ -- Payment has actually succeeded. Preserve the paid record and allow a fresh bounded labor phase.
++ p.taskStart=simTick; t.structuralApproach=nil; t.resourceApproach=nil; t.buildWaitAt=nil; t.buildWaitAllowance=nil; t.workshopLastLaborTick=nil
+  Survival.count("workshopComponentsPlaced")
+  pcall(LandWorks.record,p,"constructPlace",{category="construct",action="place",componentType=placed.type,componentId=placed.id,materials=r.materials,npc=true},p:fullName().." began workshop "..placed.type)
+ end
+@@ -23287,6 +23301,21 @@
+  if total>limit*3+100 then return true end
+  return age>limit and not Survival.progressingConstruction(p,t,tick,age,limit)
+ end
++-- Workshop survey, paid placement and labor have distinct bounded windows.
++-- Extend only when the exact current approach is progressing or awaiting its bounded service.
++function Survival.workshopTimeExpired(p,t,tick)
++ local age=tick-(p.taskStart or tick)
++ if age<=180 then return false end
++ if age>280 then return true end
++ if t.workshopLastLaborTick and tick>=t.workshopLastLaborTick and tick-t.workshopLastLaborTick<=2 then return false end
++ local a=t.resourceApproach or t.structuralApproach or t.placementApproach
++ if not a or not a.deadline or tick>a.deadline then return true end
++ local point=a.travelTarget or (a.points and a.points[a.choice or a.index])
++ if not point then return true end
++ local n=p.navigation
++ local waiting=Survival.standingDeferred(p,t) and n and n.awaitingStanding and n.target and (n.target-point).Magnitude<=2 and (t.buildWaitAllowance or 0)<32
++ return not (Survival.recentTravelProgress(p,point,tick) or waiting)
++end
+ function Survival.furnishingTimeExpired(p,t,tick)
+  local total=tick-(p.taskStart or tick)
+  local age=tick-(t.buildPhaseTick or p.taskStart or tick)
+@@ -23364,7 +23393,9 @@
+   -- Quarry executor owns separate bounded travel/work deadlines and records the reason.
+   if age<=270 then return false end
+  elseif kind=="marketVisit" and age<=110 then return false
+- elseif (kind=="supplyShed" or kind=="workshopBuild") and age<=180 then return false
++ elseif kind=="workshopBuild" then
++  if not Survival.workshopTimeExpired(p,t,simTick) then return false end
++ elseif kind=="supplyShed" and age<=180 then return false
+  elseif kind=="custodyJourney" or kind=="caravan" or kind=="cargoReturn" or kind=="seekShelter" or kind=="homeRest" or kind=="founderTravel" then return false
+  elseif kind=="help" and t.offer and t.offer.status=="pending" and simTick<t.offer.expires then return false
+  elseif t.resourceApproach and age<=240 then return false
+--- HK284/model_bridge.py
++++ HK285/model_bridge.py
+@@ -34,7 +34,7 @@
+ 
+ MODEL='qwen3.5:9b'
+ PROTOCOL=242  # wire-compatible so a running 242 world can reconnect
+-BUILD=284
++BUILD=285
+ INFERENCE_TIMEOUT=240
+ # Mixed CPU/GPU inference, not an unlimited GPU allocation and not CPU-only.
+ # Ollama num_gpu is a layer cap, not a VRAM guarantee. Same weights and context.
+--- HK284/launch_heelkawn.py
++++ HK285/launch_heelkawn.py
+@@ -4,7 +4,7 @@
+ import model_bridge as b
+ from verify_release import verify
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_284_Qualification.rbxlx'
++WORLD=ROOT/'HeelKawn_285_Qualification.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+@@ -102,7 +102,7 @@
+ 
+ def main():
+     print(f"Release integrity verified: {verify()} files",flush=True)
+-    print("HK284 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.",flush=True)
++    print("HK285 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.",flush=True)
+     if b.hold_path(b.DATA).exists():raise RuntimeError('Prior inference marker present; development review required before starting Ollama or probing')
+     tags=ensure_ollama();names=[x.get('name') for x in tags.get('models',[])];print('Installed models:',', '.join(str(n) for n in names),flush=True)
+     fp=b.installed_digest();b.check_pin(fp)
+@@ -133,7 +133,7 @@
+ 
+ if __name__=='__main__':
+     if not qualification_cli_allowed(sys.argv[1:]):
+-        print('HK284 is held for development qualification. Gameplay is not cleared; no model or Studio was started.',flush=True)
++        print('HK285 is held for development qualification. Gameplay is not cleared; no model or Studio was started.',flush=True)
+         sys.exit(2)
+     try:main()
+     except KeyboardInterrupt:print('Bridge stopped.',flush=True)
+--- HK284/local_checkpoint.py
++++ HK285/local_checkpoint.py
+@@ -221,14 +221,14 @@
+     from verify_release import verify
+     verify(ROOT)
+     dest=Path(dest).resolve();dest.mkdir(parents=True,exist_ok=False)
+-    token=secrets.token_hex(32);src=(ROOT/'HeelKawn_284_Qualification.rbxlx').read_text(encoding='utf-8')
++    token=secrets.token_hex(32);src=(ROOT/'HeelKawn_285_Qualification.rbxlx').read_text(encoding='utf-8')
+     anchor='Config.LOCAL_CHECKPOINT_TOKEN = nil'
+     if src.count(anchor)!=1:raise ValueError('world template mismatch')
+     src=src.replace(anchor,'Config.LOCAL_CHECKPOINT_TOKEN = "'+token+'"',1)
+     # Dedicated full-world diagnostic, no published or ordinary player launch.
+     from prepare_native_280 import variant
+     src=variant(src,True)
+-    path=dest/'PRIVATE_HK284_LOCAL_CHECKPOINT_NO_INFERENCE.rbxlx';path.write_text(src,encoding='utf-8')
++    path=dest/'PRIVATE_HK285_LOCAL_CHECKPOINT_NO_INFERENCE.rbxlx';path.write_text(src,encoding='utf-8')
+     Store(dest/'physical.sqlite3',create=True)
+     (dest/'local_checkpoint_token.txt').write_text(token,encoding='ascii')
+     (dest/'README.txt').write_text('PRIVATE isolated development only. Do not share the generated place, token or DB. Run local_checkpoint.py serve with this directory only on qualified developer hardware. No inference starts. This path covers ordinary world/NPC state, not separate player saves. Do not use original private saves.\n')
+--- HK284/prepare_native_280.py
++++ HK285/prepare_native_280.py
+@@ -3,7 +3,7 @@
+ import sys, hashlib, json
+ from verify_release import verify
+ ROOT=Path(__file__).resolve().parent
+-WORLD='HeelKawn_284_Qualification.rbxlx'
++WORLD='HeelKawn_285_Qualification.rbxlx'
+ ANCHOR='local Workspace = game:GetService("Workspace")\nlocal ReplicatedStorage = game:GetService("ReplicatedStorage")\nWorkspace:SetAttribute("HeelKawnStartup", "Loading modules")'
+ 
+ def variant(source,no_inference):
+--- HK284/verify_release.py
++++ HK285/verify_release.py
+@@ -4,7 +4,7 @@
+ ROOT=Path(__file__).resolve().parent
+ 
+ def verify(root=ROOT):
+-    root=Path(root);manifest=json.loads((root/'MANIFEST_284.json').read_text(encoding='utf-8'))
++    root=Path(root);manifest=json.loads((root/'MANIFEST_285.json').read_text(encoding='utf-8'))
+     failures=[]
+     for name,expected in manifest['launch_sha256'].items():
+         path=root/name
+--- /dev/null
++++ HK285/test285.py
+@@ -0,0 +1,36 @@
++"""Actual Luau excerpt fixtures; no Roblox physics or real model execution."""
++import os,unittest,zipfile
++from pathlib import Path
++from lua_test_harness import run,extract
++from test253 import trans
++P=Path(__file__).parent
++W=(P/'host_candidate/HeelKawnWorld.luau').read_text()
++if os.getenv('HK285_BASELINE')=='1':
++ W=(P/'Review/HK284_BASE/HeelKawnWorld.luau').read_text()
++PRE='''
++local function pos(x,y,z) return setmetatable({X=x,Y=y,Z=z},{__sub=function(a,b)return {Magnitude=math.sqrt((a.X-b.X)^2+(a.Y-b.Y)^2+(a.Z-b.Z)^2)} end}) end
++Vector3={new=pos};simTick=200;local point=pos(1.1,3,0);local now=pos(0,3,0);local c={id=1,incarnation='new',type='wall',position=pos(4,3,0),progress=.5,rotationY=0};local a={kind='place',type='wall',position=c.position,rotationY=0};local t={action=a};local p={task=t,model={PrimaryPart={Position=now}}};local moved,stopped,contact,arrival=0,0,false,false
++HKDiag={genesis={shadowCall=function()end}};Survival={helpAutonomous=function()return true end,individualWorkContact=function()return contact end,placementContact=function()return contact end,bodyRadius=function()return 1 end,routeStop=function()stopped=stopped+1 end,workTravelBudget=function()return 40 end,buildStandingAllowance=function()end,moveToStanding=function(_,pt,r)assert(pt==point and r==.9);moved=moved+1;return false end,rememberPlacementFailure=function()end};Construction={geometryRevision=function()return 1 end,localGeometryKey=function()return 'local' end,workPoints=function()return {point} end,workStanding=function()return true end,navigationStandingArrival=function(_,pt,r)assert(pt==point and r==.9);return arrival end};
++'''
++class Approach(unittest.TestCase):
++ def f(self,kind):
++  if kind=='paid':return trans(extract(W,'function Survival.individualWorkApproach','-- Empty-volume placement contact'))
++  return trans(extract(W,'function Survival.placementApproach','function Survival.cwAssist'))
++ def check(self,kind,after,extra=''):
++  call='Survival.individualWorkApproach(p,t,c,0)' if kind=='paid' else 'Survival.placementApproach(p,t,a,0)'
++  run(PRE+self.f(kind)+extra+'\nlocal reached,why='+call+';'+after)
++ def test_paid_near_not_arrived(self):self.check('paid','assert(not reached and not why and moved==1 and t.structuralApproach.index==1)')
++ def test_placement_near_not_arrived(self):self.check('placement','assert(not reached and not why and moved==1 and t.placementApproach.index==1)')
++ def test_contact_remains_required(self):self.check('paid','assert(not reached and moved==0 and t.structuralApproach.index==2)','arrival=true;')
++ def test_paid_contact(self):self.check('paid','assert(reached and stopped==1 and moved==0)','contact=true;')
++ def test_recycled_id_replans(self):self.check('paid','assert(t.structuralApproach.incarnation=="new" and moved==1)','t.structuralApproach={id=1,incarnation="old",revision=1,geometry="local",points={},index=1};')
++class Workshop(unittest.TestCase):
++ def test_deadline_progress_and_hard_bound(self):
++  f=extract(W,'function Survival.workshopTimeExpired','function Survival.furnishingTimeExpired') if 'function Survival.workshopTimeExpired' in W else 'function Survival.workshopTimeExpired(p,t,tick)return tick-p.taskStart>180 end\n'
++  run(PRE+'''local progress=false;local waiting=false;Survival.recentTravelProgress=function(_,pt) return progress and pt==point end;Survival.standingDeferred=function()return waiting end;'''+f+'''p.taskStart=0;assert(not Survival.workshopTimeExpired(p,t,180));assert(Survival.workshopTimeExpired(p,t,181));t.structuralApproach={points={point},index=1,deadline=260};progress=true;assert(not Survival.workshopTimeExpired(p,t,200));assert(Survival.workshopTimeExpired(p,t,261));progress=false;waiting=true;p.navigation={awaitingStanding=190,target=point};assert(not Survival.workshopTimeExpired(p,t,200));t.buildWaitAllowance=32;assert(Survival.workshopTimeExpired(p,t,200));t.workshopLastLaborTick=199;assert(not Survival.workshopTimeExpired(p,t,200));assert(Survival.workshopTimeExpired(p,t,202));t.workshopLastLaborTick=281;assert(Survival.workshopTimeExpired(p,t,281));''')
++ def test_material_options(self):
++  f=extract(W,'function Survival.workshopOption','function Survival.workshopPlacementAllowed')
++  run(PRE+'''simTick=400;people={p};local q={x=0,y=3,z=0};Survival.workshop=q;local cost={wood=5};local funds={wood=2,stone=0};local available=true;local canSearch=true;local paid=nil;local searched=0;local gathers=0;local function nearestTree()return nil end;Survival.cwReady=function()return true end;Survival.cwSettlement=function()return 'founding' end;Survival.workshopState=function()return 1,paid end;Survival.paidWorkActor=function()return true end;Survival.workshopSteps=function()return {{kind='floor'}}end;Construction.getComponentType=function()return {cost=cost}end;Survival.planFunds=function(_,item)return funds[item] end;Survival.planFundsSnapshot=function()return funds end;Survival.snapshotFunds=function(f,item)return f[item] or 0 end;Person={Reason={sortedKeys=function(t)local r={};for k in pairs(t)do r[#r+1]=k end;table.sort(r);return r end}};Survival.prerequisiteGather=function(_,item)gathers=gathers+1;if available then return {type=item=='wood' and 'chop' or 'mine',item=item},true end;return nil,canSearch end;Survival.prerequisiteSearchOption=function(_,item)searched=searched+1;return {type='roam',seekResource=item,prerequisiteSearch=true}end;'''+f+'''local traits={community=.6};local a=Survival.workshopOption(p,traits);assert(a and a.type=='chop' and a.weight>1);available=false;a=Survival.workshopOption(p,traits);assert(a.type=='roam' and a.seekResource=='wood' and searched==1);canSearch=false;assert(not Survival.workshopOption(p,traits));funds.wood=5;assert(Survival.workshopOption(p,traits).type=='workshopBuild');cost.stone=2;available=true;assert(Survival.workshopOption(p,traits).type=='mine');paid={};assert(Survival.workshopOption(p,traits).type=='workshopBuild');''')
++ def test_phase_resets_present_at_real_transitions(self):
++  f=extract(W,'function Survival.workshopBuildStep','function Survival.workshopWorkPoint');self.assertIn('p.taskStart=simTick; t.buildWaitAt=nil; t.buildWaitAllowance=nil',f);self.assertIn('p.taskStart=simTick; t.structuralApproach=nil;',f);self.assertIn('if r.progress>before then t.workshopLastLaborTick=simTick end',f)
++if __name__=='__main__':unittest.main(verbosity=2)
+--- /dev/null
++++ HK285/build285.py
+@@ -0,0 +1,65 @@
++"""Rebuild integrated HK285 from the exact HK284 input and staged source."""
++from pathlib import Path
++from lxml import etree as E
++import hashlib,zipfile,json,sys,difflib
++P=Path(__file__).resolve().parent
++BASE=Path(sys.argv[1]);OUT=Path(sys.argv[2]);OLD='HeelKawn_284_Qualification.rbxlx';NEW='HeelKawn_285_Qualification.rbxlx'
++KEY='ServerScriptService/HeelKawnWorld';BOARD='ServerStorage/HeelKawn/CreatorBoard';BRAIN='ServerStorage/HeelKawn/GenesisBrain'
++sha=lambda b:hashlib.sha256(b).hexdigest()
++def scripts(t):
++ d={}
++ for s in t.xpath('//Item/Properties/ProtectedString[@name="Source"]'):
++  x=s.getparent().getparent();n=[]
++  while x is not None and x.tag=='Item':n.append(x.findtext('Properties/string[@name="Name"]') or x.get('class'));x=x.getparent()
++  k='/'.join(reversed(n));assert k not in d;d[k]=s
++ return d
++with zipfile.ZipFile(BASE) as z:
++ assert sha(BASE.read_bytes())=='ad7757a2c604fa1cc7a47639b2dee414fa707737069a68338dc7227585f73c28'
++ assert z.testzip() is None and len(z.namelist())==len(set(z.namelist()))==1104
++ for row in z.read('SHA256SUMS.txt').decode().splitlines():
++  h,n=row.split('  ',1);assert sha(z.read(n))==h,n
++ m=json.loads(z.read('MANIFEST_284.json'));raw=z.read(OLD);assert sha(raw)==m['candidate_sha256'];tree=E.fromstring(raw);src=scripts(tree);old={k:v.text or '' for k,v in src.items()};assert len(old)==46
++ assert all(sha(s.encode())==m['source_sha256'][k] and z.read('Complete_Embedded_Source/'+k+'.luau').decode()==s for k,s in old.items())
++ new={k:(P/'Complete_Embedded_Source'/(k+'.luau')).read_text() for k in src};assert {k for k in old if old[k]!=new[k]}=={KEY};assert (P/'host_candidate/HeelKawnWorld.luau').read_text()==new[KEY]
++ for k in new:src[k].text=E.CDATA(new[k])
++ E.ElementTree(tree).write(str(P/NEW),encoding='utf-8',xml_declaration=False)
++ v=E.parse(str(P/NEW));assert {k:s.text or '' for k,s in scripts(v).items()}==new
++ orig=E.fromstring(raw)
++ for q in (orig,v):
++  for s in scripts(q).values():s.text='SOURCE'
++ assert E.tostring(orig,method='c14n')==E.tostring(v,method='c14n')
++ g=json.loads(z.read('GENESIS_SOURCE_MANIFEST.json'))['source_sha256'];assert len(g)==161 and all(sha((P/'Genesis_Source'/k).read_bytes())==h for k,h in g.items());assert (P/'GenesisBrain.luau').read_text()==new[BRAIN];assert (P/'CreatorBoard.luau').read_text()==new[BOARD]==(P/'host_candidate/CreatorBoard.luau').read_text();assert (P/'model_bridge.py').read_text().count("MODEL='qwen3.5:9b'")==1
++ for n in ['Canon/TORRES_PRINCIPLE_MASTER_HANDOFF_001.md','TORRES_INTEGRATION_CONTRACT_282.md']:assert (P/n).read_bytes()==z.read(n)
++ changes=['Complete_Embedded_Source/'+k+'.luau' for k in (KEY,)]+['host_candidate/HeelKawnWorld.luau','model_bridge.py','launch_heelkawn.py','local_checkpoint.py','prepare_native_280.py','verify_release.py','test285.py','build285.py']
++ patch=[]
++ for f in changes:
++  prior=z.read(f).decode().splitlines(True) if f in z.namelist() else []
++  patch.extend(difflib.unified_diff(prior,(P/f).read_text().splitlines(True),fromfile='HK284/'+f if prior else '/dev/null',tofile='HK285/'+f))
++ (P/'CHANGES_285.patch').write_text(''.join(patch))
++ launch={k:sha((P/k).read_bytes()) for k in m['launch_sha256'] if k!=OLD};launch[NEW]=sha((P/NEW).read_bytes());launch.update({k:sha((P/k).read_bytes()) for k in changes})
++ info={**m,'destination':'SEND_TO_INTELLIGENCE: development hold, DO NOT PLAY','correspondence':'285','bridge_build':285,'input_archive_sha256':sha(BASE.read_bytes()),'base_sha256':sha(raw),'candidate_sha256':sha((P/NEW).read_bytes()),'changed_scripts':[KEY],'unchanged_scripts':45,'source_sha256':{k:sha(s.encode()) for k,s in new.items()},'selected_integration_tests':501,'new_tests':8,'inherited_integration_tests':493,'native_verified':False,'release_hold':True,'launch_sha256':launch,'active_features':m['active_features']+['HK285: supported work arrival, incarnation-bound approach, bounded workshop phase continuity and voluntary material acquisition/search.']}
++ for f in ('MANIFEST_285.json','MANIFEST.json'):(P/f).write_text(json.dumps(info,indent=2)+'\n')
++ import tempfile,prepare_native_280 as prep,local_checkpoint
++ with tempfile.TemporaryDirectory() as td:
++  dest=Path(td)/'variants';out=prep.prepare(P,dest);assert len(out)==2
++  for fname,flag in [('A_full_world_no_inference.rbxlx',True),('B_full_world_mixed_inference.rbxlx',False)]:
++   vv=E.parse(str(dest/fname));ss={k:s.text or '' for k,s in scripts(vv).items()};assert {k for k in new if new[k]!=ss[k]}=={KEY};assert ss[KEY]==prep.variant(new[KEY],flag)
++   for s in scripts(vv).values():s.text='SOURCE'
++   assert E.tostring(vv,method='c14n')==E.tostring(v,method='c14n')
++  private=Path(td)/'private';place=local_checkpoint.prepare(private);vv=E.parse(str(place));ss={k:s.text or '' for k,s in scripts(vv).items()};assert {k for k in new if new[k]!=ss[k]}=={KEY,'ServerStorage/HeelKawn/Config'};assert local_checkpoint.Store(private/'physical.sqlite3').load()[0]==0
++  for s in scripts(vv).values():s.text='SOURCE'
++  assert E.tostring(vv,method='c14n')==E.tostring(v,method='c14n')
++ msg='PASS: pinned input and member hashes; 1 updated script, 45 unchanged; canonical non-source XML identical; all 161 independent Genesis sources and founder handoff unchanged. Native developer variants and isolated checkpoint prepared without launching.'
++ (P/'BUILD_285_RESULTS.txt').write_text(msg+'\n');print(msg)
++ names={n for n in z.namelist() if not n.endswith('/') and n not in (OLD,'SHA256SUMS.txt')}
++ names.update([NEW,'CHANGES_285.patch','MANIFEST_285.json','BUILD_285_RESULTS.txt','START_HERE_285.md','FAMILY_HANDOFF_285.md','OFFICIAL_CORRESPONDENCE_285.md','VERIFICATION_285.md','NATIVE_285_CHECK.md','PROMPT_TO_INTELLIGENCE_285.txt',*changes,*[p.name for p in P.glob('TEST_285_*.txt')],*[str(p.relative_to(P)) for p in (P/'Review/HK284_BASE').rglob('*') if p.is_file()]])
++ assert not any('Resident_Minds' in n or '__pycache__' in n or n.endswith('.sqlite3') or n.endswith('local_checkpoint_token.txt') for n in names)
++ (P/'SHA256SUMS.txt').write_text(''.join(f'{sha((P/n).read_bytes())}  {n}\n' for n in sorted(names)));names.add('SHA256SUMS.txt')
++ with zipfile.ZipFile(OUT,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as o:
++  for n in sorted(names):o.write(P/n,n)
++with zipfile.ZipFile(OUT) as z:
++ assert z.testzip() is None and set(z.namelist())==names
++ for row in z.read('SHA256SUMS.txt').decode().splitlines():
++  h,n=row.split('  ',1);assert sha(z.read(n))==h,n
++ assert all(sha(z.read(n))==h for n,h in info['launch_sha256'].items());assert [n for n in z.namelist() if n.endswith('.rbxlx')]==[NEW]
++ print(f'PASS: {OUT.name}, {len(names)} entries, {OUT.stat().st_size:,} bytes')

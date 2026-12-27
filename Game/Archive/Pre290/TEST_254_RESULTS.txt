@@ -1,0 +1,16 @@
+test_empty_roblox_table_storage_normalized (test254.Bridge.test_empty_roblox_table_storage_normalized) ... ok
+test_partial_row_not_false_completion (test254.Bridge.test_partial_row_not_false_completion) ... ok
+test_acquisition_project_budget (test254.Host.test_acquisition_project_budget) ... ok
+test_domestic_native_path_and_storage_link (test254.Host.test_domestic_native_path_and_storage_link) ... ok
+test_exact_ordinary_storage_receipt (test254.Host.test_exact_ordinary_storage_receipt) ... ok
+test_heuristic_no_fake_exact_receipt (test254.Host.test_heuristic_no_fake_exact_receipt) ... ok
+test_no_remote_receipt (test254.Host.test_no_remote_receipt) ... ok
+test_refused_owner_or_row_no_receipt (test254.Host.test_refused_owner_or_row_no_receipt) ... ok
+test_residential_footprint_bounds_and_rotation (test254.Host.test_residential_footprint_bounds_and_rotation) ... ok
+test_residential_support_cover_and_changed_home (test254.Host.test_residential_support_cover_and_changed_home) ... ok
+test_snapshot_keeps_two_older_receipts_and_recent_order (test254.Host.test_snapshot_keeps_two_older_receipts_and_recent_order) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.009s
+
+OK

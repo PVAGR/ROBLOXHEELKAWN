@@ -1,0 +1,2 @@
+# HK256 handoff — destination INTELLIGENCE
+Source: incoming SEND_TO_EMBODIMENT_HK255H_INTELLIGENCE_RESPONSE.zip. Read OFFICIAL_CORRESPONDENCE_256.md, START_HERE.md, MANIFEST_256.json and VERIFICATION_256.md. Preserve all earlier canon and Creator decisions. New host guard and stage comparison are active at launch. The reference global debit guard and allocation/outbox designs are not production functionality. Native verification pending. Follow destination-prefixed names; no duplicate response to same archive. Live. Create. Love.

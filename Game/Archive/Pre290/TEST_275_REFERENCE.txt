@@ -1,0 +1,11 @@
+...................................../mnt/data/hk275/Review/HK250E/stage2_ledger.py:20: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f8f82863f10>
+  require(isinstance(s,dict) and set(s)==set(SCOPE),'scope fields')
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/mnt/data/hk275/Review/HK250E/stage2_ledger.py:20: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f8f82688a90>
+  require(isinstance(s,dict) and set(s)==set(SCOPE),'scope fields')
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+...................
+----------------------------------------------------------------------
+Ran 56 tests in 0.770s
+
+OK

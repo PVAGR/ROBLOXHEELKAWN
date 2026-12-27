@@ -1,0 +1,39 @@
+# HeelKawn Deterministic Myth Engine — Agent Instructions
+
+## READ FIRST (Every Session)
+Before writing any code, read these files in this order:
+1. docs/HEELKAWN_STATE.md — Current status, blockers, next task
+2. docs/BUILD_INVENTORY.md — Honest built-vs-missing inventory
+3. docs/HEELKAWN_PROJECT_COMPASS.md — North star and truth hierarchy
+4. AI_README.md — Kernel philosophy (non-negotiable)
+
+## CORE LAWS (Never Violate)
+- DETERMINISTIC: All randomness must use WorldRNG seeded streams
+- PAWN-ACTIVATED: Events trigger from pawn actions, NOT global timers
+- NO RANDOM DECAY: Memory persists by impact only
+- FACTS FIRST: WorldMemory records events before interpretation
+- NEVER mark "complete" unless it compiles, runs, and has F10 verification
+
+## TECH STACK
+- Engine: Godot 4.6.2
+- Language: GDScript
+- Use class_name for shared types
+- Prefer signals over direct coupling
+- Autoload count target: <100 (currently ~139)
+
+## CURRENT PHASE
+Consolidation + Phase 5A indefinite evolution foundation.
+Do NOT add new feature islands. Wire existing systems together.
+
+## WHEN CODING
+- Check BUILD_INVENTORY.md for stub status before claiming "done"
+- Update HEELKAWN_STATE.md when completing a feature
+- F10 diagnostics are the verification path
+- Test at 1x, 26x, and 100x speed
+- Keep randomness routed through WorldRNG
+- Record meaningful world changes through WorldMemory
+
+## DESIGN TARGET
+"Sit back and watch the world play itself."
+Player is observer first, intervention optional.
+Every sprite matters. Every choice echoes through generations.

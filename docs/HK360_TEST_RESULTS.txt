@@ -1,0 +1,196 @@
+HK360 executed verification
+=== Baseline two expected assertion failures ===
+FF
+======================================================================
+FAIL: test_report_enters_existing_help_menu (TEST_HK360.Meal.test_report_enters_existing_help_menu)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk360_work/Heelkawn roblox/Game/TEST_HK360.py", line 27, in test_report_enters_existing_help_menu
+    check("report(95);local t=selectReport();assert(t.target==b and t.reportTick==95 and p.inventory.food==2 and not b.helpOffer and b.needs.hunger==.6)")
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk360_work/Heelkawn roblox/Game/TEST_HK360.py", line 24, in check
+    def check(body):run(memory()+BASE+PERSON+FUN+TOPIC+body)
+                    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk360_work/Heelkawn roblox/Game/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "local sent={};local broadcast=0;local bus={Fi..."]:721: reported need did not reach actual help selection
+
+======================================================================
+FAIL: test_real_conversation_to_consent_and_conserved_meal (TEST_HK360.Meal.test_real_conversation_to_consent_and_conserved_meal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk360_work/Heelkawn roblox/Game/TEST_HK360.py", line 29, in test_real_conversation_to_consent_and_conserved_meal
+    check('''local o={id='meeting1',a={actor=b},b={actor=p}};local t={type='socialRespond',offer=o};p.task=t;assert(Survival.socialRespond(p,t));assert(p.spark.events[1].data.report.need=='hunger');assert(p.inventory.food==2 and b.needs.hunger==.6);local offer=issue();assert(p.inventory.food==2 and b.needs.hunger==.6 and offer.status=='pending');assert(Survival.hungerStep(b,true));assert(p.inventory.food==1 and b.needs.hunger==1 and offer.status=='completed' and not b.helpOffer and not p.task);assert(not Survival.considerMealOffer(b));assert(counts.actualHelpRations==1 and counts.reportedMeal_completed==1);local rows=M.chroniclePage(nil,'meeting1').rows;assert(#rows==2 and rows[1].kind=='reported_meal_outcome' and rows[1].success and rows[2].kind=='social_conversation');M.importState(M.exportState());assert(#M.chroniclePage(nil,'meeting1').rows==2)''')
+    ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk360_work/Heelkawn roblox/Game/TEST_HK360.py", line 24, in check
+    def check(body):run(memory()+BASE+PERSON+FUN+TOPIC+body)
+                    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk360_work/Heelkawn roblox/Game/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "local sent={};local broadcast=0;local bus={Fi..."]:721: reported need did not reach actual help selection
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.013s
+
+FAILED (failures=2)
+=== TEST_HK360.py ===
+test_actual_hunger_dispatch_can_refuse_above_eating_threshold (__main__.Meal.test_actual_hunger_dispatch_can_refuse_above_eating_threshold) ... ok
+test_changed_stock_or_trust_withdraws_pending_offer (__main__.Meal.test_changed_stock_or_trust_withdraws_pending_offer) ... ok
+test_dispatch_never_pursues_lost_contact (__main__.Meal.test_dispatch_never_pursues_lost_contact) ... ok
+test_free_boundary_choice_can_decline_without_offer (__main__.Meal.test_free_boundary_choice_can_decline_without_offer) ... ok
+test_generic_emergency_aid_still_available (__main__.Meal.test_generic_emergency_aid_still_available) ... ok
+test_pending_offer_not_persisted_as_success (__main__.Meal.test_pending_offer_not_persisted_as_success) ... [WorldMemory] Imported 0 chronicle lines, 0 memory units
+ok
+test_real_conversation_to_consent_and_conserved_meal (__main__.Meal.test_real_conversation_to_consent_and_conserved_meal) ... [WorldMemory] Imported 0 chronicle lines, 2 memory units
+ok
+test_refusal_does_not_transfer_and_prevents_same_report_replay (__main__.Meal.test_refusal_does_not_transfer_and_prevents_same_report_replay) ... ok
+test_report_enters_existing_help_menu (__main__.Meal.test_report_enters_existing_help_menu) ... ok
+test_reserve_and_recipient_identity_bound (__main__.Meal.test_reserve_and_recipient_identity_bound) ... ok
+test_stale_remote_or_resolved_need_is_not_actionable (__main__.Meal.test_stale_remote_or_resolved_need_is_not_actionable) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.071s
+
+OK
+=== TEST_HK359.py ===
+test_actual_reciprocal_exchange_records_heard_fact_and_not_completion (__main__.Social.test_actual_reciprocal_exchange_records_heard_fact_and_not_completion) ... [WorldMemory] Imported 0 chronicle lines, 1 memory units
+ok
+test_manual_instruction_cooldown (__main__.Social.test_manual_instruction_cooldown) ... ok
+test_no_future_or_stale_project_is_presented (__main__.Social.test_no_future_or_stale_project_is_presented) ... ok
+test_project_comes_from_actual_personal_record (__main__.Social.test_project_comes_from_actual_personal_record) ... ok
+test_tie_order_and_bounded_detail (__main__.Social.test_tie_order_and_bounded_detail) ... ok
+test_topic_rotation_keeps_existing_practice_and_art (__main__.Social.test_topic_rotation_keeps_existing_practice_and_art) ... ok
+test_trust_change_consumes_offer_without_false_conversation (__main__.Social.test_trust_change_consumes_offer_without_false_conversation) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.007s
+
+OK
+=== TEST_HK358.py ===
+test_active_instruction_and_missing_contact_cannot_refresh (__main__.Learning.test_active_instruction_and_missing_contact_cannot_refresh) ... ok
+test_active_lesson_remains_bound (__main__.Learning.test_active_lesson_remains_bound) ... ok
+test_contact_refreshes_stale_report_and_records_evidence_once (__main__.Learning.test_contact_refreshes_stale_report_and_records_evidence_once) ... [WorldMemory] Imported 0 chronicle lines, 1 memory units
+ok
+test_fresh_report_rebinds_teacher_and_tick (__main__.Learning.test_fresh_report_rebinds_teacher_and_tick) ... ok
+test_future_expired_cooldown_and_exhausted_attempts_are_not_selected (__main__.Learning.test_future_expired_cooldown_and_exhausted_attempts_are_not_selected) ... ok
+test_lesson_outcome_links_to_report_and_does_not_replay (__main__.Learning.test_lesson_outcome_links_to_report_and_does_not_replay) ... [WorldMemory] Imported 0 chronicle lines, 2 memory units
+ok
+test_no_alternative_retains_ambition (__main__.Learning.test_no_alternative_retains_ambition) ... ok
+test_real_report_lesson_and_practice_chain (__main__.Learning.test_real_report_lesson_and_practice_chain) ... ok
+test_refusal_cooldown_not_reset_by_repeat (__main__.Learning.test_refusal_cooldown_not_reset_by_repeat) ... ok
+test_stale_intent_no_longer_starves_other_known_opportunities (__main__.Learning.test_stale_intent_no_longer_starves_other_known_opportunities) ... ok
+test_timeout_only_exhausts_actually_attempted_matching_witness (__main__.Learning.test_timeout_only_exhausts_actually_attempted_matching_witness) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.030s
+
+OK
+=== TEST_HK357.py ===
+test_authorization_wiring (__main__.History.test_authorization_wiring) ... ok
+test_decisions_bounded_do_not_evict_facts_and_persist (__main__.History.test_decisions_bounded_do_not_evict_facts_and_persist) ... [WorldMemory] Imported 0 chronicle lines, 1 memory units
+[WorldMemory] Imported 0 chronicle lines, 0 memory units
+ok
+test_existing_fact_pagination (__main__.History.test_existing_fact_pagination) ... ok
+test_interrupted_meeting_is_not_success (__main__.History.test_interrupted_meeting_is_not_success) ... ok
+test_meeting_history_complete_real_origin_and_location (__main__.History.test_meeting_history_complete_real_origin_and_location) ... [WorldMemory] Imported 0 chronicle lines, 4 memory units
+ok
+test_mode_remote_created_only_if_missing (__main__.History.test_mode_remote_created_only_if_missing) ... ok
+test_participant_stable_identity (__main__.History.test_participant_stable_identity) ... ok
+test_raw_log_fail_closed_and_delivery (__main__.History.test_raw_log_fail_closed_and_delivery) ... ok
+test_executor_marks_only_matching_witness (__main__.Learning.test_executor_marks_only_matching_witness) ... ok
+test_stale_witness_defers_but_fresh_contact_reopens_choice (__main__.Learning.test_stale_witness_defers_but_fresh_contact_reopens_choice) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.082s
+
+OK
+=== TEST_HK356.py ===
+test_corrupt_save_removable_and_archived_exactly (__main__.WorldSlots.test_corrupt_save_removable_and_archived_exactly) ... ok
+test_linked_archive_and_save_refused (__main__.WorldSlots.test_linked_archive_and_save_refused) ... ok
+test_missing_database_or_key_can_be_removed (__main__.WorldSlots.test_missing_database_or_key_can_be_removed) ... ok
+test_pending_hold_never_moved (__main__.WorldSlots.test_pending_hold_never_moved) ... ok
+test_rename_permission_failure_preserves_slot (__main__.WorldSlots.test_rename_permission_failure_preserves_slot) ... ok
+test_retired_bridge_cannot_refresh (__main__.WorldSlots.test_retired_bridge_cannot_refresh) ... <frozen importlib._bootstrap>:488: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7f1afc172980>
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_socket_reload_and_delete_preserves_checkpoint (__main__.WorldSlots.test_socket_reload_and_delete_preserves_checkpoint) ... ok
+test_stale_unselected_play_cannot_reclaim_menu (__main__.WorldSlots.test_stale_unselected_play_cannot_reclaim_menu) ... ok
+test_title_recovery_hook_must_preserve_evidence (__main__.WorldSlots.test_title_recovery_hook_must_preserve_evidence) ... ok
+test_developed_central_area_searches_beyond_old_candidates (__main__.WorldTree.test_developed_central_area_searches_beyond_old_candidates) ... ok
+test_flat_site_uses_real_radius (__main__.WorldTree.test_flat_site_uses_real_radius) ... ok
+test_full_and_scenic_wiring (__main__.WorldTree.test_full_and_scenic_wiring) ... ok
+test_no_safe_approach_has_nonphysical_fallback (__main__.WorldTree.test_no_safe_approach_has_nonphysical_fallback) ... ok
+test_no_safe_center_does_not_force_landmark (__main__.WorldTree.test_no_safe_center_does_not_force_landmark) ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.186s
+
+OK
+=== TEST_EVOLUTION_306.py ===
+test_bridge_rejection_log (__main__.Tests.test_bridge_rejection_log) ... ok
+test_exchange_unknown_practiced_technique (__main__.Tests.test_exchange_unknown_practiced_technique) ... ok
+test_field_contact_diagnosis (__main__.Tests.test_field_contact_diagnosis) ... ok
+test_field_investigation_and_productive_separation (__main__.Tests.test_field_investigation_and_productive_separation) ... ok
+test_lesson_offer_binds_unknown_intent (__main__.Tests.test_lesson_offer_binds_unknown_intent) ... ok
+test_missing_save_refuses (__main__.Tests.test_missing_save_refuses) ... ok
+test_named_world_restart_backup_import_and_no_overwrite (__main__.Tests.test_named_world_restart_backup_import_and_no_overwrite) ... Resuming First generation 1 tick 10
+World files: /tmp/tmpf7mjdgzk/First | Never deleted on launcher exit.
+Keep this window open while playing. Stop Studio before closing it; saving is optional.
+STARTUP FAILED: [Errno 17] File exists: '/tmp/tmpf7mjdgzk/First'
+Resuming Recovered generation 1 tick 10
+World files: /tmp/tmpf7mjdgzk/Recovered | Never deleted on launcher exit.
+Keep this window open while playing. Stop Studio before closing it; saving is optional.
+Qwen paused in First | Use the Windows launcher to review this hold.
+ok
+test_negative_memory_and_plausible_trial (__main__.Tests.test_negative_memory_and_plausible_trial) ... ok
+test_safe_freshness_requires_current_conditions (__main__.Tests.test_safe_freshness_requires_current_conditions) ... ok
+test_scoped_facility_failure_does_not_block_alternatives (__main__.Tests.test_scoped_facility_failure_does_not_block_alternatives) ... ok
+test_township_workshop_distinct_physical_use (__main__.Tests.test_township_workshop_distinct_physical_use) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.309s
+
+OK
+=== TEST_WORLD_MENU_324.py ===
+test_corrupt_save_refused (__main__.MenuTests.test_corrupt_save_refused) ... ok
+test_default_launcher_no_console_prompt (__main__.MenuTests.test_default_launcher_no_console_prompt) ... ok
+test_launch_neutral_then_bind (__main__.MenuTests.test_launch_neutral_then_bind) ... HK357 | Opening HeelKawn_HK347_PRIVATE.rbxlx. Press Play and choose a world. Keep this window open.
+Qwen startup pending: Ollama is not running and its executable was not found. Open your installed Ollama app, then rerun this launcher.
+World selected: OldWorld
+ok
+test_list_read_only (__main__.MenuTests.test_list_read_only) ... ok
+test_new_never_overwrites_and_retries_idempotent (__main__.MenuTests.test_new_never_overwrites_and_retries_idempotent) ... ok
+test_real_socket_load_and_auth (__main__.MenuTests.test_real_socket_load_and_auth) ... ok
+test_unnamed_new (__main__.MenuTests.test_unnamed_new) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 2.313s
+
+OK
+=== TEST_RECOVERY_325.py ===
+test_actual_world_water_and_lanes (__main__.Placement.test_actual_world_water_and_lanes) ... Eligible reef placements	387	67	70	113	32
+ok
+test_central_profile_and_old_world (__main__.Placement.test_central_profile_and_old_world) ... ok
+test_reef_distribution (__main__.Placement.test_reef_distribution) ... ok
+test_cross_world_hold_then_recovery (__main__.Recovery.test_cross_world_hold_then_recovery) ... Qwen connection restored; model identity verified. No failed turn replayed.
+ok
+test_idle_model_disconnect_and_reconnect (__main__.Recovery.test_idle_model_disconnect_and_reconnect) ... Qwen connection restored; model identity verified. No failed turn replayed.
+ok
+test_live_owner_never_archived (__main__.Recovery.test_live_owner_never_archived) ... ok
+test_old_epoch_never_bypassed (__main__.Recovery.test_old_epoch_never_bypassed) ... Archived uncertain turn in Old | owner exited | no replay
+ok
+test_own_uncertain_requires_archive (__main__.Recovery.test_own_uncertain_requires_archive) ... Qwen connection restored; model identity verified. No failed turn replayed.
+ok
+test_real_socket_deferred_and_selected (__main__.Recovery.test_real_socket_deferred_and_selected) ... 127.0.0.1 - - [27/Dec/2026 11:48:59] "GET /health HTTP/1.1" 200 -
+ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.628s
+
+OK
+Modified world parsed with portable Lua adaptation (not native Luau)
+80 script hashes and non-script XML structure verified. Changed scripts: ServerScriptService/HeelKawnWorld
+Art 65 files unchanged; WideTerrain 230 files unchanged
+Verified 896 runtime files

@@ -1,0 +1,7 @@
+# HeelKawn 254 — Project Continuity
+
+Extract the ZIP into a NEW folder. Close the prior bridge console (save/export evidence from any running world first; Studio autosave may be unavailable). Run START_HEELKAWN.bat and press Play in the opened HeelKawn_254_Project_Continuity.rbxlx. Keep the bridge running. All delivered production features activate normally; no new toggle, model download or alternate launch required. Existing Qwen3.5:9b, protocol 242, exact decisions and 24-slot personal chests preserved. This opens a new simulation run; it does not import a previous live Studio world or a private mind database.
+
+Creator Board: scroll as before; Select All then Ctrl+C copies the displayed report, including evidence if shown. Run START_ADVICE_EXPORT.bat and START_EVIDENCE_EXPORT.bat to export evidence. For native verification see NATIVE_254_CHECK.md. Send the whole ZIP to the intelligence branch; OFFICIAL_CORRESPONDENCE_254.md contains the next technical questions and the accepted 253-F response is preserved.
+
+Local fixture tests (Linux with liblua5.4): python -m unittest test254 test253f test253 test252 -v; python -m unittest discover -s Review/HK250E -p test_stage2.py -q. Rebuild: python build254.py Review/ORIGINAL_HK253.zip (lxml needed). Historical builders/manifests are retained for reference; build254.py is the current builder. No native Roblox/Qwen run was performed in the authoring environment. Preserve older installations and archives.

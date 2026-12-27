@@ -1,0 +1,26 @@
+...............................................................................................HK290 unified world | Qwen3.5:9b | 12 GPU layers | Studio development preview
+Keep this folder and console for resident evidence. No physical save guarantee.
+.Release integrity verified: 1 files
+HK290 experimental mixed-inference preview: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.
+Installed models: 
+Release integrity verified: 1 files
+HK290 experimental mixed-inference preview: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.
+Installed models: 
+Release integrity verified: 1 files
+HK290 experimental mixed-inference preview: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.
+Installed models: 
+Verified bridge already running; reusing it.
+.Evidence saved: /tmp/tmp9rkkx6nd/HK290_NATIVE_EVIDENCE.json
+Review before sharing: includes resident observations and model replies; not a physical save.
+.STARTUP FAILED: Prior inference marker present. Preserve the existing ledger and marker; no model or Studio started.
+STARTUP FAILED: CPU-only diagnostic flag is active. This launcher requires the existing 12-layer configuration; no settings were changed.
+.HK290 unified world | Qwen3.5:9b | 12 GPU layers | Studio development preview
+Keep this folder and console for resident evidence. No physical save guarantee.
+HK290 unified world | Qwen3.5:9b | 12 GPU layers | Studio development preview
+Keep this folder and console for resident evidence. No physical save guarantee.
+.STARTUP FAILED: Optional HTTPS requires an existing cloudflared executable. No download started. Ordinary START_HEELKAWN.bat uses local Qwen.
+.
+----------------------------------------------------------------------
+Ran 101 tests in 6.720s
+
+OK

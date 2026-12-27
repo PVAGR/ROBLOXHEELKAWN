@@ -1,0 +1,97 @@
+[HeelKawnDuplication] host ready (EntityDuplication + EntityCombat frameworks armed)
+[HeelKawnWorld] Kernel.init done, tick=0
+[EnvironmentAlignment] Grid initialized: 25x25 cells, cellSize=50
+[HeelKawn] Founding biomes: 12 cacti, 12 jungle berries, 10 greatwood, 10 frost berries
+[HeelKawn] Sunlight island: 24 berry bushes, 24 stone nodes
+[HeelKawn] Lunar island: 24 berry bushes, 24 stone nodes
+[HeelKawnWorld] Starting fresh world (no save data)
+[Hearth] Shared world and player autosave active
+PASS server startup	10	135	113	207
+PASS player registered
+PASS heartbeat	Starting simulation	0
+UI	FirstLight
+UI	HeelKawnPlayerUI
+UI	HeelKawnInterface
+UI	HeelKawnOnboarding
+UI	FieldBook
+UI	Origins
+UI	RiverHall
+UI	Peoples
+UI	Chronicle
+UI	CreatorBoardUI
+UI	HeelKawnAmbience
+UI	HeelKawnChatUI
+UI	HeelKawnDreamVeil
+[HeelKawnDuplicateUI] test panel active (Studio only)
+UI	HeelKawnDuplicateUI
+UI	HeelKawnLabels
+UI	HeelKawnObserver
+World committed | generation 1 | bytes 208700
+Observer test	1	tick	48	buildings	5	halls	0
+Observer test	2	tick	93	buildings	5	halls	0
+World committed | generation 2 | bytes 241112
+[HK279 terrain] tick=125 utc=1797947984 calls=0 failed=0 peakTick=0 kinds=
+Observer test	3	tick	138	buildings	5	halls	0
+Observer test	4	tick	183	buildings	5	halls	4
+World committed | generation 3 | bytes 266458
+Observer test	5	tick	228	buildings	6	halls	4
+[HK279 terrain] tick=250 utc=1797947992 calls=0 failed=0 peakTick=0 kinds=
+World committed | generation 4 | bytes 302883
+Observer test	6	tick	273	buildings	6	halls	4
+Observer test	7	tick	318	buildings	6	halls	5
+World committed | generation 5 | bytes 314422
+Observer test	8	tick	363	buildings	6	halls	5
+[HK279 terrain] tick=375 utc=1797948006 calls=0 failed=0 peakTick=0 kinds=
+Observer test	9	tick	408	buildings	6	halls	5
+World committed | generation 6 | bytes 324671
+Observer test	10	tick	453	buildings	6	halls	5
+Observer test	11	tick	498	buildings	6	halls	5
+[HK279 terrain] tick=500 utc=1797948017 calls=0 failed=0 peakTick=0 kinds=
+World committed | generation 7 | bytes 328504
+Observer test	12	tick	543	buildings	6	halls	5
+Observer test	13	tick	588	buildings	6	halls	5
+World committed | generation 8 | bytes 339544
+[HK279 terrain] tick=625 utc=1797948037 calls=0 failed=0 peakTick=0 kinds=
+Observer test	14	tick	633	buildings	6	halls	5
+Observer test	15	tick	678	buildings	6	halls	5
+Autonomous orders	The Fork	2
+Autonomous orders	Emberfell	2
+Autonomous orders	Lapis Ford	2
+PASS portable observer clock	678
+World committed | generation 9 | bytes 346937
+PASS play generation 9 tick 678 bytes 346937 socket requests 136
+[HeelKawnDuplication] host ready (EntityDuplication + EntityCombat frameworks armed)
+[HeelKawnWorld] Kernel.init done, tick=0
+[EnvironmentAlignment] Grid initialized: 25x25 cells, cellSize=50
+[HeelKawn] Founding biomes: 12 cacti, 12 jungle berries, 10 greatwood, 10 frost berries
+[HeelKawn] Sunlight island: 24 berry bushes, 24 stone nodes
+[HeelKawn] Lunar island: 24 berry bushes, 24 stone nodes
+[HeelKawnWorld] Restoring world from save...
+[EnvironmentAlignment] Imported grid: 0 cells, global alignment=0.0
+[WorldPersistence] Imported state: tick=678, Frashokereti achieved=false
+[WorldMemory] Imported 70 chronicle lines, 39 memory units
+[HeelKawnWorld] World restored: 10 people, Year 1, Tick 678
+[Hearth] Shared world and player autosave active
+PASS server startup	10	135	113	207
+[HeelKawnWorld] Restored player TestPlayer from save (alignment=0, profession=Miner)
+PASS player registered
+PASS heartbeat	Starting simulation	0
+UI	FirstLight
+UI	HeelKawnPlayerUI
+UI	HeelKawnInterface
+UI	HeelKawnOnboarding
+UI	FieldBook
+UI	Origins
+UI	RiverHall
+UI	Peoples
+UI	Chronicle
+UI	CreatorBoardUI
+UI	HeelKawnAmbience
+UI	HeelKawnChatUI
+UI	HeelKawnDreamVeil
+[HeelKawnDuplicateUI] test panel active (Studio only)
+UI	HeelKawnDuplicateUI
+UI	HeelKawnLabels
+UI	HeelKawnObserver
+PASS saved inventory, skills, location, tick, Varkesh, boards, components, plans	678	6	58
+PASS reopen generation 9 tick 678 bytes 346937 socket requests 16

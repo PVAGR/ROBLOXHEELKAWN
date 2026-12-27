@@ -1,0 +1,12 @@
+test_actual_measure_reader (__main__.Reader.test_actual_measure_reader) ... ok
+test_canvas_math (__main__.Reader.test_canvas_math) ... ok
+test_interaction_wiring (__main__.Reader.test_interaction_wiring) ... ok
+test_list_height (__main__.Reader.test_list_height) ... ok
+test_manifest (__main__.Reader.test_manifest) ... ok
+test_syntax (__main__.Reader.test_syntax) ... ok
+test_window_clamp (__main__.Reader.test_window_clamp) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.019s
+
+OK

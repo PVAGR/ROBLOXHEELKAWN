@@ -1,0 +1,13 @@
+.......action unavailable: timed out | 0.0s
+action | actor | tick 10 | proposal generated | fixture | 0.0s
+.Release integrity verified: 1 files
+HK275: full world, mixed CPU/GPU inference (12 GPU layers), reduced terrain-write bursts. Save other work: native graphics stability remains unverified.
+Installed models: qwen3.5:9b
+Checking real Qwen structured inference (no letter will be created)...
+Qwen verified: qwen3.5:9b digest
+Live exact decisions and receipt ledger enabled by default.
+.
+----------------------------------------------------------------------
+Ran 9 tests in 0.043s
+
+OK

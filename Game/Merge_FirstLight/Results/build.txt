@@ -1,0 +1,4 @@
+Updated ['ServerScriptService/HeelKawnWorld', 'ServerStorage/HeelKawn/WorldSave', 'StarterPlayer/StarterPlayerScripts/CreatorBoardUI', 'StarterPlayer/StarterPlayerScripts/HeelKawnInterface', 'StarterPlayer/StarterPlayerScripts/HeelKawnObserver', 'StarterPlayer/StarterPlayerScripts/HeelKawnOnboarding', 'StarterPlayer/StarterPlayerScripts/HeelKawnPlayerUI', 'StarterPlayer/StarterPlayerScripts/InterfacePolicy'] 
+New ['ServerStorage/HeelKawn/CloseApproach', 'ServerStorage/HeelKawn/TerrainStrips', 'ServerStorage/HeelKawn/VillageBook', 'ServerStorage/HeelKawn/WorkshopMemory', 'StarterPlayer/StarterPlayerScripts/FieldBook', 'StarterPlayer/StarterPlayerScripts/FirstLight']
+PASS XML round trip. Original world preserved after accounting for source edits, added scripts, server cache, 768-stud streaming target and HTTP off. 2516 unique instance references.
+HeelKawn_286_FirstLight.rbxlx 23367996 bytes aa1237215c5ad2b6f87f62aa504d2966fcced51f0363022e1ef6251d3eddec4a

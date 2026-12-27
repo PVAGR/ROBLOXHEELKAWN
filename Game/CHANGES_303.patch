@@ -1,0 +1,871 @@
+--- a/READ_ME.txt
++++ b/READ_ME.txt
+@@ -1,33 +1,19 @@
+-HEELKAWN   /   HK302 LAUNCHER HOTFIX FOR HK301 COVENANT
++HEELKAWN   /   HK303 FIRST DAWN
+ 
+-1. Close the earlier launcher and Studio test. Keep the old folders.
+-2. Extract the entire ZIP into a NEW folder alongside the old HK300
+-   and HK301 installations. Double-click START_HEELKAWN.bat.
+-3. The launcher checks only standard nearby folder names. One saved
+-   world copies automatically. If you see a list, enter its number.
+-   You can also drag the old folder into the console and press Enter.
+-   F explicitly starts fresh. Q exits. No PowerShell is required.
+-4. To bypass detection entirely, drag the closed old installation
+-   folder onto the NEW START_HEELKAWN.bat in a clean extraction.
+-   It will copy and open in one step. On later launches, double-click.
+-5. Wait for My_World ready, then press Play in Studio. The title should
+-   show your saved tick. The game still says HK301 by design.
++1. Close the previous Studio test and launcher.
++2. Extract this entire ZIP into a new folder. Double-click START_HEELKAWN.bat.
++3. Once Studio opens, press Play. Choose Observe new world.
++4. Keep the console open. Stop Studio before closing the console.
+ 
+-This hotfix retains the exact Covenant place and Qwen bridge. Keep the
+-launcher open. You need installed Studio, Python 3, Ollama and qwen3.5:9b.
+-If import is blocked, keep the old folder intact and read the message.
+-Do not start fresh unless you intend to create a separate world.
++Every new launcher session starts from tick zero. No search, no import,
++no choice of prior saves and no changes to old installations. No PowerShell.
++You need installed Roblox Studio, Python 3, Ollama and qwen3.5:9b.
+ 
+-6. Choose Load & observe or Observe new world. Use Councils, then
+-   Hall beside a town to look inside its hall. Before construction
+-   this points at the planned site. WASD flies, Q and E change height,
+-   right mouse looks around and Shift moves faster. F returns to play.
+-   The avatar can act independently while you observe.
+-
+-7. Choose Save & title. Wait until the title says Saved and Qwen idle.
+-   Note the save number and tick. Stop Studio, then close the launcher. Next time compare
+-   the title tick before entering. Use Audit to see the loaded tick
+-   and the advancing live tick.
++Save and Save & title take temporary snapshots within the open session.
++They let you test the world, Audit and council records. They do not carry
++progress into another launch. Closing the launcher ends this test world.
++If Studio Play is restarted under the SAME open launcher, it can reopen
++that session's checkpoint. Restart the launcher for a fresh world.
+ 
+ What to watch
+ 
+@@ -101,28 +87,8 @@
+    questions. A matching transcript proves which prompts and outputs
+    the local bridge recorded. Judge the argument by reading it.
+ 
+-9. Use Save & title. At Saved and Qwen idle, note the generation and
+-   tick. Stop Studio, then close the launcher. Reopen the same folder.
+-   Check the title before loading. In Audit compare Opened save and
+-   its tick, since live time starts advancing after entry. Use Minutes
+-   and Verify saved turns again to check the previous dispatch before
+-   another session replaces it. The save number can advance on autosave.
+-
+-When an assembly ends without a letter
+-
+-Read Minutes for its last result or bridge error. A busy runner or
+-temporary failure can retry the same person up to three times. Waiting
+-delegates remain seated. A missing participant, a safety limit, invalid
+-answer or unconfirmed model completion can end a session. An interrupted
+-session cannot produce a synthetic dispatch. If completion is uncertain,
+-keep the launcher and ledgers intact. Preserve the specific error.
+-Never delete the marker, local key or either database to force a launch.
+-
+-Travel resumes from a saved route. On a full restart during deliberation
+-the same delegation reopens the floor. Prior partial HK301 testimony
+-is labelled separately. Stale jobs cannot sign the new session. A signed
+-dispatch survives the return journey. A forced exit can lose work after
+-the last confirmed save. The two most recent checkpoints rotate locally.
++9. Finish with Save & title if you want to wait for Qwen to finish.
++   Stop Studio, then close the launcher. The next launch is independent.
+ 
+ What a decision changes
+ 
+@@ -174,9 +140,5 @@
+ in the lower chamber and its passage, use Touch a nearby rune cache.
+ Each pays 10 silver once per character and adds 600 ticks of Windstep.
+ 
+-Private Studio development build
+-The complete place and source are in Game. Use the root launcher for
+-the private checkpoint key and local model connection. Do not publish
+-a generated private place. No external accounts, scripts, or downloads
+-are needed beyond the installed prerequisites above.
+-Read Game/VERIFICATION_301.md for test coverage and open limits.
++This is a private Studio development build. Never publish the temporary
++private place. See Game/VERIFICATION_303.md for test coverage.
+--- a/START_HEELKAWN.bat
++++ b/START_HEELKAWN.bat
+@@ -1,92 +1,20 @@
+ @echo off
+ setlocal
+-title HeelKawn HK302 Covenant - keep open while playing
++title HeelKawn HK303 - Fresh test world
+ set "PYTHONUTF8=1"
+ set "PYTHONDONTWRITEBYTECODE=1"
+-cd /d "%~dp0"
+-if exist "Game\launch_unified.py" cd /d "%~dp0Game"
++cd /d "%~dp0Game"
+ if not exist "launch_unified.py" (
+- echo Extract the entire ZIP first. Then run START_HEELKAWN.bat from the extracted folder.
++ echo Extract the complete ZIP, then run START_HEELKAWN.bat from its main folder.
+  pause
+  exit /b 1
+ )
+-if not "%~1"=="" if exist "%~1\." goto openworld
+-if /I "%~1"=="--verify" goto monitor
+-if /I "%~1"=="--from-300" goto findworld
+-if not "%~1"=="" if exist "%~1\Game\HeelKawn_300_OathRoads.rbxlx" goto migrate
+-if not "%~1"=="" if exist "%~1\HeelKawn_300_OathRoads.rbxlx" goto migrate
+-if /I "%~1"=="--from-299" goto findworld
+-if not "%~1"=="" if exist "%~1\Game\HeelKawn_299_HighCouncil.rbxlx" goto migrate
+-if not "%~1"=="" if exist "%~1\HeelKawn_299_HighCouncil.rbxlx" goto migrate
+-if /I "%~1"=="--from-298" goto findworld
+-if not "%~1"=="" if exist "%~1\Game\HeelKawn_298_Homesteads.rbxlx" goto migrate
+-if not "%~1"=="" if exist "%~1\HeelKawn_298_Homesteads.rbxlx" goto migrate
+-if /I "%~1"=="--from-297" goto findworld
+-if not "%~1"=="" if exist "%~1\Game\HeelKawn_297_Witness.rbxlx" goto migrate
+-if not "%~1"=="" if exist "%~1\HeelKawn_297_Witness.rbxlx" goto migrate
+-if /I "%~1"=="--from-296" goto findworld
+-if not "%~1"=="" if exist "%~1\Game\HeelKawn_296_LanternWard.rbxlx" goto migrate
+-if not "%~1"=="" if exist "%~1\HeelKawn_296_LanternWard.rbxlx" goto migrate
+-if /I "%~1"=="--from-295" goto findworld
+-if not "%~1"=="" if exist "%~1\Game\HeelKawn_295_SaltRoads.rbxlx" goto migrate
+-if not "%~1"=="" if exist "%~1\HeelKawn_295_SaltRoads.rbxlx" goto migrate
+-if /I "%~1"=="--from-294" goto findworld
+-if not "%~1"=="" if exist "%~1\Game\HeelKawn_294_DeepRoad.rbxlx" goto migrate
+-if not "%~1"=="" if exist "%~1\HeelKawn_294_DeepRoad.rbxlx" goto migrate
+-if /I "%~1"=="--from-293" goto findworld
+-if not "%~1"=="" if exist "%~1\Game\HeelKawn_293_ThreeFires.rbxlx" goto migrate
+-if not "%~1"=="" if exist "%~1\HeelKawn_293_ThreeFires.rbxlx" goto migrate
+-if /I "%~1"=="--test-292" goto findworld
+-if /I "%~1"=="--from-291" goto findworld
+-if /I "%~1"=="--from-292" goto findworld
+-if not "%~1"=="" if exist "%~1\HeelKawn_291_Hearth.rbxlx" goto migrate
+-if not "%~1"=="" if exist "%~1\Game\HeelKawn_292_Homecoming.rbxlx" goto migrate
+-if not "%~1"=="" if exist "%~1\HeelKawn_292_Homecoming.rbxlx" goto migrate
+ where py >nul 2>&1
+ if errorlevel 1 (
+-  python -u launch_unified.py %*
++ python -B -u launch_unified.py
+ ) else (
+-  py -3 -u launch_unified.py %*
++ py -3 -B -u launch_unified.py
+ )
+ set "HK_EXIT=%ERRORLEVEL%"
+-goto finish
+-:monitor
+-title HeelKawn proof monitor - Ctrl+C to stop
+-where py >nul 2>&1
+-if errorlevel 1 (
+-  python -B -u VERIFY_WORLD.py --watch
+-) else (
+-  py -3 -B -u VERIFY_WORLD.py --watch
+-)
+-set "HK_EXIT=%ERRORLEVEL%"
+-goto finish
+-:findworld
+-where py >nul 2>&1
+-if errorlevel 1 (
+-  python -B -u RETURN_WORLD.py "%~1"
+-) else (
+-  py -3 -B -u RETURN_WORLD.py "%~1"
+-)
+-set "HK_EXIT=%ERRORLEVEL%"
+-goto finish
+-:openworld
+-where py >nul 2>&1
+-if errorlevel 1 (
+-  python -B -u launch_unified.py --use-world "%~f1"
+-) else (
+-  py -3 -B -u launch_unified.py --use-world "%~f1"
+-)
+-set "HK_EXIT=%ERRORLEVEL%"
+-goto finish
+-:migrate
+-echo Importing a private copy of the previous world.
+-where py >nul 2>&1
+-if errorlevel 1 (
+-  python -u launch_unified.py --import-291 "%~1"
+-) else (
+-  py -3 -u launch_unified.py --import-291 "%~1"
+-)
+-set "HK_EXIT=%ERRORLEVEL%"
+-:finish
+-pause
++if not "%HK_EXIT%"=="0" pause
+ exit /b %HK_EXIT%
+--- a/Game/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ b/Game/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -13,8 +13,8 @@
+ Workspace:SetAttribute("HearthResting",false)
+ Workspace:SetAttribute("HearthInferenceAfter",1e12)
+ Workspace:SetAttribute("HeelKawnGenesisConnection","World loading")
+-assert(game:GetService("RunService"):IsStudio(), "HK301 development preview is Studio-only")
+-Workspace:SetAttribute("HeelKawnBuild","HK301")
++assert(game:GetService("RunService"):IsStudio(), "HK303 development preview is Studio-only")
++Workspace:SetAttribute("HeelKawnBuild","HK303")
+ if Workspace:GetAttribute("HeelKawnGenesisModel")==nil then Workspace:SetAttribute("HeelKawnGenesisModel",true) end
+ Workspace:SetAttribute("HeelKawnStartupError", "")
+ Workspace:SetAttribute("HeelKawnLiveTick", 0)
+@@ -87,7 +87,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK301-Covenant", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK303-FirstDawn", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.atTitle=WorldSave.localEnabled()
+ Workspace:SetAttribute("HKTitle",HKDiag.atTitle)
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+--- a/Game/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/FirstLight.luau
++++ b/Game/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/FirstLight.luau
+@@ -131,7 +131,7 @@
+  rect(right,0,402,479,86,rgb(12,29,33))
+  caption(right,23,417,436,22,"T H E   F I V E   C O U N C I L S",12,gold)
+  local census=caption(right,23,442,436,30,"",17,ink)
+- caption(panel,37,35,414,25,"C O V E N A N T    /    3 0 1",12,gold)
++ caption(panel,37,35,414,25,"F I R S T   D A W N    /    3 0 3",12,gold)
+  caption(panel,34,64,430,83,"HeelKawn",74,ink,Enum.Font.Garamond)
+  local meta=caption(panel,38,148,410,42,"",17,sage)
+  rect(panel,38,202,415,1,rgb(59,90,83))
+@@ -356,7 +356,7 @@
+   local focus=pg:FindFirstChild("HeelKawnChronicleFocus")
+   if d.dest and focus then halls.Visible=false;focus:Fire(d.dest,d.label,d.inside and "chamber" or false,d.traveller) end
+  end)
+- caption(audit,22,9,313,32,"HK301     /     Resident decisions",19,gold)
++ caption(audit,22,9,313,32,"HK303     /     Resident decisions",19,gold)
+  local runner=caption(audit,347,8,300,34,"",13,sage)
+  local status=caption(audit,22,44,920,28,"Reading the living roster…",15,sage)
+  button(audit,877,10,70,29,"Close",13,blue,ink,function()audit.Visible=false end)
+@@ -398,7 +398,7 @@
+   local function attr(k)return workspace:GetAttribute(k)end
+   if attr("HKModelError") then runner.Text="Qwen   /   "..attr("HKModelError"):sub(1,92) end
+   local saved=attr("HKVerifiedGen")
+-  disk.Text=(saved and ("Disk readback matched   /   save "..saved.."   •   tick "..tostring(attr("HKVerifiedTick")).."   •   "..tostring(attr("HKVerifiedBytes")).." bytes") or "No new disk readback yet. Press Save.").."     /     "..tostring(attr("HearthStatus") or "")
++  disk.Text=(saved and ("Session snapshot matched   /   "..saved.."   •   tick "..tostring(attr("HKVerifiedTick")).."   •   "..tostring(attr("HKVerifiedBytes")).." bytes") or "No new disk readback yet. Press Save.").."     /     "..tostring(attr("HearthStatus") or "")
+   boot.Text=d.error or ((attr("HKLoadedTick") and ("Opened save "..tostring(attr("HKLoadedGen")).." at tick "..attr("HKLoadedTick")) or "Started a new world").."     /     Live tick "..d.tick.."     •     "..d.parts.." building components")
+  end)
+  local function overlay()
+@@ -428,17 +428,17 @@
+   local saved=generation>0
+   watch.Text=saved and "Load & observe" or "Observe new world"
+   play.Text=saved and "Load & play" or "Play new world"
+-  meta.Text=saved and ("Local save   "..generation.."     •     Tick   "..(workspace:GetAttribute("HKTitleTick") or 0)) or "New world     •     The three river villages"
++  meta.Text=saved and ("Session snapshot   "..generation.."     •     Tick   "..(workspace:GetAttribute("HKTitleTick") or 0)) or "Fresh test world     •     Three river villages"
+   census.Text=(workspace:GetAttribute("HKHallSize") or 4).." Varkesh     /     The Lantern Ward"
+-  tip.Text="Time is paused. Choose Observe, then Councils to call a gathering or follow the delegates on the road."
++  tip.Text="Test world. Progress lasts only while this launcher is open. Choose Observe, then Councils."
+   if workspace:GetAttribute("HearthResting") then
+    local left=workspace:GetAttribute("HKDeparture")
+-   if left=="clear" then tip.Text="Saved. Qwen idle. Stop Studio first, then close the launcher."
+-   elseif left=="unknown" then tip.Text="Saved. Checking the launcher connection before closing…"
+-   elseif left=="hold" then tip.Text="Saved. Qwen completion uncertain. Keep the launcher and resident records intact. Check the launcher error."
+-   else tip.Text="Saved. Waiting for Qwen to finish. Keep Studio and the launcher open." end
+-  end
+-  link.Text="HK301    /    Qwen 3.5    /    "..(workspace:GetAttribute("HKResponses") or 0).." residents answered this session"
++   if left=="clear" then tip.Text="Qwen idle. Stop Studio first. Closing this launcher ends the test world."
++   elseif left=="unknown" then tip.Text="Paused. Checking the launcher connection before closing…"
++   elseif left=="hold" then tip.Text="Paused. Qwen completion uncertain. Keep the launcher and resident records intact. Check the launcher error."
++   else tip.Text="Paused. Waiting for Qwen to finish. Keep Studio and the launcher open." end
++  end
++  link.Text="HK303    /    Qwen 3.5    /    "..(workspace:GetAttribute("HKResponses") or 0).." residents answered this session"
+   local view=surface.AbsoluteSize
+   fit.Scale=math.max(.1,math.min(1.24,(view.X-40)/990,(view.Y-100)/520))
+  end
+--- a/Game/FAMILY_HANDOFF.md
++++ b/Game/FAMILY_HANDOFF.md
+@@ -1,5 +1,7 @@
+-# HK302 family handoff
++# HK303 First Dawn
+ 
+-Base HK301 ZIP SHA-256 a141b2c020469a8f3a5fa498e338a2271f378256adf6c4ad32318419b6d0d0aa. Apply no manual patches. Use the root launcher and the contained Game directory together. CHANGES_302.patch records the text delta. Use REBUILD_302.py to synchronize the manifest after a development edit.
++This is a launch change based on HK302. The root batch file takes no migration arguments. launch_unified.py allocates an empty temporary directory per process. launch_heelkawn.py points the Studio template and Qwen bridge at that same session. The shared model identity pin, live bridge collision check and in-flight job protection remain active. There is no startup path to the previous import menu. Earlier release tools are included for reference only.
+ 
+-The normal adoption logic lives in first_run_301.py. It probes fixed paths beside the extraction. Manual choices stay visible in the console. Dragging the previous folder onto the launcher takes the direct route through launch_unified.py and launch_heelkawn.py. The copy uses the existing staging checks in hearth.py. The HK301 model pin is rechecked after adoption. Keep the resident ledgers and old source intact. See FAMILY_HANDOFF_301.md for the game implementation.
++Snapshots and per-resident SQLite records support this running session only. A normal exit attempts to remove its own temporary folder unless an inference marker remains. A force-close or file lock can leave temporary files. Later launches never search them. Previous installations are left alone. The temporary directory is private and must not be published.
++
++Use REBUILD_303.py to synchronize the full embedded source, template and manifest after development changes. CHANGES_303.patch is the text delta against 302. The root launcher is the only supported game entry point for this release.
+--- /dev/null
++++ b/Game/FAMILY_HANDOFF_303.md
+@@ -0,0 +1,7 @@
++# HK303 First Dawn
++
++This is a launch change based on HK302. The root batch file takes no migration arguments. launch_unified.py allocates an empty temporary directory per process. launch_heelkawn.py points the Studio template and Qwen bridge at that same session. The shared model identity pin, live bridge collision check and in-flight job protection remain active. There is no startup path to the previous import menu. Earlier release tools are included for reference only.
++
++Snapshots and per-resident SQLite records support this running session only. A normal exit attempts to remove its own temporary folder unless an inference marker remains. A force-close or file lock can leave temporary files. Later launches never search them. Previous installations are left alone. The temporary directory is private and must not be published.
++
++Use REBUILD_303.py to synchronize the full embedded source, template and manifest after development changes. CHANGES_303.patch is the text delta against 302. The root launcher is the only supported game entry point for this release.
+--- /dev/null
++++ b/Game/OFFICIAL_CORRESPONDENCE_303.md
+@@ -0,0 +1,2 @@
++# THQ correspondence 303
++Richard, HK302 found your earlier world but could not import it because a previous inference had no confirmed completion. HK303 starts a new test world with its own resident history. You can observe the councils immediately after world creation without reconciling that prior session. The old world remains intact.
+--- /dev/null
++++ b/Game/PROMPT_TO_DEVELOPER_303.txt
+@@ -0,0 +1 @@
++Keep HK303 in fresh-test mode until Richard requests a persistent baseline. Preserve prior installations and never clear an old inference marker to start a new world. Verify the actual Studio launch and council turns on the testing machine.
+--- /dev/null
++++ b/Game/REBUILD_303.py
+@@ -0,0 +1,73 @@
++"""Run on an extracted HK303 release to synchronize its only place with source."""
++from pathlib import Path
++from lxml import etree as E
++import hashlib,uuid,shutil,json
++root=Path(__file__).resolve().parent
++source=root/'Complete_Embedded_Source'
++place=root/'HeelKawn_303_FirstDawn.rbxlx'
++prior=root/'HeelKawn_300_OathRoads.rbxlx'
++if not place.exists():prior.rename(place)
++def index(t):
++ d={}
++ for e in t.iter('Item'):
++  names=[];v=e
++  while v is not None and v.tag=='Item':
++   names.append(v.findtext('Properties/string[@name="Name"]') or v.get('class'));v=v.getparent()
++  d['/'.join(names[::-1])]=e
++ return d
++t=E.parse(str(place),E.XMLParser(huge_tree=True));items=index(t)
++# Replace the legacy terrain cache. All pages are referenced locally.
++for tag in ('ServerStorage/HK286Terrain','ServerStorage/HK294Terrain'):
++ if tag in items:items[tag].getparent().remove(items[tag])
++def holder(parent,kind,name):
++ e=E.SubElement(parent,'Item',{'class':kind,'referent':'RBX'+uuid.uuid5(uuid.NAMESPACE_URL,'urn:heelkawn:294:'+name).hex.upper()})
++ props=E.SubElement(e,'Properties');E.SubElement(props,'string',{'name':'Name'}).text=name
++ return e
++wide=holder(items['ServerStorage'],'Folder','HK294Terrain')
++terrain=json.loads((root/'WideTerrain/index.json').read_text())
++for name,length,n,digest in terrain['pages']:
++ body=(root/'WideTerrain'/(name+'.txt')).read_bytes()
++ assert len(body)==n and hashlib.sha256(body).hexdigest()==digest
++ e=holder(wide,'StringValue',name)
++ E.SubElement(e.find('Properties'),'string',{'name':'Value'}).text=body.decode('ascii')
++sources={}
++for f in sorted(source.rglob('*.luau')):
++ k=f.relative_to(source).with_suffix('').as_posix()
++ if k not in items:
++  assert k.endswith(('/Inheritance','/Origins','/Homecoming','/RiverHall','/RiverCouncil','/DeepRoad','/Peoples','/Township','/Conclave','/OathRoads','/Stewardship','/CouncilLedger'))
++  kind='LocalScript' if k.endswith(('/Origins','/RiverHall','/Peoples')) else 'ModuleScript'
++  guid=uuid.uuid5(uuid.NAMESPACE_URL,'urn:heelkawn:294:'+k)
++  obj=E.SubElement(items[k.rsplit('/',1)[0]],'Item',{'class':kind,'referent':'RBX'+guid.hex.upper()})
++  props=E.SubElement(obj,'Properties')
++  for tag,name,value in [('string','Name',f.stem),('string','ScriptGuid','{'+str(guid).upper()+'}'),('ProtectedString','Source','')]:
++   E.SubElement(props,tag,{'name':name}).text=value
++  if kind=='LocalScript':E.SubElement(props,'bool',{'name':'Disabled'}).text='false'
++  items[k]=obj
++ body=f.read_text(encoding='utf-8')
++ items[k].find('Properties/ProtectedString[@name="Source"]').text=E.CDATA(body)
++ sources[k]=hashlib.sha256(body.encode()).hexdigest()
++ if (root/'host_candidate'/f.name).is_file():shutil.copyfile(f,root/'host_candidate'/f.name)
++ if (root/f.name).is_file():shutil.copyfile(f,root/f.name)
++t.write(str(place),encoding='utf-8',xml_declaration=False)
++check=index(E.parse(str(place),E.XMLParser(huge_tree=True)))
++assert all(hashlib.sha256(check[k].findtext('Properties/ProtectedString[@name="Source"]').encode()).hexdigest()==v for k,v in sources.items())
++assert len(list(place.parent.glob('*.rbxlx')))==1
++assert len([x for x in check.values() if x.get('class') in ['LocalScript','ModuleScript','Script']])==len(sources)
++for name,_,_,digest in terrain['pages']:
++ assert hashlib.sha256(check['ServerStorage/HK294Terrain/'+name].findtext('Properties/string[@name="Value"]').encode()).hexdigest()==digest
++manifest=root/'MANIFEST_UNIFIED.json'
++old=json.loads(manifest.read_text())
++paths={k for k in old['launch_sha256'] if not k.endswith('.rbxlx')}|{place.name,'hearth.py','TEST_HEARTH.py','TEST_LOCAL_294.py','TEST_RETURN_294.py','REBUILD_294.py','RETURN_WORLD.py','creator_digest.py','TEST_REACHES_293.py','TEST_COUNCIL_293.py','local_checkpoint.py'}
++paths.update(f.relative_to(root).as_posix() for f in source.rglob('*.luau'))
++paths.update({'VERIFY_WORLD.py','TEST_VERIFY_294.py','TEST_RECEIPTS_294.py','BAKE_294.py','TEST_CHART_294.py','TEST_DEEP_294.py'})
++paths.update(p.relative_to(root).as_posix() for p in (root/'WideTerrain').glob('*'))
++paths.add('WATCH_QWEN.bat')
++paths.update(p.name for p in root.glob('*301.py'))
++paths.update(p.name for p in root.glob('*302.py'))
++paths.update(p.name for p in root.glob('*303.py'))
++def sha(path):
++ if path.name=='START_HEELKAWN.bat' and not path.exists() and root.name=='Game':path=root.parent/path.name
++ return hashlib.sha256(path.read_bytes()).hexdigest()
++info=dict(correspondence=303,canonical_place=place.name,normal_launcher='START_HEELKAWN.bat',native_verified=False,source_sha256=sources,launch_sha256={k:sha(root/k) for k in sorted(paths)},candidate_sha256=sha(place),bridge_disabled=False,prior_manifest='MANIFEST_302.json')
++manifest.write_text(json.dumps(info,indent=2))
++print('PASS',len(sources),'embedded scripts identical, one place, source and runtime hashes')
+--- a/Game/START_HERE.md
++++ b/Game/START_HERE.md
+@@ -1,33 +1,19 @@
+-HEELKAWN   /   HK302 LAUNCHER HOTFIX FOR HK301 COVENANT
++HEELKAWN   /   HK303 FIRST DAWN
+ 
+-1. Close the earlier launcher and Studio test. Keep the old folders.
+-2. Extract the entire ZIP into a NEW folder alongside the old HK300
+-   and HK301 installations. Double-click START_HEELKAWN.bat.
+-3. The launcher checks only standard nearby folder names. One saved
+-   world copies automatically. If you see a list, enter its number.
+-   You can also drag the old folder into the console and press Enter.
+-   F explicitly starts fresh. Q exits. No PowerShell is required.
+-4. To bypass detection entirely, drag the closed old installation
+-   folder onto the NEW START_HEELKAWN.bat in a clean extraction.
+-   It will copy and open in one step. On later launches, double-click.
+-5. Wait for My_World ready, then press Play in Studio. The title should
+-   show your saved tick. The game still says HK301 by design.
++1. Close the previous Studio test and launcher.
++2. Extract this entire ZIP into a new folder. Double-click START_HEELKAWN.bat.
++3. Once Studio opens, press Play. Choose Observe new world.
++4. Keep the console open. Stop Studio before closing the console.
+ 
+-This hotfix retains the exact Covenant place and Qwen bridge. Keep the
+-launcher open. You need installed Studio, Python 3, Ollama and qwen3.5:9b.
+-If import is blocked, keep the old folder intact and read the message.
+-Do not start fresh unless you intend to create a separate world.
++Every new launcher session starts from tick zero. No search, no import,
++no choice of prior saves and no changes to old installations. No PowerShell.
++You need installed Roblox Studio, Python 3, Ollama and qwen3.5:9b.
+ 
+-6. Choose Load & observe or Observe new world. Use Councils, then
+-   Hall beside a town to look inside its hall. Before construction
+-   this points at the planned site. WASD flies, Q and E change height,
+-   right mouse looks around and Shift moves faster. F returns to play.
+-   The avatar can act independently while you observe.
+-
+-7. Choose Save & title. Wait until the title says Saved and Qwen idle.
+-   Note the save number and tick. Stop Studio, then close the launcher. Next time compare
+-   the title tick before entering. Use Audit to see the loaded tick
+-   and the advancing live tick.
++Save and Save & title take temporary snapshots within the open session.
++They let you test the world, Audit and council records. They do not carry
++progress into another launch. Closing the launcher ends this test world.
++If Studio Play is restarted under the SAME open launcher, it can reopen
++that session's checkpoint. Restart the launcher for a fresh world.
+ 
+ What to watch
+ 
+@@ -101,28 +87,8 @@
+    questions. A matching transcript proves which prompts and outputs
+    the local bridge recorded. Judge the argument by reading it.
+ 
+-9. Use Save & title. At Saved and Qwen idle, note the generation and
+-   tick. Stop Studio, then close the launcher. Reopen the same folder.
+-   Check the title before loading. In Audit compare Opened save and
+-   its tick, since live time starts advancing after entry. Use Minutes
+-   and Verify saved turns again to check the previous dispatch before
+-   another session replaces it. The save number can advance on autosave.
+-
+-When an assembly ends without a letter
+-
+-Read Minutes for its last result or bridge error. A busy runner or
+-temporary failure can retry the same person up to three times. Waiting
+-delegates remain seated. A missing participant, a safety limit, invalid
+-answer or unconfirmed model completion can end a session. An interrupted
+-session cannot produce a synthetic dispatch. If completion is uncertain,
+-keep the launcher and ledgers intact. Preserve the specific error.
+-Never delete the marker, local key or either database to force a launch.
+-
+-Travel resumes from a saved route. On a full restart during deliberation
+-the same delegation reopens the floor. Prior partial HK301 testimony
+-is labelled separately. Stale jobs cannot sign the new session. A signed
+-dispatch survives the return journey. A forced exit can lose work after
+-the last confirmed save. The two most recent checkpoints rotate locally.
++9. Finish with Save & title if you want to wait for Qwen to finish.
++   Stop Studio, then close the launcher. The next launch is independent.
+ 
+ What a decision changes
+ 
+@@ -174,9 +140,5 @@
+ in the lower chamber and its passage, use Touch a nearby rune cache.
+ Each pays 10 silver once per character and adds 600 ticks of Windstep.
+ 
+-Private Studio development build
+-The complete place and source are in Game. Use the root launcher for
+-the private checkpoint key and local model connection. Do not publish
+-a generated private place. No external accounts, scripts, or downloads
+-are needed beyond the installed prerequisites above.
+-Read Game/VERIFICATION_301.md for test coverage and open limits.
++This is a private Studio development build. Never publish the temporary
++private place. See Game/VERIFICATION_303.md for test coverage.
+--- /dev/null
++++ b/Game/TEST_FRESH_303.py
+@@ -0,0 +1,64 @@
++"""Two independent sessions. Real Studio place staging and database creation, controlled process and model calls."""
++import tempfile,sys,os,threading,json
++from pathlib import Path
++from unittest.mock import patch
++import local_checkpoint as cp
++import launch_unified as start
++import launch_heelkawn as launcher
++import model_bridge as bridge
++import hearth
++from websockets.sync.client import connect
++
++def forbid(*args,**kwargs):
++    raise AssertionError('User input, old save search or migration attempted')
++
++def test():
++    with tempfile.TemporaryDirectory() as d:
++        base=Path(d)
++        for n in (300,301,302,303):
++            root=base/f'GPT_HEELKAWN_{n}_IMPLEMENTATION'/'Game'
++            root.mkdir(parents=True)
++            (root/'My_World').mkdir()
++            (root/'My_World/world.sqlite3').write_bytes(b'broken old world')
++            (root/'Resident_Minds').mkdir()
++            bridge.hold_path(root/'Resident_Minds').write_bytes(b'old incomplete call')
++            (root/'HeelKawn_300_OathRoads.rbxlx').touch()
++        old={p:p.read_bytes() for p in base.rglob('*') if p.is_file()}
++        real=launcher.ROOT
++        sessions=[];keys=[];servers=[]
++        def boot(folder,source):
++            assert folder not in sessions and folder!=root and not any(folder.iterdir())
++            assert bridge.DATA==folder/'Resident_Minds'
++            sessions.append(folder)
++            store,key,place=hearth.prepare(folder,real/source.name)
++            assert store.load()[:2]==(0,0) and key not in keys
++            keys.append(key)
++            srv=cp.start(store,key,0)
++            servers.append(srv)
++            threading.Thread(target=srv.serve_forever,daemon=True).start()
++            with connect('ws://127.0.0.1:'+str(srv.socket.getsockname()[1]),compression=None) as socket:
++                socket.send(json.dumps(dict(op='load',token=key,id='1')))
++                assert json.loads(socket.recv())['result']['generation']==0
++            srv.shutdown()
++            return place
++        def serve(fp,on_ready):
++            assert fp=='fixture'
++            service=bridge.Service(root=bridge.DATA,verified_digest=fp)
++            assert not service.uncertain and service.root.parent==sessions[-1]
++            on_ready()
++            if len(sessions)==1:bridge.claim_inference(bridge.DATA,'action')
++        def opened():
++            assert launcher.WORLD.is_file() and keys[-1] in launcher.WORLD.read_text(encoding='utf-8')
++        with patch.object(launcher,'ROOT',root),patch.object(launcher,'ensure_ollama',return_value={}),patch.object(bridge,'installed_digest',return_value='fixture'),patch.object(bridge,'check_pin'),patch.object(launcher,'bridge_status',return_value=None),patch.object(hearth,'boot',boot),patch.object(bridge,'serve',serve),patch.object(launcher,'open_world',opened),patch.object(hearth,'import291',forbid),patch('builtins.input',forbid),patch('os.walk',forbid):
++            try:
++                assert start.main([])==0
++                assert bridge.hold_path(sessions[0]/'Resident_Minds').is_file()
++                assert start.main([])==0
++                assert len(sessions)==2 and not sessions[1].exists()
++                assert all(p.read_bytes()==v for p,v in old.items())
++                print('PASS two launches at generation 0, fresh keys, isolated Qwen ledgers, no search, prompt or old-world writes')
++                print('PASS unfinished test job preserved and next launch independent')
++            finally:
++                import shutil
++                for s in sessions:shutil.rmtree(s,ignore_errors=True)
++if __name__=='__main__':test()
+--- /dev/null
++++ b/Game/TEST_LAUNCH_303.py
+@@ -0,0 +1,38 @@
++"""Exercise a session with real local HTTP and both websocket services on disposable ports."""
++from pathlib import Path
++from unittest.mock import patch
++import threading,json
++import launch_unified as u, launch_heelkawn as l,model_bridge as b,hearth,studio_transport
++from websockets.sync.client import connect
++def run():
++    ports={};ready=threading.Event();done=[]
++    http=b.ThreadingHTTPServer
++    def bind(addr,handler):
++        ports['http']=http(('127.0.0.1',0),handler)
++        return ports['http']
++    def port(label,fn):
++        def wrapped(*args):
++            ports[label]=fn(*args,port=0)
++            return ports[label]
++        return wrapped
++    with patch.object(l,'ensure_ollama',return_value={}),patch.object(b,'installed_digest',return_value='fixture'),patch.object(b,'check_pin'),patch.object(l,'bridge_status',return_value=None),patch.object(b,'ThreadingHTTPServer',bind),patch.object(studio_transport,'start',port('actor',studio_transport.start)),patch.object(hearth,'start',port('save',hearth.start)),patch.object(l,'open_world',ready.set):
++        t=threading.Thread(target=lambda:done.append(u.main([])),daemon=True)
++        t.start()
++        assert ready.wait(12)
++        try:
++            root=l.WORLD.parent.parent
++            h=l.get('http://127.0.0.1:%s/health'%ports['http'].server_address[1])
++            assert h['ready'] and h['bridgeBuild']==303 and h['dataRootId']==b.data_root_id(root/'Resident_Minds')
++            for name,req in [('actor',dict(id='1',path='hello')),('save',dict(id='1',op='load',token=(root/'My_World/local.key').read_text()))]:
++                with connect('ws://127.0.0.1:%s'%ports[name].socket.getsockname()[1],compression=None) as ws:
++                    ws.send(json.dumps(req))
++                    result=json.loads(ws.recv())['result']
++                    if name=='actor':assert result['ready'] and result['exactDecision']
++                    else:assert result['generation']==0 and result['tick']==0
++            print('PASS fresh private world at tick zero and matching Qwen service. HTTP and both WebSockets connected.')
++        finally:
++            ports['save'].shutdown()
++            ports['http'].shutdown()
++            t.join(5)
++        assert done==[0]
++if __name__=='__main__':run()
+--- /dev/null
++++ b/Game/VERIFICATION_303.md
+@@ -0,0 +1,7 @@
++# HK303 startup verification
++
++TEST_FRESH_303.py ran two launcher calls with broken old checkpoints, existing inference markers and a deliberately unfinished first test job. Both fresh worlds opened with independent access keys at generation zero. Recursive scanning, console input and import functions were trapped. None was invoked. The old files were unchanged.
++
++TEST_LAUNCH_303.py exercised the real private place staging, loopback HTTP service, actor WebSocket and checkpoint WebSocket. The fresh checkpoint reported generation zero and tick zero. The Qwen bridge used the same session directory. TEST_RECEIPTS_301.py used simulated model replies for the decision and receipt paths. Logs are in Results_303.
++
++The Windows shell, Roblox Studio rendering and live Qwen inference were not available for this run. The root guide gives the native startup steps. Look for generation 0, tick 0 and Genesis resident bridge READY. Each launch is disposable.
+--- a/Game/host_candidate/HeelKawnWorld.luau
++++ b/Game/host_candidate/HeelKawnWorld.luau
+@@ -13,8 +13,8 @@
+ Workspace:SetAttribute("HearthResting",false)
+ Workspace:SetAttribute("HearthInferenceAfter",1e12)
+ Workspace:SetAttribute("HeelKawnGenesisConnection","World loading")
+-assert(game:GetService("RunService"):IsStudio(), "HK301 development preview is Studio-only")
+-Workspace:SetAttribute("HeelKawnBuild","HK301")
++assert(game:GetService("RunService"):IsStudio(), "HK303 development preview is Studio-only")
++Workspace:SetAttribute("HeelKawnBuild","HK303")
+ if Workspace:GetAttribute("HeelKawnGenesisModel")==nil then Workspace:SetAttribute("HeelKawnGenesisModel",true) end
+ Workspace:SetAttribute("HeelKawnStartupError", "")
+ Workspace:SetAttribute("HeelKawnLiveTick", 0)
+@@ -87,7 +87,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK301-Covenant", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK303-FirstDawn", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.atTitle=WorldSave.localEnabled()
+ Workspace:SetAttribute("HKTitle",HKDiag.atTitle)
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+--- a/Game/launch_heelkawn.py
++++ b/Game/launch_heelkawn.py
+@@ -4,7 +4,7 @@
+ import model_bridge as b
+ from verify_release import verify
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_301_Covenant.rbxlx'
++WORLD=ROOT/'HeelKawn_303_FirstDawn.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+@@ -42,108 +42,22 @@
+     try:os.startfile(str(world))
+     except OSError:print('Open this file manually in Roblox Studio:',world,flush=True)
+ 
+-def relay_world(url,token,source=WORLD):
+-    if not re.fullmatch(r'https://[a-z0-9-]+\.trycloudflare\.com',url) or not re.fullmatch(r'[0-9a-f]{64}',token):raise ValueError('Invalid relay configuration')
+-    text=source.read_text(encoding='utf-8')
+-    for old,new in [('local relayUrl = ""','local relayUrl = '+json.dumps(url)),('local relayToken = ""','local relayToken = '+json.dumps(token))]:
+-        if text.count(old)!=1:raise ValueError('Unexpected place template')
+-        text=text.replace(old,new,1)
+-    target=source.with_name('HeelKawn_301_HTTPS_PRIVATE_'+secrets.token_hex(8)+'.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
+-
+-def start_relay(fp):
+-    print('OPTIONAL INTERNET MODE: world observations and model replies travel through Cloudflare HTTPS. Qwen and its weights remain local. Never share or publish the generated private place.',flush=True)
+-    if input('Type YES to authorize this temporary HTTPS connection: ').strip()!='YES':return
+-    exe=shutil.which('cloudflared') or str(ROOT/'cloudflared.exe')
+-    if not Path(exe).is_file():raise RuntimeError('Optional HTTPS requires an already installed cloudflared. No download was started. Use the ordinary local Qwen launch instead.')
+-    token=secrets.token_hex(32);errors=[]
+-    def origin():
+-        try:b.serve(fp,token=token)
+-        except Exception as e:errors.append(e)
+-    threading.Thread(target=origin,daemon=True).start()
+-    def health(url):
+-        req=urllib.request.Request(url+'/health',headers={'Authorization':'Bearer '+token})
+-        with urllib.request.urlopen(req,timeout=5) as response:return json.load(response)
+-    for _ in range(20):
+-        if errors:raise errors[0]
+-        try:
+-            if health('http://127.0.0.1:8766').get('digest')==fp:break
+-        except (OSError,ValueError):pass
+-        time.sleep(.5)
+-    else:raise RuntimeError('Authenticated local origin did not start')
+-    proc=subprocess.Popen([exe,'tunnel','--url','http://127.0.0.1:8766'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,encoding='utf-8',errors='replace')
+-    messages=queue.Queue();target=None
+-    def drain():
+-        for line in proc.stdout:
+-            m=re.search(r'https://[a-z0-9-]+\.trycloudflare\.com',line)
+-            if m:messages.put(m.group())
+-    threading.Thread(target=drain,daemon=True).start()
+-    try:
+-        try:url=messages.get(timeout=60)
+-        except queue.Empty:raise RuntimeError('Temporary Cloudflare URL not received; check internet or cloudflared configuration')
+-        for _ in range(20):
+-            if proc.poll() is not None:raise RuntimeError('Cloudflare tunnel exited')
+-            try:
+-                response=health(url)
+-                if response.get('digest')==fp and response.get('protocol')==b.PROTOCOL and response.get('ready') and response.get('exactDecision'):break
+-            except (OSError,ValueError):pass
+-            time.sleep(1)
+-        else:raise RuntimeError('Public HTTPS authenticated health check failed')
+-        target=relay_world(url,token,WORLD);print('Authenticated HTTPS route verified. Opening private Studio place. Keep this window open.',flush=True);open_world(target)
+-        while proc.poll() is None:time.sleep(1)
+-        raise RuntimeError('HTTPS tunnel stopped')
+-    finally:
+-        if proc.poll() is None:
+-            proc.terminate()
+-            try:proc.wait(timeout=5)
+-            except subprocess.TimeoutExpired:proc.kill();proc.wait()
+-        if target:
+-            try:target.unlink()
+-            except OSError:pass
+-
+-def main(source=None):
++def main(session):
+     global WORLD
+     import hearth
+     print(f"Release integrity verified: {verify()} files",flush=True)
+-    print("HK302 launcher / HK301 experimental mixed-inference preview: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.",flush=True)
+-    if b.hold_path(b.DATA).exists():raise RuntimeError('Prior inference marker present; development review required before starting Ollama or probing')
+-    import local_checkpoint
+-    if (ROOT/"My_World").exists():local_checkpoint.Store(ROOT/"My_World"/"world.sqlite3")
+-    tags=ensure_ollama();names=[x.get('name') for x in tags.get('models',[])];print('Installed models:',', '.join(str(n) for n in names),flush=True)
+-    fp=b.installed_digest();b.check_pin(fp)
+-    existing=bridge_status()
+-    if '--https' in sys.argv and existing is not None:raise RuntimeError('Close the existing bridge before starting HTTPS mode')
+-    if existing is not None:
+-        if existing.get('bridgeBuild')!=b.BUILD or existing.get('protocol')!=b.PROTOCOL or not existing.get('ready') or not existing.get('exactDecision') or existing.get('digest')!=fp or existing.get('model')!=b.MODEL:raise RuntimeError('Existing bridge incompatible or model identity differs. Close the old bridge window and rerun.')
+-        if existing.get('inferenceTelemetry',{}).get('uncertainHold') is True:raise RuntimeError('Existing bridge is holding an uncertain inference; preserve logs and investigate before recovery.')
+-        if existing.get('dataRootId')!=b.data_root_id(b.DATA):raise RuntimeError('Existing bridge uses another or unidentified Resident_Minds directory. Close its console normally before starting this package; no ledger was moved.')
+-        if existing.get('inferenceTelemetry',{}).get('configuredGpuLayers')!=b.GPU_LAYERS:raise RuntimeError('Existing bridge is not configured for the requested 12 GPU layers. Close its console normally before restarting.')
+-        raise RuntimeError('This world already has an active bridge. Use the open Studio window or close the other launcher first.')
+-    # Do not load a second workload during terrain and GPU initialization.
+-    # Model fingerprint and configured GPU placement are checked before Studio.
+-    # Actual structured inference starts with the first resident observation.
+-    verified=fp
+-    print('Installed model verified:',b.MODEL,'| 12 GPU layers',flush=True)
+-    print('Qwen will start on the first resident request after the world opens.',flush=True)
+-    # Do not open the place before the listening socket has been bound.
+-    if source is not None:
+-        print('Opening a copy of',source,flush=True)
+-        hearth.import291(ROOT,source)
+-        b.check_pin(fp)
+-    elif os.name=='nt' and '--bridge-only' not in sys.argv:
+-        from first_run_301 import adopt
+-        if adopt(ROOT):b.check_pin(fp)
+-    WORLD=hearth.boot(ROOT,WORLD)
+-    if '--https' in sys.argv:start_relay(verified)
+-    else:b.serve(verified,on_ready=None if '--bridge-only' in sys.argv else open_world)
+-
+-def qualification_cli_allowed(args):
+-    # No normal launch or HTTPS relay until native qualification has been completed.
+-    return len(args)==2 and set(args)=={'--development-qualification','--bridge-only'}
+-
+-if __name__=='__main__':
+-    if not qualification_cli_allowed(sys.argv[1:]):
+-        print('HK301 engineering launcher is held for development qualification. Gameplay is not cleared; no model or Studio was started.',flush=True)
+-        sys.exit(2)
+-    try:main()
+-    except KeyboardInterrupt:print('Bridge stopped.',flush=True)
+-    except Exception as e:print('STARTUP FAILED:',b.safe_error(e),flush=True);sys.exit(1)
++    # Each launcher owns a new empty directory and a new Studio access token.
++    session=Path(session)
++    if not session.is_dir() or any(session.iterdir()):
++        raise RuntimeError('The test session directory must be new and empty.')
++    if bridge_status() is not None:
++        raise RuntimeError('A HeelKawn bridge is already open. Close its Studio test and launcher, then start HK303 again.')
++    b.DATA=session/'Resident_Minds'
++    tags=ensure_ollama()
++    fp=b.installed_digest()
++    b.check_pin(fp)
++    print('Installed model verified:',b.MODEL,'| 12 GPU layers. Starts on the first resident request.',flush=True)
++    source=ROOT/'HeelKawn_303_FirstDawn.rbxlx'
++    WORLD=hearth.boot(session,source)
++    print('Fresh world ready. Opening Studio. Press Play, then Observe new world.',flush=True)
++    b.serve(fp,on_ready=open_world)
+--- a/Game/launch_unified.py
++++ b/Game/launch_unified.py
+@@ -1,76 +1,36 @@
+-"""One user entry point for HK301; same world and existing Qwen in all routes."""
+-import argparse
+-import os
+-import shutil
+-import sys
++"""HK303. Temporary fresh test worlds, isolated per launcher."""
+ from pathlib import Path
++import argparse,sys,tempfile,shutil,traceback
+ import launch_heelkawn as launch
+ 
+-
+ def main(args=None):
+-    parser=argparse.ArgumentParser(description='HeelKawn HK301 unified development preview')
++    parser=argparse.ArgumentParser(description="HK303 fresh test world")
++    parser.add_argument('--check',action='store_true',help='Check release files without opening Studio')
++    options=parser.parse_args(args)
+     for stream in (sys.stdout,sys.stderr):
+         if hasattr(stream,'reconfigure'):stream.reconfigure(errors='replace')
+-    modes=parser.add_mutually_exclusive_group()
+-    modes.add_argument('--import-291','--import-292','--import-293','--import-294','--import-295','--import-296','--import-297','--import-298','--import-299','--import-300',dest='import_291',metavar='FOLDER',help='Copy an intact, closed HK291, HK292, HK293 , HK294 , HK295 , HK296 , HK297 , HK298 or HK299 world once into an empty installation')
+-    modes.add_argument('--check',action='store_true',help='Verify game files, local save and Python dependencies without launching graphics or inference')
+-    modes.add_argument('--https',action='store_true',help='Optional authenticated Studio relay; requires existing cloudflared and explicit consent')
+-    modes.add_argument('--bridge-only',action='store_true',help='Reconnect the existing Qwen bridge without opening another Studio window')
+-    modes.add_argument('--feedback',action='store_true',help='Read-only resident evidence export; no model or Studio startup')
+-    modes.add_argument('--use-world',metavar='FOLDER',help='Copy this closed world and launch in a fresh folder')
+-    options=parser.parse_args(args)
++    folder=None
+     try:
+-        if options.check or options.import_291:
+-            import hearth, local_checkpoint
++        if options.check:
+             print('Verified',launch.verify(),'runtime files')
+-            if options.import_291:
+-                hearth.import291(launch.ROOT,Path(options.import_291))
+-                print('Imported a private copy. Use START_HEELKAWN.bat to play.')
+-            db=launch.ROOT/'My_World'/'world.sqlite3'
+-            if db.parent.exists():
+-                print('World generation and tick',local_checkpoint.Store(db).load()[:2])
+-            else:print('No local world in this folder yet.')
+             return 0
+-        if options.feedback:
+-            from EXPORT_NATIVE_260 import qualify
+-            import json
+-            launch.verify()
+-            report=qualify(launch.b.DATA)
+-            path=launch.ROOT/'HK301_NATIVE_EVIDENCE.json'
+-            tmp=path.with_suffix('.tmp')
+-            tmp.write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding='utf-8')
+-            tmp.replace(path)
+-            print('Evidence saved:',path,flush=True)
+-            print('Review before sharing: includes resident observations and model replies; not a physical save.',flush=True)
+-            return 0
+-        if os.environ.get('HK276_DEV_CPU_ISOLATION')=='1':
+-            raise RuntimeError('CPU-only diagnostic flag is active. This launcher requires the existing 12-layer configuration; no settings were changed.')
+-        if options.https:
+-            exe=shutil.which('cloudflared') or str(launch.ROOT/'cloudflared.exe')
+-            if not Path(exe).is_file():
+-                raise RuntimeError('Optional HTTPS requires an existing cloudflared executable. No download started. Ordinary START_HEELKAWN.bat uses local Qwen.')
+-        if launch.b.hold_path(launch.b.DATA).exists():
+-            raise RuntimeError('Prior inference marker present. Preserve the existing ledger and marker; no model or Studio started.')
+-        print('HK302 hotfix for HK301 | Qwen3.5:9b | 12 GPU layers | Studio development preview',flush=True)
+-        print('Keep this folder and console for resident evidence. Choose Save & title before stopping Studio.',flush=True)
+-        previous=sys.argv
+-        try:
+-            sys.argv=[previous[0]]+(['--https'] if options.https else ['--bridge-only'] if options.bridge_only else [])
+-            if options.use_world:launch.main(source=Path(options.use_world))
+-            else:launch.main()
+-        finally:
+-            sys.argv=previous
++        print('HK303 First Dawn | fresh world | local Qwen3.5:9b',flush=True)
++        print('No save search or import. Session progress resets on a new launch.',flush=True)
++        print('Keep this window open. Stop Studio before closing it.',flush=True)
++        folder=Path(tempfile.mkdtemp(prefix='HeelKawn303_'))
++        launch.main(folder)
+         return 0
+     except KeyboardInterrupt:
+-        print('Bridge stopped.',flush=True)
++        print('Test session stopped.',flush=True)
+         return 0
+     except Exception as exc:
+-        import traceback
+         try:(launch.ROOT/'STARTUP_ERROR.txt').write_text(traceback.format_exc(),encoding='utf-8')
+         except OSError:pass
+         print('STARTUP FAILED:',launch.b.safe_error(exc),flush=True)
+-        print('Keep this folder. See STARTUP_ERROR.txt for details.',flush=True)
++        print('See Game/STARTUP_ERROR.txt for details.',flush=True)
+         return 1
+-
++    finally:
++        if folder and not launch.b.hold_path(folder/'Resident_Minds').exists():
++            shutil.rmtree(folder,ignore_errors=True)
+ if __name__=='__main__':
+     sys.exit(main())
+--- a/Game/model_bridge.py
++++ b/Game/model_bridge.py
+@@ -34,7 +34,7 @@
+ 
+ MODEL='qwen3.5:9b'
+ PROTOCOL=242  # wire-compatible so a running 242 world can reconnect
+-BUILD=301
++BUILD=303
+ INFERENCE_TIMEOUT=240
+ # Mixed CPU/GPU inference, not an unlimited GPU allocation and not CPU-only.
+ # Ollama num_gpu is a layer cap, not a VRAM guarantee. Same weights and context.
+@@ -740,7 +740,7 @@
+         with self.lock:
+             row=self.jobs.get(job) if ident(job) else None
+             return {'unavailable':True} if not row else {'pending':True} if row['result'] is None else row['result']
+-SERVICE=Service()
++SERVICE=None
+ AUTH_TOKEN=None
+ class Handler(BaseHTTPRequestHandler):
+     def send_json(self,status,r):
+@@ -769,7 +769,7 @@
+ def serve(fp,on_ready=None,token=None):
+     global SERVICE, AUTH_TOKEN
+     AUTH_TOKEN=token
+-    SERVICE=Service(verified_digest=fp)
++    SERVICE=Service(root=DATA,verified_digest=fp)
+     with ThreadingHTTPServer(('127.0.0.1',8766),Handler) as server:
+         from studio_transport import start
+         ws=start(SERVICE) if token is None else None

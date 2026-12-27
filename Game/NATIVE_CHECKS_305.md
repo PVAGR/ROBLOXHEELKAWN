@@ -1,0 +1,2 @@
+# Native qualification not executed
+Use authorized developer hardware with the existing Qwen3.5:9b and 12 GPU layers. Keep prior installations and active session intact. Compare matched seed and duration; track commanded movement, actual arrivals, access refusals, field steps, council alternatives, model request-to-outcome lifecycle, real township workshop use, and durable restoration. Do not count local dialogue as Qwen inference. No native rendering, physics, model or restore qualification was performed for HK305.

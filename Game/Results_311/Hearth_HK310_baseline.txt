@@ -1,0 +1,24 @@
+[HeelKawnDuplication] host ready (EntityDuplication + EntityCombat frameworks armed)
+WARN	[WorldSave] DataStore not available (Studio without API access, or service error)
+[HeelKawnWorld] Kernel.init done, tick=0
+[EnvironmentAlignment] Grid initialized: 25x25 cells, cellSize=50
+[HeelKawn] Founding biomes: 12 cacti, 12 jungle berries, 10 greatwood, 10 frost berries
+[HeelKawn] Sunlight island: 24 berry bushes, 24 stone nodes
+[HeelKawn] Lunar island: 24 berry bushes, 24 stone nodes
+[HeelKawnWorld] No save loaded: DataStore not available
+WARN	[WorldSave] Auto-save disabled — DataStore not available
+[HK286] Session only. Stop ends this world. Live storage is isolated.
+PASS server startup	10	135	113	207
+PASS player registered
+FAILED LINE  local b=assert(packets.villageBook,'missing book')
+Traceback (most recent call last):
+  File "/tmp/hk310baseline/Game/TEST_HEARTH.py", line 94, in <module>
+    test(path)
+    ~~~~^^^^^^
+  File "/tmp/hk310baseline/Game/TEST_HEARTH.py", line 86, in test
+    try:run(src)
+        ~~~^^^^^
+  File "/tmp/hk310baseline/Game/Merge_FirstLight/Tests/lua_test_harness.py", line 13, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "-- Narrow test double for server wiring and e..."]:62674: missing book

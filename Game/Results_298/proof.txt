@@ -1,0 +1,89 @@
+[HeelKawnDuplication] host ready (EntityDuplication + EntityCombat frameworks armed)
+[HeelKawnWorld] Kernel.init done, tick=0
+[EnvironmentAlignment] Grid initialized: 25x25 cells, cellSize=50
+[HeelKawn] Founding biomes: 12 cacti, 12 jungle berries, 10 greatwood, 10 frost berries
+[HeelKawn] Sunlight island: 24 berry bushes, 24 stone nodes
+[HeelKawn] Lunar island: 24 berry bushes, 24 stone nodes
+[HeelKawnWorld] Restoring world from save...
+[EnvironmentAlignment] Imported grid: 0 cells, global alignment=0.0
+[WorldPersistence] Imported state: tick=658, Frashokereti achieved=false
+[WorldMemory] Imported 78 chronicle lines, 40 memory units
+[HeelKawnWorld] World restored: 10 people, Year 1, Tick 658
+[Hearth] Shared world and player autosave active
+PASS server startup	10	69	80	174
+[HeelKawnWorld] Restored player TestPlayer from save (alignment=36.7, profession=Miner)
+PASS player registered
+PASS heartbeat	Starting simulation	0
+UI	FirstLight
+UI	HeelKawnPlayerUI
+UI	HeelKawnInterface
+UI	HeelKawnOnboarding
+UI	FieldBook
+UI	Origins
+UI	RiverHall
+UI	Peoples
+UI	Chronicle
+UI	CreatorBoardUI
+UI	HeelKawnAmbience
+UI	HeelKawnChatUI
+UI	HeelKawnDreamVeil
+[HeelKawnDuplicateUI] test panel active (Studio only)
+UI	HeelKawnDuplicateUI
+UI	HeelKawnLabels
+UI	HeelKawnObserver
+World committed | generation 14 | bytes 296178
+PASS audit page, unserved actors do not count, observer denied construction	15
+Moss Cottage	House built at 141, 135 for 8 wood.
+Ember Lodge	House built at 167, 143 for 8 wood.
+Blue Lantern	House built at 190, 141 for 8 wood.
+Reedwright	Workshop built at 220, 132 for 8 wood.
+Copper Kiln	Workshop built at 260, 126 for 8 wood.
+Tidewright	Workshop built at 300, 132 for 8 wood.
+PASS six distinct plans, paid personal placement, refused overlap and insufficient funds
+World committed | generation 15 | bytes 336925
+PASS Save and Audit readback
+OFFLINE or unmatched bridge | <urlopen error [Errno 111] Connection refused>
+PENDING  live bridge has not confirmed a response in this saved run.
+SAVED   generation 15 | tick 681 | run 0000000000 | accounts 1 | residents 10 | pieces 37
+        SQLite, checkpoint digest, typed checksum and retained history verified.
+COUNCIL  The Fork + Emberfell Negotiating | tick 672
+COUNCIL  Emberfell + Lapis Ford Allied | tick 564
+COUNCIL  Lapis Ford + The Fork Negotiating | tick 618
+WARD 5 residents | 1 births | 5 buildings | 3 traditions
+PERSONAL 0 / 15 living residents have a recorded model reply in this save
+WAITING  HeelKawnian1:0, HeelKawnian2:0, HeelKawnian3:0, HeelKawnian4:0, HeelKawnian5:0, HeelKawnian6:0, HeelKawnian7:0, HeelKawnian8:0, Wanderer1:0, Wanderer2:0, varkesh:Kesh, varkesh:Orri, varkesh:Tavik, varkesh:Zurra, varkesh:Isha
+PENDING  The Fork | residents=4 votes=1 qBallots=0 proposals=0 applied=0 letters=0 delivered=0 advice=0 errors=0
+PENDING  Emberfell | residents=3 votes=1 qBallots=0 proposals=0 applied=0 letters=0 delivered=0 advice=0 errors=0
+PENDING  Lapis Ford | residents=3 votes=0 qBallots=0 proposals=0 applied=0 letters=0 delivered=0 advice=0 errors=0
+PENDING  Kesh | At home | memories 13 | proposals=0 applied=0 letters=0 delivered=0 advice=0 errors=0
+PENDING  Orri | Returning | memories 1 | proposals=0 applied=0 letters=0 delivered=0 advice=0 errors=0
+PENDING  Tavik | At home | memories 16 | proposals=0 applied=0 letters=0 delivered=0 advice=0 errors=0
+PENDING  Zurra | raiseHome / Hearth house 6 | memories 17 | proposals=0 applied=0 letters=0 delivered=0 advice=0 errors=0
+PENDING  Isha | At home | memories 6 | proposals=0 applied=0 letters=0 delivered=0 advice=0 errors=0
+HALL PENDING  wait for individual actions, letters, and another save.
+PLAYER    Nimari | silver 11 | hull stage 0 | skiffs sold 1
+DEEP ROAD  food 15 | trust 2 | patrol 2 on duty
+Missing evidence. Let play continue, save again and recheck. Silence or proposals alone do not prove delivery.
+Counts cover the latest saved run through its saved tick. Bridge health is live. A saved run can precede the current session.
+PENDING   live Qwen and all communities have not yet been verified together.
+Saved-run check	Save 15  •  tick 681  /  Live Qwen unconfirmed  /  0/15 starts  •  0 authors  /  Awaiting HeelKawnian1:0, HeelKawnian2:0, HeelKawnian3:0
+World committed | generation 16 | bytes 337291
+PASS plans generation 16 tick 687 bytes 337291 socket requests 64
+[HeelKawnDuplication] host ready (EntityDuplication + EntityCombat frameworks armed)
+[HeelKawnWorld] Kernel.init done, tick=0
+[EnvironmentAlignment] Grid initialized: 25x25 cells, cellSize=50
+[HeelKawn] Founding biomes: 12 cacti, 12 jungle berries, 10 greatwood, 10 frost berries
+[HeelKawn] Sunlight island: 24 berry bushes, 24 stone nodes
+[HeelKawn] Lunar island: 24 berry bushes, 24 stone nodes
+[HeelKawnWorld] Restoring world from save...
+[EnvironmentAlignment] Imported grid: 0 cells, global alignment=0.0
+[WorldPersistence] Imported state: tick=687, Frashokereti achieved=false
+[WorldMemory] Imported 82 chronicle lines, 40 memory units
+[HeelKawnWorld] World restored: 10 people, Year 1, Tick 687
+[Hearth] Shared world and player autosave active
+PASS server startup	10	69	80	174
+[HeelKawnWorld] Restored player TestPlayer from save (alignment=45.4, profession=Miner)
+PASS player registered
+PASS verified restart before advancing time	687	10	37
+PASS original location on second read
+PASS reopen generation 16 tick 687 bytes 337291 socket requests 16

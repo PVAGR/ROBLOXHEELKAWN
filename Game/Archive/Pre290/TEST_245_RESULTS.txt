@@ -1,0 +1,69 @@
+test_500_fallback_then_letter (test245.FocusInference.test_500_fallback_then_letter) ... ok
+test_compact_action_keeps_current_observation_and_cost (test245.FocusInference.test_compact_action_keeps_current_observation_and_cost) ... ok
+test_empty_receipt_object_and_context (test245.FocusInference.test_empty_receipt_object_and_context) ... ok
+test_fast_action_first_pass_and_timing (test245.FocusInference.test_fast_action_first_pass_and_timing) ... ok
+test_invalid_action_then_fail (test245.FocusInference.test_invalid_action_then_fail) ... ok
+test_length_retry_has_larger_non_thinking_budget (test245.FocusInference.test_length_retry_has_larger_non_thinking_budget) ... ok
+test_length_then_valid_action (test245.FocusInference.test_length_then_valid_action) ... ok
+test_preflight_pin (test245.FocusInference.test_preflight_pin) ... ok
+test_real_transport_letter_exact (test245.FocusInference.test_real_transport_letter_exact) ... ok
+test_real_ws_242_compatibility_and_letter (test245.FocusInference.test_real_ws_242_compatibility_and_letter) ... letter | a | tick 10 | letter generated (delivery unconfirmed) | 284363668dc04e028085383ad26bc65f | 0.1s
+ok
+test_silence_not_retried_or_letter (test245.FocusInference.test_silence_not_retried_or_letter) ... ok
+test_timeout_not_repeated (test245.FocusInference.test_timeout_not_repeated) ... ok
+test_truncated_letter_never_posted (test245.FocusInference.test_truncated_letter_never_posted) ... ok
+test_action_fairness_no_wait_for_absent_resident (test245.Continuity.test_action_fairness_no_wait_for_absent_resident) ... ok
+test_actual_fair_turn_defers_repeated_actor_for_recent_peer (test245.Continuity.test_actual_fair_turn_defers_repeated_actor_for_recent_peer) ... ok
+test_bounded_recall_preserves_all_outcomes_and_contrast (test245.Continuity.test_bounded_recall_preserves_all_outcomes_and_contrast) ... ok
+test_computational_wait_not_counted_as_stalled_physics (test245.Continuity.test_computational_wait_not_counted_as_stalled_physics) ... ok
+test_cost_evidence_and_changed_blocker_letter_opportunity (test245.Continuity.test_cost_evidence_and_changed_blocker_letter_opportunity) ... ok
+test_manifest_preserves_world_genesis_and_safety (test245.Continuity.test_manifest_preserves_world_genesis_and_safety) ... ok
+test_meeting_priority_bounded_and_no_forced_response (test245.Continuity.test_meeting_priority_bounded_and_no_forced_response) ... ok
+test_missing_accessible_classifier_and_legacy_retry (test245.Continuity.test_missing_accessible_classifier_and_legacy_retry) ... ok
+test_three_expired_tasks_backoff_real_function (test245.Continuity.test_three_expired_tasks_backoff_real_function) ... ok
+test_departure_discards_unheard_turn_and_unlocks (test244.BoardTests.test_departure_discards_unheard_turn_and_unlocks) ... ok
+test_expiry_discards_late_response (test244.BoardTests.test_expiry_discards_late_response) ... ok
+test_full_meeting_two_contributors_report_original_words (test244.BoardTests.test_full_meeting_two_contributors_report_original_words) ... ok
+test_no_meeting_with_one_person_or_separate_sites (test244.BoardTests.test_no_meeting_with_one_person_or_separate_sites) ... ok
+test_repeat_exact_letter_not_reposted (test244.BoardTests.test_repeat_exact_letter_not_reposted) ... ok
+test_reporter_can_decline_and_other_may_write (test244.BoardTests.test_reporter_can_decline_and_other_may_write) ... ok
+test_silence_no_fabrication (test244.BoardTests.test_silence_no_fabrication) ... ok
+test_snapshot_real_blocker_and_all_inventory_fields (test244.BoardTests.test_snapshot_real_blocker_and_all_inventory_fields) ... ok
+test_empty_lua_turn_object_normalized (test244.BridgeTests.test_empty_lua_turn_object_normalized) ... ok
+test_forged_turn_rejected (test244.BridgeTests.test_forged_turn_rejected) ... ok
+test_meeting_real_trace_and_sequential_shared_contribution (test244.BridgeTests.test_meeting_real_trace_and_sequential_shared_contribution) ... ok
+test_no_old_prose_and_correct_need_polarity (test244.BridgeTests.test_no_old_prose_and_correct_need_polarity) ... ok
+test_no_single_speaker_report_or_duplicate_turn (test244.BridgeTests.test_no_single_speaker_report_or_duplicate_turn) ... ok
+test_websocket_meeting_roundtrip (test244.MeetingTransport.test_websocket_meeting_roundtrip) ... letter | a | tick 10 | letter generated (delivery unconfirmed) | c3193ecaccf642399ca0964611487443 | 0.1s
+letter | b | tick 11 | letter generated (delivery unconfirmed) | d0ce6708dc2244259a777c858f77649f | 0.1s
+letter | a | tick 12 | letter generated (delivery unconfirmed) | ce31da557f6344bda3212b4bbadc853e | 0.0s
+ok
+test_no_progress_releases_task_and_defers (test244.RecoveryTests.test_no_progress_releases_task_and_defers) ... ok
+test_moving_rest_and_critical_food_not_canceled (test244.RecoveryTests.test_moving_rest_and_critical_food_not_canceled) ... ok
+test_repeated_observed_failure_backoff_not_per_tick (test244.RecoveryTests.test_repeated_observed_failure_backoff_not_per_tick) ... ok
+test_hall_one_paid_component_guard_and_provenance (test244.RecoveryTests.test_hall_one_paid_component_guard_and_provenance) ... ok
+test_hall_cost_reserve_and_duplicate_guard (test244.RecoveryTests.test_hall_cost_reserve_and_duplicate_guard) ... ok
+test_accelerated_advice_still_legal (test243.World.test_accelerated_advice_still_legal) ... ok
+test_accelerated_advice_wrong_weather_rejected (test243.World.test_accelerated_advice_wrong_weather_rejected) ... ok
+test_expired_advice_rejected (test243.World.test_expired_advice_rejected) ... ok
+test_async_http_and_busy (test238.Bridge.test_async_http_and_busy) ... 127.0.0.1 - - [19/Dec/2026 00:18:19] "POST /submit HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 00:18:19] "POST /poll HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 00:18:19] "POST /submit HTTP/1.1" 200 -
+127.0.0.1 - - [19/Dec/2026 00:18:19] "POST /poll HTTP/1.1" 200 -
+letter | a | tick 10 | letter generated (delivery unconfirmed) | aa01c3c225d1464e8af1dbf4b0ebff86 | 0.0s
+127.0.0.1 - - [19/Dec/2026 00:18:19] "POST /poll HTTP/1.1" 200 -
+ok
+test_invalid_action_no_proposal (test238.Bridge.test_invalid_action_no_proposal) ... ok
+test_letters_exact_silence_and_trace (test238.Bridge.test_letters_exact_silence_and_trace) ... ok
+test_low_priority_choice_not_overridden_and_original_goal (test238.Bridge.test_low_priority_choice_not_overridden_and_original_goal) ... ok
+test_no_fake_letter_on_model_failure (test238.Bridge.test_no_fake_letter_on_model_failure) ... ok
+test_no_unapplied_or_wrong_person_outcome (test238.Bridge.test_no_unapplied_or_wrong_person_outcome) ... ok
+test_original_genesis_actual_modules (test238.Bridge.test_original_genesis_actual_modules) ... ok
+test_receipts_deduplicate_and_recall (test238.Bridge.test_receipts_deduplicate_and_recall) ... ok
+test_rename_same_identity_new_session_separate (test238.Bridge.test_rename_same_identity_new_session_separate) ... ok
+test_validation (test238.Bridge.test_validation) ... ok
+
+----------------------------------------------------------------------
+Ran 54 tests in 9.491s
+
+OK

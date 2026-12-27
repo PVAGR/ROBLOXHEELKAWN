@@ -1,0 +1,1 @@
+PASS: 1163 input member hashes; 46 source bodies in each preview; 45 unchanged from HK287 mixed; both non-source XML trees identical to HK287; 161 independent Genesis sources, canon and model bridge unchanged; isolated checkpoint preparation only; no native launch.

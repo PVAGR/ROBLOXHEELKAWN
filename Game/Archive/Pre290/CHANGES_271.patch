@@ -1,0 +1,271 @@
+--- HK270/managed_cpu_session.py
++++ HK271/managed_cpu_session.py
+@@ -0,0 +1,152 @@
++"""HeelKawn-owned CPU-only Ollama process. Never starts Studio or changes Windows.
++Not a graphics-stability certificate. Explicit engineering use only while play is held.
++"""
++import contextlib
++import json
++import os
++import subprocess
++import time
++import urllib.request
++from pathlib import Path
++from cpu_recovery_policy import BASE, HOST, server_environment, cpu_model_verified
++import model_bridge as bridge
++
++PORT = int(HOST.rsplit(':', 1)[1])
++
++def get_json(path, timeout=3):
++    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
++    with opener.open(BASE + path, timeout=timeout) as response:
++        return json.load(response)
++
++def windows_listeners():
++    """Use numeric addresses only, no DNS. Fail closed if ownership is unknown."""
++    if os.name != 'nt':
++        raise RuntimeError('Native CPU supervision currently requires Windows')
++    result = subprocess.run(['netstat.exe', '-ano', '-p', 'tcp'], capture_output=True,
++                            text=True, errors='replace', timeout=10, check=True)
++    return parse_listeners(result.stdout)
++
++def parse_listeners(text):
++    owners = set()
++    for line in text.splitlines():
++        fields = line.split()
++        if len(fields) < 5 or fields[0].upper() != 'TCP':
++            continue
++        local, remote, state, pid = fields[1:5]
++        # Listening entries have an unspecified peer. Avoid depending on translated state names.
++        if not local.endswith(':' + str(PORT)) or remote not in ('0.0.0.0:0', '[::]:0'):
++            continue
++        if not pid.isdigit():
++            raise RuntimeError('Cannot establish CPU endpoint owner')
++        owners.add((local, int(pid)))
++    return owners
++
++class ManagedCPU:
++    def __init__(self, exe, *, owners=windows_listeners, read=get_json,
++                 spawn=subprocess.Popen, clock=time.monotonic, sleep=time.sleep):
++        self.exe = str(exe)
++        self.owners, self.read, self.spawn = owners, read, spawn
++        self.clock, self.sleep = clock, sleep
++        self.process = None
++        self.failed = False
++        self.digest = None
++
++    def check_owner(self):
++        if self.failed or self.process is None or self.process.poll() is not None:
++            raise RuntimeError('HeelKawn CPU session stopped; no fallback to GPU')
++        if self.owners() != {(HOST, self.process.pid)}:
++            raise RuntimeError('CPU endpoint ownership or loopback binding changed')
++
++    def verify_loaded(self, *, allow_empty=False):
++        self.check_owner()
++        rows = self.read('/api/ps').get('models')
++        if not isinstance(rows, list):
++            raise RuntimeError('CPU residency cannot be verified')
++        if not rows and allow_empty:
++            return
++        if len(rows) != 1:
++            raise RuntimeError('Expected one resident CPU model')
++        row = rows[0]
++        if not cpu_model_verified(row) or row.get('name', row.get('model')) != bridge.MODEL or row.get('digest') != self.digest:
++            raise RuntimeError('CPU residency or exact model identity not verified')
++
++    def backend(self):
++        session = self
++        class SupervisedBackend(bridge.Backend):
++            @classmethod
++            def call(cls, path, payload=None, timeout=8):
++                try:
++                    session.check_owner()
++                    if path == '/api/chat':
++                        session.verify_loaded(allow_empty=True)
++                    result = super().call(path, payload, timeout)
++                    session.check_owner()
++                    if path == '/api/chat':
++                        session.verify_loaded()
++                    return result
++                except BaseException:
++                    # Do not retry a timed-out or unverified model against another server.
++                    session.failed = True
++                    session.close()
++                    raise
++        return SupervisedBackend
++
++    def start(self, *, deadline_seconds=30):
++        if self.process is not None or self.failed:
++            raise RuntimeError('CPU session is single-use')
++        if self.owners():
++            raise RuntimeError('Dedicated CPU port already in use; never reuse or stop an unrelated process')
++        self.process = self.spawn([self.exe, 'serve'], env=server_environment(),
++                                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
++                                  stderr=subprocess.DEVNULL)
++        try:
++            deadline = self.clock() + deadline_seconds
++            while self.clock() < deadline:
++                if self.process.poll() is not None:
++                    raise RuntimeError('Dedicated Ollama process exited')
++                listeners = self.owners()
++                if listeners and listeners != {(HOST, self.process.pid)}:
++                    raise RuntimeError('Dedicated port was claimed by another process or non-loopback listener')
++                if listeners:
++                    try:
++                        tags = self.read('/api/tags')
++                    except (OSError, ValueError):
++                        self.sleep(.25)
++                        continue
++                    self.check_owner()
++                    models = tags.get('models', [])
++                    matches = [row for row in models if row.get('name') == bridge.MODEL]
++                    if len(matches) != 1 or not isinstance(matches[0].get('digest'), str) or not matches[0]['digest']:
++                        raise RuntimeError('Existing exact Qwen model not found; no download attempted')
++                    self.digest = matches[0]['digest']
++                    bridge.check_pin(self.digest)
++                    self.verify_loaded(allow_empty=True)
++                    return self.backend()
++                self.sleep(.25)
++            raise RuntimeError('Dedicated CPU server did not become ready')
++        except BaseException:
++            self.failed = True
++            self.close()
++            raise
++
++    def close(self):
++        proc, self.process = self.process, None
++        if proc is not None and proc.poll() is None:
++            proc.terminate()
++            try:
++                proc.wait(timeout=5)
++            except subprocess.TimeoutExpired:
++                proc.kill()
++                proc.wait(timeout=5)
++
++    @contextlib.contextmanager
++    def qualified(self):
++        try:
++            backend = self.start()
++            digest = bridge.preflight(backend=backend)
++            self.verify_loaded()
++            if digest != self.digest:
++                raise RuntimeError('Exact model identity changed during preflight')
++            yield backend, digest
++        finally:
++            self.close()
+--- HK270/model_bridge.py
++++ HK271/model_bridge.py
+@@ -479,10 +479,10 @@
+             status=200
+         except Exception as e:r={'unavailable':True,'error':safe_error(e)};status=400
+         self.send_json(status,r)
+-def serve(fp,on_ready=None,token=None):
++def serve(fp,on_ready=None,token=None,backend=Backend):
+     global SERVICE, AUTH_TOKEN
+     AUTH_TOKEN=token
+-    SERVICE=Service(verified_digest=fp)
++    SERVICE=Service(verified_digest=fp,backend=backend)
+     with ThreadingHTTPServer(('127.0.0.1',8766),Handler) as server:
+         from studio_transport import start
+         ws=start(SERVICE) if token is None else None
+--- HK270/launch_heelkawn.py
++++ HK271/launch_heelkawn.py
+@@ -94,6 +94,16 @@
+     print('HK270 stability hold: automatic model and Studio startup disabled. Read START_HERE.md.',flush=True)
+     return
+ 
++def supervised_cpu_bridge():
++    """Engineering qualification entry point, not exposed by normal play launchers."""
++    from managed_cpu_session import ManagedCPU
++    verify()
++    if bridge_status() is not None:
++        raise RuntimeError('Close the existing bridge; no reuse during isolation')
++    session=ManagedCPU(locate_ollama())
++    with session.qualified() as (backend, digest):
++        b.serve(digest, backend=backend)
++
+ def historical_launch_main():
+     print(f"Release integrity verified: {verify()} files",flush=True)
+     tags=ensure_ollama();names=[x.get('name') for x in tags.get('models',[])];print('Installed models:',', '.join(str(n) for n in names),flush=True)
+--- HK270/verify_release.py
++++ HK271/verify_release.py
+@@ -4,7 +4,7 @@
+ ROOT=Path(__file__).resolve().parent
+ 
+ def verify(root=ROOT):
+-    root=Path(root);manifest=json.loads((root/'MANIFEST_270.json').read_text(encoding='utf-8'))
++    root=Path(root);manifest=json.loads((root/'MANIFEST_271.json').read_text(encoding='utf-8'))
+     failures=[]
+     for name,expected in manifest['launch_sha256'].items():
+         path=root/name
+--- HK270/test271.py
++++ HK271/test271.py
+@@ -0,0 +1,68 @@
++import unittest
++from unittest.mock import patch, Mock
++import managed_cpu_session as m
++import model_bridge as b
++
++class Child:
++    pid=123
++    stopped=False
++    def poll(self):return 0 if self.stopped else None
++    def terminate(self):self.stopped=True
++    def wait(self,timeout=None):return 0
++
++class Isolation(unittest.TestCase):
++    def setUp(self):
++        self.child=Child();self.owner=set();self.loaded=[]
++        self.spawn=Mock(side_effect=self.launch)
++        self.row={'name':b.MODEL,'digest':'abc','size':100,'size_vram':0}
++    def launch(self,*a,**kw):
++        self.owner={(m.HOST,123)};return self.child
++    def read(self,path):
++        if path=='/api/tags':return {'models':[self.row]}
++        if path=='/api/ps':return {'models':self.loaded}
++        raise AssertionError(path)
++    def session(self):return m.ManagedCPU('ollama.exe',owners=lambda:self.owner,read=self.read,spawn=self.spawn)
++    def start(self,s):
++        with patch.object(b,'check_pin'):return s.start()
++    def test_listener_parser(self):
++        self.assertEqual(m.parse_listeners(' TCP 127.0.0.1:11435 0.0.0.0:0 LISTENING 123\n TCP [::]:11435 [::]:0 LISTENING 456\n TCP 127.0.0.1:11435 127.0.0.1:1234 ESTABLISHED 123'),{(m.HOST,123),('[::]:11435',456)})
++    def test_existing_port_refused(self):
++        self.owner={(m.HOST,999)};s=self.session()
++        with self.assertRaises(RuntimeError):self.start(s)
++        self.spawn.assert_not_called()
++    def test_owned_process_cpu_flags(self):
++        s=self.session();self.start(s);env=self.spawn.call_args.kwargs['env']
++        self.assertEqual(env['CUDA_VISIBLE_DEVICES'],'-1');self.assertEqual(env['OLLAMA_HOST'],m.HOST);self.assertEqual(env['OLLAMA_NUM_PARALLEL'],'1');s.close();self.assertTrue(self.child.stopped)
++    def test_wrong_listener_cleanup(self):
++        self.spawn.side_effect=lambda *a,**kw:(setattr(self,'owner',{('0.0.0.0:11435',123)}) or self.child)
++        s=self.session()
++        with self.assertRaises(RuntimeError):self.start(s)
++        self.assertTrue(self.child.stopped)
++    def test_cpu_reply_and_guard(self):
++        s=self.session();backend=self.start(s)
++        def reply(*args,**kwargs):self.loaded=[self.row];return {'model':b.MODEL}
++        with patch.object(b.Backend,'call',side_effect=reply):self.assertEqual(backend.call('/api/chat',{'model':b.MODEL}),{'model':b.MODEL})
++        self.assertFalse(s.failed);s.close()
++    def test_gpu_residency_refuses_reply_and_stops(self):
++        s=self.session();backend=self.start(s)
++        def reply(*args,**kwargs):self.loaded=[{**self.row,'size_vram':99}];return {'model':b.MODEL}
++        with patch.object(b.Backend,'call',side_effect=reply):
++            with self.assertRaisesRegex(RuntimeError,'CPU residency'):backend.call('/api/chat',{'model':b.MODEL})
++        self.assertTrue(s.failed);self.assertTrue(self.child.stopped)
++    def test_replaced_listener_refused_before_inference(self):
++        s=self.session();backend=self.start(s);self.owner={(m.HOST,999)}
++        with patch.object(b.Backend,'call') as call:
++            with self.assertRaises(RuntimeError):backend.call('/api/chat',{'model':b.MODEL})
++            call.assert_not_called()
++        self.assertTrue(self.child.stopped)
++    def test_inference_timeout_latches_and_stops(self):
++        s=self.session();backend=self.start(s)
++        with patch.object(b.Backend,'call',side_effect=TimeoutError):
++            with self.assertRaises(TimeoutError):backend.call('/api/chat',{'model':b.MODEL})
++        self.assertTrue(s.failed);self.assertTrue(self.child.stopped)
++    def test_qualification_context_cleanup(self):
++        s=self.session();self.loaded=[self.row]
++        with patch.object(b,'check_pin'),patch.object(b,'preflight',return_value='abc'):
++            with s.qualified() as (_,digest):self.assertEqual(digest,'abc');self.assertFalse(self.child.stopped)
++        self.assertTrue(self.child.stopped)
++if __name__=='__main__':unittest.main(verbosity=2)

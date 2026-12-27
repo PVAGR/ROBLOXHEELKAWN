@@ -1,0 +1,32 @@
+test_actual_measure_reader (test249.Reader.test_actual_measure_reader) ... ok
+test_canvas_math (test249.Reader.test_canvas_math) ... ok
+test_interaction_wiring (test249.Reader.test_interaction_wiring) ... ok
+test_list_height (test249.Reader.test_list_height) ... ok
+test_syntax (test249.Reader.test_syntax) ... ok
+test_window_clamp (test249.Reader.test_window_clamp) ... ok
+test_activity_and_evidence (test248.Shadow.test_activity_and_evidence) ... ok
+test_bounded_ring_order (test248.Shadow.test_bounded_ring_order) ... ok
+test_control_and_body_epoch (test248.Shadow.test_control_and_body_epoch) ... ok
+test_death_and_missing (test248.Shadow.test_death_and_missing) ... ok
+test_explicit_timeout_interruption (test248.Shadow.test_explicit_timeout_interruption) ... ok
+test_flag_and_error_isolation (test248.Shadow.test_flag_and_error_isolation) ... ok
+test_furnishing_fact_not_terminal_claim (test248.Shadow.test_furnishing_fact_not_terminal_claim) ... ok
+test_generation_roundtrip (test248.Shadow.test_generation_roundtrip) ... ok
+test_invalid_not_silence (test248.Shadow.test_invalid_not_silence) ... ok
+test_legacy_selection_not_exact (test248.Shadow.test_legacy_selection_not_exact) ... ok
+test_no_fabricated_success (test248.Shadow.test_no_fabricated_success) ... ok
+test_options_cap (test248.Shadow.test_options_cap) ... ok
+test_outcome_false_preserved (test248.Shadow.test_outcome_false_preserved) ... ok
+test_phase_and_entered (test248.Shadow.test_phase_and_entered) ... ok
+test_rejected (test248.Shadow.test_rejected) ... ok
+test_scope_and_copy (test248.Shadow.test_scope_and_copy) ... ok
+test_ui_clamp_actual_function (test248.Shadow.test_ui_clamp_actual_function) ... ok
+test_ui_compiles_and_isolation (test248.Shadow.test_ui_compiles_and_isolation) ... ok
+test_unhooked_replacement (test248.Shadow.test_unhooked_replacement) ... ok
+test_world_hooks (test248.Shadow.test_world_hooks) ... ok
+test_wrong_task_no_receipt (test248.Shadow.test_wrong_task_no_receipt) ... ok
+
+----------------------------------------------------------------------
+Ran 27 tests in 0.024s
+
+OK

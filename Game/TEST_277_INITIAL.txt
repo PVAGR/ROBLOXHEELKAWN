@@ -1,0 +1,18 @@
+action unavailable: invalid completed JSON | 0.1s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.002,"durationSeconds":0.079,"job":"fe5a1d4b789943b1a295822ce6ee9332","kind":"action","tick":10,"traceId":null,"unavailable":true,"uncertain":false},"residency":null}
+action | actor | tick 10 | proposal generated | x | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.001,"durationSeconds":0.005,"job":"bc86b86519a249459ff30ef6ba7275ff","kind":"action","tick":10,"traceId":"x","unavailable":false,"uncertain":false},"residency":null}
+action unavailable: socket timed out | 0.1s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.066,"job":"1a47df1c97bc40959d72b787e0135ebe","kind":"action","tick":10,"traceId":null,"unavailable":true,"uncertain":true},"residency":null}
+action | actor | tick 10 | proposal generated | x | 0.1s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.001,"durationSeconds":0.117,"job":"5bbd8dca877d4041aacc414e2ae551fa","kind":"action","tick":10,"traceId":"x","unavailable":false,"uncertain":false},"residency":null}
+Release integrity verified: 1 files
+HK277 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.
+Installed models: qwen3.5:9b
+Checking real Qwen structured inference (no letter will be created)...
+Qwen verified: qwen3.5:9b digest
+Live exact decisions and receipt ledger enabled by default.
+----------------------------------------------------------------------
+Ran 47 tests in 0.626s
+
+OK

@@ -1,0 +1,389 @@
+--- a/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/Amarith.luau
++++ b/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/Amarith.luau
+@@ -262,7 +262,8 @@
+  local review=k.last
+  local offline=workspace:GetAttribute("HK304Tutor")==false or (t.brain and t.brain.offline)
+  if offline and manual[i] then errors[i]="Unsent. Qwen is offline.";manual[i]=nil end
+- local status=active==i and "Waiting for Qwen" or manual[i] and "Queued for Qwen" or errors[i] or (t.brain.enabled() and "Local Qwen enabled" or "Qwen offline")
++ local connection=workspace:GetAttribute("HKQwenConnectionState")
++ local status=active==i and "Waiting for Qwen" or manual[i] and "Queued for Qwen" or (offline and "Qwen offline / safety hold") or (connection=="connecting" and "Qwen connecting - automatic retry") or errors[i] or (t.brain.enabled() and "Local Qwen enabled" or "Qwen offline")
+  res.status=k.mode.."   ·   "..(k.auto and "Patrol" or "Manual").."   ·   "..status
+  res.mark=string.format("Return point    %d, %d, %d",math.floor(k.mark.x),math.floor(k.mark.y),math.floor(k.mark.z))
+  if review then
+@@ -297,7 +298,9 @@
+   end
+  end
+  if offline then
+-  res.advice="Qwen offline. Residents still work. Close Studio and launchers, quit Ollama and run Game / RESTORE_QWEN.bat for a hold. Check that qwen3.5:9b is installed.\n"..res.advice
++  res.advice="Qwen offline. For a safety hold, close Studio and launcher, exit Ollama, then restart the normal launcher. No uncertain request is replayed.\n"..res.advice
++ elseif connection=="connecting" then
++  res.advice="Qwen is reconnecting automatically. "..tostring(workspace:GetAttribute("HKQwenConnectionError") or "Checking installed model").."\n"..res.advice
+  end
+  local bytes=workspace:GetAttribute("HKVerifiedBytes") or 0
+  if bytes>0 then
+--- a/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
++++ b/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
+@@ -673,6 +673,10 @@
+  end
+  local hello,e=post('hello',{})
+  if not hello or hello.ready~=true or hello.protocol~=242 or hello.exactDecision~=true then close();return nil,e or 'Incompatible Studio WebSocket bridge' end
++ if hello.connectionState then
++  workspace:SetAttribute("HKQwenConnectionState",hello.connectionState)
++  workspace:SetAttribute("HKQwenConnectionError",hello.connectionError)
++ end
+  return {post=post,close=close}
+ end
+ function B.request(kind,snapshot)
+@@ -691,7 +695,7 @@
+   B.lastProblem=msg
+   local why=msg:lower()
+   if B.resident and (why:find("on hold",1,true) or why:find("uncertain",1,true) or why:find("terminal completion",1,true)) then
+-   B.offline=true;B.resident.paused=true;workspace:SetAttribute("HK304Tutor",false)
++   B.offline=true;B.resident.paused=true;workspace:SetAttribute("HK304Tutor",false);workspace:SetAttribute("HKQwenConnectionState","hold")
+   end
+   B.cooldownUntil=os.clock()+(msg:lower():find("hold",1,true) and 45 or 7)
+   workspace:SetAttribute("HKModelError",msg)
+@@ -735,7 +739,7 @@
+   if not r then return fail(e) end
+   if r.pending~=true then
+    if r.unavailable then return fail(r.error or 'Bridge job unavailable') end
+-   close();B.lastProblem=nil;B.cooldownUntil=nil;workspace:SetAttribute('HKModelError',nil);note('Qwen response received');return r
++   close();B.lastProblem=nil;B.cooldownUntil=nil;workspace:SetAttribute('HKModelError',nil);workspace:SetAttribute('HKQwenConnectionState','ready');workspace:SetAttribute('HKQwenConnectionError',nil);note('Qwen response received');return r
+   end
+  end
+  return fail('Qwen inference exceeded the 300-second polling budget')
+--- a/Game/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/FirstLight.luau
++++ b/Game/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/FirstLight.luau
+@@ -771,7 +771,8 @@
+    elseif left=="hold" then tip.Text="The tutor paused after an incomplete reply. You can resume with resident decisions."
+    else tip.Text="Paused. Waiting for Qwen to finish. Keep Studio and the launcher open." end
+   end
+-  link.Text="HK315    /    Resident minds    /    "..(workspace:GetAttribute("HK304Tutor") and "Qwen tutor enabled" or "Local only")
++  local qstate=workspace:GetAttribute("HKQwenConnectionState")
++  link.Text="HK316    /    Resident minds    /    "..(workspace:GetAttribute("HK304Tutor") and (qstate=="ready" and "Qwen connected" or qstate=="connecting" and "Qwen reconnecting" or "Qwen enabled - awaiting connection") or "Qwen unavailable / local minds")
+   local view=surface.AbsoluteSize
+   fit.Scale=math.max(.1,math.min(1.24,(view.X-40)/990,(view.Y-100)/520))
+  end
+--- a/Game/GenesisBrain.luau
++++ b/Game/GenesisBrain.luau
+@@ -673,6 +673,10 @@
+  end
+  local hello,e=post('hello',{})
+  if not hello or hello.ready~=true or hello.protocol~=242 or hello.exactDecision~=true then close();return nil,e or 'Incompatible Studio WebSocket bridge' end
++ if hello.connectionState then
++  workspace:SetAttribute("HKQwenConnectionState",hello.connectionState)
++  workspace:SetAttribute("HKQwenConnectionError",hello.connectionError)
++ end
+  return {post=post,close=close}
+ end
+ function B.request(kind,snapshot)
+@@ -691,7 +695,7 @@
+   B.lastProblem=msg
+   local why=msg:lower()
+   if B.resident and (why:find("on hold",1,true) or why:find("uncertain",1,true) or why:find("terminal completion",1,true)) then
+-   B.offline=true;B.resident.paused=true;workspace:SetAttribute("HK304Tutor",false)
++   B.offline=true;B.resident.paused=true;workspace:SetAttribute("HK304Tutor",false);workspace:SetAttribute("HKQwenConnectionState","hold")
+   end
+   B.cooldownUntil=os.clock()+(msg:lower():find("hold",1,true) and 45 or 7)
+   workspace:SetAttribute("HKModelError",msg)
+@@ -735,7 +739,7 @@
+   if not r then return fail(e) end
+   if r.pending~=true then
+    if r.unavailable then return fail(r.error or 'Bridge job unavailable') end
+-   close();B.lastProblem=nil;B.cooldownUntil=nil;workspace:SetAttribute('HKModelError',nil);note('Qwen response received');return r
++   close();B.lastProblem=nil;B.cooldownUntil=nil;workspace:SetAttribute('HKModelError',nil);workspace:SetAttribute('HKQwenConnectionState','ready');workspace:SetAttribute('HKQwenConnectionError',nil);note('Qwen response received');return r
+   end
+  end
+  return fail('Qwen inference exceeded the 300-second polling budget')
+--- a/Game/START_HERE.md
++++ b/Game/START_HERE.md
+@@ -1,16 +1,18 @@
+-HEELKAWN 315    •    Beyond the Veil
++DEVELOPMENT STAGE 1 - not native qualified; retain for continued engineering.
++
++HEELKAWN 316 - Qwen connection stage    •    Beyond the Veil
+ Richard Torres    /    Private Roblox Studio development build
+ 
+ OPEN THIS COPY ON WINDOWS
+ 
+-1. Stop the older Studio playtest, then close its launcher. Extract the entire ZIP to a new short path such as D:\HK315. Keep Game beside START_HEELKAWN.bat. You can double-click Game\CHECK_RELEASE.bat to verify the installed files.
++1. Stop the older Studio playtest, then close its launcher. Extract the entire ZIP to a new short path such as D:\HK316. Keep Game beside START_HEELKAWN.bat. You can double-click Game\CHECK_RELEASE.bat to verify the installed files.
+ 2. Double-click START_HEELKAWN.bat. Leave its window open. The launcher uses your installed Python 3 and Roblox Studio. It opens a fresh development slot each time. Older saves stay in their own folders.
+ 3. Press Play in Studio. Choose Observe new world for the camera tour or Play new world to walk around. If Studio didn't open, open the generated HeelKawn_PRIVATE.rbxlx in the world folder printed by the launcher.
+-4. For Qwen, have Ollama and qwen3.5:9b installed locally before starting the launcher. The ZIP does not include model weights. The title screen reports whether the tutor is enabled. Directly opening the template in Game gives a temporary local preview without the tutor, local checkpoint or Windows sound mixer.
++4. For Qwen, have Ollama and qwen3.5:9b installed locally before starting the launcher. The ZIP does not include model weights. The title screen distinguishes enabled, connecting and connected Qwen. The normal launcher automatically retries safe connection failures. A connected identity is not proof of a completed model response. Directly opening the template in Game gives a temporary local preview without the tutor, local checkpoint or Windows sound mixer.
+ 
+ IF THE OLDER LAUNCHER REPORTED AN UNRESOLVED INFERENCE MARKER
+ 
+-First stop Play and close all HeelKawn launchers. Quit Ollama in the Windows system tray. Double-click Game\RESTORE_QWEN.bat. This checks the local world folders without opening Studio or starting a model. If it reports that holds are clear, double-click START_HEELKAWN.bat. An alternative is to use Windows Restart and then start the game. On an ordinary start the launcher can archive a valid hold from an earlier boot after checking that its owner is gone. If a hold persists, keep the file and read the reason next to the world name. Incomplete or changed markers need review. No failed turn is replayed.
++A genuine uncertain inference remains a safety hold. Stop Play, close the launcher and quit Ollama from the Windows tray, then start the normal launcher. It now automatically archives valid markers when the prior owner has exited, the local ports are free and no runner is present. No separate recovery command is required in that case. Invalid markers, active processes and uncertain requests are never deleted or replayed. If the hold remains, read the reason in the launcher.
+ 
+ QUICK TOUR    /    HK315
+ 
+--- a/Game/launch_heelkawn.py
++++ b/Game/launch_heelkawn.py
+@@ -1,5 +1,5 @@
+ """Local Windows launcher; never downloads, replaces or uploads model weights."""
+-import json, os, shutil, subprocess, sys, time, threading, urllib.request, urllib.error, secrets, re, queue
++import json, os, shutil, subprocess, sys, time, threading, urllib.request, urllib.error, secrets, re, queue, socket
+ from pathlib import Path
+ import model_bridge as b
+ from verify_release import verify
+@@ -14,20 +14,35 @@
+         if x and Path(x).is_file():return x
+     raise RuntimeError('Ollama is not running and its executable was not found. Open your installed Ollama app, then rerun this launcher.')
+ 
++_ollama_process=None
++
++def port_listening():
++    try:
++        with socket.create_connection(('127.0.0.1',11434),timeout=1):return True
++    except OSError:return False
++
+ def ensure_ollama():
++    global _ollama_process
+     url='http://127.0.0.1:11434/api/tags'
+     try:return get(url)
+     except (OSError,ValueError):pass
+-    exe=locate_ollama();print('Starting installed Ollama...',flush=True)
+-    flags=getattr(subprocess,'CREATE_NO_WINDOW',0)
+-    # Ollama retains its normal user model directory. No replacement or pull.
+-    log=(ROOT/'OLLAMA_STARTUP.log').open('ab')
+-    try:subprocess.Popen([exe,'serve'],stdin=subprocess.DEVNULL,stdout=log,stderr=log,creationflags=flags)
+-    finally:log.close()
++    # A slow but listening server is not a reason to spawn another runner.
++    if not port_listening() and (_ollama_process is None or _ollama_process.poll() is not None):
++        exe=locate_ollama();print('Starting installed Ollama...',flush=True)
++        flags=getattr(subprocess,'CREATE_NO_WINDOW',0)
++        log=(ROOT/'OLLAMA_STARTUP.log').open('ab')
++        try:_ollama_process=subprocess.Popen([exe,'serve'],stdin=subprocess.DEVNULL,stdout=log,stderr=log,creationflags=flags)
++        finally:log.close()
+     for _ in range(10):
+         try:return get(url,1)
+         except (OSError,ValueError):time.sleep(1)
+     raise RuntimeError('Ollama did not become reachable on port 11434. See OLLAMA_STARTUP.log.')
++
++def verify_model():
++    ensure_ollama()
++    fp=b.installed_digest()
++    b.check_pin(fp)
++    return fp
+ 
+ def bridge_status():
+     try:return get('http://127.0.0.1:8766/health')
+@@ -59,22 +74,21 @@
+     if bridge_status() is not None:
+         raise RuntimeError('A HeelKawn bridge is already open. Close its Studio test and launcher, then start HK315 again.')
+     b.DATA=session/'Resident_Minds'
+-    hearth.tutor=False
+-    try:
+-        if not allow_tutor or b.hold_path(b.DATA).exists():raise RuntimeError("Qwen hold. Once Studio and launchers are closed, quit Ollama and use Game\\RESTORE_QWEN.bat. Saves are retained.")
+-        ensure_ollama()
+-        fp=b.installed_digest()
+-        b.check_pin(fp)
+-    except (OSError,RuntimeError,ValueError,KeyError,TypeError) as exc:
+-        print('Optional tutor offline. Continuing with resident minds.',b.safe_error(exc),flush=True)
++    hearth.tutor=allow_tutor and not b.hold_path(b.DATA).exists()
++    fp=None;startup_error=None
++    if hearth.tutor:
++        try:fp=verify_model()
++        except (OSError,RuntimeError,ValueError,KeyError,TypeError) as exc:
++            startup_error=b.safe_error(exc)
++            print('Qwen not ready yet. Automatic connection retry is enabled:',startup_error,flush=True)
++        else:print('Qwen identity verified:',b.MODEL,'| 12 GPU layers. Live generation not yet confirmed.',flush=True)
+     else:
+-        hearth.tutor=True
+-        print('Optional tutor verified:',b.MODEL,'| 12 GPU layers. Council voices try Qwen first with resident fallback.',flush=True)
++        print('Qwen safety hold retained. Stop Studio and launcher, exit Ollama, then use the normal launcher again. No uncertain request will be replayed.',flush=True)
+     source=ROOT/'HeelKawn_315_BeyondTheVeil.rbxlx'
+     WORLD=hearth.boot(session,source)
+     print('World ready. Opening Studio. Press Play, then choose the available world entry.',flush=True)
+     if hearth.tutor:
+-        b.serve(fp,on_ready=open_world)
++        b.serve(fp,on_ready=open_world,readiness_probe=verify_model,startup_error=startup_error)
+     else:
+         open_world()
+         wait_for_close()
+--- a/Game/model_bridge.py
++++ b/Game/model_bridge.py
+@@ -34,7 +34,7 @@
+ 
+ MODEL='qwen3.5:9b'
+ PROTOCOL=242  # wire-compatible so a running 242 world can reconnect
+-BUILD=314
++BUILD=316
+ INFERENCE_TIMEOUT=240
+ # Mixed CPU/GPU inference, not an unlimited GPU allocation and not CPU-only.
+ # Ollama num_gpu is a layer cap, not a VRAM guarantee. Same weights and context.
+@@ -733,7 +733,29 @@
+             raise
+ 
+ class Service:
+-    def __init__(self,root=DATA,backend=Backend,verified_digest=None):self.root=root;self.backend=backend;self.lock=threading.Lock();self.jobs={};self.active=None;self.verified_digest=verified_digest;self.last_error=None;self.retry_after=0.0;self.uncertain=hold_path(root).exists();self.busy_refusals=0;self.last_success_run=None;self.last_job=None;self.residency=None;self.failure_counts={}
++    def __init__(self,root=DATA,backend=Backend,verified_digest=None,require_verified=False,startup_error=None):
++        self.root=root;self.backend=backend;self.lock=threading.Lock();self.jobs={};self.active=None;self.verified_digest=verified_digest;self.last_error=startup_error;self.retry_after=0.0;self.uncertain=hold_path(root).exists();self.busy_refusals=0;self.last_success_run=None;self.last_job=None;self.residency=None;self.failure_counts={}
++        self.require_verified=require_verified;self.expected_digest=verified_digest;self.connection_error=startup_error
++    def connection_status(self):
++        with self.lock:
++            held=self.uncertain or (not self.active and hold_path(self.root).exists())
++            return {'modelReady':self.verified_digest is not None and not held,'connectionState':'hold' if held else 'connecting' if self.verified_digest is None else 'ready','connectionError':self.connection_error}
++    def refresh_connection(self,probe):
++        # Metadata only. No inference and no replay of a failed request.
++        with self.lock:
++            if self.active or self.uncertain or hold_path(self.root).exists() or self.verified_digest is not None:return False
++        try:
++            fp=probe()
++            if not isinstance(fp,str) or not fp:raise ValueError('Missing model identity')
++            with self.lock:
++                if self.active or self.uncertain or hold_path(self.root).exists():return False
++                if self.expected_digest is not None and fp!=self.expected_digest:raise ValueError('Installed Qwen identity changed; no automatic replacement')
++                self.expected_digest=fp;self.verified_digest=fp;self.connection_error=None;self.last_error=None
++            print('Qwen connection restored; model identity verified. No failed turn replayed.',flush=True)
++            return True
++        except Exception as exc:
++            with self.lock:self.connection_error=safe_error(exc);self.last_error=self.connection_error
++            return False
+     def record_failure(self,stage,error):
+         reason=str(error)[:180]
+         key=stage+": "+reason
+@@ -755,7 +777,9 @@
+             with self.lock:self.record_failure('validation',safe_error(e))
+             raise
+         with self.lock:
+-            if self.uncertain:return {'unavailable':True,'error':'Tutor on hold. Resident decisions remain available. '+str(self.last_error or 'Earlier completion uncertain')[:130]}
++            if self.uncertain:return {'unavailable':True,'error':'Qwen on hold. Resident decisions remain available. '+str(self.last_error or 'Earlier completion uncertain')[:130]}
++            if self.require_verified and self.verified_digest is None:
++                return {'unavailable':True,'error':'Qwen connecting; automatic retry. '+str(self.connection_error or 'Checking installed model')[:150]}
+             if self.active or time.monotonic()<self.retry_after:
+                 self.busy_refusals+=1;return {'busy':True,'error':'Model in use' if self.active else 'Runner cooling down. '+str(self.last_error or '')[:145]}
+             try:marker=claim_inference(self.root,kind)
+@@ -763,18 +787,22 @@
+                 self.uncertain=True;self.last_error=safe_error(e);return {'unavailable':True,'error':self.last_error}
+             now=time.monotonic();self.jobs={k:v for k,v in self.jobs.items() if now-v['time']<600};job=uuid.uuid4().hex;self.jobs[job]={'time':now,'result':None,'kind':kind};self.active=job
+         def work():
+-            started=time.monotonic();started_utc=time.time();uncertain=False;chat_state.pending=False
++            started=time.monotonic();started_utc=time.time();uncertain=False;chat_state.pending=False;stage='precheck';connection_lost=False
+             try:
+                 if self.verified_digest is not None and installed_digest(self.backend)!=self.verified_digest:raise ValueError('Installed Qwen identity changed; refusing inference')
++                stage='inference'
+                 r=watch_review(self.root,self.backend,p,self.verified_digest) if kind=='watch' else ResidentMind(self.root,p).infer(kind,p,self.backend)
++                stage='postcheck'
+                 if self.verified_digest is not None and installed_digest(self.backend)!=self.verified_digest:raise ValueError('Installed Qwen identity changed during inference')
++                stage='record' 
+                 if self.verified_digest is not None and self.root==DATA and self.backend is Backend:
+                     check_pin(self.verified_digest,create=True)
+                 self.last_error=None;self.last_success_run=p['worldSession']
+                 status=('watch review' if kind=='watch' else 'proposal generated' if kind=='action' else 'letter generated (delivery unconfirmed)' if r.get('write') else 'missing requested report')
+                 print(f"{kind} | {p['identity']} | tick {p['tick']} | {status} | {r.get('traceId')} | {time.monotonic()-started:.1f}s",flush=True)
+             except Exception as e:
+-                uncertain=isinstance(e,(InferenceUncertain,TimeoutError)) or getattr(chat_state,'pending',False)
++                uncertain=isinstance(e,InferenceUncertain) or (stage=='inference' and isinstance(e,TimeoutError)) or getattr(chat_state,'pending',False)
++                connection_lost=self.require_verified and stage in ('precheck','postcheck') and not uncertain
+                 self.last_error=safe_error(e);r={'unavailable':True,'error':self.last_error};print(kind,'unavailable:',self.last_error,f'| {time.monotonic()-started:.1f}s',flush=True)
+             uncertain=uncertain or getattr(chat_state,'pending',False)
+             if not uncertain:
+@@ -787,6 +815,8 @@
+             residency=runner_residency() if self.backend is Backend and not uncertain else None
+             with self.lock:
+                 self.uncertain=self.uncertain or uncertain;self.residency=residency
++                if connection_lost and not self.uncertain:
++                    self.verified_digest=None;self.connection_error=self.last_error
+                 self.last_job={'job':job,'actor':p['identity'],'kind':kind,'tick':p['tick'],'startedUtcEpoch':round(started_utc,3),'endedUtcEpoch':round(time.time(),3),'durationSeconds':round(elapsed,3),'dispatchDelaySeconds':round(started-now,3),'unavailable':bool(r.get('unavailable')),'uncertain':uncertain,'traceId':r.get('traceId')}
+                 if r.get('unavailable'):
+                     self.record_failure('uncertain' if uncertain else 'inference',r.get('error','unavailable'))
+@@ -820,7 +850,7 @@
+     def do_GET(self):
+         if not self.authorized():return self.send_json(401,{"error":"Unauthorized"})
+         if self.path!='/health':return self.send_json(404,{'error':'endpoint'})
+-        self.send_json(200,{'protocol':PROTOCOL,'bridgeBuild':BUILD,'model':MODEL,'ready':SERVICE.verified_digest is not None,'digest':SERVICE.verified_digest,'busy':SERVICE.active is not None,'lastError':SERVICE.last_error,'exactDecision':True,'dataRootId':data_root_id(SERVICE.root),'inferenceTelemetry':SERVICE.status()})
++        self.send_json(200,{'protocol':PROTOCOL,'bridgeBuild':BUILD,'model':MODEL,'ready':SERVICE.connection_status()['modelReady'],'digest':SERVICE.verified_digest,'busy':SERVICE.active is not None,'lastError':SERVICE.last_error,'exactDecision':True,'dataRootId':data_root_id(SERVICE.root),'inferenceTelemetry':SERVICE.status(),**SERVICE.connection_status()})
+     def do_POST(self):
+         if not self.authorized():return self.send_json(401,{"error":"Unauthorized"})
+         try:
+@@ -834,18 +864,23 @@
+             status=200
+         except Exception as e:r={'unavailable':True,'error':safe_error(e)};status=400
+         self.send_json(status,r)
+-def serve(fp,on_ready=None,token=None):
++def serve(fp,on_ready=None,token=None,readiness_probe=None,startup_error=None):
+     global SERVICE, AUTH_TOKEN
+     AUTH_TOKEN=token
+-    SERVICE=Service(root=DATA,verified_digest=fp)
++    SERVICE=Service(root=DATA,verified_digest=fp,require_verified=readiness_probe is not None,startup_error=startup_error)
+     with ThreadingHTTPServer(('127.0.0.1',8766),Handler) as server:
+         from studio_transport import start
+         ws=start(SERVICE) if token is None else None
++        stop=threading.Event()
++        def reconnect():
++            while not stop.wait(10):SERVICE.refresh_connection(readiness_probe)
++        if readiness_probe is not None:threading.Thread(target=reconnect,daemon=True).start()
+         try:
+-            print(f'HeelKawn {BUILD} Genesis resident bridge READY |',MODEL,'| local WebSocket + HTTP' if ws else '| authenticated HTTPS origin',flush=True)
++            print(f'HeelKawn {BUILD} Genesis resident bridge listening |',MODEL,'| local WebSocket + HTTP' if ws else '| authenticated HTTPS origin',flush=True)
+             if on_ready:on_ready()
+             server.serve_forever()
+         finally:
++            stop.set()
+             if ws:ws.shutdown()
+ if __name__=='__main__':
+     raise SystemExit('Development hold: use the authorized qualification launcher; no inference started.')
+--- a/Game/recovery_315.py
++++ b/Game/recovery_315.py
+@@ -60,8 +60,10 @@
+             if not reason:raise ValueError('Owner is live or could not be identified.')
+             with contextlib.ExitStack() as stack:
+                 _exclusive(stack,8766)
++                _exclusive(stack,8767)
++                _exclusive(stack,8768)
+                 if reason!='earlier Windows boot':
+-                    if not manual:raise ValueError('Exit Ollama from the tray and use Game\\RESTORE_QWEN.bat, or restart Windows.')
++                    # Automatic and manual launches use identical proof. No process is killed.
+                     _exclusive(stack,11434)
+                     if not _no_runners():raise ValueError('Ollama or a runner is still present, or process status is unknown.')
+                     reason+=' and local model stopped'
+--- a/Game/studio_transport.py
++++ b/Game/studio_transport.py
+@@ -14,7 +14,7 @@
+                     if not isinstance(raw,str) or len(raw.encode())>64000:raise ValueError('body')
+                     p=json.loads(raw);request_id=p['id']
+                     if not isinstance(request_id,str) or len(request_id)>64:raise ValueError('request id')
+-                    if p['path']=='hello':r={'ready':True,'protocol':242,'exactDecision':True}
++                    if p['path']=='hello':r={'ready':True,'protocol':242,'exactDecision':True,**service.connection_status()}
+                     elif p['path']=='submit':r=service.submit(p['data']['kind'],p['data']['record'])
+                     elif p['path']=='poll':r=service.poll(p['data']['job'])
+                     elif p['path']=='receipt':r=service.receipt(p['data']['events'])
+--- a/READ_ME.txt
++++ b/READ_ME.txt
+@@ -1,16 +1,18 @@
+-HEELKAWN 315    •    Beyond the Veil
++DEVELOPMENT STAGE 1 - not native qualified; retain for continued engineering.
++
++HEELKAWN 316 - Qwen connection stage    •    Beyond the Veil
+ Richard Torres    /    Private Roblox Studio development build
+ 
+ OPEN THIS COPY ON WINDOWS
+ 
+-1. Stop the older Studio playtest, then close its launcher. Extract the entire ZIP to a new short path such as D:\HK315. Keep Game beside START_HEELKAWN.bat. You can double-click Game\CHECK_RELEASE.bat to verify the installed files.
++1. Stop the older Studio playtest, then close its launcher. Extract the entire ZIP to a new short path such as D:\HK316. Keep Game beside START_HEELKAWN.bat. You can double-click Game\CHECK_RELEASE.bat to verify the installed files.
+ 2. Double-click START_HEELKAWN.bat. Leave its window open. The launcher uses your installed Python 3 and Roblox Studio. It opens a fresh development slot each time. Older saves stay in their own folders.
+ 3. Press Play in Studio. Choose Observe new world for the camera tour or Play new world to walk around. If Studio didn't open, open the generated HeelKawn_PRIVATE.rbxlx in the world folder printed by the launcher.
+-4. For Qwen, have Ollama and qwen3.5:9b installed locally before starting the launcher. The ZIP does not include model weights. The title screen reports whether the tutor is enabled. Directly opening the template in Game gives a temporary local preview without the tutor, local checkpoint or Windows sound mixer.
++4. For Qwen, have Ollama and qwen3.5:9b installed locally before starting the launcher. The ZIP does not include model weights. The title screen distinguishes enabled, connecting and connected Qwen. The normal launcher automatically retries safe connection failures. A connected identity is not proof of a completed model response. Directly opening the template in Game gives a temporary local preview without the tutor, local checkpoint or Windows sound mixer.
+ 
+ IF THE OLDER LAUNCHER REPORTED AN UNRESOLVED INFERENCE MARKER
+ 
+-First stop Play and close all HeelKawn launchers. Quit Ollama in the Windows system tray. Double-click Game\RESTORE_QWEN.bat. This checks the local world folders without opening Studio or starting a model. If it reports that holds are clear, double-click START_HEELKAWN.bat. An alternative is to use Windows Restart and then start the game. On an ordinary start the launcher can archive a valid hold from an earlier boot after checking that its owner is gone. If a hold persists, keep the file and read the reason next to the world name. Incomplete or changed markers need review. No failed turn is replayed.
++A genuine uncertain inference remains a safety hold. Stop Play, close the launcher and quit Ollama from the Windows tray, then start the normal launcher. It now automatically archives valid markers when the prior owner has exited, the local ports are free and no runner is present. No separate recovery command is required in that case. Invalid markers, active processes and uncertain requests are never deleted or replayed. If the hold remains, read the reason in the launcher.
+ 
+ QUICK TOUR    /    HK315
+ 
+--- a/START_HEELKAWN.bat
++++ b/START_HEELKAWN.bat
+@@ -1,6 +1,6 @@
+ @echo off
+ setlocal
+-title HeelKawn HK315 - Fresh world
++title HeelKawn HK316 - Fresh world
+ set "PYTHONUTF8=1"
+ set "PYTHONDONTWRITEBYTECODE=1"
+ cd /d "%~dp0Game"

@@ -1,0 +1,217 @@
+--- 242/ServerStorage/HeelKawn/GenesisBrain
++++ 243/ServerStorage/HeelKawn/GenesisBrain
+@@ -271,7 +271,9 @@
+  local row=advisory[p];local now=os.clock();local sig=signature(p);local epoch=p.controlEpoch or 0;local bodyEpoch=p.bodyEpoch or 0
+  if row and row.focus then
+   local focus,proposal=row.focus,row.proposal;row.focus=nil
+-  if row.identity==p.identityKey and row.epoch==epoch and row.bodyEpoch==bodyEpoch and row.body==p.model and row.signature==sig and row.weather==weather and tick>=row.tick and tick-row.tick<=300 and now-row.completed<=60 and B.modelChoice(options,focus) then return focus,proposal end
++  -- At 16x, 300 simulation ticks expire in 7.5 seconds. Recheck the current
++  -- legal action category, body, control, needs and climate, not a stale target.
++  if row.identity==p.identityKey and row.epoch==epoch and row.bodyEpoch==bodyEpoch and row.body==p.model and row.signature==sig and row.weather==weather and tick>=row.tick and tick-row.tick<=2400 and now-row.started<=120 and now-row.completed<=60 and B.modelChoice(options,focus) then return focus,proposal end
+  end
+  if not B.available('action') or now<nextRequest or (row and now-row.started<60) then return nil end
+  local candidates,seen={},{}
+--- 242/ServerScriptService/HeelKawnWorld
++++ 243/ServerScriptService/HeelKawnWorld
+@@ -70,7 +70,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK242-studio-bridge", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK243-resident-inference", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.wildlifeState = require(ServerStorage.HeelKawn.WildlifeState)
+ HKDiag.wildlifeEcology = require(ServerStorage.HeelKawn.WildlifeEcology)
+ HKDiag.wildlifeActivity = require(ServerStorage.HeelKawn.WildlifeActivity)
+--- 242/model_bridge
++++ 243/model_bridge
+@@ -1,5 +1,5 @@
+ """Roblox embodiment adapter for the creator-supplied Genesis source. Local only."""
+-import hmac, contextlib, json, math, os, re, sqlite3, sys, time, uuid, threading
++import hmac, contextlib, json, math, os, re, sqlite3, sys, time, uuid, threading, urllib.error
+ from pathlib import Path
+ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+ ROOT=Path(__file__).resolve().parent
+@@ -9,7 +9,8 @@
+ from judgment import Judgment
+ from active_memory import tokens, excerpt
+ MODEL='qwen3.5:9b'
+-PROTOCOL=242
++PROTOCOL=242  # wire-compatible so a running 242 world can reconnect
++BUILD=243
+ INFERENCE_TIMEOUT=240
+ PIN_PATH=Path(os.environ.get('LOCALAPPDATA',str(ROOT)))/'HeelKawn'/'GenesisBridge'/'model_identity.json'
+ DATA=ROOT/'Resident_Minds'
+@@ -20,9 +21,62 @@
+         if payload and payload.get('model')!=MODEL: raise ValueError('unexpected model')
+         if path=='/api/chat' and payload is not None:
+             payload={**payload,'keep_alive':'30m'}
+-        result=super().call(path,payload,min(timeout,INFERENCE_TIMEOUT))
++        try:
++            result=super().call(path,payload,min(timeout,INFERENCE_TIMEOUT))
++        except urllib.error.HTTPError as e:
++            body=e.read(2048).decode('utf-8','replace')
++            try:detail=json.loads(body).get('error',body)
++            except (ValueError,AttributeError):detail=body
++            err=ValueError(f'Ollama HTTP {e.code}: {str(detail)[:350]}');err.retryable=e.code in (400,500,502,503);raise err from e
+         if path=='/api/chat' and result.get('model')!=MODEL: raise ValueError('unexpected model response')
+         return result
++
++
++    @classmethod
++    def resident_response(cls,kind,messages,schema,record_attempt):
++        # Letter prose needs no grammar-constrained decoding. The envelope is a
++        # transport instruction, not a suggested subject or an authored letter.
++        if kind=='letter':
++            variants=[('plain-letter',False,None,768,.65),('plain-letter-thinking',True,None,1536,.65)]
++        else:
++            variants=[('action-schema-thinking',True,schema,1536,.2),('action-json',False,'json',1024,.2)]
++        deadline=time.monotonic()+260
++        last=None
++        for mode,think,fmt,budget,temp in variants:
++            remaining=deadline-time.monotonic()
++            if remaining<30:break
++            request={'model':MODEL,'messages':messages,'stream':False,'think':think,'options':{'temperature':temp,'num_predict':budget,'num_ctx':8192}}
++            if fmt is not None:request['format']=fmt
++            raw=None;meta={};start=time.monotonic()
++            try:
++                response=cls.call('/api/chat',request,timeout=min(240,remaining))
++                raw=(response.get('message') or {}).get('content')
++                meta={k:response.get(k) for k in ('done_reason','eval_count','prompt_eval_count','total_duration')}
++                if response.get('done_reason')=='length' or not isinstance(raw,str) or not raw.strip():raise ValueError('Incomplete model answer: '+str(response.get('done_reason')))
++                if kind=='letter':
++                    if raw.strip()=='PASS':data={'write':False,'text':''}
++                    elif raw.startswith('LETTER\n'):data={'write':True,'text':raw[7:]}
++                    elif raw.startswith('LETTER\r\n'):data={'write':True,'text':raw[8:]}
++                    else:raise ValueError('Invalid correspondence envelope')
++                else:data=json.loads(raw)
++                validate_response(kind,data,schema['properties']['action']['enum'] if kind=='action' else None)
++                record_attempt(mode,request,raw,meta,None,time.monotonic()-start)
++                return dump(data)
++            except (ValueError,TypeError,KeyError) as e:
++                last=e;record_attempt(mode,request,raw,meta,safe_error(e),time.monotonic()-start)
++                if getattr(e,'retryable',True) is False:raise
++            except Exception as e:
++                # A transport timeout can leave an inference running; do not duplicate it.
++                record_attempt(mode,request,raw,meta,safe_error(e),time.monotonic()-start);raise
++        raise ValueError('Resident inference failed: '+safe_error(last or ValueError('inference deadline')))
++
++def validate_response(kind,data,choices=None):
++    if kind=='action':
++        if not isinstance(data,dict) or set(data)!=set(FIELDS):raise ValueError('invalid proposal fields')
++        if data['action'] not in choices:raise ValueError('invalid proposal action')
++        for k in FIELDS:
++            if not check_text(data[k],1000):raise ValueError('invalid proposal '+k)
++    elif not isinstance(data,dict) or set(data)!={'write','text'} or type(data['write']) is not bool or not isinstance(data['text'],str) or len(data['text'].encode())>1600 or (data['write'] and not data['text'].strip()) or (not data['write'] and data['text']!=''):raise ValueError('invalid letter')
+ 
+ def safe_error(e):
+     return (' '.join(str(e).split()) or type(e).__name__)[:220]
+@@ -60,7 +114,7 @@
+     allowed={'worldSession','identity','name','tick','needs','traits','skills','activity','projects','personalEvents','lastDecision','lastOutcome','lastReview','previousLetter','actionReceipts','candidates','weather','ownInventory','knownPlaces'}
+     if set(p)-allowed or len(dump(p).encode())>24000:raise ValueError('packet bounds')
+     receipts=p.get('actionReceipts',[])
+-    if receipts=={}:receipts=[]
++    if receipts=={}:receipts=[];p['actionReceipts']=[]
+     if not isinstance(receipts,list) or len(receipts)>24:raise ValueError('receipts')
+     for r in receipts:
+         if not isinstance(r,dict) or not ident(r.get('proposal')) or not isinstance(r.get('action'),str) or type(r.get('tick')) is not int or not 0<=r['tick']<=p['tick']:raise ValueError('receipt')
+@@ -84,6 +138,7 @@
+         self.path.parent.mkdir(parents=True,exist_ok=True)
+         with self.db() as c:
+             c.executescript('''CREATE TABLE IF NOT EXISTS history_decision_sources(decision INTEGER PRIMARY KEY,branch TEXT,original_decision INTEGER);
++            CREATE TABLE IF NOT EXISTS inference_attempts(trace TEXT NOT NULL,attempt INTEGER NOT NULL,mode TEXT NOT NULL,request TEXT NOT NULL,raw TEXT,metrics TEXT,error TEXT,elapsed REAL NOT NULL,PRIMARY KEY(trace,attempt));
+             CREATE TABLE IF NOT EXISTS resident_meta(identity TEXT NOT NULL,session TEXT NOT NULL);
+             CREATE TABLE IF NOT EXISTS traces(id TEXT PRIMARY KEY,kind TEXT NOT NULL,tick INTEGER NOT NULL,model TEXT NOT NULL,digest TEXT NOT NULL,packet TEXT NOT NULL,status TEXT NOT NULL,raw TEXT,error TEXT,decision INTEGER,applied INTEGER,outcome INTEGER);
+             ''')
+@@ -150,12 +205,29 @@
+             if not fp:raise ValueError('local model not installed')
+             if kind=='action':
+                 choices=[r['action'] for r in p['candidates']];schema={'type':'object','properties':{k:{'type':'string'} for k in FIELDS},'required':list(FIELDS),'additionalProperties':False};schema['properties']['action']['enum']=choices
+-                system=PURPOSE+' Choose your own goal and one available action. Predict its consequences and reflect on prior experience. The world controller alone executes actions. Earlier proposals may not have been executed. Return the requested JSON.'
++                for field in ('goal','prediction','reflection'):schema['properties'][field]['maxLength']=300
++                system=PURPOSE+' Choose your own goal and one available action. Predict its consequences and reflect on prior experience. The world controller alone executes actions. Earlier proposals may not have been executed. Return only JSON with action, goal, prediction, reflection; use brief distinct statements (one sentence each). The action must be one of the available names.'
+             else:
+                 schema={'type':'object','properties':{'write':{'type':'boolean'},'text':{'type':'string','maxLength':1600}},'required':['write','text'],'additionalProperties':False}
+-                system=PURPOSE+' Decide whether you wish to communicate with the Creator. Silence is valid. If you write, choose your own subject and words. Return the JSON object; if silent, write=false and text empty.'
+-            raw=backend.structured_response(MODEL,[{'role':'system','content':system},{'role':'user','content':dump(ctx)}],schema,num_predict=640)
++                system=PURPOSE+' The Creator’s Board is available. Decide whether to send a message now. If you choose to send one, return LETTER on its own first line, followed by your own message, at most 1200 characters. If you choose not to send one, return only PASS. Choose the content and decision yourself. No other output.'
++            prompt={**ctx,'observation':{k:v for k,v in p.items() if k not in ('worldSession','actionReceipts')}}
++            # Keep the original evidence packet; omit old bulky context from the prompt only.
++            for key in ('pastRecordedObservations','pastIntentionsAndLetters','recordedOutcomes'):
++                prompt[key]=list(ctx[key])
++                while len(dump(prompt).encode())>12000 and prompt[key]:prompt[key].pop()
++            if len(dump(prompt).encode())>16000:raise ValueError('Current personal observation exceeds model input budget')
++            messages=[{'role':'system','content':system},{'role':'user','content':dump(prompt)}]
++            if hasattr(backend,'resident_response'):
++                count=0
++                def record_attempt(mode,request,content,metrics,error,elapsed):
++                    nonlocal count
++                    count+=1
++                    with self.db() as c:c.execute('INSERT INTO inference_attempts VALUES(?,?,?,?,?,?,?,?)',(rid,count,mode,dump(request),content if isinstance(content,str) else None,dump(metrics),error,elapsed))
++                raw=backend.resident_response(kind,messages,schema,record_attempt)
++            else: # portable test doubles; production Backend always uses resident_response
++                raw=backend.structured_response(MODEL,messages,schema,num_predict=640)
+             data=json.loads(raw)
++            validate_response(kind,data,choices if kind=='action' else None)
+             if backend.model_fingerprint(MODEL)!=fp:raise ValueError('model changed during inference')
+             if kind=='action':
+                 if not isinstance(data,dict) or set(data)!=set(FIELDS) or data['action'] not in choices or any(not check_text(data[k],1000) for k in FIELDS):raise ValueError('invalid proposal')
+@@ -184,6 +256,8 @@
+                 r=ResidentMind(self.root,p).infer(kind,p,self.backend)
+                 if self.verified_digest is not None and installed_digest(self.backend)!=self.verified_digest:raise ValueError('Installed Qwen identity changed during inference')
+                 self.last_error=None
++                status=('proposal generated' if kind=='action' else 'letter generated (delivery unconfirmed)' if r.get('write') else 'individual chose not to send')
++                print(f"{kind} | {p['identity']} | tick {p['tick']} | {status} | {r.get('traceId')}",flush=True)
+             except Exception as e:
+                 self.last_error=safe_error(e);r={'unavailable':True,'error':self.last_error};print(kind,'unavailable:',self.last_error,flush=True)
+             with self.lock:self.jobs[job]['result']=r;self.active=None
+@@ -204,7 +278,7 @@
+     def do_GET(self):
+         if not self.authorized():return self.send_json(401,{"error":"Unauthorized"})
+         if self.path!='/health':return self.send_json(404,{'error':'endpoint'})
+-        self.send_json(200,{'protocol':PROTOCOL,'model':MODEL,'ready':SERVICE.verified_digest is not None,'digest':SERVICE.verified_digest,'busy':SERVICE.active is not None,'lastError':SERVICE.last_error})
++        self.send_json(200,{'protocol':PROTOCOL,'bridgeBuild':BUILD,'model':MODEL,'ready':SERVICE.verified_digest is not None,'digest':SERVICE.verified_digest,'busy':SERVICE.active is not None,'lastError':SERVICE.last_error})
+     def do_POST(self):
+         if not self.authorized():return self.send_json(401,{"error":"Unauthorized"})
+         try:
+@@ -225,7 +299,7 @@
+         from studio_transport import start
+         ws=start(SERVICE) if token is None else None
+         try:
+-            print('HeelKawn Genesis resident bridge READY |',MODEL,'| local WebSocket + HTTP' if ws else '| authenticated HTTPS origin',flush=True)
++            print('HeelKawn 243 Genesis resident bridge READY |',MODEL,'| local WebSocket + HTTP' if ws else '| authenticated HTTPS origin',flush=True)
+             if on_ready:on_ready()
+             server.serve_forever()
+         finally:
+--- 242/launch_heelkawn
++++ 243/launch_heelkawn
+@@ -3,7 +3,7 @@
+ from pathlib import Path
+ import model_bridge as b
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_242_Studio_Bridge.rbxlx'
++WORLD=ROOT/'HeelKawn_243_Resident_Inference.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+@@ -105,8 +105,10 @@
+     existing=bridge_status()
+     if '--https' in sys.argv and existing is not None:raise RuntimeError('Close the existing bridge before starting HTTPS mode')
+     if existing is not None:
+-        if existing.get('protocol')!=b.PROTOCOL or not existing.get('ready') or existing.get('digest')!=fp or existing.get('model')!=b.MODEL:raise RuntimeError('Existing bridge incompatible or model identity differs. Close the old bridge window and rerun.')
+-        print('Verified bridge already running; reusing it.',flush=True);open_world();return
++        if existing.get('bridgeBuild')!=b.BUILD or existing.get('protocol')!=b.PROTOCOL or not existing.get('ready') or existing.get('digest')!=fp or existing.get('model')!=b.MODEL:raise RuntimeError('Existing bridge incompatible or model identity differs. Close the old bridge window and rerun.')
++        print('Verified bridge already running; reusing it.',flush=True)
++        if '--bridge-only' not in sys.argv:open_world()
++        return
+     print('Checking real Qwen structured inference (no letter will be created)...',flush=True)
+     stop=threading.Event()
+     def pulse():
+@@ -117,7 +119,7 @@
+     print('Qwen verified:',b.MODEL,verified,flush=True)
+     # Do not open the place before the listening socket has been bound.
+     if '--https' in sys.argv:start_relay(verified)
+-    else:b.serve(verified,on_ready=open_world)
++    else:b.serve(verified,on_ready=None if '--bridge-only' in sys.argv else open_world)
+ 
+ if __name__=='__main__':
+     try:main()

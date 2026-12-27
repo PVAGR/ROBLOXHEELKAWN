@@ -1,0 +1,1 @@
+PASS: one embedded world script changed, 45 unchanged; all original HK274 non-source XML and terrain preserved; all 161 Genesis originals verified.

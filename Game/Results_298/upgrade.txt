@@ -1,0 +1,37 @@
+[HeelKawnDuplication] host ready (EntityDuplication + EntityCombat frameworks armed)
+[HeelKawnWorld] Kernel.init done, tick=0
+[EnvironmentAlignment] Grid initialized: 25x25 cells, cellSize=50
+[HeelKawn] Founding biomes: 12 cacti, 12 jungle berries, 10 greatwood, 10 frost berries
+[HeelKawn] Sunlight island: 24 berry bushes, 24 stone nodes
+[HeelKawn] Lunar island: 24 berry bushes, 24 stone nodes
+[HeelKawnWorld] Restoring world from save...
+[EnvironmentAlignment] Imported grid: 0 cells, global alignment=0.0
+[WorldPersistence] Imported state: tick=658, Frashokereti achieved=false
+[WorldMemory] Imported 78 chronicle lines, 40 memory units
+[HeelKawnWorld] World restored: 10 people, Year 1, Tick 658
+[Hearth] Shared world and player autosave active
+PASS server startup	10	69	80	174
+[HeelKawnWorld] Restored player TestPlayer from save (alignment=36.7, profession=Miner)
+PASS player registered
+PASS verified restart before advancing time	658	10	1
+World committed | generation 14 | bytes 295228
+PASS widen generation 14 tick 658 bytes 295228 socket requests 29
+[HeelKawnDuplication] host ready (EntityDuplication + EntityCombat frameworks armed)
+[HeelKawnWorld] Kernel.init done, tick=0
+[EnvironmentAlignment] Grid initialized: 25x25 cells, cellSize=50
+[HeelKawn] Founding biomes: 12 cacti, 12 jungle berries, 10 greatwood, 10 frost berries
+[HeelKawn] Sunlight island: 24 berry bushes, 24 stone nodes
+[HeelKawn] Lunar island: 24 berry bushes, 24 stone nodes
+[HeelKawnWorld] Restoring world from save...
+[EnvironmentAlignment] Imported grid: 0 cells, global alignment=0.0
+[WorldPersistence] Imported state: tick=658, Frashokereti achieved=false
+[WorldMemory] Imported 78 chronicle lines, 40 memory units
+[HeelKawnWorld] World restored: 10 people, Year 1, Tick 658
+[Hearth] Shared world and player autosave active
+PASS server startup	10	69	80	174
+[HeelKawnWorld] Restored player TestPlayer from save (alignment=36.7, profession=Miner)
+PASS player registered
+PASS verified restart before advancing time	658	10	1
+PASS original location on second read
+PASS reopen generation 14 tick 658 bytes 295228 socket requests 14
+PASS HK297 copy, upgrade and second read. Source unchanged.

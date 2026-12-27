@@ -1,0 +1,1 @@
+PASS: 4 embedded scripts updated, 42 unchanged; original non-source XML, terrain and WorldGeo/Celestial preserved; 161 Genesis hashes; active mirrors synchronized; actual matched developer variants created and geometry equality checked without execution.

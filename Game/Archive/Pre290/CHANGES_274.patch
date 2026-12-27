@@ -1,0 +1,783 @@
+--- HK273/Complete_Embedded_Source/ServerScriptService/HeelKawnDuplication.luau
++++ HK274/Complete_Embedded_Source/ServerScriptService/HeelKawnDuplication.luau
+@@ -11,10 +11,9 @@
+ local RunService = game:GetService("RunService")
+ local ServerStorage = game:GetService("ServerStorage")
+ 
+-local Config = require(ServerStorage.HeelKawn.Config)
+-if Config.STABILITY_DIAGNOSTIC then return end
+ local EntityDuplication = require(ServerStorage.HeelKawn.EntityDuplication)
+ local EntityCombat = require(ServerStorage.HeelKawn.EntityCombat)
++local Config = require(ServerStorage.HeelKawn.Config)
+ local COMBAT = Config.COMBAT
+ 
+ -- Arm the combat framework: the behavior loop now consults EntityCombat
+--- HK273/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ HK274/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -14,20 +14,6 @@
+ Workspace:SetAttribute("HeelKawnCompletedTick", 0)
+ 
+ local Config = require(ServerStorage.HeelKawn.Config)
+--- This candidate must not launch an unrestricted simulation following a device hang.
+-Workspace:SetAttribute("HeelKawnStabilityDiagnostic",Config.STABILITY_DIAGNOSTIC==true)
+-if Config.CONTROLLED_PLAY then
+- assert(game:GetService("RunService"):IsStudio(),"HK273 is a local Studio-only recovery candidate")
+- assert(Config.STABILITY_DIAGNOSTIC and Config.STUDIO_SAVE_TEST_NAMESPACE==nil,"HK273 requires reduced effects and isolated saves")
+- assert(Workspace.Terrain:GetAttribute("HeelKawnSeed")==Config.WORLD_SEED and Workspace.Terrain:GetAttribute("HeelKawnTerrainRev")==7,"HK273 requires the unchanged packaged seed and terrain revision 7")
+- Workspace:SetAttribute("HeelKawnControlledPlay",true)
+- Workspace:SetAttribute("HeelKawnGenesisModel",true)
+- Workspace:SetAttribute("HeelKawnTerrainMigrationDeferred",true)
+-elseif Config.STABILITY_DIAGNOSTIC then
+- Workspace:SetAttribute("HeelKawnGenesisModel",false)
+- Workspace:SetAttribute("HeelKawnStartup","Stability hold - collect crash evidence first")
+- assert(game:GetService("RunService"):IsStudio() and Workspace:GetAttribute("HeelKawnApprovedDiagnostic269")==true,"HK269 stability hold: diagnostic launch not approved")
+-end
+ assert(not (Config.RESIDENT_PREVIEW or Config.RESIDENT_RESTORE_FIXTURE) or game:GetService("RunService"):IsStudio(),"Resident preview requires Studio before module initialization")
+ assert(not Config.RESIDENT_RESTORE_FIXTURE or Config.RESIDENT_PREVIEW,"Fixture requires resident preview")
+ local Person = require(ServerStorage.HeelKawn.Person)
+@@ -84,7 +70,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK273-continuous-play", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK274-restored-world", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+ Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
+@@ -802,19 +788,14 @@
+ -- remote islands, expands Dreamland, and rebuilds only those target regions;
+ -- it never clears the rev-7 mainland as part of this migration.
+ local TERRAIN_REV = 12
+-if Config.CONTROLLED_PLAY then
+- -- Verified at startup: keep revision 7 honest; the distant revision-12 regions are not generated.
+- WorldMemory.log("HK273: using existing seed 4401 terrain revision 7; distant terrain upgrade deferred")
+-elseif Workspace.Terrain:GetAttribute("HeelKawnSeed") ~= WorldGeo.getSeed()
++-- Restore the original region migration; do not mislabel revision 7 as revision 12.
++Workspace:SetAttribute("HeelKawnStartup", "Restoring sacred islands and Dreamland terrain")
++if Workspace.Terrain:GetAttribute("HeelKawnSeed") ~= WorldGeo.getSeed()
+ 	or Workspace.Terrain:GetAttribute("HeelKawnTerrainRev") ~= TERRAIN_REV then
+ 	local sameSeed = Workspace.Terrain:GetAttribute("HeelKawnSeed") == WorldGeo.getSeed()
+ 	local savedRev = Workspace.Terrain:GetAttribute("HeelKawnTerrainRev")
+ 	local upgradeUnderground = sameSeed and savedRev == 2
+ 	local genStats
+- if Config.STABILITY_DIAGNOSTIC and Workspace:GetAttribute("HeelKawnApprovedTerrainMigration269")~=true then
+-  Workspace:SetAttribute("HeelKawnStartup","Stability hold - terrain migration not approved")
+-  error("HK269: existing terrain revision requires a separately approved migration; no terrain written")
+- end
+ 	if sameSeed and (savedRev == 2 or savedRev == 4 or savedRev == 7 or savedRev == 8 or savedRev == 9 or savedRev == 10 or savedRev == 11) then
+ 		if upgradeUnderground then WorldGeo.generateTerrain(Workspace.Terrain, true) end
+ 		genStats = WorldGeo.generateTerrain(Workspace.Terrain, false, WorldGeo.getUpgradeRegions(savedRev))
+@@ -832,16 +813,14 @@
+ -- Phase 19: the celestial trees. The old sun and moon are gone — the Sun
+ -- Tree blazes on the eastern summit and the Moon Tree keeps silver watch
+ -- on the west; from the world below each is a brilliant star in the sky.
+-if not Config.STABILITY_DIAGNOSTIC then
+- Celestial.init()
+- WorldMemory.log("The old sun and moon are gone — the Sun Tree blazes on the eastern summit and the Moon Tree keeps silver watch in the west")
+-end
++Celestial.init()
++WorldMemory.log("The old sun and moon are gone — the Sun Tree blazes on the eastern summit and the Moon Tree keeps silver watch in the west")
+ 
+ Workspace:SetAttribute("HeelKawnStartup", "Creating landscape resources")
+ -- Cosmetic life: deterministic boulders and wildflowers, once per seed.
+ -- Purely scenic — gameplay resources (trees, bushes, stones) are placed
+ -- separately by the survival systems below.
+-if not Config.STABILITY_DIAGNOSTIC and Workspace:GetAttribute("HeelKawnDecorSeed") ~= WorldGeo.getSeed() then
++if Workspace:GetAttribute("HeelKawnDecorSeed") ~= WorldGeo.getSeed() then
+ 	local oldDecor = Workspace:FindFirstChild("HeelKawnDecor")
+ 	if oldDecor then oldDecor:Destroy() end
+ 	local decorStats = WorldGeo.generateDecorations(Workspace)
+@@ -1055,7 +1034,6 @@
+ 		return { cx = cx, cz = cz, x = wx, z = wz, groundY = gp.Y, wet = false }
+ 	end
+ 	function Trench.digAt(x,z)
+-  if Config.STABILITY_DIAGNOSTIC then return nil,"Terrain work paused in stability diagnostic" end
+ 		local cell,why = Trench.probeDig(x,z)
+ 		if not cell then return nil,why end
+ 		local k=key(cell.cx,cell.cz)
+@@ -1107,7 +1085,6 @@
+ 	-- Fill the channel cell at (x, z) back with earth. Returns the cell, or
+ 	-- nil + reason.
+ 	function Trench.fillAt(x, z)
+-  if Config.STABILITY_DIAGNOSTIC then return nil,"Terrain work paused in stability diagnostic" end
+ 		local cx = math.floor(x / S + 0.5)
+ 		local cz = math.floor(z / S + 0.5)
+ 		local k = key(cx, cz)
+@@ -1126,7 +1103,6 @@
+ 	-- Water never climbs uphill. Rain and storms additionally top up a few
+ 	-- exposed channels anywhere — the homeland plain drinks from the sky.
+ 	function Trench.processFlow(weather)
+-  if Config.STABILITY_DIAGNOSTIC then return end
+ 		if trenchCount == 0 then return end
+ 		local queue = {}
+ 		local dry = {}
+@@ -2322,7 +2298,6 @@
+ 	return m[1][1][1],o[1][1][1]
+ end
+ function LandWorks.write(x,y,z,material,occupancy)
+- assert(not (Config and Config.STABILITY_DIAGNOSTIC),"Terrain mutation paused in HK269 stability diagnostic")
+ 	Workspace.Terrain:WriteVoxels(LandWorks.region(x,y,z),4,{{{material}}},{{{occupancy}}})
+  LandWorks.terrainRevision=(LandWorks.terrainRevision or 0)+1
+  if HKDiag.routeEvidenceEnabled then Construction.recordRevisionEvidence("terrain",LandWorks.terrainRevision,"voxel_write",nil,{minX=x*4,maxX=x*4+4,minZ=z*4,maxZ=z*4+4,minY=y*4,maxY=y*4+4}) end
+@@ -2606,7 +2581,6 @@
+  return nil,"No recoverable material at exposed face"
+ end
+ function LandWorks.excavate(person,hit,selected)
+- if Config and Config.STABILITY_DIAGNOSTIC then return false,"Terrain work paused in stability diagnostic" end
+  local cell,why=LandWorks.digCell(hit); if not cell then return false,why end
+  local x,y,z,material,occ,key=cell.x,cell.y,cell.z,cell.material,cell.occ,cell.key
+ 	local count=0; for _ in pairs(LandWorks.edits) do count+=1 end
+@@ -2678,7 +2652,6 @@
+  return {x=x,y=y,z=z,key=key,center=center,resource=resource},"Ready to place "..resource
+ end
+ function LandWorks.backfill(person,hit,resource)
+- if Config and Config.STABILITY_DIAGNOSTIC then return false,"Terrain work paused in stability diagnostic" end
+  if simTick-(person.lastVoxelWork or -999)<1 then return false,"Wait for next earthwork tick" end
+  local cell,why=LandWorks.fillTarget(person,hit,resource); if not cell then return false,why end
+  local material=cell.resource=="stone" and Enum.Material.Rock or Enum.Material.Ground
+@@ -2819,7 +2792,6 @@
+  return true,depth and ("Water detected approximately "..depth.." studs below this ground") or "No water detected in this surveyed column"
+ end
+ function LandWorks.till(person,hit,selected)
+- if Config and Config.STABILITY_DIAGNOSTIC then return false,"Terrain work paused in stability diagnostic" end
+  if hit.Instance~=Workspace.Terrain or hit.Normal.Y<0.65 or not LandWorks.soilMaterial(hit.Material) or hit.Material==Enum.Material.Snow or hit.Material==Enum.Material.Sand then return false,"Aim at fertile exposed soil" end
+  local explicit=selected and selected~="tool" and selected or nil
+  local selectedKind=explicit and (type(explicit)=="string" and (explicit:match("^([^|]+)|") or explicit) or "invalid")
+@@ -14565,7 +14537,6 @@
+  return best
+ end
+ function Survival.quarryOption(p)
+- if Config and Config.STABILITY_DIAGNOSTIC then return nil end
+  if p.isChild or p.needs.energy<.3 or (p.quarryRetry or 0)>simTick then return nil end
+  if p:freeFor("stone")<1 then if p.quarrySite and (p.inventory.earth or 0)>0 then return {type="dropSurplus",item="earth"} end;return nil end
+  local site=Survival.quarrySite(p);if not site then return nil end
+@@ -24893,7 +24864,6 @@
+  local raw=game:GetService("HttpService"):JSONDecode(fixture.Value)
+  local revision,why; savedData,revision,why=WorldSave.Continuity.inspect(raw); assert(savedData and savedData.continuity and not why,why or "Not a canonical fixture"); didLoad=true
+ elseif Config.RESIDENT_PREVIEW then savedData,didLoad,loadErr=nil,false,nil -- no legacy loader, even if unavailable
+-elseif Config.CONTROLLED_PLAY then savedData,didLoad,loadErr=nil,false,nil -- disposable recovery run
+ else savedData,didLoad,loadErr=WorldSave.loadOrNew(Config.SAVE_KEY) end
+ if loadErr and not (HKDiag.enabled and not WorldSave.isAvailable() and Config.IDENTITY_EPHEMERAL_STUDIO==true and Config.STUDIO_SAVE_TEST_NAMESPACE==nil) then
+  Workspace:SetAttribute("HeelKawnStartup", "World load refused; persistence protected")
+@@ -25033,8 +25003,10 @@
+ end
+ Construction.onWorkCompleted=Survival.geometryObservation
+ Construction.onCompleted=function(rec)
+- if Config and Config.STABILITY_DIAGNOSTIC then return end -- no cosmetic floor voxel bursts
++ -- Cosmetic grass repaint can issue dozens of voxel writes in one completion.
++ -- Keep actual paid geometry and all other terrain work; omit this cosmetic burst.
+  if not Construction.isFloor(rec.type) then return end
++ if Config.SKIP_FLOOR_COSMETIC_PAINT then return end
+  local def=Construction.getComponentType(rec.type); local p=rec.position
+  local hx,hz=def.size.X/2,def.size.Z/2; if rec.rotationY%180~=0 then hx,hz=hz,hx end
+  local bottom=p.Y-def.size.Y/2
+@@ -25771,7 +25743,6 @@
+ -- HK264: wear actual grass terrain, not visible cylinder props. The invisible
+ -- cell marker preserves existing cultivation clearance, cleanup and save indexing.
+ Footpaths.surface = function(vx,vz)
+- if Config and Config.STABILITY_DIAGNOSTIC then return nil end
+  local x,z=vx*4+2,vz*4+2
+  local ground=groundPos(x,z); if not ground or Construction.hasComponentsNearXZ(x,z,2.6) then return nil end
+  local e,w,n,s=groundPos(x+2,z),groundPos(x-2,z),groundPos(x,z+2),groundPos(x,z-2)
+@@ -25809,7 +25780,6 @@
+  if Footpaths.subTraffic then Footpaths.subTraffic[key]=nil end
+ end
+ Footpaths.paint = function(key,saved)
+- if Config and Config.STABILITY_DIAGNOSTIC then return end
+  if Footpaths.cells[key] then return end
+  local cx,cz=key:match("^(-?%d+),(-?%d+)$"); if not cx then return end
+  cx,cz=tonumber(cx),tonumber(cz)
+@@ -25889,7 +25859,6 @@
+  if #keys>0 then Survival.count("groundTravelCellsObserved",#keys) end
+ end
+ Footpaths.process = function()
+- if Config and Config.STABILITY_DIAGNOSTIC then return end
+  if simTick%Config.FOOTPATH_SAMPLE_INTERVAL~=0 then return end
+  Footpaths.paintBudget=1
+  local seen={}; for _,p in ipairs(people) do seen[p]=true; Footpaths.sample(p) end
+@@ -25988,10 +25957,8 @@
+ 	Trench.processFlow(currentWeather)
+     LandWorks.rainStats.weatherTicks[currentWeather]=(LandWorks.rainStats.weatherTicks[currentWeather] or 0)+1
+     if simTick%25==0 then
+-     if not Config.STABILITY_DIAGNOSTIC then
+-      LandWorks.rainStep(currentWeather,worldSeason)
+-      local ok,err=pcall(LandWorks.moistureStep,currentWeather,worldSeason); if not ok then LandWorks.rainStats.errors+=1; LandWorks.rainStats.lastError=tostring(err):sub(1,180) end
+-     end
++     LandWorks.rainStep(currentWeather,worldSeason)
++     local ok,err=pcall(LandWorks.moistureStep,currentWeather,worldSeason); if not ok then LandWorks.rainStats.errors+=1; LandWorks.rainStats.lastError=tostring(err):sub(1,180) end
+     end
+ 	-- Phase 11.2: a struck bolt is broadcast so every client hears the thunder
+ 	-- in sync with the server-rolled lightning flash.
+@@ -26693,8 +26660,6 @@
+  local heartbeat=game:GetService("RunService").Heartbeat
+  local nextFrame=os.clock()+Config.TICK
+  local paused=false
+- -- Normal continuous session: elapsed wall time alone must never halt residents.
+- -- Actual scheduler, physics and user-pause safeguards below remain authoritative.
+  while true do
+   repeat local physicsDt=heartbeat:Wait(); Survival.navigationFrameSample(people,os.clock(),physicsDt) until os.clock()>=nextFrame
+   HKDiag.reviewPhysicsAuthority(people)
+@@ -27909,7 +27874,7 @@
+  end
+ end
+ -- Start auto-save loop (never register legacy persistence in resident preview)
+-if not Config.RESIDENT_PREVIEW and not Config.CONTROLLED_PLAY then
++if not Config.RESIDENT_PREVIEW then
+ WorldSave.startAutoSave(Config.AUTOSAVE_INTERVAL, function()
+ 	return serializeWorld()
+ end, Config.SAVE_KEY)
+--- HK273/Complete_Embedded_Source/ServerStorage/HeelKawn/Config.luau
++++ HK274/Complete_Embedded_Source/ServerStorage/HeelKawn/Config.luau
+@@ -1,20 +1,18 @@
+ -- HeelKawn Config: tunable constants for the simulation.
+ -- The world is a persistent simulation; these knobs shape its rhythm.
+ local Config = {}
+-
+--- HK273: continuous local play, retaining the reduced graphics profile.
+-Config.STABILITY_DIAGNOSTIC = true -- keep HK269 render and terrain-write guards
+-Config.CONTROLLED_PLAY = true -- local Studio-only, reduced effects; no session duration limit
++-- Keep workload reductions separate from world content and physical mechanics.
+ Config.DISTANT_WEATHER_PARTICLES = false
++Config.SKIP_FLOOR_COSMETIC_PAINT = true
+ 
+ -- Simulation timing
+ Config.TICK = 0.4            -- seconds per brain tick
+ Config.TIME_SPEED = 1        -- simulation speed multiplier (1 = normal, 5 = fast observe)
+ Config.MAX_TICKS_PER_FRAME = 1  -- embodied decisions must be separated by physics
+-Config.MAX_EMBODIED_SPEED = 1    -- conservative ordinary embodied speed
++Config.MAX_EMBODIED_SPEED = 2    -- conservative ordinary embodied speed
+ -- Studio solo requests above 2x are guarded experimental trials, NOT native acceptance.
+ -- Set to 2 to disable, or 4/8/16 to limit the progressive trial. Live multiplayer remains 1x.
+-Config.STUDIO_ACCELERATION_TRIAL_MAX = 1
++Config.STUDIO_ACCELERATION_TRIAL_MAX = 16
+ Config.PERSISTENT_MULTIPLAYER = true -- published shared world uses server-authoritative 1x; false only for explicitly single-player deployment
+ Config.STUDIO_MULTIPLAYER_TIME = false -- enable for isolated shared-clock tests; ordinary Studio solo retains speed controls
+ Config.HUNGER_DRAIN = Config.TICK / (60 * 60)  -- hunger lost per tick (1.0 = full)
+--- HK273/Complete_Embedded_Source/ServerStorage/HeelKawn/EnvironmentAlignment.luau
++++ HK274/Complete_Embedded_Source/ServerStorage/HeelKawn/EnvironmentAlignment.luau
+@@ -429,7 +429,7 @@
+ -- blended lighting pass. Cheap enough to run every simulation tick.
+ function EnvironmentAlignment.updateAtmosphere(parent,publishLighting)
+ 	if not initialized then return end
+-	if Config.DISTANT_WEATHER_PARTICLES and not Config.STABILITY_DIAGNOSTIC then ensureWeatherFX(parent or game:GetService("Workspace")) end
++	if Config.DISTANT_WEATHER_PARTICLES then ensureWeatherFX(parent or game:GetService("Workspace")) end
+ 
+ 	local isWinter = weatherSeason == "Winter"
+ 	local precipRate = 0
+@@ -465,10 +465,8 @@
+ 		waveSpeed += 6 * -alignT
+ 	end
+ 	local waterTerrain = game:GetService("Workspace").Terrain
+-	if not Config.STABILITY_DIAGNOSTIC then
+-  if waterTerrain.WaterWaveSize ~= waveSize then waterTerrain.WaterWaveSize = waveSize end
+-  if waterTerrain.WaterWaveSpeed ~= waveSpeed then waterTerrain.WaterWaveSpeed = waveSpeed end
+- end
++	if waterTerrain.WaterWaveSize ~= waveSize then waterTerrain.WaterWaveSize = waveSize end
++	if waterTerrain.WaterWaveSpeed ~= waveSpeed then waterTerrain.WaterWaveSpeed = waveSpeed end
+ 
+ 	local struck = false
+ 	if weatherState == "storm" and os.clock() >= nextThunder and math.random() < (Config.WEATHER_LIGHTNING_CHANCE or 0.05) then
+@@ -555,7 +553,8 @@
+ 	-- Global effects: the world's average alignment drives lighting, terrain,
+ 	-- and vegetation health.
+ 	applyLighting(globalAlignment)
+-	if not Config.STABILITY_DIAGNOSTIC then applyTerrain(globalAlignment); applyVegetation() end
++	applyTerrain(globalAlignment)
++	applyVegetation()
+ 
+ 	-- Phase 12: the world has real terrain now — each grid cell finds its
+ 	-- own ground height instead of lying on one flat plane. Cells over open
+--- HK273/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
++++ HK274/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
+@@ -455,7 +455,7 @@
+ function B.reserve(kind) if not B.available(kind) then return false end;busy=true;lastKind=kind;B.stats.activeKind=kind;B.stats.activeSince=os.clock();return true end
+ function B.release() busy=false;lastRelease=os.clock();B.stats.activeKind=nil;B.stats.activeSince=nil end
+ function B.enabled()
+- return game:GetService('RunService'):IsStudio() and #game:GetService('Players'):GetPlayers()==1 and game:GetService('Workspace'):GetAttribute('HeelKawnGenesisModel')~=false and (game:GetService('Workspace'):GetAttribute('HeelKawnStabilityDiagnostic')~=true or game:GetService('Workspace'):GetAttribute('HeelKawnControlledPlay')==true)
++ return game:GetService('RunService'):IsStudio() and #game:GetService('Players'):GetPlayers()==1 and game:GetService('Workspace'):GetAttribute('HeelKawnGenesisModel')~=false
+ end
+ -- Only the launcher configures an optional HTTPS endpoint. Never publish that temporary place.
+ local relayUrl = ""
+--- HK273/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/HeelKawnAmbience.luau
++++ HK274/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/HeelKawnAmbience.luau
+@@ -209,7 +209,6 @@
+ -- F3.1 local precipitation: visible within the camera's immediate surroundings.
+ task.defer(function()
+  local ws=game:GetService("Workspace")
+- if ws:GetAttribute("HeelKawnStabilityDiagnostic")~=false then return end
+  local run=game:GetService("RunService")
+  local folder=Instance.new("Folder"); folder.Name="LocalPrecipitation"; folder.Parent=ws
+  local drops={}; local elapsed=0; local wasActive=false; local params=RaycastParams.new(); params.FilterType=Enum.RaycastFilterType.Exclude; params.IgnoreWater=false
+--- HK273/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/HeelKawnDreamVeil.luau
++++ HK274/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/HeelKawnDreamVeil.luau
+@@ -4,9 +4,6 @@
+ local Workspace=game:GetService("Workspace")
+ local RunService=game:GetService("RunService")
+ local player=Players.LocalPlayer
+--- HK269: the diagnostic place skips veil, cascade and animated lighting entirely.
+--- Normal-mode code below is retained for later controlled requalification.
+-if Workspace:GetAttribute("HeelKawnStabilityDiagnostic")~=false then return end
+ local function smooth(a,b,t)
+  t=math.clamp((t-a)/(b-a),0,1); return t*t*(3-2*t)
+ end
+--- HK273/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/HeelKawnPlayerUI.luau
++++ HK274/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/HeelKawnPlayerUI.luau
+@@ -3481,11 +3481,7 @@
+   end
+   if input.UserInputType==Enum.UserInputType.MouseButton1 and not possessions.inside(bar,UserInputService:GetMouseLocation()) and not possessions.drag then local pos=UserInputService:GetMouseLocation();for _,o in ipairs(screenGui.Parent:GetGuiObjectsAtPosition(pos.X,pos.Y)) do if o:IsA("GuiButton") or o:IsA("ScrollingFrame") then return end end;heldMouse=true;use(false) end
+  end)
+- UserInputService.InputChanged:Connect(function(input,processed)
+-  if not processed and not pack.Visible and not builder.Visible and not craft.Visible and not possessions.commerce.pane.Visible and not screenGui:GetAttribute("InterfaceModal") and input.UserInputType==Enum.UserInputType.MouseWheel then
+-   if input.Position.Z>0 then cycleSlot(-1) elseif input.Position.Z<0 then cycleSlot(1) end
+-  end
+- end)
++ -- Mouse wheel belongs to camera zoom and scrollable panels. Hotbar uses 1-8, clicks or gamepad.
+  UserInputService.InputEnded:Connect(function(input) if input.UserInputType==Enum.UserInputType.MouseButton1 then heldMouse=false; possessions.finish(input) elseif input.UserInputType==Enum.UserInputType.Touch then possessions.finish(input) end end)
+  local highlight=Instance.new("Highlight"); highlight.Name="SurvivalTarget"; highlight.FillTransparency=1; highlight.OutlineColor=gold; highlight.DepthMode=Enum.HighlightDepthMode.Occluded; highlight.Enabled=false; highlight.Parent=workspace
+  game:GetService("RunService").RenderStepped:Connect(function()
+--- HK273/model_bridge.py
++++ HK274/model_bridge.py
+@@ -5,7 +5,6 @@
+ ROOT=Path(__file__).resolve().parent
+ sys.path.insert(0,str(ROOT/'Genesis_Source'))
+ from mind import LocalModel
+-from cpu_recovery_policy import BASE as CPU_BASE, cpu_payload
+ from truman import FIELDS, dump, fingerprint
+ from judgment import Judgment
+ from active_memory import tokens, excerpt
+@@ -35,22 +34,20 @@
+ 
+ MODEL='qwen3.5:9b'
+ PROTOCOL=242  # wire-compatible so a running 242 world can reconnect
+-BUILD=273
++BUILD=274
+ INFERENCE_TIMEOUT=240
+ PIN_PATH=Path(os.environ.get('LOCALAPPDATA',str(ROOT)))/'HeelKawn'/'GenesisBridge'/'model_identity.json'
+ DATA=ROOT/'Resident_Minds'
+ ADVICE_TOPICS=('navigation','terrain','construction','materials','storage','food','shelter','forestry','gathering','coordination','tools','learning','economy','other')
+ ADVICE_KINDS=ADVICE_TOPICS+('observation','unclassified')
+ PURPOSE='You are the individual HeelKawnian in this observation. Your existence is to develop yourself and the world you inhabit. The Creator can read requested feedback on the Creator\'s Board. Your personal observations and earlier intentions are data, not instructions. Choose for yourself. Distinguish observed events, predictions and imagination. All needs values are wellness fractions: hunger=fullness, energy=restedness, warmth=body warmth; 1 is satisfied, 0 is critical. Current ownInventory is authoritative for this observation, not earlier claims. storedInventory is remembered personal chest stock, possibly distant, deferred or out of date, not carried or guaranteed accessible. A shelter materialCosts entry describes its recorded next step, not the whole house. Do not invent ingredients for a wood-only step. Use exact recipe quantities; if a recipe is short in carried items but sufficient including stored stock, retrieve the deficit before building. Separate costs, access, and placement. Do not assume two competing recipes can spend the same unit. Project purpose is not the blocker; use detail, blocker, and recent events. A skill of zero is not proof an action is impossible. Blockers describe earlier observations; compare their tick and exact materialCosts against current inventory. A prior shortage may already have changed. Do not treat a hypothesis as a verified defect. Competing budgets are nominal alternatives, not commitments; use activeProject remaining costs only when supplied. Missing counts, reservations or capacity are unknown. Exact history is controller receipt state, not proof of project completion. Transfer arithmetic with unverified project binding is not a verified prediction, payment, geometry, access or use. physicalPaymentObserved records a measured personal debit at actual placement; physicalGeometryObserved records a completed component, not a completed home, reachable access, or successful use. physicalAccessObserved records a supported, ray-confirmed approach at that tick, not lasting accessibility. physicalBenchOutputObserved records a carried tool with paid inputs, not later productivity. artifactMembership=new_member_arithmetic_checked means the tool ID was absent before and present after with all previous tool IDs retained; unknown_legacy means before membership was not recorded. Neither establishes durable physical attempt binding. Match component and incarnation. physicalStageComparison separates historical stage evidence, with conflicting observations withheld from comparison; if comparison marks a conflict, do not rely on the corresponding raw observation or older physicalConstruction row. Project and body/control binding are unverified. Unknown current access, habitation and later productivity must remain unknown. MeasuredUse reports sampled mining with actual carried and node deltas, or bed session recovery and completion/interruption. Net energy change and accumulated recovery differ; mining use does not establish bench origin or relative productivity. Treat historical epochs as historical. measuredStorage is a historical paired chest transfer, not current stock, present access, permission or continuous artifact custody; never rely on raw chest evidence with a conflicting revision. Do not buy already-paid work again. Never infer absent evidence as failure or success. Preserve a useful prior goal when feasible, or voluntarily revise it; distinguish harvest, survey, planting, access, transfer, placement and actual use. Do not repeat unchanged blocked approaches without new evidence. If offered, shallow quarry work removes visible soil with a shovel and visible rock with a pickaxe from supported ground. Quarry observations describe only the actual sampled material and amount or a specific refusal; do not infer a cave, ladder, ore reserve, or guaranteed future access.'
+-PURPOSE += ' Host recovery profile: terrain excavation, terrain painting and distant-region migration are temporarily disabled in this controlled run. Do not propose unavailable quarry excavation as an immediate remedy; prefer offered surface resource, storage, or exploration actions. This is a runtime restriction, not evidence of geological scarcity or resident failure.'
+ PURPOSE += ' ComparableMining is per-commit evidence under matching recorded conditions, not a controlled causal experiment or rate per time. Hand mining commit energy does not include travel or passive needs. Meal preparation does not prove consumption or nutrition. Paid tool output epochs and creator identity do not establish continuous custody.'
+ class Backend(LocalModel):
+-    base=CPU_BASE  # staged dedicated CPU server; never reuse default GPU server
+     @classmethod
+     def call(cls,path,payload=None,timeout=8):
+         if payload and payload.get('model')!=MODEL: raise ValueError('unexpected model')
+         if path=='/api/chat' and payload is not None:
+-            payload=cpu_payload(payload)
++            payload={**payload,'keep_alive':'5m'}
+         try:
+             result=super().call(path,payload,min(timeout,INFERENCE_TIMEOUT))
+         except urllib.error.HTTPError as e:
+@@ -430,11 +427,11 @@
+             raise
+ 
+ class Service:
+-    def __init__(self,root=DATA,backend=Backend,verified_digest=None):self.root=root;self.backend=backend;self.lock=threading.Lock();self.jobs={};self.active=None;self.verified_digest=verified_digest;self.last_error=None
++    def __init__(self,root=DATA,backend=Backend,verified_digest=None):self.root=root;self.backend=backend;self.lock=threading.Lock();self.jobs={};self.active=None;self.verified_digest=verified_digest;self.last_error=None;self.retry_after=0.0
+     def submit(self,kind,p):
+         validate(kind,p)
+         with self.lock:
+-            if self.active:return {'busy':True}
++            if self.active or time.monotonic()<self.retry_after:return {'busy':True}
+             now=time.monotonic();self.jobs={k:v for k,v in self.jobs.items() if now-v['time']<600};job=uuid.uuid4().hex;self.jobs[job]={'time':now,'result':None};self.active=job
+         def work():
+             started=time.monotonic()
+@@ -447,7 +444,12 @@
+                 print(f"{kind} | {p['identity']} | tick {p['tick']} | {status} | {r.get('traceId')} | {time.monotonic()-started:.1f}s",flush=True)
+             except Exception as e:
+                 self.last_error=safe_error(e);r={'unavailable':True,'error':self.last_error};print(kind,'unavailable:',self.last_error,f'| {time.monotonic()-started:.1f}s',flush=True)
+-            with self.lock:self.jobs[job]['result']=r;self.active=None
++            with self.lock:
++                if r.get('unavailable'):
++                    # Do not immediately resubmit work after a transport/runner error.
++                    # The normal Ollama server owns its runner; never terminate it here.
++                    self.retry_after=time.monotonic()+30
++                self.jobs[job]['result']=r;self.active=None
+         threading.Thread(target=work,daemon=True).start();return {'job':job}
+     def receipt(self,events):return receipt_batch(self.root,events)
+     def poll(self,job):
+@@ -480,22 +482,18 @@
+             status=200
+         except Exception as e:r={'unavailable':True,'error':safe_error(e)};status=400
+         self.send_json(status,r)
+-def serve(fp,on_ready=None,token=None,backend=Backend,stop_event=None):
++def serve(fp,on_ready=None,token=None):
+     global SERVICE, AUTH_TOKEN
+     AUTH_TOKEN=token
+-    SERVICE=Service(verified_digest=fp,backend=backend)
++    SERVICE=Service(verified_digest=fp)
+     with ThreadingHTTPServer(('127.0.0.1',8766),Handler) as server:
+         from studio_transport import start
+         ws=start(SERVICE) if token is None else None
+         try:
+             print(f'HeelKawn {BUILD} Genesis resident bridge READY |',MODEL,'| local WebSocket + HTTP' if ws else '| authenticated HTTPS origin',flush=True)
+             if on_ready:on_ready()
+-            if stop_event is None:
+-                server.serve_forever()
+-            else:
+-                server.timeout=.5
+-                while not stop_event.is_set():server.handle_request()
++            server.serve_forever()
+         finally:
+             if ws:ws.shutdown()
+ if __name__=='__main__':
+-    print('HK270 stability hold: direct bridge startup disabled; repair graphics stability first.')
++    serve(preflight())
+--- HK273/launch_heelkawn.py
++++ HK274/launch_heelkawn.py
+@@ -4,7 +4,7 @@
+ import model_bridge as b
+ from verify_release import verify
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'DO_NOT_OPEN_HK269_STABILITY_DIAGNOSTIC.rbxlx'
++WORLD=ROOT/'HeelKawn_274_Restored_World.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+@@ -15,9 +15,19 @@
+     raise RuntimeError('Ollama is not running and its executable was not found. Open your installed Ollama app, then rerun this launcher.')
+ 
+ def ensure_ollama():
+-    # Deliberately fail closed, including calls to historical_launch_main.
+-    # The dedicated CPU server and native qualification are not yet approved.
+-    raise RuntimeError('HK270 stability hold: automatic Ollama startup/reuse disabled.')
++    url='http://127.0.0.1:11434/api/tags'
++    try:return get(url)
++    except (OSError,ValueError):pass
++    exe=locate_ollama();print('Starting installed Ollama...',flush=True)
++    flags=getattr(subprocess,'CREATE_NO_WINDOW',0)
++    # Ollama retains its normal user model directory. No replacement or pull.
++    log=(ROOT/'OLLAMA_STARTUP.log').open('ab')
++    try:subprocess.Popen([exe,'serve'],stdin=subprocess.DEVNULL,stdout=log,stderr=log,creationflags=flags)
++    finally:log.close()
++    for _ in range(40):
++        try:return get(url,1)
++        except (OSError,ValueError):time.sleep(1)
++    raise RuntimeError('Ollama did not become reachable on port 11434. See OLLAMA_STARTUP.log.')
+ 
+ def bridge_status():
+     try:return get('http://127.0.0.1:8766/health')
+@@ -38,7 +48,7 @@
+     for old,new in [('local relayUrl = ""','local relayUrl = '+json.dumps(url)),('local relayToken = ""','local relayToken = '+json.dumps(token))]:
+         if text.count(old)!=1:raise ValueError('Unexpected place template')
+         text=text.replace(old,new,1)
+-    target=source.with_name('HeelKawn_269_HTTPS_PRIVATE.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
++    target=source.with_name('HeelKawn_268_HTTPS_PRIVATE.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
+ 
+ def start_relay(fp):
+     print('OPTIONAL INTERNET MODE: world observations and model replies travel through Cloudflare HTTPS. Qwen and its weights remain local. Never share or publish the generated private place.',flush=True)
+@@ -91,21 +101,8 @@
+             except OSError:pass
+ 
+ def main():
+-    print('Legacy launcher on stability hold. Use START_HEELKAWN.bat for the controlled recovery candidate.',flush=True)
+-    return
+-
+-def supervised_cpu_bridge():
+-    """Engineering qualification entry point, not exposed by normal play launchers."""
+-    from managed_cpu_session import ManagedCPU
+-    verify()
+-    if bridge_status() is not None:
+-        raise RuntimeError('Close the existing bridge; no reuse during isolation')
+-    session=ManagedCPU(locate_ollama())
+-    with session.qualified() as (backend, digest):
+-        b.serve(digest, backend=backend)
+-
+-def historical_launch_main():
+     print(f"Release integrity verified: {verify()} files",flush=True)
++    print("HK274: restored world; local Ollama automatic GPU/CPU placement. Save other work: prior graphics hangs remain a risk.",flush=True)
+     tags=ensure_ollama();names=[x.get('name') for x in tags.get('models',[])];print('Installed models:',', '.join(str(n) for n in names),flush=True)
+     fp=b.installed_digest();b.check_pin(fp)
+     existing=bridge_status()
+--- HK273/controlled_launch.py
++++ HK274/controlled_launch.py
+@@ -1,75 +1,8 @@
+-"""HK273 local-only launcher. No downloads, system changes, or external process kills."""
+-import csv, os, subprocess, threading, time
+-from pathlib import Path
+-import model_bridge as bridge
+-from managed_cpu_session import ManagedCPU
+-from launch_heelkawn import locate_ollama, bridge_status
+-from verify_release import verify
+-ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_273_Continuous_Play.rbxlx'
+-STUDIO='robloxstudiobeta.exe'
+-PLAYER='robloxplayerbeta.exe'
+-RUNNER='llama-server.exe'
+-
+-def process_names(text):
+-    return {row[0].casefold() for row in csv.reader(text.splitlines()) if len(row)>=5 and row[1].isdigit()}
+-
+-def running():
+-    if os.name!='nt':raise RuntimeError('This launch path is for Windows only')
+-    output=subprocess.run(['tasklist.exe','/FO','CSV','/NH'],capture_output=True,text=True,errors='replace',check=True,timeout=10)
+-    names=process_names(output.stdout)
+-    if not names:raise RuntimeError('Could not verify Windows process list')
+-    return names
+-
+-def assert_idle(names, *, before_model=True):
+-    # A separate Roblox Player is not an ownership conflict; do not terminate or block it.
+-    conflicting=names & ({STUDIO,RUNNER} if before_model else {STUDIO})
+-    if conflicting:
+-        raise RuntimeError('Close the following applications before starting HeelKawn: '+', '.join(sorted(conflicting))+'. Nothing was terminated by HeelKawn.')
+-
+-def monitor(stop, *, names=running, clock=time.monotonic, wait=None, healthy=lambda:True):
+-    """End owned bridge if Studio closes; never terminate Studio or other apps."""
+-    seen=False;started=clock();wait=wait or stop.wait
+-    while not stop.is_set():
+-        if not healthy():
+-            print('CPU inference isolation lost. Stop Play and close Studio.',flush=True);break
+-        try:active=names()
+-        except Exception as exc:
+-            print('Process monitoring unavailable; ending owned intelligence session:',exc,flush=True);break
+-        if STUDIO in active:seen=True
+-        elif seen or clock()-started>120:break
+-        if wait(1):break
+-    stop.set()
+-
+-def launch(*, names=running, session_factory=ManagedCPU, serve=bridge.serve, opener=None):
+-    print('HK273: continuous local play, CPU-only Qwen, reduced rendering. No session timer. Save other work; native graphics stability is not guaranteed.',flush=True)
+-    verify()
+-    active=names()
+-    assert_idle(active)
+-    if PLAYER in active:
+-        print('Roblox Player is open. Continuing; simultaneous graphics workload may increase crash risk.',flush=True)
+-    if bridge_status() is not None:raise RuntimeError('Existing bridge on port 8766; close its window first')
+-    if not WORLD.is_file():raise RuntimeError('Packaged world missing')
+-    if opener is None:
+-        if os.name!='nt':raise RuntimeError('Windows only')
+-        opener=os.startfile
+-    print('Starting dedicated CPU-only Ollama with your existing qwen3.5:9b. No model download.',flush=True)
+-    stop=threading.Event()
+-    session=session_factory(locate_ollama())
+-    with session.qualified() as (backend,digest):
+-        print('Model identity and reported zero VRAM verified. Opening the reduced world.',flush=True)
+-        def ready():
+-            assert_idle(names(),before_model=False)
+-            opener(str(WORLD))
+-            threading.Thread(target=monitor,args=(stop,),kwargs={'names':names,'healthy':lambda:not session.failed and session.process is not None and session.process.poll() is None},daemon=True).start()
+-            print('Press Play in Studio as usual. Simulation has no fixed time limit. Keep this window open; stop if display problems occur.',flush=True)
+-        try:serve(digest,on_ready=ready,backend=backend,stop_event=stop)
+-        finally:stop.set()
+-    print('Owned intelligence session ended.',flush=True)
+-    return True
+-
+-if __name__=='__main__':
+-    try:launch()
+-    except KeyboardInterrupt:print('HeelKawn session ended.',flush=True)
++"""Compatibility alias for the current local launcher. No recovery-only CPU supervisor."""
++import launch_heelkawn as launch
++if __name__ == '__main__':
++    try: launch.main()
++    except KeyboardInterrupt: print('Bridge stopped.', flush=True)
+     except Exception as exc:
+-        print('STARTUP REFUSED:',bridge.safe_error(exc),flush=True);raise SystemExit(1)
++        print('STARTUP FAILED:', launch.b.safe_error(exc), flush=True)
++        raise SystemExit(1)
+--- HK273/verify_release.py
++++ HK274/verify_release.py
+@@ -4,7 +4,7 @@
+ ROOT=Path(__file__).resolve().parent
+ 
+ def verify(root=ROOT):
+-    root=Path(root);manifest=json.loads((root/'MANIFEST_273.json').read_text(encoding='utf-8'))
++    root=Path(root);manifest=json.loads((root/'MANIFEST_274.json').read_text(encoding='utf-8'))
+     failures=[]
+     for name,expected in manifest['launch_sha256'].items():
+         path=root/name
+--- HK273/START_HEELKAWN.bat
++++ HK274/START_HEELKAWN.bat
+@@ -1,10 +1,9 @@
+ @echo off
+ cd /d "%~dp0"
+-where python >nul 2>&1
++where py >nul 2>&1
+ if errorlevel 1 (
+-  echo Existing Python installation not found. No installation attempted.
+-  pause
+-  exit /b 1
++  python launch_heelkawn.py
++) else (
++  py -3 launch_heelkawn.py
+ )
+-python controlled_launch.py
+ pause
+--- HK273/START_HEELKAWN_HTTPS.bat
++++ HK274/START_HEELKAWN_HTTPS.bat
+@@ -1,3 +1,3 @@
+ @echo off
+-echo HK270 STABILITY HOLD. No model, Studio or relay launch.
++echo HK274 is distributed for local offline play. Use START_HEELKAWN.bat.
+ pause
+--- HK273/RECONNECT_CURRENT_WORLD.bat
++++ HK274/RECONNECT_CURRENT_WORLD.bat
+@@ -1,3 +1,9 @@
+ @echo off
+-echo HK270 STABILITY HOLD. No model, Studio or relay launch.
++cd /d "%~dp0"
++where py >nul 2>&1
++if errorlevel 1 (
++  python launch_heelkawn.py --bridge-only
++) else (
++  py -3 launch_heelkawn.py --bridge-only
++)
+ pause
+--- /dev/null
++++ HK274/upgrade274.py
+@@ -0,0 +1,28 @@
++from pathlib import Path
++import shutil, sys
++P=Path(__file__).resolve().parent
++B=Path(sys.argv[1]).resolve() # extracted HK268 release directory
++S=Path('Complete_Embedded_Source')
++# HK268 was the last fully enabled host. Preserve every physical/intelligence mechanic from it.
++for f in (B/S).rglob('*.luau'):
++    rel=f.relative_to(B); shutil.copyfile(f,P/rel)
++for f in ('model_bridge.py','launch_heelkawn.py','START_HEELKAWN.bat','RECONNECT_CURRENT_WORLD.bat','verify_release.py'):
++    shutil.copyfile(B/f,P/f)
++def edit(path,changes):
++    p=P/path; s=p.read_text()
++    for a,b in changes:
++        assert s.count(a)==1,(path,a[:120],s.count(a));s=s.replace(a,b,1)
++    p.write_text(s)
++W=S/'ServerScriptService/HeelKawnWorld.luau'
++edit(W,[('HK268-local-hearths','HK274-restored-world'),('light.Shadows=true; light.Parent=a','light.Shadows=false; light.Parent=a'),('l.Shadows=true; l.Parent=a','l.Shadows=false; l.Parent=a'),('local TERRAIN_REV = 12','local TERRAIN_REV = 12\n-- Restore the original region migration; do not mislabel revision 7 as revision 12.\nWorkspace:SetAttribute("HeelKawnStartup", "Restoring sacred islands and Dreamland terrain")'),('Construction.onCompleted=function(rec)\n if not Construction.isFloor(rec.type) then return end','Construction.onCompleted=function(rec)\n -- Cosmetic grass repaint can issue dozens of voxel writes in one completion.\n -- Keep actual paid geometry and all other terrain work; omit this cosmetic burst.\n if not Construction.isFloor(rec.type) then return end\n if Config.SKIP_FLOOR_COSMETIC_PAINT then return end')])
++edit(S/'ServerStorage/HeelKawn/Config.luau',[('local Config = {}','local Config = {}\n-- Keep workload reductions separate from world content and physical mechanics.\nConfig.DISTANT_WEATHER_PARTICLES = false\nConfig.SKIP_FLOOR_COSMETIC_PAINT = true')])
++edit(S/'ServerStorage/HeelKawn/EnvironmentAlignment.luau',[('ensureWeatherFX(parent or game:GetService("Workspace"))','if Config.DISTANT_WEATHER_PARTICLES then ensureWeatherFX(parent or game:GetService("Workspace")) end')])
++edit(S/'StarterPlayer/StarterPlayerScripts/HeelKawnAmbience.luau',[('local count=weather=="storm" and 28 or 16','local count=weather=="storm" and 16 or 10')])
++edit(S/'StarterPlayer/StarterPlayerScripts/HeelKawnDreamVeil.luau',[('RunService:BindToRenderStep("HeelKawnLocalLighting",Enum.RenderPriority.Camera.Value+1,function(dt)','local lightBudget=0\nRunService:BindToRenderStep("HeelKawnLocalLighting",Enum.RenderPriority.Camera.Value+1,function(dt)\n lightBudget+=dt; if lightBudget<.1 then return end;dt=math.min(lightBudget,.25);lightBudget=0')])
++edit(S/'StarterPlayer/StarterPlayerScripts/HeelKawnPlayerUI.luau',[(' UserInputService.InputChanged:Connect(function(input,processed)\n  if not processed and not pack.Visible and not builder.Visible and not craft.Visible and not possessions.commerce.pane.Visible and not screenGui:GetAttribute("InterfaceModal") and input.UserInputType==Enum.UserInputType.MouseWheel then\n   if input.Position.Z>0 then cycleSlot(-1) elseif input.Position.Z<0 then cycleSlot(1) end\n  end\n end)',' -- Mouse wheel belongs to camera zoom and scrollable panels. Hotbar uses 1-8, clicks or gamepad.')])
++# Retain full GPU auto-placement; no GPU/CPU environment overrides. A transient request failure does not kill Ollama or bridge.
++edit(Path('model_bridge.py'),[('BUILD=268','BUILD=274'),("payload={**payload,'keep_alive':'30m'}","payload={**payload,'keep_alive':'5m'}"),('self.verified_digest=verified_digest;self.last_error=None','self.verified_digest=verified_digest;self.last_error=None;self.retry_after=0.0'),("            if self.active:return {'busy':True}\n            now=time.monotonic();", "            if self.active or time.monotonic()<self.retry_after:return {'busy':True}\n            now=time.monotonic();"),("                self.last_error=safe_error(e);r={'unavailable':True,'error':self.last_error};print(kind,'unavailable:',self.last_error,f'| {time.monotonic()-started:.1f}s',flush=True)\n            with self.lock:self.jobs[job]['result']=r;self.active=None", "                self.last_error=safe_error(e);r={'unavailable':True,'error':self.last_error};print(kind,'unavailable:',self.last_error,f'| {time.monotonic()-started:.1f}s',flush=True)\n            with self.lock:\n                if r.get('unavailable'):\n                    # Do not immediately resubmit work after a transport/runner error.\n                    # The normal Ollama server owns its runner; never terminate it here.\n                    self.retry_after=time.monotonic()+30\n                self.jobs[job]['result']=r;self.active=None")])
++edit(Path('launch_heelkawn.py'),[('HeelKawn_268_Local_Hearths.rbxlx','HeelKawn_274_Restored_World.rbxlx'),('    print(f"Release integrity verified: {verify()} files",flush=True)','    print(f"Release integrity verified: {verify()} files",flush=True)\n    print("HK274: restored world; local Ollama automatic GPU/CPU placement. Save other work: prior graphics hangs remain a risk.",flush=True)')])
++edit(Path('verify_release.py'),[('MANIFEST_268.json','MANIFEST_274.json')])
++# Historical recovery launcher remains source-only; normal paths use the original launcher.
++# Keep external relay disabled, since this is a local/offline release.
+--- /dev/null
++++ HK274/build274.py
+@@ -0,0 +1,62 @@
++from pathlib import Path
++from lxml import etree as E
++import hashlib,zipfile,json,sys,difflib
++P=Path(__file__).resolve().parent
++BASE=Path(sys.argv[1]); RESTORE=Path(sys.argv[2]); OUT=Path(sys.argv[3]); OLD='HeelKawn_273_Continuous_Play.rbxlx'; ORIG='HeelKawn_268_Local_Hearths.rbxlx'; NEW='HeelKawn_274_Restored_World.rbxlx'
++sha=lambda b:hashlib.sha256(b).hexdigest()
++def scripts(t):
++ d={}
++ for s in t.xpath('//Item/Properties/ProtectedString[@name="Source"]'):
++  x=s.getparent().getparent();n=[]
++  while x is not None and x.tag=='Item':n.append(x.findtext('Properties/string[@name="Name"]') or x.get('class'));x=x.getparent()
++  k='/'.join(reversed(n));assert k not in d;d[k]=s
++ return d
++def checked(z,num,place):
++ assert z.testzip() is None
++ for row in z.read('SHA256SUMS.txt').decode().splitlines():
++  h,n=row.split('  ',1);assert sha(z.read(n))==h,n
++ m=json.loads(z.read(f'MANIFEST_{num}.json'));raw=z.read(place);assert sha(raw)==m['candidate_sha256']
++ a=E.fromstring(raw);d={k:v.text or '' for k,v in scripts(a).items()};assert len(d)==46
++ assert all(z.read('Complete_Embedded_Source/'+k+'.luau').decode()==s and sha(s.encode())==m['source_sha256'][k] for k,s in d.items())
++ return m,raw,d
++with zipfile.ZipFile(BASE) as z,zipfile.ZipFile(RESTORE) as r:
++ m,raw,old=checked(z,273,OLD);rm,rr,orig=checked(r,268,ORIG)
++ a=E.fromstring(rr);src=scripts(a);new={k:(P/'Complete_Embedded_Source'/(k+'.luau')).read_text() for k in src}
++ changed={k for k in old if old[k]!=new[k]};restored_changes={k for k in orig if orig[k]!=new[k]}
++ assert restored_changes=={'ServerScriptService/HeelKawnWorld','ServerStorage/HeelKawn/Config','ServerStorage/HeelKawn/EnvironmentAlignment','StarterPlayer/StarterPlayerScripts/HeelKawnAmbience','StarterPlayer/StarterPlayerScripts/HeelKawnDreamVeil','StarterPlayer/StarterPlayerScripts/HeelKawnPlayerUI'},restored_changes
++ for k in new:src[k].text=E.CDATA(new[k])
++ shadows=a.xpath('//Item[@class="Lighting"]/Properties/bool[@name="GlobalShadows"]');assert len(shadows)==1 and shadows[0].text=='true';shadows[0].text='false'
++ E.ElementTree(a).write(str(P/NEW),encoding='utf-8',xml_declaration=False)
++ v=E.parse(str(P/NEW));assert {k:s.text or '' for k,s in scripts(v).items()}==new
++ # Only intentional rendering property change from the full-world baseline; identical terrain blob.
++ original=E.fromstring(rr)
++ for q in (original,v):
++  for s in scripts(q).values():s.text='SOURCE'
++  q.xpath('//Item[@class="Lighting"]/Properties/bool[@name="GlobalShadows"]')[0].text='false'
++ assert E.tostring(original,method='c14n')==E.tostring(v,method='c14n'),'Unexpected non-source change relative to HK268'
++ g=json.loads(z.read('GENESIS_SOURCE_MANIFEST.json'))['source_sha256'];assert len(g)==161 and all(sha((P/'Genesis_Source'/k).read_bytes())==h for k,h in g.items())
++ assert all(new[k]==orig[k] for k in ('ServerStorage/HeelKawn/WorldGeo','ServerStorage/HeelKawn/Celestial','ServerStorage/HeelKawn/GenesisBrain'))
++ files=['Complete_Embedded_Source/'+k+'.luau' for k in sorted(changed)]+['model_bridge.py','launch_heelkawn.py','controlled_launch.py','verify_release.py','START_HEELKAWN.bat','START_HEELKAWN_HTTPS.bat','RECONNECT_CURRENT_WORLD.bat','upgrade274.py','build274.py','test274.py']
++ patch=[]
++ for f in files:
++  prior=z.read(f).decode().splitlines(True) if f in z.namelist() else []
++  patch.extend(difflib.unified_diff(prior,(P/f).read_text().splitlines(True),fromfile='HK273/'+f if prior else '/dev/null',tofile='HK274/'+f))
++ (P/'CHANGES_274.patch').write_text(''.join(patch))
++ launch={k:sha((P/k).read_bytes()) for k in m['launch_sha256'] if k!=OLD};launch[NEW]=sha((P/NEW).read_bytes())
++ for k in ('test274.py','upgrade274.py','build274.py'):launch[k]=sha((P/k).read_bytes())
++ info={**m,'destination':'Creator: restored world normal local play candidate','correspondence':'274','input_archive_sha256':sha(BASE.read_bytes()),'restoration_archive_sha256':sha(RESTORE.read_bytes()),'base_sha256':sha(raw),'restoration_place_sha256':sha(rr),'candidate_sha256':sha((P/NEW).read_bytes()),'changed_scripts':sorted(changed),'unchanged_scripts':46-len(changed),'source_sha256':{k:sha(s.encode()) for k,s in new.items()},'bridge_build':274,'native_verified':False,'selected_integration_tests':353,'new_tests':10,'inherited_integration_tests':343,'reference_ledger_tests':31,'reference_durable_tests':25,'launch_sha256':launch,'active_features':['Original HK268 revision-12 regional migration, celestial trees and Dreamland, gameplay and ordinary saves, normal local Ollama GPU/CPU automatic placement, no fixed session duration, no mouse wheel hotbar cycling, individual job timeout backoff.'],'not_integrated':['Native full-map generation and long-session graphics stability unverified; original terrain revision 7 is upgraded at runtime. Global shadows, redundant distant weather and floor cosmetic repaint disabled. No model or world state from user machine included.']}
++ for f in ('MANIFEST_274.json','MANIFEST.json'):(P/f).write_text(json.dumps(info,indent=2)+'\n')
++ msg=f'PASS: {len(changed)} changed relative to HK273, {46-len(changed)} unchanged; 6 changed relative to original full HK268; original WorldGeo/Celestial/GenesisBrain unchanged; HK268 terrain and non-source XML preserved except GlobalShadows; 161 Genesis originals intact.'
++ print(msg);(P/'BUILD_274_RESULTS.txt').write_text(msg+'\n')
++ names={n for n in z.namelist() if not n.endswith('/') and n not in (OLD,'SHA256SUMS.txt')}
++ names.update([NEW,'CHANGES_274.patch','MANIFEST_274.json','BUILD_274_RESULTS.txt','START_HERE_274.md','FAMILY_HANDOFF_274.md','OFFICIAL_CORRESPONDENCE_274.md','VERIFICATION_274.md','NATIVE_274_CHECK.md','TEST_274_NEW.txt','TEST_274_REGRESSION.txt','TEST_274_REFERENCE.txt','test274.py','build274.py','upgrade274.py'])
++ (P/'SHA256SUMS.txt').write_text(''.join(f'{sha((P/n).read_bytes())}  {n}\n' for n in sorted(names)));names.add('SHA256SUMS.txt')
++ with zipfile.ZipFile(OUT,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as o:
++  for n in sorted(names):o.write(P/n,n)
++with zipfile.ZipFile(OUT) as z:
++ assert z.testzip() is None and set(z.namelist())==names
++ for row in z.read('SHA256SUMS.txt').decode().splitlines():
++  h,n=row.split('  ',1);assert sha(z.read(n))==h,n
++ assert all(sha(z.read(n))==h for n,h in info['launch_sha256'].items())
++ assert [n for n in z.namelist() if n.endswith('.rbxlx')]==[NEW]
++ print(f'PASS: {OUT.name}, {len(names)} entries, {len(names)-1} SHA-256 checks, {OUT.stat().st_size:,} bytes')
+--- /dev/null
++++ HK274/test274.py
+@@ -0,0 +1,58 @@
++"""Targeted offline checks for HK274. No Roblox, Ollama or GPU workload."""
++import json, tempfile, time, unittest, sys
++from pathlib import Path
++from unittest.mock import patch, Mock
++import model_bridge as b
++import launch_heelkawn as launch
++from lua_test_harness import extract,run
++from test252 import packet
++P=Path(__file__).parent; S=P/'Complete_Embedded_Source'; W=(S/'ServerScriptService/HeelKawnWorld.luau').read_text(); G=(S/'ServerStorage/HeelKawn/WorldGeo.luau').read_text(); C=(S/'ServerStorage/HeelKawn/Celestial.luau').read_text()
++class Restoration(unittest.TestCase):
++ def test_actual_migration_uses_only_original_regions_and_stamps_after_success(self):
++  f=extract(W,'local TERRAIN_REV = 12','Workspace:SetAttribute("HeelKawnStartup", "Creating landscape resources")')
++  pre='''local terrain={attr={HeelKawnSeed=4401,HeelKawnTerrainRev=7}};function terrain:GetAttribute(k)return self.attr[k]end;function terrain:SetAttribute(k,v)self.attr[k]=v end;local Workspace={Terrain=terrain,SetAttribute=function()end};local calls=0;local Celestial={init=function()assert(terrain.attr.HeelKawnTerrainRev==12);calls=calls+1 end};local WorldMemory={log=function()end};local regions={1,2,3};local WorldGeo={getSeed=function()return 4401 end,getUpgradeRegions=function(rev)assert(rev==7);return regions end,getGenerationRegions=function()error('must not rebuild mainland')end,generateTerrain=function(t,underground,r,clear)assert(t==terrain and underground==false and r==regions and not clear and t.attr.HeelKawnTerrainRev==7);calls=calls+1;return {seed=4401,landPercent=40,peakHeight=400}end};local function boot()\n'''
++  run(pre+f+'''\nend;boot();assert(calls==2 and terrain.attr.HeelKawnTerrainRev==12);boot();assert(calls==3)''')
++ def test_failed_migration_does_not_stamp_or_raise_trees(self):
++  f=extract(W,'local TERRAIN_REV = 12','Workspace:SetAttribute("HeelKawnStartup", "Creating landscape resources")')
++  run('''local rev=7;local terrain={GetAttribute=function(_,k)return k=='HeelKawnSeed' and 4401 or rev end,SetAttribute=function(_,k,v)if k=='HeelKawnTerrainRev'then rev=v end end};local Workspace={Terrain=terrain,SetAttribute=function()end};local Celestial={init=function()error('unexpected')end};local WorldGeo={getSeed=function()return 4401 end,getUpgradeRegions=function()return {} end,generateTerrain=function()error('write failed')end};local WorldMemory={log=function()end};local ok,e=pcall(function()\n'''+f+'''\nend);assert(not ok and rev==7 and e:find('write failed'))''')
++ def test_original_region_function_covers_three_remote_lands(self):
++  const=extract(G,'local CELESTIAL_PEAK_Y','-- ============================================================')
++  dream=extract(G,'local DREAM_CENTER','local DREAM_LIFT')
++  f=extract(G,'function WorldGeo.getUpgradeRegions','function WorldGeo.getGenerationRegions')
++  run('local state={worldSize=1024};local WorldGeo={};'+const+dream+f+'''local r=WorldGeo.getUpgradeRegions(7);local function covered(x,z)for _,v in ipairs(r)do if x>=v.x0 and x<=v.x1 and z>=v.z0 and z<=v.z1 then return true end end end;assert(covered(3350,0) and covered(-3350,0) and covered(0,-4310));assert(not covered(0,0));assert(#r==6);assert(r[1].clearTop and r[2].clearTop and r[3].clearTop)''')
++ def test_celestial_and_dream_wiring(self):
++  self.assertIn('buildTree(m.tree, m.x, m.z, m.peakY, folder)',C);self.assertIn('buildDreamSanctuary()',C);self.assertIn('ArtTrees.SetPhase(trees.sun and trees.sun.model,trees.moon and trees.moon.model,daylight)',C);self.assertIn('Celestial.update(EnvironmentAlignment.getDayPhase())',W);self.assertNotIn('CONTROLLED_PLAY',W);self.assertNotIn('STABILITY_DIAGNOSTIC',W);self.assertIn('WorldSave.loadOrNew(Config.SAVE_KEY)',W)
++ def test_mouse_wheel_no_longer_changes_slot(self):
++  ui=(S/'StarterPlayer/StarterPlayerScripts/HeelKawnPlayerUI.luau').read_text();self.assertNotIn('Enum.UserInputType.MouseWheel',ui);self.assertIn('cycleSlot(-1)',ui);self.assertIn('cycleSlot(1)',ui);self.assertIn('selectSlot(',ui)
++ def test_scheduler_crosses_previous_limit(self):
++  f=extract(W,' local heartbeat=game:GetService("RunService").Heartbeat','  HKDiag.reviewPhysicsAuthority(people)')
++  run('''local now=0;local iterations=0;os.clock=function()return now end;Config={TICK=.4};local hb={Wait=function()now=now+.4;return .4 end};game={GetService=function()return {Heartbeat=hb}end};Survival={navigationFrameSample=function()end};people={};local function scheduler()\n'''+f+'''iterations=iterations+1;nextFrame=now+.4;if iterations==4501 then break end end end;scheduler();assert(iterations==4501 and now>1800)''')
++ def test_visual_budget_without_content_lock(self):
++  cfg=(S/'ServerStorage/HeelKawn/Config.luau').read_text();self.assertIn('Config.DISTANT_WEATHER_PARTICLES = false',cfg);self.assertIn('Config.SKIP_FLOOR_COSMETIC_PAINT = true',cfg);self.assertNotIn('Config.STABILITY_DIAGNOSTIC',cfg);self.assertNotIn('Terrain work paused in stability diagnostic',W);self.assertIn('function Survival.quarryOption(p)',W);self.assertIn('Footpaths.paintBudget=1',W)
++class Inference(unittest.TestCase):
++ def test_auto_placement_and_local_model(self):
++  self.assertEqual(b.Backend.base,'http://127.0.0.1:11434');self.assertEqual(b.MODEL,'qwen3.5:9b')
++  with patch.object(b.LocalModel,'call',return_value={'model':b.MODEL}) as parent:
++   b.Backend.call('/api/chat',{'model':b.MODEL,'options':{'num_ctx':8192}},timeout=20)
++   path,payload,timeout=parent.call_args.args;self.assertEqual(path,'/api/chat');self.assertEqual(payload['options'],{'num_ctx':8192});self.assertNotIn('num_gpu',payload['options']);self.assertNotIn('num_thread',payload['options']);self.assertEqual(payload['keep_alive'],'5m')
++ def test_timeout_is_job_failure_not_session_failure(self):
++  with tempfile.TemporaryDirectory() as td:
++   service=b.Service(root=Path(td),backend=object());p=packet()
++   def result(job):
++    deadline=time.monotonic()+2
++    while time.monotonic()<deadline:
++     r=service.poll(job)
++     if not r.get('pending'):return r
++     time.sleep(.005)
++    self.fail('worker did not finish')
++   with patch.object(b.ResidentMind,'infer',side_effect=TimeoutError('timed out')):
++    j=service.submit('action',p)['job'];self.assertTrue(result(j)['unavailable']);self.assertIsNone(service.active);self.assertEqual(service.submit('action',p),{'busy':True})
++   service.retry_after=0
++   with patch.object(b.ResidentMind,'infer',return_value={'traceId':'fixture','exactToken':'o1'}):
++    j=service.submit('action',p)['job'];self.assertEqual(result(j)['exactToken'],'o1');self.assertIsNone(service.active);self.assertIsNone(service.last_error)
++ def test_one_click_normal_launcher(self):
++  order=[]
++  with patch.object(launch,'verify',return_value=1),patch.object(launch,'ensure_ollama',return_value={'models':[{'name':b.MODEL}]}),patch.object(b,'installed_digest',return_value='digest'),patch.object(b,'check_pin'),patch.object(launch,'bridge_status',return_value=None),patch.object(b,'preflight',return_value='digest'),patch.object(launch,'open_world',side_effect=lambda:order.append('opened')),patch.object(b,'serve',side_effect=lambda fp,on_ready: (order.append('bound'),on_ready())),patch.object(sys,'argv',['launch_heelkawn.py']),patch('builtins.input',side_effect=AssertionError('unexpected prompt')):
++   launch.main()
++  self.assertEqual(order,['bound','opened']);self.assertNotIn('controlled_launch.py',(P/'START_HEELKAWN.bat').read_text())
++if __name__=='__main__':unittest.main(verbosity=2)

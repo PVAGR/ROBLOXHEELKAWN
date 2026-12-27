@@ -1,0 +1,464 @@
+--- HK259L/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ HK260/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -70,7 +70,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK259L-personal-experience", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK260-transfer-evidence", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+ Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
+@@ -6904,6 +6904,27 @@
+   if ok then Survival.count("physicalPersonToolObserved") else Survival.count("physicalMeasurementErrors") end
+  end
+ end
++-- Ordinary stack gifts: local paired conservation evidence, not remote access or a trade price.
++function Survival.capturePersonStack(a,b,payload)
++ if a==b or a.inventory==b.inventory or type(payload)~="table" or payload.artifact or payload.rootball or payload.fuel or payload.durability then return nil end
++ local item=payload.item
++ if type(item)~="string" or not Survival.dropLimits or not Survival.dropLimits[item] or not Survival.stockQuantity(payload.amount) or payload.amount<1 then return nil end
++ local x,y=Survival.experienceScope(a),Survival.experienceScope(b)
++ if not x or not y or x.actor==y.actor then return nil end
++ local av,bv=a.inventory[item] or 0,b.inventory[item] or 0
++ if not Survival.stockQuantity(av) or not Survival.stockQuantity(bv) or av<payload.amount then return nil end
++ return {a=x,b=y,item=item,requested=payload.amount,av=av,bv=bv,ai=a.inventory,bi=b.inventory}
++end
++function Survival.recordPersonStack(a,b,s,amount)
++ if not s or not Survival.stockQuantity(amount) or amount<1 or amount>s.requested or a.inventory~=s.ai or b.inventory~=s.bi or not Survival.experienceScopeMatches(a,s.a) or not Survival.experienceScopeMatches(b,s.b) then return end
++ local av,bv=a.inventory[s.item] or 0,b.inventory[s.item] or 0
++ if not Survival.stockQuantity(av) or not Survival.stockQuantity(bv) or s.av-av~=amount or bv-s.bv~=amount then return end
++ local sequence=Survival.experienceSequence()
++ for _,row in ipairs({{actor=a,scope=s.a,peer=s.b.actor,direction="give",before=s.av,after=av,pairedDelta=amount},{actor=b,scope=s.b,peer=s.a.actor,direction="receive",before=s.bv,after=bv,pairedDelta=-amount}}) do
++  local ok=pcall(function() row.actor:sparkEvent(simTick,"physicalPersonStackObserved",{sequence=sequence,item=s.item,peer=row.peer,direction=row.direction,requested=s.requested,amount=amount,carriedBefore=row.before,carriedAfter=row.after,pairedDelta=row.pairedDelta,bodyEpoch=row.scope.bodyEpoch,controlEpoch=row.scope.controlEpoch}) end)
++  if ok then Survival.count("physicalPersonStackObserved") else Survival.count("physicalMeasurementErrors") end
++ end
++end
+ function Survival.give(person,target,item,amount,row)
+  local hit,why=LandWorks.ray(person,target); if not hit then return false,why end
+  local root=person.model and person.model.PrimaryPart; if not root then return false,"No character" end
+@@ -6915,9 +6936,12 @@
+  local p,index=Survival.payload(person,item,amount,row); if not p then return false,index end
+  local measured,before=pcall(Survival.capturePersonTool,person,recipient,p,"direct_gift",0)
+  if not measured then before=nil;Survival.count("physicalMeasurementErrors") end
++ local stackMeasured,stackBefore=pcall(Survival.capturePersonStack,person,recipient,p)
++ if not stackMeasured then stackBefore=nil;Survival.count("physicalMeasurementErrors") end
+  local n=Survival.acceptPayload(recipient,p); if n<1 then return false,"Recipient has no space; item retained" end
+  p.amount=n; Survival.takePayload(person,p,index); Survival.count("gifts")
+  if before and not pcall(Survival.recordPersonTool,person,recipient,before,n) then Survival.count("physicalMeasurementErrors") end
++ if stackBefore and not pcall(Survival.recordPersonStack,person,recipient,stackBefore,n) then Survival.count("physicalMeasurementErrors") end
+  if p.artifact then for _,t in ipairs(recipient.inventory.tools) do if t.id==p.artifact.id then Survival.artifactReceived(recipient,t,person); break end end end
+  LandWorks.record(person,"giveResource",{category="inventory",recipient=Survival.personKey(recipient),item=item,amount=n,artifactId=p.artifact and p.artifact.id},person:fullName().." gave "..n.." "..item.." to "..recipient:fullName())
+  return true,"Gave "..n.." "..item.." to "..recipient:fullName()
+--- HK259L/Complete_Embedded_Source/ServerStorage/HeelKawn/CreatorBoard.luau
++++ HK260/Complete_Embedded_Source/ServerStorage/HeelKawn/CreatorBoard.luau
+@@ -39,7 +39,7 @@
+ -- Typed evidence needs intact scalar fields and dense artifact arrays. Do not
+ -- truncate a measurement to an arbitrary subset of twelve hash keys.
+ local function evidenceData(r)
+- if r.kind=="physicalBenchOutputObserved" or r.kind=="physicalBedRestObserved" or r.kind=="physicalMiningObserved" or r.kind=="physicalChestTransferObserved" or r.kind=="physicalCookingObserved" or r.kind=="physicalPileToolObserved" or r.kind=="physicalPersonToolObserved" or r.kind=="physicalRepairObserved" or r.kind=="physicalEatingObserved" or r.kind=="physicalToolExhaustedObserved" then
++ if r.kind=="physicalBenchOutputObserved" or r.kind=="physicalBedRestObserved" or r.kind=="physicalMiningObserved" or r.kind=="physicalChestTransferObserved" or r.kind=="physicalCookingObserved" or r.kind=="physicalPileToolObserved" or r.kind=="physicalPersonToolObserved" or r.kind=="physicalPersonStackObserved" or r.kind=="physicalRepairObserved" or r.kind=="physicalEatingObserved" or r.kind=="physicalToolExhaustedObserved" then
+   if type(r.data)~="table" then return nil end
+   local out={}; local n=0
+   for k,v in pairs(r.data) do
+@@ -83,7 +83,7 @@
+  end
+  if pairIndex then older[1]=pairIndex end
+  for i=first-1,1,-1 do
+-  local r=events[i];if i~=pairIndex and type(r)=='table' and (r.kind=='projectMaterialReceipt' or r.kind=='physicalPaymentObserved' or r.kind=='physicalGeometryObserved' or r.kind=='physicalAccessObserved' or r.kind=='physicalBenchOutputObserved' or r.kind=='physicalBedRestObserved' or r.kind=='physicalMiningObserved' or r.kind=='physicalChestTransferObserved' or r.kind=='physicalCookingObserved' or r.kind=='physicalPileToolObserved' or r.kind=='physicalPersonToolObserved' or r.kind=='physicalRepairObserved' or r.kind=='physicalEatingObserved' or r.kind=='physicalToolExhaustedObserved') then older[#older+1]=i;if #older>=2 then break end end
++  local r=events[i];if i~=pairIndex and type(r)=='table' and (r.kind=='projectMaterialReceipt' or r.kind=='physicalPaymentObserved' or r.kind=='physicalGeometryObserved' or r.kind=='physicalAccessObserved' or r.kind=='physicalBenchOutputObserved' or r.kind=='physicalBedRestObserved' or r.kind=='physicalMiningObserved' or r.kind=='physicalChestTransferObserved' or r.kind=='physicalCookingObserved' or r.kind=='physicalPileToolObserved' or r.kind=='physicalPersonToolObserved' or r.kind=='physicalPersonStackObserved' or r.kind=='physicalRepairObserved' or r.kind=='physicalEatingObserved' or r.kind=='physicalToolExhaustedObserved') then older[#older+1]=i;if #older>=2 then break end end
+  end
+  table.sort(older,function(a,b)return a>b end)
+  for i=#older,1,-1 do local r=events[older[i]];e[#e+1]={tick=number(r.tick),kind=text(r.kind,100),data=evidenceData(r),hostRun=text(r.hostRun,32),hostBranch=text(r.hostBranch,32)} end
+--- HK259L/Complete_Embedded_Source/ServerStorage/HeelKawn/Person.luau
++++ HK260/Complete_Embedded_Source/ServerStorage/HeelKawn/Person.luau
+@@ -499,7 +499,7 @@
+ function Person:sparkEvent(tick,kind,data)
+     local s=self:sparkState()
+     local event={tick=tick,kind=kind,data=data}
+-    if Person.hostObservationScope and (kind=='projectMaterialReceipt' or kind=='physicalPaymentObserved' or kind=='physicalGeometryObserved' or kind=='physicalAccessObserved' or kind=='physicalBenchOutputObserved' or kind=='purposeFulfilled' or kind=='physicalBedRestObserved' or kind=='physicalMiningObserved' or kind=='physicalChestTransferObserved' or kind=='physicalCookingObserved' or kind=='physicalPileToolObserved' or kind=='physicalPersonToolObserved' or kind=='physicalRepairObserved' or kind=='physicalEatingObserved' or kind=='physicalToolExhaustedObserved') then
++    if Person.hostObservationScope and (kind=='projectMaterialReceipt' or kind=='physicalPaymentObserved' or kind=='physicalGeometryObserved' or kind=='physicalAccessObserved' or kind=='physicalBenchOutputObserved' or kind=='purposeFulfilled' or kind=='physicalBedRestObserved' or kind=='physicalMiningObserved' or kind=='physicalChestTransferObserved' or kind=='physicalCookingObserved' or kind=='physicalPileToolObserved' or kind=='physicalPersonToolObserved' or kind=='physicalPersonStackObserved' or kind=='physicalRepairObserved' or kind=='physicalEatingObserved' or kind=='physicalToolExhaustedObserved') then
+         local scope=Person.hostObservationScope()
+         if scope then event.hostRun=scope.run;event.hostBranch=scope.branch end
+     end
+--- HK259L/model_bridge.py
++++ HK260/model_bridge.py
+@@ -33,7 +33,7 @@
+ 
+ MODEL='qwen3.5:9b'
+ PROTOCOL=242  # wire-compatible so a running 242 world can reconnect
+-BUILD=25901
++BUILD=260
+ INFERENCE_TIMEOUT=240
+ PIN_PATH=Path(os.environ.get('LOCALAPPDATA',str(ROOT)))/'HeelKawn'/'GenesisBridge'/'model_identity.json'
+ DATA=ROOT/'Resident_Minds'
+@@ -399,7 +399,7 @@
+                 if len(dump(prompt).encode())>16000:prompt['derivedEvidence'].pop(extra,None)
+             if len(dump(prompt).encode())>16000:raise ValueError('Current personal observation exceeds model input budget')
+             if kind=='action' and any(k in prompt['derivedEvidence'] for k in ('comparableMining','measuredLifeEvents','currentToolContext')):
+-                system+=' When relevant to an offered action, weigh observed yield per commit, energy, wear, measured repair inputs and present affordability separately. Do not assume custody from past transfers, compare per-time efficiency without timing, or claim a repair/meal occurred from crafting alone. Choose freely; survival needs may take precedence.'
++                system+=' When relevant to an offered action, weigh observed yield per commit, energy, wear, measured repair inputs and present affordability separately. Do not assume custody from past transfers, compare per-time efficiency without timing, or claim a repair/meal occurred from crafting alone. A measured stack gift is a historical transfer, not a price, current peer stock, or future consent. Choose freely; survival needs may take precedence.'
+             messages=[{'role':'system','content':system},{'role':'user','content':dump(prompt)}]
+             if hasattr(backend,'resident_response'):
+                 count=0
+--- HK259L/project_reasoning.py
++++ HK260/project_reasoning.py
+@@ -516,7 +516,7 @@
+     Conflicting sequence payloads withhold the sequence, even if one is invalid.
+     """
+     import math
+-    kinds={'physicalPersonToolObserved','physicalRepairObserved','physicalEatingObserved','physicalToolExhaustedObserved'}
++    kinds={'physicalPersonToolObserved','physicalRepairObserved','physicalEatingObserved','physicalToolExhaustedObserved','physicalPersonStackObserved'}
+     events=p.get('personalEvents') or []
+     if not isinstance(events,list):return []
+     groups={}
+@@ -540,6 +540,13 @@
+             direction=d.get('direction');expected=(1,0,1) if direction=='give' else (0,1,-1) if direction=='receive' else None
+             if expected is None or any(type(d.get(k)) is not int for k in ('carriedBefore','carriedAfter','pairedDelta')) or tuple(d[k] for k in ('carriedBefore','carriedAfter','pairedDelta'))!=expected:continue
+             row.update({k:d[k] for k in ('artifact','toolType','peer','method','direction','carriedBefore','carriedAfter','pairedDelta','paymentFood')});row.update(stage='person_tool_transfer',basis='host-reported paired membership at one commit; later custody unknown')
++        elif kind=='physicalPersonStackObserved':
++            item=d.get('item');direction=d.get('direction')
++            if not name(item) or item.startswith(('tool:','rootball:')) or item=='carriedTorch' or not name(d.get('peer')) or d['peer']==p.get('identity') or direction not in ('give','receive'):continue
++            if not all(quantity(d.get(k)) for k in ('requested','amount','carriedBefore','carriedAfter')) or not 0<d['amount']<=d['requested'] or type(d.get('pairedDelta')) is not int:continue
++            delta=d['amount'] if direction=='give' else -d['amount']
++            if d['carriedBefore']-d['carriedAfter']!=delta or d['pairedDelta']!=delta:continue
++            row.update({k:d[k] for k in ('item','peer','direction','requested','amount','carriedBefore','carriedAfter','pairedDelta')});row.update(stage='person_stack_transfer',transferStatus='full_payload' if d['amount']==d['requested'] else 'partial_payload',basis='host-reported paired stack delta; not current peer stock, price, or future consent')
+         elif kind=='physicalRepairObserved':
+             if not all(name(d.get(k)) for k in ('artifact','toolType','incarnation')) or not quantity(d.get('component')) or not d['component']:continue
+             if not all(quantity(d.get(k)) for k in ('durabilityBefore','durabilityAfter','maxDurability','repairsBefore','repairsAfter')) or not d['durabilityBefore']<d['durabilityAfter']==d['maxDurability'] or d['repairsAfter']!=d['repairsBefore']+1:continue
+--- HK259L/launch_heelkawn.py
++++ HK260/launch_heelkawn.py
+@@ -3,7 +3,7 @@
+ from pathlib import Path
+ import model_bridge as b
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_259L_Personal_Experience.rbxlx'
++WORLD=ROOT/'HeelKawn_260_Transfer_Evidence.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+@@ -47,7 +47,7 @@
+     for old,new in [('local relayUrl = ""','local relayUrl = '+json.dumps(url)),('local relayToken = ""','local relayToken = '+json.dumps(token))]:
+         if text.count(old)!=1:raise ValueError('Unexpected place template')
+         text=text.replace(old,new,1)
+-    target=source.with_name('HeelKawn_259_HTTPS_PRIVATE.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
++    target=source.with_name('HeelKawn_260_HTTPS_PRIVATE.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
+ 
+ def start_relay(fp):
+     print('OPTIONAL INTERNET MODE: world observations and model replies travel through Cloudflare HTTPS. Qwen and its weights remain local. Never share or publish the generated private place.',flush=True)
+--- HK259L/test254.py
++++ HK260/test254.py
+@@ -48,7 +48,7 @@
+   self.assertIn('and Survival.domesticFurnishingFits(person,t,pos,rot) then',W)
+   self.assertIn('if not Survival.domesticFurnishingFits(person,t,t.site,t.rotation or 0) then',W)
+   self.assertIn('person.task=storageTask.intentKind and Survival.taskFromDesire(person,storageTask) or storageTask',W)
+-  self.assertIn('version = "HK259L-personal-experience"',W)
++  self.assertIn('version = "HK260-transfer-evidence"',W)
+  def test_snapshot_keeps_two_older_receipts_and_recent_order(self):
+   run('local B=(function()\n'+trans(B)+'\nend)();local events={};for i=1,12 do events[i]={tick=i,kind=(i<=4 or i==10) and "projectMaterialReceipt" or "ordinary",data={n=i}} end;local p={identityKey="A",fullName=function()return "A" end,spark={events=events}};local r=B.snapshot(p,12,{}).personalEvents;assert(#r==8 and r[1].tick==3 and r[2].tick==4 and r[3].tick==7 and r[6].tick==10 and r[8].tick==12)')
+ class Bridge(unittest.TestCase):
+--- /dev/null
++++ HK260/test260.py
+@@ -0,0 +1,48 @@
++import json,sqlite3,tempfile,unittest,hashlib
++from pathlib import Path
++from test259l import BASE,SCOPE,GIFT,GIFT_FIX,obs,ev,B,S
++from lua_test_harness import run,extract,translate
++from project_reasoning import measured_life_events
++from EXPORT_NATIVE_260 import qualify
++STACK='''Survival.dropLimits={wood=10};a.inventory.wood=5;b.inventory.wood=1;Survival.payload=function()return {item='wood',amount=4} end;Survival.acceptPayload=function(p,pl)p.inventory.wood=p.inventory.wood+2;return 2 end;Survival.takePayload=function(p,pl)p.inventory.wood=p.inventory.wood-pl.amount end;'''
++class Host(unittest.TestCase):
++ def test_partial_gift(self):
++  run(BASE+SCOPE+GIFT+GIFT_FIX+STACK+'''assert(Survival.give(a,{},'wood',4));assert(a.inventory.wood==3 and b.inventory.wood==3);local x,y=a.events[1].data,b.events[1].data;assert(x.sequence==y.sequence and x.requested==4 and x.amount==2 and x.pairedDelta==2 and y.pairedDelta==-2 and x.carriedAfter==3 and y.carriedAfter==3)''')
++ def test_full_gift(self):
++  run(BASE+SCOPE+GIFT+GIFT_FIX+STACK+'''Survival.acceptPayload=function(p,pl)p.inventory.wood=p.inventory.wood+pl.amount;return pl.amount end;assert(Survival.give(a,{},'wood',4));assert(a.inventory.wood==1 and b.inventory.wood==5 and a.events[1].data.amount==4)''')
++ def test_refusal(self):
++  run(BASE+SCOPE+GIFT+GIFT_FIX+STACK+'''Survival.acceptPayload=function()return 0 end;assert(not Survival.give(a,{},'wood',4));assert(a.inventory.wood==5 and b.inventory.wood==1 and #a.events==0 and #b.events==0)''')
++ def test_scope_and_conservation(self):
++  run(BASE+SCOPE+GIFT+GIFT_FIX+STACK+'''local s=Survival.capturePersonStack(a,b,{item='wood',amount=4});a.inventory.wood=3;b.inventory.wood=2;Survival.recordPersonStack(a,b,s,2);assert(#a.events==0);b.inventory.wood=3;b.controlEpoch=9;Survival.recordPersonStack(a,b,s,2);assert(#a.events==0);assert(not Survival.capturePersonStack(a,a,{item='wood',amount=1}))''')
++ def test_callback_isolation(self):
++  run(BASE+SCOPE+GIFT+GIFT_FIX+STACK+'''a.sparkEvent=function()error('offline')end;assert(Survival.give(a,{},'wood',4));assert(#b.events==1 and a.inventory.wood==3 and b.inventory.wood==3)''')
++ def test_board_scope(self):
++  f=extract(S,'function Person:sparkState()','function Person:sparkObserve');run('local Person={hostObservationScope=function()return {run="R",branch="B"}end};'+f+'''local p=setmetatable({identityKey='P',fullName=function()return 'P'end},{__index=Person});p:sparkEvent(1,'physicalPersonStackObserved',{sequence=1,item='wood',requested=4,amount=2,carriedBefore=5,carriedAfter=3,pairedDelta=2,peer='Q',direction='give',bodyEpoch=1,controlEpoch=2});local board=(function()\n'''+translate(B)+'''\nend)();local e=board.snapshot(p,1,{}).personalEvents[1];assert(e.data.requested==4 and e.data.pairedDelta==2 and e.hostRun=='R')''')
++def gift(**changes):
++ d=dict(sequence=7,item='wood',peer='B',direction='give',requested=4,amount=2,carriedBefore=5,carriedAfter=3,pairedDelta=2);d.update(changes);return ev('physicalPersonStackObserved',d)
++class Projection(unittest.TestCase):
++ def test_valid(self):
++  r=measured_life_events(obs(gift()))[0];self.assertEqual(r['transferStatus'],'partial_payload');self.assertEqual(r['stage'],'person_stack_transfer');self.assertEqual(measured_life_events(obs(gift(requested=2)))[0]['transferStatus'],'full_payload')
++ def test_invalid(self):
++  for c in [dict(amount=3),dict(requested=1),dict(pairedDelta=-2),dict(item='tool:x'),dict(peer='actor'),dict(amount=True)]:self.assertEqual(measured_life_events(obs(gift(**c))),[],c)
++ def test_receive_and_conflict(self):
++  self.assertEqual(measured_life_events(obs(gift(direction='receive',carriedBefore=1,carriedAfter=3,pairedDelta=-2)))[0]['direction'],'receive');self.assertEqual(measured_life_events(obs(gift(),gift(requested=3))),[])
++ def test_model_context(self):
++  import model_bridge as b
++  from test252 import Fake
++  p=b.validate('action',obs(gift()));f=Fake()
++  with tempfile.TemporaryDirectory() as d:b.ResidentMind(d,p).infer('action',p,f)
++  self.assertEqual(json.loads(f.calls[0][0][-1]['content'])['derivedEvidence']['measuredLifeEvents'][0]['stage'],'person_stack_transfer')
++class Export(unittest.TestCase):
++ def test_missing(self):
++  with tempfile.TemporaryDirectory() as d:r=qualify(d);self.assertFalse(r['summary']['ledgerPresent']);self.assertEqual(r['summary']['traces'],0)
++ def test_real_fixture_join_prune_and_read_only(self):
++  import model_bridge as b
++  from test252 import Fake
++  p=b.validate('action',obs(gift()));f=Fake()
++  with tempfile.TemporaryDirectory() as d:
++   mind=b.ResidentMind(d,p);mind.infer('action',p,f)
++   with mind.db() as c:
++    t=c.execute('SELECT * FROM traces').fetchone();req={'messages':f.calls[0][0]};prompt=json.loads(req['messages'][-1]['content']);prompt['derivedEvidence'].pop('measuredLifeEvents');req['messages'][-1]['content']=json.dumps(prompt);c.execute('INSERT INTO inference_attempts VALUES(?,?,?,?,?,?,?,?)',(t['id'],1,'fixture',json.dumps(req),None,'{}',None,1.0))
++   before={q:hashlib.sha256(q.read_bytes()).digest() for q in Path(d).rglob('*.sqlite3')};r=qualify(d);after={q:hashlib.sha256(q.read_bytes()).digest() for q in Path(d).rglob('*.sqlite3')};self.assertEqual(before,after);self.assertEqual(r['summary']['promptEvidenceCounts']['measuredLifeEvents:pruned'],1);self.assertEqual(r['summary']['traces'],1);self.assertEqual(r['summary']['readErrors'],0);self.assertEqual(r['residents'][0]['qualification'][0]['receiptJoin'],'scope_and_offer_matched')
++if __name__=='__main__':unittest.main(verbosity=2)
+--- /dev/null
++++ HK260/build260.py
+@@ -0,0 +1,38 @@
++from pathlib import Path
++from lxml import etree as E
++import zipfile,hashlib,json,difflib,sys
++P=Path(__file__).resolve().parent;sha=lambda b:hashlib.sha256(b).hexdigest();base=Path(sys.argv[1]);oldname='HeelKawn_259L_Personal_Experience.rbxlx';newname='HeelKawn_260_Transfer_Evidence.rbxlx'
++expected={'ServerScriptService/HeelKawnWorld','ServerStorage/HeelKawn/Person','ServerStorage/HeelKawn/CreatorBoard'}
++def scripts(t):
++ d={}
++ for s in t.xpath('//Item/Properties/ProtectedString[@name="Source"]'):
++  x=s.getparent().getparent();n=[]
++  while x is not None and x.tag=='Item':
++   n.append(x.findtext('Properties/string[@name="Name"]') or x.get('class'));x=x.getparent()
++  k='/'.join(reversed(n));assert k not in d;d[k]=s
++ return d
++with zipfile.ZipFile(base) as z:
++ assert z.testzip() is None
++ manifest=json.loads(z.read('MANIFEST_259L.json'));raw=z.read(oldname);assert sha(raw)==manifest['candidate_sha256']
++ t=E.fromstring(raw);m=scripts(t);old={k:v.text or '' for k,v in m.items()};assert len(old)==46
++ assert all(z.read('Complete_Embedded_Source/'+k+'.luau').decode()==s and sha(s.encode())==manifest['source_sha256'][k] for k,s in old.items())
++ new={k:(P/'Complete_Embedded_Source'/(k+'.luau')).read_text() for k in m};assert {k for k in m if new[k]!=old[k]}==expected
++ for k in expected:m[k].text=E.CDATA(new[k])
++ E.ElementTree(t).write(str(P/newname),encoding='utf-8',xml_declaration=False)
++ v=E.parse(str(P/newname));assert {k:s.text or '' for k,s in scripts(v).items()}==new
++ a=E.fromstring(raw)
++ for q in (a,v):
++  for item in scripts(q).values():item.text='SOURCE'
++ assert E.tostring(a,method='c14n')==E.tostring(v,method='c14n')
++ g=json.loads(z.read('GENESIS_SOURCE_MANIFEST.json'))['source_sha256'];assert len(g)==161 and all(sha((P/'Genesis_Source'/k).read_bytes())==h for k,h in g.items())
++ ref=[k for k in z.namelist() if k.startswith('Review/') and not k.endswith('/')];assert all((P/k).read_bytes()==z.read(k) for k in ref)
++ files=['Complete_Embedded_Source/'+k+'.luau' for k in sorted(expected)]+['model_bridge.py','project_reasoning.py','launch_heelkawn.py','test254.py','test260.py','build260.py','upgrade260.py','EXPORT_NATIVE_260.py','START_NATIVE_EVIDENCE_EXPORT.bat','CreatorBoard.luau','host_candidate/HeelKawnWorld.luau','host_candidate/CreatorBoard.luau']
++ patch=[]
++ for f in files:
++  prior=z.read(f).decode().splitlines(True) if f in z.namelist() else []
++  patch.extend(difflib.unified_diff(prior,(P/f).read_text().splitlines(True),fromfile='HK259L/'+f if prior else '/dev/null',tofile='HK260/'+f))
++ (P/'CHANGES_260.patch').write_text(''.join(patch))
++ info={**manifest,'destination':'intelligence development conversation','correspondence':'260','input_archive_sha256':sha(base.read_bytes()),'base_sha256':sha(raw),'candidate_sha256':sha((P/newname).read_bytes()),'changed_scripts':sorted(expected),'unchanged_scripts':43,'source_sha256':{k:sha(s.encode()) for k,s in new.items()},'bridge_build':260,'native_verified':False,'selected_integration_tests':225,'inherited_integration_tests':213,'new_tests':12,'reference_ledger_tests':31,'reference_durable_tests':25,'legacy_regression_failures':10,'legacy_regression_errors':9,'active_features':manifest['active_features']+['paired ordinary direct stack gift observations and partial payload arithmetic','native qualification export with exact receipt scope join and actual prompt evidence coverage']}
++ for f in ('MANIFEST_260.json','MANIFEST.json'):(P/f).write_text(json.dumps(info,indent=2)+'\n')
++ print(f'PASS: 46 embedded scripts; 3 changed, 43 unchanged; equivalent non-source XML; 161 Genesis files and {len(ref)} reference files preserved.')
++ print('Input archive sha256:',sha(base.read_bytes()));print('World sha256:',info['candidate_sha256'])
+--- /dev/null
++++ HK260/upgrade260.py
+@@ -0,0 +1,54 @@
++from pathlib import Path
++R=Path(__file__).parent/'Complete_Embedded_Source'
++W=R/'ServerScriptService/HeelKawnWorld.luau'
++def replace(s,a,b):
++ assert s.count(a)==1,a[:150];return s.replace(a,b,1)
++s=W.read_text();s=replace(s,'version = "HK259L-personal-experience"','version = "HK260-transfer-evidence"')
++marker='function Survival.give(person,target,item,amount,row)'
++helpers='''-- Ordinary stack gifts: local paired conservation evidence, not remote access or a trade price.
++function Survival.capturePersonStack(a,b,payload)
++ if a==b or a.inventory==b.inventory or type(payload)~="table" or payload.artifact or payload.rootball or payload.fuel or payload.durability then return nil end
++ local item=payload.item
++ if type(item)~="string" or not Survival.dropLimits or not Survival.dropLimits[item] or not Survival.stockQuantity(payload.amount) or payload.amount<1 then return nil end
++ local x,y=Survival.experienceScope(a),Survival.experienceScope(b)
++ if not x or not y or x.actor==y.actor then return nil end
++ local av,bv=a.inventory[item] or 0,b.inventory[item] or 0
++ if not Survival.stockQuantity(av) or not Survival.stockQuantity(bv) or av<payload.amount then return nil end
++ return {a=x,b=y,item=item,requested=payload.amount,av=av,bv=bv,ai=a.inventory,bi=b.inventory}
++end
++function Survival.recordPersonStack(a,b,s,amount)
++ if not s or not Survival.stockQuantity(amount) or amount<1 or amount>s.requested or a.inventory~=s.ai or b.inventory~=s.bi or not Survival.experienceScopeMatches(a,s.a) or not Survival.experienceScopeMatches(b,s.b) then return end
++ local av,bv=a.inventory[s.item] or 0,b.inventory[s.item] or 0
++ if not Survival.stockQuantity(av) or not Survival.stockQuantity(bv) or s.av-av~=amount or bv-s.bv~=amount then return end
++ local sequence=Survival.experienceSequence()
++ for _,row in ipairs({{actor=a,scope=s.a,peer=s.b.actor,direction="give",before=s.av,after=av,pairedDelta=amount},{actor=b,scope=s.b,peer=s.a.actor,direction="receive",before=s.bv,after=bv,pairedDelta=-amount}}) do
++  local ok=pcall(function() row.actor:sparkEvent(simTick,"physicalPersonStackObserved",{sequence=sequence,item=s.item,peer=row.peer,direction=row.direction,requested=s.requested,amount=amount,carriedBefore=row.before,carriedAfter=row.after,pairedDelta=row.pairedDelta,bodyEpoch=row.scope.bodyEpoch,controlEpoch=row.scope.controlEpoch}) end)
++  if ok then Survival.count("physicalPersonStackObserved") else Survival.count("physicalMeasurementErrors") end
++ end
++end
++'''
++s=replace(s,marker,helpers+marker)
++s=replace(s,' local n=Survival.acceptPayload(recipient,p); if n<1 then return false,"Recipient has no space; item retained" end',' local stackMeasured,stackBefore=pcall(Survival.capturePersonStack,person,recipient,p)\n if not stackMeasured then stackBefore=nil;Survival.count("physicalMeasurementErrors") end\n local n=Survival.acceptPayload(recipient,p); if n<1 then return false,"Recipient has no space; item retained" end')
++s=replace(s,' if before and not pcall(Survival.recordPersonTool,person,recipient,before,n) then Survival.count("physicalMeasurementErrors") end',' if before and not pcall(Survival.recordPersonTool,person,recipient,before,n) then Survival.count("physicalMeasurementErrors") end\n if stackBefore and not pcall(Survival.recordPersonStack,person,recipient,stackBefore,n) then Survival.count("physicalMeasurementErrors") end')
++W.write_text(s)
++for f in ('Person','CreatorBoard'):
++ p=R/f'ServerStorage/HeelKawn/{f}.luau';s=p.read_text();s=s.replace("or kind=='physicalPersonToolObserved'", "or kind=='physicalPersonToolObserved' or kind=='physicalPersonStackObserved'") if f=='Person' else s.replace('or r.kind=="physicalPersonToolObserved"','or r.kind=="physicalPersonToolObserved" or r.kind=="physicalPersonStackObserved"').replace("or r.kind=='physicalPersonToolObserved'","or r.kind=='physicalPersonToolObserved' or r.kind=='physicalPersonStackObserved'")
++ assert 'physicalPersonStackObserved' in s;p.write_text(s)
++P=Path(__file__).parent
++p=P/'project_reasoning.py';s=p.read_text();s=replace(s,"'physicalToolExhaustedObserved'}","'physicalToolExhaustedObserved','physicalPersonStackObserved'}")
++marker="        elif kind=='physicalRepairObserved':"
++code='''        elif kind=='physicalPersonStackObserved':
++            item=d.get('item');direction=d.get('direction')
++            if not name(item) or item.startswith(('tool:','rootball:')) or item=='carriedTorch' or not name(d.get('peer')) or d['peer']==p.get('identity') or direction not in ('give','receive'):continue
++            if not all(quantity(d.get(k)) for k in ('requested','amount','carriedBefore','carriedAfter')) or not 0<d['amount']<=d['requested'] or type(d.get('pairedDelta')) is not int:continue
++            delta=d['amount'] if direction=='give' else -d['amount']
++            if d['carriedBefore']-d['carriedAfter']!=delta or d['pairedDelta']!=delta:continue
++            row.update({k:d[k] for k in ('item','peer','direction','requested','amount','carriedBefore','carriedAfter','pairedDelta')});row.update(stage='person_stack_transfer',transferStatus='full_payload' if d['amount']==d['requested'] else 'partial_payload',basis='host-reported paired stack delta; not current peer stock, price, or future consent')
++'''
++s=replace(s,marker,code+marker);p.write_text(s)
++p=P/'model_bridge.py';s=p.read_text();s=replace(s,'BUILD=25901','BUILD=260');s=replace(s,'Choose freely; survival needs may take precedence.','A measured stack gift is a historical transfer, not a price, current peer stock, or future consent. Choose freely; survival needs may take precedence.');p.write_text(s)
++p=P/'launch_heelkawn.py';s=p.read_text().replace('HeelKawn_259L_Personal_Experience.rbxlx','HeelKawn_260_Transfer_Evidence.rbxlx').replace('HeelKawn_259_HTTPS_PRIVATE.rbxlx','HeelKawn_260_HTTPS_PRIVATE.rbxlx');p.write_text(s)
++p=P/'test254.py';p.write_text(p.read_text().replace('HK259L-personal-experience','HK260-transfer-evidence'))
++# Maintain duplicate source mirrors only where they matched the incoming source layout.
++for target,source in [('CreatorBoard.luau','ServerStorage/HeelKawn/CreatorBoard.luau'),('host_candidate/CreatorBoard.luau','ServerStorage/HeelKawn/CreatorBoard.luau'),('host_candidate/HeelKawnWorld.luau','ServerScriptService/HeelKawnWorld.luau')]:
++ (P/target).write_bytes((R/source).read_bytes())
+--- /dev/null
++++ HK260/EXPORT_NATIVE_260.py
+@@ -0,0 +1,54 @@
++"""Read-only local evidence for native qualification. No model requests or world writes."""
++import contextlib,json,sqlite3,sys,os
++from pathlib import Path
++from collections import Counter
++
++TABLES=('resident_meta','traces','gut_decisions','gut_outcomes','inference_attempts')
++
++def read_tables(path,tables):
++    with contextlib.closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro',uri=True,timeout=5)) as c:
++        c.row_factory=sqlite3.Row;c.execute('BEGIN')
++        present={r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
++        return {t:[dict(r) for r in c.execute('SELECT * FROM '+t)] for t in tables if t in present}
++
++def obj(value):
++    try:
++        r=json.loads(value);return r if isinstance(r,dict) else {}
++    except (TypeError,ValueError):return {}
++
++def qualify(root):
++    root=Path(root);residents=[];errors=[];ledger={};states=Counter();prompt_counts=Counter();raw_attempts=0;trace_count=0
++    lp=root/'Exact_Receipts_252.sqlite3'
++    if lp.is_file():
++        try:ledger=read_tables(lp,('proposals','events'))
++        except (sqlite3.Error,OSError) as e:errors.append({'file':lp.name,'error':str(e)})
++    index={r['id']:r for r in ledger.get('proposals',[])}
++    for path in sorted(root.glob('*/*.sqlite3')):
++        try:
++            data=read_tables(path,TABLES);meta=data.get('resident_meta',[])
++            if len(meta)!=1:raise ValueError('missing or ambiguous resident identity')
++            attempts={}
++            for row in data.get('inference_attempts',[]):attempts.setdefault(row['trace'],[]).append(row)
++            comparisons=[]
++            for t in data.get('traces',[]):
++                trace_count+=1;packet=obj(t.get('packet'));o=packet.get('observation') or {};scope=o.get('exactScope');actual=obj(t.get('raw'));opts=o.get('exactOptions') or []
++                chosen=None # legacy trace raw.action is a category, not an exact token
++                r=index.get(t['id']);receipt='not_observed';exact=None
++                if r:
++                    rp=obj(r.get('packet'));offered_choice=next((v for v in opts if v.get('token')==rp.get('chosen')),None)
++                    if scope and rp.get('scope')==scope and scope.get('actor')==meta[0]['identity'] and scope.get('world')==meta[0]['session'] and scope.get('run')==meta[0]['session'] and offered_choice and actual.get('action')==offered_choice.get('action') and rp.get('observed')==t['tick'] and rp.get('offered')==[v.get('token') for v in opts]:
++                        receipt='scope_and_offer_matched';chosen=offered_choice;exact={k:r.get(k) for k in ('state','entered','last_tick','grade','seq')};states[str(r.get('state'))]+=1
++                    else:receipt='mismatch_not_joined'
++                raw=[];available=set((packet.get('derivedEvidence') or {}).keys())
++                for a in attempts.get(t['id'],[]):
++                    raw_attempts+=1;req=obj(a.get('request'));msgs=req.get('messages') or [];user=next((m for m in reversed(msgs) if isinstance(m,dict) and m.get('role')=='user'),None);prompt=obj(user.get('content')) if user else {};actual_evidence=set((prompt.get('derivedEvidence') or {}).keys()) if prompt else set()
++                    for k in available:
++                        prompt_counts[k+(':sent' if prompt and k in actual_evidence else ':pruned' if prompt else ':unknown')]+=1
++                    raw.append({'attempt':a.get('attempt'),'promptReadable':bool(prompt),'presentEvidence':sorted(actual_evidence),'traceEvidenceAbsentFromPrompt':sorted(available-actual_evidence) if prompt else None,'promptBytes':len(user['content'].encode()) if prompt else None,'error':a.get('error'),'elapsed':a.get('elapsed'),'modelAction':obj(a.get('raw')).get('action'),'modelTokenMatchesLedger':(obj(a.get('raw')).get('action')==chosen['token']) if chosen and a.get('error') is None and obj(a.get('raw')).get('action') else None})
++                comparisons.append({'trace':t['id'],'tick':t['tick'],'kind':t['kind'],'traceStatus':t['status'],'scope':scope,'offeredCount':len(opts),'chosen':chosen,'receiptJoin':receipt,'receipt':exact,'attempts':raw})
++            residents.append({'file':str(path.relative_to(root)),**data,'qualification':comparisons})
++        except (sqlite3.Error,OSError,ValueError,TypeError,KeyError,AttributeError) as e:errors.append({'file':str(path.relative_to(root)),'error':str(e)})
++    return {'schema':'heelkawn.native.evidence/260','summary':{'residentDatabases':len(residents),'traces':trace_count,'attempts':raw_attempts,'matchedReceiptStates':dict(states),'promptEvidenceCounts':dict(prompt_counts),'ledgerPresent':lp.is_file(),'ledgerReadable':bool(ledger),'readErrors':len(errors)},'residents':residents,'exactLedger':ledger,'errors':errors,'limitations':['Per-file consistent read snapshots, not a single cross-database atomic snapshot; close Studio and bridge first.','Trace status and matched receipt are not evidence of physical success or improved intelligence. Missing receipt/prompt remains unknown.','Raw resident observations and model responses are included; review before sharing. No model weights, launcher tokens or other personal files are read.']}
++
++if __name__=='__main__':
++    here=Path(__file__).resolve().parent;root=Path(sys.argv[1]) if len(sys.argv)>1 else here/'Resident_Minds';out=here/'HK260_NATIVE_EVIDENCE.json';tmp=out.with_suffix('.tmp');report=qualify(root);tmp.write_text(json.dumps(report,indent=2,ensure_ascii=False),encoding='utf-8');os.replace(tmp,out);print(out);print(json.dumps(report['summary'],indent=2))
+--- /dev/null
++++ HK260/START_NATIVE_EVIDENCE_EXPORT.bat
+@@ -0,0 +1,4 @@
++@echo off
++cd /d "%~dp0"
++py -3 EXPORT_NATIVE_260.py
++pause
+--- HK259L/CreatorBoard.luau
++++ HK260/CreatorBoard.luau
+@@ -39,7 +39,7 @@
+ -- Typed evidence needs intact scalar fields and dense artifact arrays. Do not
+ -- truncate a measurement to an arbitrary subset of twelve hash keys.
+ local function evidenceData(r)
+- if r.kind=="physicalBenchOutputObserved" or r.kind=="physicalBedRestObserved" or r.kind=="physicalMiningObserved" or r.kind=="physicalChestTransferObserved" or r.kind=="physicalCookingObserved" or r.kind=="physicalPileToolObserved" or r.kind=="physicalPersonToolObserved" or r.kind=="physicalRepairObserved" or r.kind=="physicalEatingObserved" or r.kind=="physicalToolExhaustedObserved" then
++ if r.kind=="physicalBenchOutputObserved" or r.kind=="physicalBedRestObserved" or r.kind=="physicalMiningObserved" or r.kind=="physicalChestTransferObserved" or r.kind=="physicalCookingObserved" or r.kind=="physicalPileToolObserved" or r.kind=="physicalPersonToolObserved" or r.kind=="physicalPersonStackObserved" or r.kind=="physicalRepairObserved" or r.kind=="physicalEatingObserved" or r.kind=="physicalToolExhaustedObserved" then
+   if type(r.data)~="table" then return nil end
+   local out={}; local n=0
+   for k,v in pairs(r.data) do
+@@ -83,7 +83,7 @@
+  end
+  if pairIndex then older[1]=pairIndex end
+  for i=first-1,1,-1 do
+-  local r=events[i];if i~=pairIndex and type(r)=='table' and (r.kind=='projectMaterialReceipt' or r.kind=='physicalPaymentObserved' or r.kind=='physicalGeometryObserved' or r.kind=='physicalAccessObserved' or r.kind=='physicalBenchOutputObserved' or r.kind=='physicalBedRestObserved' or r.kind=='physicalMiningObserved' or r.kind=='physicalChestTransferObserved' or r.kind=='physicalCookingObserved' or r.kind=='physicalPileToolObserved' or r.kind=='physicalPersonToolObserved' or r.kind=='physicalRepairObserved' or r.kind=='physicalEatingObserved' or r.kind=='physicalToolExhaustedObserved') then older[#older+1]=i;if #older>=2 then break end end
++  local r=events[i];if i~=pairIndex and type(r)=='table' and (r.kind=='projectMaterialReceipt' or r.kind=='physicalPaymentObserved' or r.kind=='physicalGeometryObserved' or r.kind=='physicalAccessObserved' or r.kind=='physicalBenchOutputObserved' or r.kind=='physicalBedRestObserved' or r.kind=='physicalMiningObserved' or r.kind=='physicalChestTransferObserved' or r.kind=='physicalCookingObserved' or r.kind=='physicalPileToolObserved' or r.kind=='physicalPersonToolObserved' or r.kind=='physicalPersonStackObserved' or r.kind=='physicalRepairObserved' or r.kind=='physicalEatingObserved' or r.kind=='physicalToolExhaustedObserved') then older[#older+1]=i;if #older>=2 then break end end
+  end
+  table.sort(older,function(a,b)return a>b end)
+  for i=#older,1,-1 do local r=events[older[i]];e[#e+1]={tick=number(r.tick),kind=text(r.kind,100),data=evidenceData(r),hostRun=text(r.hostRun,32),hostBranch=text(r.hostBranch,32)} end
+--- HK259L/host_candidate/HeelKawnWorld.luau
++++ HK260/host_candidate/HeelKawnWorld.luau
+@@ -70,7 +70,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK259L-personal-experience", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK260-transfer-evidence", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+ Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
+@@ -6904,6 +6904,27 @@
+   if ok then Survival.count("physicalPersonToolObserved") else Survival.count("physicalMeasurementErrors") end
+  end
+ end
++-- Ordinary stack gifts: local paired conservation evidence, not remote access or a trade price.
++function Survival.capturePersonStack(a,b,payload)
++ if a==b or a.inventory==b.inventory or type(payload)~="table" or payload.artifact or payload.rootball or payload.fuel or payload.durability then return nil end
++ local item=payload.item
++ if type(item)~="string" or not Survival.dropLimits or not Survival.dropLimits[item] or not Survival.stockQuantity(payload.amount) or payload.amount<1 then return nil end
++ local x,y=Survival.experienceScope(a),Survival.experienceScope(b)
++ if not x or not y or x.actor==y.actor then return nil end
++ local av,bv=a.inventory[item] or 0,b.inventory[item] or 0
++ if not Survival.stockQuantity(av) or not Survival.stockQuantity(bv) or av<payload.amount then return nil end
++ return {a=x,b=y,item=item,requested=payload.amount,av=av,bv=bv,ai=a.inventory,bi=b.inventory}
++end
++function Survival.recordPersonStack(a,b,s,amount)
++ if not s or not Survival.stockQuantity(amount) or amount<1 or amount>s.requested or a.inventory~=s.ai or b.inventory~=s.bi or not Survival.experienceScopeMatches(a,s.a) or not Survival.experienceScopeMatches(b,s.b) then return end
++ local av,bv=a.inventory[s.item] or 0,b.inventory[s.item] or 0
++ if not Survival.stockQuantity(av) or not Survival.stockQuantity(bv) or s.av-av~=amount or bv-s.bv~=amount then return end
++ local sequence=Survival.experienceSequence()
++ for _,row in ipairs({{actor=a,scope=s.a,peer=s.b.actor,direction="give",before=s.av,after=av,pairedDelta=amount},{actor=b,scope=s.b,peer=s.a.actor,direction="receive",before=s.bv,after=bv,pairedDelta=-amount}}) do
++  local ok=pcall(function() row.actor:sparkEvent(simTick,"physicalPersonStackObserved",{sequence=sequence,item=s.item,peer=row.peer,direction=row.direction,requested=s.requested,amount=amount,carriedBefore=row.before,carriedAfter=row.after,pairedDelta=row.pairedDelta,bodyEpoch=row.scope.bodyEpoch,controlEpoch=row.scope.controlEpoch}) end)
++  if ok then Survival.count("physicalPersonStackObserved") else Survival.count("physicalMeasurementErrors") end
++ end
++end
+ function Survival.give(person,target,item,amount,row)
+  local hit,why=LandWorks.ray(person,target); if not hit then return false,why end
+  local root=person.model and person.model.PrimaryPart; if not root then return false,"No character" end
+@@ -6915,9 +6936,12 @@
+  local p,index=Survival.payload(person,item,amount,row); if not p then return false,index end
+  local measured,before=pcall(Survival.capturePersonTool,person,recipient,p,"direct_gift",0)
+  if not measured then before=nil;Survival.count("physicalMeasurementErrors") end
++ local stackMeasured,stackBefore=pcall(Survival.capturePersonStack,person,recipient,p)
++ if not stackMeasured then stackBefore=nil;Survival.count("physicalMeasurementErrors") end
+  local n=Survival.acceptPayload(recipient,p); if n<1 then return false,"Recipient has no space; item retained" end
+  p.amount=n; Survival.takePayload(person,p,index); Survival.count("gifts")
+  if before and not pcall(Survival.recordPersonTool,person,recipient,before,n) then Survival.count("physicalMeasurementErrors") end
++ if stackBefore and not pcall(Survival.recordPersonStack,person,recipient,stackBefore,n) then Survival.count("physicalMeasurementErrors") end
+  if p.artifact then for _,t in ipairs(recipient.inventory.tools) do if t.id==p.artifact.id then Survival.artifactReceived(recipient,t,person); break end end end
+  LandWorks.record(person,"giveResource",{category="inventory",recipient=Survival.personKey(recipient),item=item,amount=n,artifactId=p.artifact and p.artifact.id},person:fullName().." gave "..n.." "..item.." to "..recipient:fullName())
+  return true,"Gave "..n.." "..item.." to "..recipient:fullName()
+--- HK259L/host_candidate/CreatorBoard.luau
++++ HK260/host_candidate/CreatorBoard.luau
+@@ -39,7 +39,7 @@
+ -- Typed evidence needs intact scalar fields and dense artifact arrays. Do not
+ -- truncate a measurement to an arbitrary subset of twelve hash keys.
+ local function evidenceData(r)
+- if r.kind=="physicalBenchOutputObserved" or r.kind=="physicalBedRestObserved" or r.kind=="physicalMiningObserved" or r.kind=="physicalChestTransferObserved" or r.kind=="physicalCookingObserved" or r.kind=="physicalPileToolObserved" or r.kind=="physicalPersonToolObserved" or r.kind=="physicalRepairObserved" or r.kind=="physicalEatingObserved" or r.kind=="physicalToolExhaustedObserved" then
++ if r.kind=="physicalBenchOutputObserved" or r.kind=="physicalBedRestObserved" or r.kind=="physicalMiningObserved" or r.kind=="physicalChestTransferObserved" or r.kind=="physicalCookingObserved" or r.kind=="physicalPileToolObserved" or r.kind=="physicalPersonToolObserved" or r.kind=="physicalPersonStackObserved" or r.kind=="physicalRepairObserved" or r.kind=="physicalEatingObserved" or r.kind=="physicalToolExhaustedObserved" then
+   if type(r.data)~="table" then return nil end
+   local out={}; local n=0
+   for k,v in pairs(r.data) do
+@@ -83,7 +83,7 @@
+  end
+  if pairIndex then older[1]=pairIndex end
+  for i=first-1,1,-1 do
+-  local r=events[i];if i~=pairIndex and type(r)=='table' and (r.kind=='projectMaterialReceipt' or r.kind=='physicalPaymentObserved' or r.kind=='physicalGeometryObserved' or r.kind=='physicalAccessObserved' or r.kind=='physicalBenchOutputObserved' or r.kind=='physicalBedRestObserved' or r.kind=='physicalMiningObserved' or r.kind=='physicalChestTransferObserved' or r.kind=='physicalCookingObserved' or r.kind=='physicalPileToolObserved' or r.kind=='physicalPersonToolObserved' or r.kind=='physicalRepairObserved' or r.kind=='physicalEatingObserved' or r.kind=='physicalToolExhaustedObserved') then older[#older+1]=i;if #older>=2 then break end end
++  local r=events[i];if i~=pairIndex and type(r)=='table' and (r.kind=='projectMaterialReceipt' or r.kind=='physicalPaymentObserved' or r.kind=='physicalGeometryObserved' or r.kind=='physicalAccessObserved' or r.kind=='physicalBenchOutputObserved' or r.kind=='physicalBedRestObserved' or r.kind=='physicalMiningObserved' or r.kind=='physicalChestTransferObserved' or r.kind=='physicalCookingObserved' or r.kind=='physicalPileToolObserved' or r.kind=='physicalPersonToolObserved' or r.kind=='physicalPersonStackObserved' or r.kind=='physicalRepairObserved' or r.kind=='physicalEatingObserved' or r.kind=='physicalToolExhaustedObserved') then older[#older+1]=i;if #older>=2 then break end end
+  end
+  table.sort(older,function(a,b)return a>b end)
+  for i=#older,1,-1 do local r=events[older[i]];e[#e+1]={tick=number(r.tick),kind=text(r.kind,100),data=evidenceData(r),hostRun=text(r.hostRun,32),hostBranch=text(r.hostBranch,32)} end

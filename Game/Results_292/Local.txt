@@ -1,0 +1,9 @@
+PASS launcher staging, same key, real loopback WebSocket handshake, wrong-key refusal
+PASS missing existing database cannot be replaced by launcher
+PASS HK291 copy import, resident folder, source intact, duplicate refused
+Release integrity verified: 371 files
+HK292 experimental mixed-inference preview: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.
+Installed models: qwen3.5:9b
+Installed model verified: qwen3.5:9b | 12 GPU layers
+Qwen will start on the first resident request after the world opens.
+PASS staged launcher with simulated installed-model fingerprint and Studio open

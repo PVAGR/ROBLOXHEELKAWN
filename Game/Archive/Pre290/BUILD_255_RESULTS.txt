@@ -1,0 +1,1 @@
+PASS: pinned HK254-G; 46 scripts, 3 changed, 43 unchanged; non-source XML equivalent; 161 Genesis hashes match.

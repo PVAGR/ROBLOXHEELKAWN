@@ -1,0 +1,14 @@
+test_floor_cap (__main__.Test250.test_floor_cap) ... ok
+test_ledger_readonly (__main__.Test250.test_ledger_readonly) ... ok
+test_live_summary_actual_function (__main__.Test250.test_live_summary_actual_function) ... ok
+test_manifest_and_preservation (__main__.Test250.test_manifest_and_preservation) ... ok
+test_real_floor_audit (__main__.Test250.test_real_floor_audit) ... ok
+test_real_logs (__main__.Test250.test_real_logs) ... ok
+test_recorded_evidence (__main__.Test250.test_recorded_evidence) ... ok
+test_ui_compiles (__main__.Test250.test_ui_compiles) ... ok
+test_world_wiring (__main__.Test250.test_world_wiring) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.082s
+
+OK

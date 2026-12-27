@@ -1,0 +1,38 @@
+[HeelKawnDuplication] host ready (EntityDuplication + EntityCombat frameworks armed)
+[HeelKawnWorld] Kernel.init done, tick=0
+[EnvironmentAlignment] Grid initialized: 25x25 cells, cellSize=50
+[HeelKawn] Founding biomes: 12 cacti, 12 jungle berries, 10 greatwood, 10 frost berries
+[HeelKawn] Sunlight island: 24 berry bushes, 24 stone nodes
+[HeelKawn] Lunar island: 24 berry bushes, 24 stone nodes
+[HeelKawnWorld] Restoring world from save...
+[EnvironmentAlignment] Imported grid: 0 cells, global alignment=0.0
+[WorldPersistence] Imported state: tick=550, Frashokereti achieved=false
+[WorldMemory] Imported 45 chronicle lines, 33 memory units
+[HeelKawnWorld] World restored: 10 people, Year 1, Tick 550
+[Hearth] Shared world and player autosave active
+PASS server startup	10	69	80	174
+[HeelKawnWorld] Restored player TestPlayer from save (alignment=7, profession=Miner)
+PASS player registered
+PASS HK294 membership, supplies, cargo, player, construction, letter provenance and old contracts
+PASS verified restart before advancing time	550	10	1
+World committed | generation 12 | bytes 249000
+PASS widen generation 12 tick 550 bytes 249000 socket requests 25
+[HeelKawnDuplication] host ready (EntityDuplication + EntityCombat frameworks armed)
+[HeelKawnWorld] Kernel.init done, tick=0
+[EnvironmentAlignment] Grid initialized: 25x25 cells, cellSize=50
+[HeelKawn] Founding biomes: 12 cacti, 12 jungle berries, 10 greatwood, 10 frost berries
+[HeelKawn] Sunlight island: 24 berry bushes, 24 stone nodes
+[HeelKawn] Lunar island: 24 berry bushes, 24 stone nodes
+[HeelKawnWorld] Restoring world from save...
+[EnvironmentAlignment] Imported grid: 0 cells, global alignment=0.0
+[WorldPersistence] Imported state: tick=550, Frashokereti achieved=false
+[WorldMemory] Imported 45 chronicle lines, 33 memory units
+[HeelKawnWorld] World restored: 10 people, Year 1, Tick 550
+[Hearth] Shared world and player autosave active
+PASS server startup	10	69	80	174
+[HeelKawnWorld] Restored player TestPlayer from save (alignment=7, profession=Miner)
+PASS player registered
+PASS verified restart before advancing time	550	10	1
+PASS ordinary leave position restored
+PASS reopen generation 12 tick 550 bytes 249000 socket requests 12
+PASS HK294 copy, upgrade and second read. Source unchanged.

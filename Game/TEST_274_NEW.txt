@@ -1,0 +1,13 @@
+.Release integrity verified: 1 files
+HK274: restored world; local Ollama automatic GPU/CPU placement. Save other work: prior graphics hangs remain a risk.
+Installed models: qwen3.5:9b
+Checking real Qwen structured inference (no letter will be created)...
+Qwen verified: qwen3.5:9b digest
+Live exact decisions and receipt ledger enabled by default.
+.action unavailable: timed out | 0.2s
+action | actor | tick 10 | proposal generated | fixture | 0.0s
+........
+----------------------------------------------------------------------
+Ran 10 tests in 0.223s
+
+OK

@@ -1,0 +1,356 @@
+--- a/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/ResidentMind.luau
++++ b/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/ResidentMind.luau
+@@ -100,11 +100,19 @@
+ local function proposalFor(area,b,challenge)
+  b=b or {}
+  local review=b.review
+- if area=="Fields" and b.fieldInvestigation then
++ if area=="Fields" and b.fieldInvestigation and b.fieldInvestigation.active~=false then
+   local c=b.fieldInvestigation.causes or {}
+   if (c.seed or 0)>0 and (b.fieldInvestigation.seedsAcquired or 0)==0 then return "seek berry seeds for the inspected empty beds" end
+   if (c.permission or 0)>0 then return "ask the rightful gardeners to cooperate or inspect other accessible beds" end
+   if (c.soil or 0)>0 or (c.decomposition or 0)>0 then return "recheck soil recovery and tend a different suitable bed" end
++ end
++ local r=b.workInvestigation and b.workInvestigation[area]
++ if r and r.active then
++  local c=r.causes or {}
++  if (c.route or 0)>0 then return area=="Homes" and "investigate blocked home approaches before adding dwellings" or "investigate blocked workshop approaches before supplying more materials" end
++  if area=="Works" and (c.material or 0)>0 then return "obtain the missing materials for a personally inspected workbench" end
++  if area=="Homes" and (c.deficient or 0)>0 then return "repair or furnish the inspected deficient dwellings" end
++  if area=="Homes" and (c.adequate or 0)>0 and (b.homes or 0)>=(b.residents or 0) then return "maintain existing dwellings and check actual rest before expanding" end
+  end
+  if (review and review.kind==area and review.met==false) or (challenge and challenge.kind==area) then return other[area] end
+  return planFor(area,b)
+@@ -120,6 +128,8 @@
+  local area=craft[p.profession] or (p.soul and ({"Works","Fields","Works","Homes"})[p.soul.craft]) or d.area or "Works"
+  local scores={Fields=(f==0 and 5 or 1)+(food<n and 4 or 0),Homes=h<n and 5 or 1,Works=w==0 and 4 or 2,Repairs=damage>0 and 9 or -10}
+  scores[area]=scores[area]+1.7
++ -- A surplus of finished homes is not proof of good rest, but it is evidence against automatic expansion.
++ if n>0 and h>=n and damage==0 then scores.Homes=scores.Homes-2.5 end
+  if d.area and d.lastOK==false then scores[d.area]=scores[d.area]+1 end
+  local seen={};for _,r in ipairs(m.turns) do seen[r.priority]=(seen[r.priority] or 0)+1 end
+  for k,count in pairs(seen) do if scores[k] then scores[k]=scores[k]+math.min(1.5,count*.45) end end
+@@ -192,16 +202,19 @@
+  table.insert(h.trials,a)
+  row.test={ends=a.ends,target=a.target}
+ end
+-function M.advance(t,i,kind,tick,who)
++function M.advance(t,i,kind,tick,who,activity)
+  if not kind then return end
+  local recovery=M.fieldRecovery(t,i,tick)
+  if recovery and kind=="Fields" then recovery.productive=(recovery.productive or 0)+1 end
++ local follow=M.workRecovery(t,i,kind,tick)
++ if follow then follow.productive=(follow.productive or 0)+1 end
+  for _,site in ipairs({i,5}) do
+   local h=t.state.works[site]
+   for _,a in ipairs(h.trials or {}) do
+    if kind==a.kind and tick>a.started and tick<=a.ends then
+     a.count=a.count+1;a.recent=who
+     a.bySite=a.bySite or {};local source=t.title(i);a.bySite[source]=(a.bySite[source] or 0)+1
++    if activity then a.byActivity=a.byActivity or {};a.byActivity[activity]=(a.byActivity[activity] or 0)+1 end
+    end
+   end
+   if i==5 then break end
+@@ -216,6 +229,20 @@
+  local a=M.fieldRecovery(t,i,tick,trace);if not a then return false end
+  local key=tostring(actor)..":"..tostring(id)..":"..tostring(incarnation)
+  a.observations=a.observations or {};a.causes=a.causes or {}
++ if a.observations[key] then return false end
++ local n=0;for _ in pairs(a.observations) do n+=1 end;if n>=32 then return false end
++ a.observations[key]={actor=actor,id=id,incarnation=incarnation,cause=cause,tick=tick}
++ a.causes[cause]=(a.causes[cause] or 0)+1
++ return true
++end
++-- Separate physical investigations from productive work and from one another.
++function M.workRecovery(t,i,kind,tick,trace)
++ local h=t.state.works[i];local a=h and h.workRecovery and h.workRecovery[kind]
++ if a and tick<=a.ends and (not trace or a.trace==trace) then return a end
++end
++function M.workObserved(t,i,kind,trace,actor,id,incarnation,cause,tick)
++ local a=M.workRecovery(t,i,kind,tick,trace);if not a then return false end
++ local key=tostring(actor)..":"..tostring(id)..":"..tostring(incarnation)
+  if a.observations[key] then return false end
+  local n=0;for _ in pairs(a.observations) do n+=1 end;if n>=32 then return false end
+  a.observations[key]={actor=actor,id=id,incarnation=incarnation,cause=cause,tick=tick}
+@@ -233,6 +260,11 @@
+     for j=1,4 do local n=t.title(j);if a.bySite[n] then table.insert(totals,n.." "..a.bySite[n]) end end
+     a.note=a.note.." "..table.concat(totals," · ")
+    end
++   if a.byActivity then
++    local kinds={};for k in pairs(a.byActivity) do table.insert(kinds,k) end;table.sort(kinds)
++    local parts={};for _,k in ipairs(kinds) do table.insert(parts,k.." "..a.byActivity[k]) end
++    a.note=a.note.." | Activity: "..table.concat(parts,", ")..". Work steps are not finished buildings or deliveries."
++   end
+    if a.previous then
+     a.note=a.note.." Earlier trial — "..a.previous.." "..a.baseline..". Counts measure activity only."
+    end
+@@ -244,6 +276,14 @@
+      if a.kind=="Fields" and not a.met and j<4 then
+       loc.fieldRecovery={trace=a.trace,started=tick,ends=tick+900,observations={},causes={},productive=0}
+      elseif a.kind=="Fields" and a.met then loc.fieldRecovery=nil end
++     if j<4 and (a.kind=="Homes" or a.kind=="Works") then
++      loc.workRecovery=loc.workRecovery or {}
++      -- A successful global tally does not establish that every settlement participated.
++      local localCount=(a.bySite and a.bySite[t.title(j)]) or 0
++      if not a.met or (i==5 and localCount==0) then
++       loc.workRecovery[a.kind]={trace=a.trace,started=tick,ends=tick+900,observations={},causes={},productive=0}
++      else loc.workRecovery[a.kind]=nil end
++     end
+      if a.met then
+       for _,p in ipairs(t.R.census(j)) do
+        if not p.isPlayer and p.identityKey and p.sparkState then memory(p).shared={kind=a.kind,untilTick=tick+480} end
+--- a/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/Stewardship.luau
++++ b/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/Stewardship.luau
+@@ -23,7 +23,7 @@
+ end
+ function S.advance(i,what,tick,who)
+  if not t then return end
+- if t.mind then t.mind.advance(t,i,priorities[what],tick,who) end
++ if t.mind then t.mind.advance(t,i,priorities[what],tick,who,what) end
+  local a=order(i,tick)
+  if a and a.kind==priorities[what] then
+   a.completed+=1;a.last=tick;a.activity=what;a.by=who
+@@ -199,7 +199,7 @@
+  local i=p.soul and 4 or t.index(p)
+  local h=t.state.works[i]
+  local a=h.directive
+- if not full and not a and not h.fieldRecovery then return end
++ if not full and not a and not h.fieldRecovery and not h.workRecovery then return end
+  local out={community=t.title(i),at=tick}
+  if a then
+   out.decision=a.kind;out.untilTick=a.expires;out.active=tick<=a.expires;out.finishedSteps=a.completed
+@@ -208,6 +208,12 @@
+  end
+  if h.fieldRecovery then
+   local r=h.fieldRecovery;out.fieldInvestigation={trace=r.trace,active=tick<=r.ends,causes=table.clone(r.causes or {}),productive=r.productive or 0,seedsAcquired=r.seedsAcquired or 0}
++ end
++ if h.workRecovery then
++  out.workInvestigation={}
++  for kind,r in pairs(h.workRecovery) do
++   out.workInvestigation[kind]={trace=r.trace,active=tick<=r.ends,causes=table.clone(r.causes or {}),productive=r.productive or 0}
++  end
+  end
+  if not full then return out end
+  if h.feedback then out.review=table.clone(h.feedback) end
+--- a/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
++++ b/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
+@@ -295,7 +295,7 @@
+  local parts={}
+  -- Prioritize material, direction and exact quantity before general labels.
+  -- Previously two opposite chest actions could look identical to the model.
+- for _,k in ipairs({'direction','item','amount','targetQuantity','prerequisiteItem','kind','intentKind','workshopIndex','componentId','toolKind','recipe','seekResource','resource','op','supplyItem','role','gardenMode','fieldTrace','fieldSeedTrace','lessonTechnique','lessonTeacher','lessonWitnessTick'}) do
++ for _,k in ipairs({'direction','item','amount','targetQuantity','prerequisiteItem','kind','intentKind','workshopIndex','componentId','toolKind','recipe','seekResource','resource','op','supplyItem','role','gardenMode','fieldTrace','fieldSeedTrace','workTrace','lessonTechnique','lessonTeacher','lessonWitnessTick'}) do
+   local v=d[k];if type(v)=='string' or type(v)=='number' then parts[#parts+1]=k..'='..tostring(v) end
+  end
+  if d.workshopExpansion then parts[#parts+1]='optional workshop expansion' end
+--- a/Game/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ b/Game/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -14,7 +14,7 @@
+ Workspace:SetAttribute("HearthInferenceAfter",1e12)
+ Workspace:SetAttribute("HeelKawnGenesisConnection","World loading")
+ assert(game:GetService("RunService"):IsStudio(), "HK304 development preview is Studio-only")
+-Workspace:SetAttribute("HeelKawnBuild","HK306")
++Workspace:SetAttribute("HeelKawnBuild","HK307")
+ if Workspace:GetAttribute("HeelKawnGenesisModel")==nil then Workspace:SetAttribute("HeelKawnGenesisModel",true) end
+ Workspace:SetAttribute("HeelKawnStartupError", "")
+ Workspace:SetAttribute("HeelKawnLiveTick", 0)
+@@ -87,7 +87,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK306-CommonGround", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK307-CommonGround", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.atTitle=HKDiag.enabled
+ Workspace:SetAttribute("HK304Direct",not WorldSave.localEnabled())
+ Workspace:SetAttribute("HKTitle",HKDiag.atTitle)
+@@ -10803,6 +10803,9 @@
+   local row=Survival.facilityFailed(p,c,reason)
+   local anchor=Person.Reason.rememberAnchor(p,"facility:"..c.id,{functionKind=c.type,access="approach obstructed",x=c.position.X,y=c.position.Y,z=c.position.Z,observed=simTick,componentId=c.id},simTick)
+   anchor.retryAfter=row.retryAfter; anchor.lastObstacle=reason
++  if t.type=="workshopSurvey" and t.workTrace then
++   local town=HKDiag.town;town.mind.workObserved(town,town.index(p),"Works",t.workTrace,p.identityKey,c.id,c.incarnation,"route",simTick)
++  end
+   if t.fieldTrace and t.gardenMode=="diagnose" then
+    local town=HKDiag.town;town.mind.fieldObserved(town,town.index(p),t.fieldTrace,p.identityKey,c.id,c.incarnation,"route",simTick)
+    Survival.count("fieldDiagnosis_route")
+@@ -14678,18 +14681,24 @@
+ function Survival.homeSurveyOption(p,traits)
+  if not Survival.helpAutonomous(p) or p.isChild or p.constructWorkId or p.shelterSite or not p.homeSite or p.needs.hunger<0.55 or p.needs.energy<0.35 or Survival.spatialDeferred(p) then return nil end
+  local site=p.homeSite
+- if Survival.homeAssessmentNear(p,site) or type(site.groundY)~="number" then return nil end
++ local town=HKDiag.town;local recovery=town.mind.workRecovery(town,town.index(p),"Homes",simTick)
++ local key=p.identityKey..":home:"..tostring(site.x)..":"..tostring(site.z)
++ if recovery and recovery.observations[key] then recovery=nil end
++ if (not recovery and Survival.homeAssessmentNear(p,site)) or type(site.groundY)~="number" then return nil end
+  local retry=p.homeSurveyRetry
+  if retry and Survival.homeAssessmentSame(retry.site,site) and simTick<retry.untilTick then return nil end
+  local row=p.spark and p.spark.homeAssessment
+  local f=Survival.homePracticalConcern(p,site)
+- if row and Survival.homeAssessmentSame(row.site,site) and row.tick<=simTick and simTick-row.tick<150 and (not f or row.failureTick==f.tick) then return nil end
++ if not recovery and row and Survival.homeAssessmentSame(row.site,site) and row.tick<=simTick and simTick-row.tick<150 and (not f or row.failureTick==f.tick) then return nil end
+  local dist=(p.model.PrimaryPart.Position-Vector3.new(site.x,site.groundY,site.z)).Magnitude
+- return {type="homeSurvey",site=table.clone(site),surveyBody=p.model,surveyEpoch=p.controlEpoch or 0,weight=(0.16+0.30*(traits.ambition or 0.5)+(f and 0.25 or 0))/(1+dist/100)}
++ return {type="homeSurvey",site=table.clone(site),surveyBody=p.model,surveyEpoch=p.controlEpoch or 0,workTrace=recovery and recovery.trace,weight=(0.16+0.30*(traits.ambition or 0.5)+(f and 0.25 or 0)+(recovery and .65 or 0))/(1+dist/100)}
+ end
+ function Survival.homeSurveyStep(p,t)
+  if p.task~=t then return end
+  local function stop() p.task=nil; Survival.routeStop(p) end
++ local function record(cause)
++  if t.workTrace then local town=HKDiag.town;town.mind.workObserved(town,town.index(p),"Homes",t.workTrace,p.identityKey,"home",tostring(t.site.x)..":"..tostring(t.site.z),cause,simTick) end
++ end
+  if not Survival.helpAutonomous(p) or p.isChild or p.model~=t.surveyBody or (p.controlEpoch or 0)~=t.surveyEpoch or not Survival.homeAssessmentSame(p.homeSite,t.site) or p.constructWorkId or p.shelterSite then stop(); return end
+  if not t.surveyDeadline then
+   local dist=(p.model.PrimaryPart.Position-Vector3.new(t.site.x,t.site.groundY,t.site.z)).Magnitude
+@@ -14697,11 +14706,15 @@
+   p.homeSurveyRetry={site=table.clone(t.site),untilTick=simTick+180}
+  end
+  if p.needs.hunger<0.55 or p.needs.energy<0.35 or simTick>t.surveyDeadline or (p.navigationFailureTick and p.navigationFailureTick>=(p.taskStart or simTick)) then
++  if p.needs.hunger>=.55 and p.needs.energy>=.35 and p.navigationState~="budget_wait" then record((p.navigationFailureTick and p.navigationFailureTick>=(p.taskStart or simTick)) and "route" or "unresolved") end
+   p.homeSurveyRetry={site=table.clone(t.site),untilTick=simTick+180}; stop(); return
+  end
+  if not Survival.homeAssessmentNear(p,t.site) then moveTo(p,Vector3.new(t.site.x,t.site.groundY,t.site.z),16); return end
+  local row=Survival.observeHomeAssessment(p,true)
+- if row then p.homeSurveyRetry=nil; Survival.count("homeSurveyArrivals") end
++ if row then
++  p.homeSurveyRetry=nil; Survival.count("homeSurveyArrivals")
++  record(row.accessible==false and "route" or row.needed and "deficient" or row.accessible==true and "adequate" or "unresolved")
++ end
+  stop()
+ end
+ -- Only locally verified, personally funded deficient structures receive this
+@@ -18482,6 +18495,38 @@
+   elseif ref or extra then Survival.count("dedicatedStationNotRankedFirst") end
+  end
+  return best
++end
++function Survival.workSurveyOption(p,traits)
++ if not Survival.helpAutonomous(p) or p.isChild or p.needs.hunger<.55 or p.needs.energy<.35 then return end
++ local town=HKDiag.town;local r=town.mind.workRecovery(town,town.index(p),"Works",simTick)
++ if not r then return end
++ local c=Survival.productionStation(p,"workbench",96)
++ if not c then return end
++ local seen=r.observations[p.identityKey..":"..c.id..":"..c.incarnation]
++ if seen then
++  -- An actual tool need, not the mandate alone, justifies obtaining materials.
++  if seen.cause=="material" and not p:hasTool() and simTick-seen.tick<=300 then
++   local cost={wood=1,stone=2,fiber=1}
++   local d=Survival.productionMaterial(p,cost,"tool",.8,false)
++   if d then d.returnBenchId=c.id;d.returnBenchIncarnation=c.incarnation;return d end
++  end
++  return
++ end
++ return {type="workshopSurvey",componentId=c.id,componentIncarnation=c.incarnation,workTrace=r.trace,weight=.65+(traits.curiosity or .5)*.5}
++end
++function Survival.workSurveyStep(p,t)
++ local town=HKDiag.town;local i=town.index(p);local c=Construction.getComponent(t.componentId)
++ if not Survival.helpAutonomous(p) or p.isChild or p.needs.hunger<.55 or p.needs.energy<.35 or not town.mind.workRecovery(town,i,"Works",simTick,t.workTrace) or not c or c.type~="workbench" or c.progress<1 or c.incarnation~=t.componentIncarnation then p.task=nil;Survival.routeStop(p);return end
++ if Survival.approachFacility(p,t,c) then
++  local hit=LandWorks.ray(p,c.position)
++  local cause="route"
++  if hit and LandWorks.hitComponentId(hit)==c.id then
++   local inv=p.inventory;cause=((inv.wood or 0)<1 or (inv.stone or 0)<2 or (inv.fiber or 0)<1) and "material" or "ready"
++   HKDiag.benchMemory.see(p,c,simTick)
++  end
++  town.mind.workObserved(town,i,"Works",t.workTrace,p.identityKey,c.id,c.incarnation,cause,simTick)
++  p.task=nil;Survival.routeStop(p)
++ end
+ end
+ function Survival.productionMaterial(p,cost,kind,weight,allowPool)
+  local search
+@@ -19507,6 +19552,7 @@
+    end
+   end
+  end
++ local workSurvey=Survival.workSurveyOption(person,p);if workSurvey then desires[#desires+1]=workSurvey end
+  local prefab=Survival.prefabPlan(person,desires,p); if prefab then table.insert(desires,prefab) end
+  local manufacture=Survival.prefabSupplyPlan(person,p); if manufacture then desires[#desires+1]=manufacture end
+  local dressing=Survival.dressedStonePlan(person,p); if dressing then desires[#desires+1]=dressing end
+@@ -22995,6 +23041,7 @@
+   if not stored then Survival.drop(person,item,Survival.dropLimits[item]) end; person.task=nil
+  elseif t.type=="maintenanceRequest" then Survival.maintenanceRequestStep(person,t)
+  elseif t.type=="maintenanceDonation" then Survival.maintenanceDonationStep(person,t)
++ elseif t.type=="workshopSurvey" then Survival.workSurveyStep(person,t)
+  elseif t.type=="homeSurvey" then Survival.homeSurveyStep(person,t)
+  elseif t.type=="stonework" then Survival.stoneworkStep(person,t)
+  elseif t.type=="maintainStructure" then Survival.maintenanceStep(person,t)
+@@ -23341,7 +23388,7 @@
+  herbGather=true,herbPrepare=true,herbTrial=true,knowledgeLearn=true,
+  tradeScout=true,artisanVisit=true,artisanWithdraw=true,domesticProvision=true,
+  personalStorage=true,commonwealthSupply=true,cwDirect=true,cwStorage=true,
+- storageApproach=true,homeSurvey=true,repairTool=true,recoverVegetationDrop=true,
++ storageApproach=true,homeSurvey=true,workshopSurvey=true,repairTool=true,recoverVegetationDrop=true,
+  clearVegetation=true,replantRootball=true,sparkExperiment=true,artisanExperiment=true,
+ }
+ function Survival.expireLivingTask(p)
+--- a/Game/launch_heelkawn.py
++++ b/Game/launch_heelkawn.py
+@@ -4,7 +4,7 @@
+ import model_bridge as b
+ from verify_release import verify
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_306_CommonGround.rbxlx'
++WORLD=ROOT/'HeelKawn_307_CommonGround.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+@@ -57,7 +57,7 @@
+         from named_worlds import validate
+         validate(session)
+     if bridge_status() is not None:
+-        raise RuntimeError('A HeelKawn bridge is already open. Close its Studio test and launcher, then start HK306 again.')
++        raise RuntimeError('A HeelKawn bridge is already open. Close its Studio test and launcher, then start HK307 again.')
+     b.DATA=session/'Resident_Minds'
+     hearth.tutor=False
+     try:
+@@ -70,7 +70,7 @@
+     else:
+         hearth.tutor=True
+         print('Optional tutor verified:',b.MODEL,'| 12 GPU layers. Council voices default to Resident.',flush=True)
+-    source=ROOT/'HeelKawn_306_CommonGround.rbxlx'
++    source=ROOT/'HeelKawn_307_CommonGround.rbxlx'
+     WORLD=hearth.boot(session,source)
+     print('World ready. Opening Studio. Press Play, then choose the available world entry.',flush=True)
+     if hearth.tutor:
+--- a/START_HEELKAWN.bat
++++ b/START_HEELKAWN.bat
+@@ -1,20 +1,20 @@
+-@echo off
+-setlocal
+-title HeelKawn HK306 - Named worlds
+-set "PYTHONUTF8=1"
+-set "PYTHONDONTWRITEBYTECODE=1"
+-cd /d "%~dp0Game"
+-if not exist "launch_unified.py" (
+- echo Extract the complete ZIP, then run START_HEELKAWN.bat from its main folder.
+- pause
+- exit /b 1
+-)
+-where py >nul 2>&1
+-if errorlevel 1 (
+- python -B -u launch_unified.py %*
+-) else (
+- py -3 -B -u launch_unified.py %*
+-)
+-set "HK_EXIT=%ERRORLEVEL%"
+-if not "%HK_EXIT%"=="0" pause
+-exit /b %HK_EXIT%
++@echo off
++setlocal
++title HeelKawn HK307 - Named worlds
++set "PYTHONUTF8=1"
++set "PYTHONDONTWRITEBYTECODE=1"
++cd /d "%~dp0Game"
++if not exist "launch_unified.py" (
++ echo Extract the complete ZIP, then run START_HEELKAWN.bat from its main folder.
++ pause
++ exit /b 1
++)
++where py >nul 2>&1
++if errorlevel 1 (
++ python -B -u launch_unified.py %*
++) else (
++ py -3 -B -u launch_unified.py %*
++)
++set "HK_EXIT=%ERRORLEVEL%"
++if not "%HK_EXIT%"=="0" pause
++exit /b %HK_EXIT%

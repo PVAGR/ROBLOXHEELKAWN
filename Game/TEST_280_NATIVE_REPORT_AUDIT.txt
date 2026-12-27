@@ -1,0 +1,15 @@
+HeelKawnian3:0 carried wood 13 required {'wood': 8} deficit {'wood': 0} status Travelling old detail Missing material for planned component
+HeelKawnian5:0 carried wood 9 required {'wood': 8} deficit {'wood': 0} status Travelling old detail Missing material for planned component
+Wanderer1:0 carried wood 10 required {'wood': 5} deficit {'wood': 0} status Travelling old detail Missing material for planned component
+test_model_observation (__main__.NativeAudit.test_model_observation) ... ok
+test_motion_observation (__main__.NativeAudit.test_motion_observation) ... ok
+test_no_save (__main__.NativeAudit.test_no_save) ... ok
+test_resource_observations (__main__.NativeAudit.test_resource_observations) ... ok
+test_same_snapshot (__main__.NativeAudit.test_same_snapshot) ... ok
+test_stale_material_examples (__main__.NativeAudit.test_stale_material_examples) ... ok
+test_workshop_and_homes (__main__.NativeAudit.test_workshop_and_homes) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.000s
+
+OK

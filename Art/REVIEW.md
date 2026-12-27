@@ -1,0 +1,43 @@
+# HeelKawn | First Blender review
+
+All three are proposals, version 01. Approval and creator comments are pending. No permanent identifiers, imports or asset uploads have been made. These static studies ship separately from the live scenery. The new islands use the existing Greatwood where ground permits.
+
+Open a .blend in Blender 4.5 or later. The camera shows an orthographic three-quarter view. Use Material Preview for color. In the Outliner, LOD0 starts visible. Disable it and enable LOD1 or Collision to inspect the other collections. If an object is hidden locally, select its collection and unhide objects with Alt+H. The visible and simplified meshes share origins. Each level has a separate FBX and GLB.
+
+| Proposal | Bounds in Blender meters, width × depth × height | Triangles, full / low | Physical reference |
+| --- | --- | --- | --- |
+| [Tidebell](v01/01_Tidebell.blend) | 10.35 × 9.56 × 9.78 | 19,950 / 5,264 | Two trunk proxies |
+| [Foldshore](v01/02_Foldshore.blend) | 7.73 × 3.04 × 5.02 | 7,764 / 1,442 | Two piers and one span |
+| [Saltworker](v01/03_Saltworker.blend) | 2.54 × 1.65 × 2.75 | 15,544 / 5,854 | Bust envelope only |
+
+The dimensions describe authored geometry. Final Roblox sizes and collision settings await inspection. Scale the portrait to a reference body before rigging. Blender uses Z up, the interchange files use Y up. Each origin is on the central placement axis at the ground or bust base. Roots and footing stones extend slightly below it.
+
+## Tidebell · canopy study
+
+[Render](v01/01_Tidebell.png) · [geometry and materials](v01/01_Tidebell.json)
+
+A proposal for the moist margins of Amarith. A leaning bole carries staggered fans of folded green leaves. Periwinkle calyces hang below the reach of each fan. The copper-colored ridges trace tension from the roots. Keep the bole for trunk contact, the pods for optional seasonal display and the leaves for wind. Harvest, seedling, stump and storm damage require future simulation states. No current yield.
+
+## Foldshore · coastal landmark
+
+[Render](v01/02_Foldshore.png) · [geometry and materials](v01/02_Foldshore.json)
+
+A wave-cut opening through tilted slate and clay seams, capped by calcite. The opening could serve small craft once the physical clearance is tested. Rubble, mineral ribs and lichen occupy separate layers. Future fracture variants should respond to measured erosion. The low mesh removes the colonies. Keep the opening clear when building collision.
+
+## Saltworker · Varkesh individual study
+
+[Render](v01/03_Saltworker.png) · [geometry and materials](v01/03_Saltworker.json)
+
+A proposed Hall of Salt resident wearing layered cloth, leather, copper fittings and a salt crystal. Hair, facial planes, eyes, ears, beads and garment components can change independently. No universal biological trait or hereditary profession is implied. This is an unrigged bust. A playable body, facial animation, age and wear variants require separate work. Use the game’s character collider for future playable integration.
+
+## Production notes
+
+Each material uses a reusable 256 × 256 procedural color texture, packed into the master with standalone PNGs. GrainUV repeats between parts. These are tiling maps, unsuitable for baking unique wear without a second UV set. Normal and roughness maps are future work. The low meshes reduce geometric cost. Profile material count, texture allocation and tree visibility on the actual target device before mass placement.
+
+The Blender 4.5.3 generator uses Python 3.11, bpy and NumPy. Run build_studies.py in a fresh working copy, in a dedicated process. It resets the current Blender scene. Keep the prior v01 folder unchanged. verify_studies.py reopens each master and imports the 18 interchange files to count triangles, material slots and UV layers. See validation.json. This verifies Blender round trips only.
+
+## Review ledger
+
+| Version | Creator comments | Approval | Next action |
+| --- | --- | --- | --- |
+| 01 | Awaiting Richard Torres | Pending | Record feedback and save a new version before any redesign |

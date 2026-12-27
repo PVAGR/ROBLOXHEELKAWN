@@ -1,0 +1,151 @@
+test_changed_geometry (__main__.Navigation.test_changed_geometry) ... FAIL
+test_changed_node (__main__.Navigation.test_changed_node) ... FAIL
+test_first_approach (__main__.Navigation.test_first_approach) ... FAIL
+test_moved_node (__main__.Navigation.test_moved_node) ... FAIL
+test_unchanged_approach (__main__.Navigation.test_unchanged_approach) ... ok
+test_fresh_mixed_climate_and_peak (__main__.Terrain.test_fresh_mixed_climate_and_peak) ... FAIL
+test_maximum_chunk (__main__.Terrain.test_maximum_chunk) ... FAIL
+test_overlapping_migration_regions (__main__.Terrain.test_overlapping_migration_regions) ... FAIL
+test_small_region (__main__.Terrain.test_small_region) ... ok
+test_unaligned_preservation_and_clear_top (__main__.Terrain.test_unaligned_preservation_and_clear_top) ... FAIL
+test_underground (__main__.Terrain.test_underground) ... FAIL
+
+======================================================================
+FAIL: test_changed_geometry (__main__.Navigation.test_changed_geometry)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk283_work/test283.py", line 98, in test_changed_geometry
+    def test_changed_geometry(self):self.check('t.resourceApproach=approach(node);revision=2;geometry="changed";',55)
+                                    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk283_work/test283.py", line 96, in check
+    run(NAV_PRE+f+change+f'''local exact=t.genesisExact;local a=t.resourceApproach;assert(not Survival.resourceApproach(p,node,7));assert(p.task==t and t.genesisExact==exact and p.inventory.wood==3 and defers==0);assert(t.resourceApproach.began=={expected});assert(m.travelTicks==90 and m.stalledTravelTicks==50);'''+('assert(m.stationary==0 and m.journeyStationary==0 and not m.stallSince and not m.stallAttempted and stops==1 and p.moveTarget~=nil,"stale route or stall state")' if reset else 'assert(m.stationary==31 and m.journeyStationary==47 and stops==0 and t.resourceApproach==a)'))
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk283_work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "..."]:96: stale route or stall state
+
+======================================================================
+FAIL: test_changed_node (__main__.Navigation.test_changed_node)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk283_work/test283.py", line 97, in test_changed_node
+    def test_changed_node(self):self.check('t.resourceApproach=approach(oldNode);',100)
+                                ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk283_work/test283.py", line 96, in check
+    run(NAV_PRE+f+change+f'''local exact=t.genesisExact;local a=t.resourceApproach;assert(not Survival.resourceApproach(p,node,7));assert(p.task==t and t.genesisExact==exact and p.inventory.wood==3 and defers==0);assert(t.resourceApproach.began=={expected});assert(m.travelTicks==90 and m.stalledTravelTicks==50);'''+('assert(m.stationary==0 and m.journeyStationary==0 and not m.stallSince and not m.stallAttempted and stops==1 and p.moveTarget~=nil,"stale route or stall state")' if reset else 'assert(m.stationary==31 and m.journeyStationary==47 and stops==0 and t.resourceApproach==a)'))
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk283_work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "..."]:96: stale route or stall state
+
+======================================================================
+FAIL: test_first_approach (__main__.Navigation.test_first_approach)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk283_work/test283.py", line 100, in test_first_approach
+    def test_first_approach(self):self.check('',100)
+                                  ~~~~~~~~~~^^^^^^^^
+  File "/mnt/data/hk283_work/test283.py", line 96, in check
+    run(NAV_PRE+f+change+f'''local exact=t.genesisExact;local a=t.resourceApproach;assert(not Survival.resourceApproach(p,node,7));assert(p.task==t and t.genesisExact==exact and p.inventory.wood==3 and defers==0);assert(t.resourceApproach.began=={expected});assert(m.travelTicks==90 and m.stalledTravelTicks==50);'''+('assert(m.stationary==0 and m.journeyStationary==0 and not m.stallSince and not m.stallAttempted and stops==1 and p.moveTarget~=nil,"stale route or stall state")' if reset else 'assert(m.stationary==31 and m.journeyStationary==47 and stops==0 and t.resourceApproach==a)'))
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk283_work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "..."]:96: stale route or stall state
+
+======================================================================
+FAIL: test_moved_node (__main__.Navigation.test_moved_node)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk283_work/test283.py", line 99, in test_moved_node
+    def test_moved_node(self):self.check('t.resourceApproach=approach(node);node.Position=vec(35,3,0);',55)
+                              ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk283_work/test283.py", line 96, in check
+    run(NAV_PRE+f+change+f'''local exact=t.genesisExact;local a=t.resourceApproach;assert(not Survival.resourceApproach(p,node,7));assert(p.task==t and t.genesisExact==exact and p.inventory.wood==3 and defers==0);assert(t.resourceApproach.began=={expected});assert(m.travelTicks==90 and m.stalledTravelTicks==50);'''+('assert(m.stationary==0 and m.journeyStationary==0 and not m.stallSince and not m.stallAttempted and stops==1 and p.moveTarget~=nil,"stale route or stall state")' if reset else 'assert(m.stationary==31 and m.journeyStationary==47 and stops==0 and t.resourceApproach==a)'))
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk283_work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "..."]:96: stale route or stall state
+
+======================================================================
+FAIL: test_fresh_mixed_climate_and_peak (__main__.Terrain.test_fresh_mixed_climate_and_peak)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk283_work/test283.py", line 70, in test_fresh_mixed_climate_and_peak
+    def test_fresh_mixed_climate_and_peak(self):self.compare('{{x0=0,x1=260,z0=0,z1=28}}',clear=True)
+                                                ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk283_work/test283.py", line 69, in compare
+    run(script)
+    ~~~^^^^^^^^
+  File "/mnt/data/hk283_work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "..."]:691: physical submission not reduced
+
+======================================================================
+FAIL: test_maximum_chunk (__main__.Terrain.test_maximum_chunk)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk283_work/test283.py", line 74, in test_maximum_chunk
+    def test_maximum_chunk(self):self.compare('{{x0=0,x1=256,z0=0,z1=256}}',clear=True)
+                                 ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk283_work/test283.py", line 69, in compare
+    run(script)
+    ~~~^^^^^^^^
+  File "/mnt/data/hk283_work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "..."]:691: physical submission not reduced
+
+======================================================================
+FAIL: test_overlapping_migration_regions (__main__.Terrain.test_overlapping_migration_regions)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk283_work/test283.py", line 73, in test_overlapping_migration_regions
+    def test_overlapping_migration_regions(self):self.compare('{{x0=1,x1=263,z0=1,z1=29,clearTop=true},{x0=13,x1=277,z0=13,z1=35}}')
+                                                 ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk283_work/test283.py", line 69, in compare
+    run(script)
+    ~~~^^^^^^^^
+  File "/mnt/data/hk283_work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "..."]:691: physical submission not reduced
+
+======================================================================
+FAIL: test_unaligned_preservation_and_clear_top (__main__.Terrain.test_unaligned_preservation_and_clear_top)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk283_work/test283.py", line 71, in test_unaligned_preservation_and_clear_top
+    def test_unaligned_preservation_and_clear_top(self):self.compare('{{x0=1,x1=263,z0=1,z1=29,clearTop=true}}')
+                                                        ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk283_work/test283.py", line 69, in compare
+    run(script)
+    ~~~^^^^^^^^
+  File "/mnt/data/hk283_work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "..."]:691: physical submission not reduced
+
+======================================================================
+FAIL: test_underground (__main__.Terrain.test_underground)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk283_work/test283.py", line 72, in test_underground
+    def test_underground(self):self.compare('{{x0=0,x1=260,z0=0,z1=28}}',underground=True)
+                               ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk283_work/test283.py", line 69, in compare
+    run(script)
+    ~~~^^^^^^^^
+  File "/mnt/data/hk283_work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "..."]:691: physical submission not reduced
+
+----------------------------------------------------------------------
+Ran 11 tests in 4.599s
+
+FAILED (failures=9)

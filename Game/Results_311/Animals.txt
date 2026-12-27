@@ -1,0 +1,2 @@
+PASS water stops the horse and the caller is told
+PASS taming, riding, waiting, calling, no teleport, no flicker, no water, save and reload

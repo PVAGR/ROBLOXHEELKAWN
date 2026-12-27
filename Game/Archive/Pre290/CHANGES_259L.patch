@@ -1,0 +1,977 @@
+--- HK259/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ HK259L/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -70,7 +70,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK259-comparable-experience", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK259L-personal-experience", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+ Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
+@@ -3180,7 +3180,14 @@
+ end
+ function Survival.wearArtifact(p,t)
+  local base=Survival.repairSpec(t.type) or math.max(1,t.durability or 1)
+- p:ensureArtifact(t,base); t.durability=math.max(0,t.durability-1); t.uses+=1; t.lastUse=simTick
++ p:ensureArtifact(t,base)
++ local before
++ if t.durability==1 then
++  local measured,snapshot=pcall(Survival.captureExhaustion,p,t)
++  if measured then before=snapshot else Survival.count("physicalMeasurementErrors") end
++ end
++ t.durability=math.max(0,t.durability-1); t.uses+=1; t.lastUse=simTick
++ if before and not pcall(Survival.recordExhaustion,p,t,before) then Survival.count("physicalMeasurementErrors") end
+  -- Personal use evidence is distinct from the lifetime use count of a traded artifact.
+  if type(p.identityKey)=="string" and p.identityKey~="" then
+   if t.lastUserIdentity~=p.identityKey then t.lastUserIdentity=p.identityKey; t.personalUses=0 end
+@@ -3850,6 +3857,47 @@
+  if id=="stone" then return 100,{stone=1} elseif id=="hafted" then return 160,{stone=1,fiber=1} end
+  return nil,nil
+ end
++function Survival.experienceScope(p)
++ if not p or not p.alive or not p.model or type(p.identityKey)~="string" or p.identityKey=="" then return nil end
++ return {actor=p.identityKey,body=p.model,bodyEpoch=p.bodyEpoch or 0,controlEpoch=p.controlEpoch or 0}
++end
++function Survival.experienceScopeMatches(p,b)
++ return b and p.alive and p.identityKey==b.actor and p.model==b.body and (p.bodyEpoch or 0)==b.bodyEpoch and (p.controlEpoch or 0)==b.controlEpoch
++end
++function Survival.experienceSequence()
++ Survival.experienceSequenceValue=(Survival.experienceSequenceValue or 0)+1
++ return Survival.experienceSequenceValue
++end
++function Survival.experienceEmit(p,kind,d)
++ d.sequence=Survival.experienceSequence()
++ p:sparkEvent(simTick,kind,d)
++ Survival.count(kind)
++end
++-- Exhaustion is a zero-durability transition, not disappearance or destruction.
++function Survival.captureExhaustion(p,t)
++ local b=Survival.experienceScope(p);if not b or type(t.id)~="string" or t.id=="" or t.durability~=1 then return nil end
++ local n=0;for _,v in ipairs(p.inventory.tools or {}) do if v.id==t.id then if v~=t then return nil end;n+=1 end end
++ if n~=1 then return nil end;b.artifact=t.id;b.toolType=t.type;b.uses=t.uses;b.max=t.maxDurability;return b
++end
++function Survival.recordExhaustion(p,t,b)
++ if not Survival.experienceScopeMatches(p,b) or t.id~=b.artifact or t.type~=b.toolType or t.durability~=0 or t.maxDurability~=b.max or t.uses~=b.uses+1 then return end
++ local n=0;for _,v in ipairs(p.inventory.tools or {}) do if v.id==t.id then if v~=t then return end;n+=1 end end
++ if n~=1 then return end
++ Survival.experienceEmit(p,"physicalToolExhaustedObserved",{artifact=t.id,toolType=t.type,durabilityBefore=1,durabilityAfter=0,maxDurability=b.max,usesBefore=b.uses,usesAfter=t.uses,bodyEpoch=b.bodyEpoch,controlEpoch=b.controlEpoch})
++end
++function Survival.captureRepairMeasurement(p,t,bench,cost)
++ local b=Survival.experienceScope(p); if not b or type(t.id)~="string" or t.id=="" then return nil end
++ b.artifact=t.id;b.toolType=t.type;b.durability=t.durability;b.max=t.maxDurability;b.repairs=t.repairs;b.energy=p.needs.energy;b.component=bench.id;b.incarnation=bench.incarnation;b.before={};b.paid={}
++ for k,n in pairs(cost) do b.before[k]=p.inventory[k];b.paid[k]=n end
++ return b
++end
++function Survival.recordRepairMeasurement(p,t,bench,b)
++ if not Survival.experienceScopeMatches(p,b) or t.id~=b.artifact or t.type~=b.toolType or bench.id~=b.component or bench.incarnation~=b.incarnation or t.maxDurability~=b.max or t.durability~=b.max or t.durability<=b.durability or t.repairs~=b.repairs+1 then return end
++ local count=0;for _,v in ipairs(p.inventory.tools or {}) do if v.id==t.id then count+=1;if v~=t then return end end end;if count~=1 then return end
++ local after={};for k,n in pairs(b.paid) do after[k]=p.inventory[k];if b.before[k]-after[k]~=n then return end end
++ if math.abs(b.energy-p.needs.energy-.025)>1e-8 then return end
++ Survival.experienceEmit(p,"physicalRepairObserved",{artifact=b.artifact,toolType=b.toolType,component=b.component,incarnation=b.incarnation,bodyEpoch=b.bodyEpoch,controlEpoch=b.controlEpoch,before=b.before,after=after,paid=b.paid,durabilityBefore=b.durability,durabilityAfter=t.durability,maxDurability=b.max,repairsBefore=b.repairs,repairsAfter=t.repairs,energyBefore=b.energy,energyAfter=p.needs.energy})
++end
+ function Survival.repair(person,id,expected,componentId)
+  if type(id)~="string" then return false,"Select a tool" end
+  local max,cost=Survival.repairSpec(id); if not max then return false,"Unknown tool" end
+@@ -3861,9 +3909,12 @@
+  if not tool then return false,"Tool is full durability or no longer carried" end
+  person:ensureArtifact(tool,max); max=tool.maxDurability
+  for k,n in pairs(cost) do if (inv[k] or 0)<n then return false,"Repair needs "..n.." "..k end end
++ local measured,before=pcall(Survival.captureRepairMeasurement,person,tool,bench,cost)
++ if not measured then before=nil;Survival.count("physicalMeasurementErrors") end
+  for k,n in pairs(cost) do inv[k]-=n end
+  person.needs.energy=math.max(0,person.needs.energy-.025)
+  tool.durability=max; tool.repairs+=1; tool.lastRepair={actor=Survival.personKey(person),tick=simTick,materials=table.clone(cost)}; Survival.count("toolsRepaired")
++ if before and not pcall(Survival.recordRepairMeasurement,person,tool,bench,before) then Survival.count("physicalMeasurementErrors") end
+  LandWorks.record(person,"survivalCraft",{category="repair",tool=id,artifactId=tool.id,durability=max,cost=cost},person:fullName().." repaired "..id)
+  Survival.recordFacilityUse(person,bench,"repair")
+  return true,"Repaired "..id.." to "..max.." durability"
+@@ -6828,6 +6879,31 @@
+  end end
+  return false,"Resource pile is empty"
+ end
++-- Exact paired membership, with agreed food only for an artisan transaction.
++function Survival.transferToolCount(p,id,kind)
++ local count=0;for _,t in ipairs(p.inventory.tools or {}) do if t.id==id then if t.type~=kind then return nil end;count+=1 end end
++ return count
++end
++function Survival.capturePersonTool(a,b,payload,method,payment)
++ if a==b or a.inventory==b.inventory or a.inventory.tools==b.inventory.tools then return nil end
++ local x,y=Survival.experienceScope(a),Survival.experienceScope(b);local t=payload.artifact
++ if not x or not y or x.actor==y.actor or type(t)~="table" or type(t.id)~="string" or t.id=="" or type(t.type)~="string" or payload.item~="tool:"..t.type or payload.amount~=1 then return nil end
++ if Survival.transferToolCount(a,t.id,t.type)~=1 or Survival.transferToolCount(b,t.id,t.type)~=0 then return nil end
++ if not Survival.stockQuantity(payment) then return nil end
++ local af,bf=a.inventory.food or 0,b.inventory.food or 0
++ if payment>0 and (not Survival.stockQuantity(af) or not Survival.stockQuantity(bf)) then return nil end
++ return {a=x,b=y,artifact=t.id,toolType=t.type,method=method,payment=payment,af=af,bf=bf}
++end
++function Survival.recordPersonTool(a,b,s,amount)
++ if not s or amount~=1 or not Survival.experienceScopeMatches(a,s.a) or not Survival.experienceScopeMatches(b,s.b) or Survival.transferToolCount(a,s.artifact,s.toolType)~=0 or Survival.transferToolCount(b,s.artifact,s.toolType)~=1 then return end
++ if s.payment>0 and ((a.inventory.food or 0)-s.af~=s.payment or s.bf-(b.inventory.food or 0)~=s.payment) then return end
++ local sequence=Survival.experienceSequence()
++ for _,row in ipairs({{actor=a,scope=s.a,peer=s.b.actor,direction="give",before=1,after=0},{actor=b,scope=s.b,peer=s.a.actor,direction="receive",before=0,after=1}}) do
++  -- Independent best-effort local histories; one failure cannot erase the other's observation.
++  local ok=pcall(function() row.actor:sparkEvent(simTick,"physicalPersonToolObserved",{sequence=sequence,artifact=s.artifact,toolType=s.toolType,method=s.method,peer=row.peer,direction=row.direction,carriedBefore=row.before,carriedAfter=row.after,pairedDelta=row.before-row.after,paymentFood=s.payment,bodyEpoch=row.scope.bodyEpoch,controlEpoch=row.scope.controlEpoch}) end)
++  if ok then Survival.count("physicalPersonToolObserved") else Survival.count("physicalMeasurementErrors") end
++ end
++end
+ function Survival.give(person,target,item,amount,row)
+  local hit,why=LandWorks.ray(person,target); if not hit then return false,why end
+  local root=person.model and person.model.PrimaryPart; if not root then return false,"No character" end
+@@ -6837,8 +6913,11 @@
+  end
+  if not recipient then return false,"Aim at another nearby person to give; item retained" end
+  local p,index=Survival.payload(person,item,amount,row); if not p then return false,index end
++ local measured,before=pcall(Survival.capturePersonTool,person,recipient,p,"direct_gift",0)
++ if not measured then before=nil;Survival.count("physicalMeasurementErrors") end
+  local n=Survival.acceptPayload(recipient,p); if n<1 then return false,"Recipient has no space; item retained" end
+  p.amount=n; Survival.takePayload(person,p,index); Survival.count("gifts")
++ if before and not pcall(Survival.recordPersonTool,person,recipient,before,n) then Survival.count("physicalMeasurementErrors") end
+  if p.artifact then for _,t in ipairs(recipient.inventory.tools) do if t.id==p.artifact.id then Survival.artifactReceived(recipient,t,person); break end end end
+  LandWorks.record(person,"giveResource",{category="inventory",recipient=Survival.personKey(recipient),item=item,amount=n,artifactId=p.artifact and p.artifact.id},person:fullName().." gave "..n.." "..item.." to "..recipient:fullName())
+  return true,"Gave "..n.." "..item.." to "..recipient:fullName()
+@@ -7914,6 +7993,20 @@
+ 	return true, "Warmed up"
+ end
+ 
++function Survival.captureEating(p,item,source,quantity)
++ local b=Survival.experienceScope(p);if not b then return nil end
++ b.item=item;b.source=source;b.quantity=quantity;b.hunger=p.needs.hunger;b.energy=p.needs.energy
++ return b
++end
++function Survival.recordEating(p,b,quantity)
++ if not Survival.experienceScopeMatches(p,b) or not Survival.stockQuantity(b.quantity) or not Survival.stockQuantity(quantity) or b.quantity-quantity~=1 then return end
++ local h,e=p.needs.hunger,p.needs.energy
++ local hg,eg=.35,.08
++ if b.source=="carried" and b.item=="food" then hg,eg=Config.MEAL_HUNGER_GAIN,Config.MEAL_ENERGY_GAIN end
++ for _,n in ipairs({b.hunger,b.energy,h,e}) do if type(n)~="number" or n~=n or n<0 or n>1 then return end end
++ if math.abs(h-math.min(1,b.hunger+hg))>1e-8 or math.abs(e-math.min(1,b.energy+eg))>1e-8 then return end
++ Survival.experienceEmit(p,"physicalEatingObserved",{item=b.item,source=b.source,amount=1,inputBefore=b.quantity,inputAfter=quantity,hungerBefore=b.hunger,hungerAfter=h,energyBefore=b.energy,energyAfter=e,bodyEpoch=b.bodyEpoch,controlEpoch=b.controlEpoch})
++end
+ local function playerEat(person,item)
+  local inv=person.inventory
+  if item~=nil and item~="berries" and item~="food" and item~="sunlightBerries" and item~="lunarBerries" then return false,"Select an edible item" end
+@@ -7922,9 +8015,12 @@
+  if type(quantity)~="number" or quantity<1 or quantity>=math.huge or quantity%1~=0 then return false,"No valid "..(item=="food" and "prepared food" or SurvivalBerryLabel(item)).." in inventory" end
+  for _,k in ipairs({"hunger","energy"}) do local n=person.needs[k]; if type(n)~="number" or n~=n or n<0 or n>1 then return false,"Invalid bodily need" end end
+  if person.needs.hunger>=0.999 and person.needs.energy>=0.999 then return false,"Already full and rested" end
++ local measured,before=pcall(Survival.captureEating,person,item,"carried",quantity)
++ if not measured then before=nil;Survival.count("physicalMeasurementErrors") end
+  inv[item]-=1
+  person.needs.hunger=math.min(1,person.needs.hunger+(item=="food" and Config.MEAL_HUNGER_GAIN or 0.35))
+  person.needs.energy=math.min(1,person.needs.energy+(item=="food" and Config.MEAL_ENERGY_GAIN or 0.08))
++ if before and not pcall(Survival.recordEating,person,before,inv[item]) then Survival.count("physicalMeasurementErrors") end
+  Survival.count("foodEnergyRecoveries"); Survival.count(item=="food" and "preparedMealsEaten" or "rawBerriesEaten")
+  return true,"Ate "..(item=="food" and "prepared food" or SurvivalBerryLabel(item))..": food and energy restored"
+ end
+@@ -11768,9 +11864,12 @@
+ 		end
+ 		if gathered==0 then
+             if person.needs.hunger<Config.EAT_HUNGER and b.Berries.Value>0 then
++                local measured,before=pcall(Survival.captureEating,person,berryItem,"berry_source",b.Berries.Value)
++                if not measured then before=nil;Survival.count("physicalMeasurementErrors") end
+                 b.Berries.Value-=1
+                 person.needs.hunger=math.min(1,person.needs.hunger+0.35)
+                 person.needs.energy=math.min(1,person.needs.energy+0.08)
++                if before and not pcall(Survival.recordEating,person,before,b.Berries.Value) then Survival.count("physicalMeasurementErrors") end
+                 local q=b.Position; person:sparkObserve(simTick,"berries",b.Name,q.X,q.Y,q.Z,b.Berries.Value,true)
+                 LandWorks.record(person,"forage",{category="forage",action="eatAtSource",source=b.Name,amount=1},person:fullName().." ate a berry at the bush")
+                 Survival.count("berriesEatenAtSource")
+@@ -13442,9 +13541,12 @@
+   return false
+  end
+  if p.needs.hunger>=Config.EAT_HUNGER then return false end
++ local measured,before=pcall(Survival.captureEating,p,"food","shared_stock",amount)
++ if not measured then before=nil;Survival.count("physicalMeasurementErrors") end
+  pool.food=amount-1
+  p.needs.hunger=math.min(1,p.needs.hunger+0.35)
+  p.needs.energy=math.min(1,p.needs.energy+0.08)
++ if before and not pcall(Survival.recordEating,p,before,pool.food) then Survival.count("physicalMeasurementErrors") end
+  Survival.finishSharedFoodTask(p,false)
+  pcall(Person.Reason.observeSupply,p,id,simTick,pool,{x=node.Position.X,y=node.Position.Y,z=node.Position.Z})
+  if pool==stockpile and not pcall(updateStockpileVisuals) then Survival.count("stockpileVisualFailures") end
+@@ -15095,6 +15197,8 @@
+  if matches~=1 then return false,"Conflicting source artifact identity" end
+  for _,tool in ipairs(target.tools or {}) do if tool.id==order.artifactId then return false,"Duplicate artifact" end end
+  local payment=order.paymentFood or 0
++ local measured,before=pcall(Survival.capturePersonTool,provider,requester,p,"artisan_delivery",payment)
++ if not measured then before=nil;Survival.count("physicalMeasurementErrors") end
+  if payment>0 then
+   if not Survival.artisanFoodSurplus(requester,payment) then return false,"Agreed food no longer available above household reserve" end
+   -- Simulate both post-exchange inventories before touching either actual inventory.
+@@ -15116,6 +15220,7 @@
+   target.tools=target.tools or {}
+   table.remove(source.tools,index); table.insert(target.tools,p.artifact)
+  end
++ if before and not pcall(Survival.recordPersonTool,provider,requester,before,1) then Survival.count("physicalMeasurementErrors") end
+  -- Commit both sides before publishing history; a callback failure cannot replay delivery.
+  local delivered
+  for _,tool in ipairs(requester.inventory.tools) do if tool.id==order.artifactId then
+--- HK259/Complete_Embedded_Source/ServerStorage/HeelKawn/CreatorBoard.luau
++++ HK259L/Complete_Embedded_Source/ServerStorage/HeelKawn/CreatorBoard.luau
+@@ -39,7 +39,7 @@
+ -- Typed evidence needs intact scalar fields and dense artifact arrays. Do not
+ -- truncate a measurement to an arbitrary subset of twelve hash keys.
+ local function evidenceData(r)
+- if r.kind=="physicalBenchOutputObserved" or r.kind=="physicalBedRestObserved" or r.kind=="physicalMiningObserved" or r.kind=="physicalChestTransferObserved" or r.kind=="physicalCookingObserved" or r.kind=="physicalPileToolObserved" then
++ if r.kind=="physicalBenchOutputObserved" or r.kind=="physicalBedRestObserved" or r.kind=="physicalMiningObserved" or r.kind=="physicalChestTransferObserved" or r.kind=="physicalCookingObserved" or r.kind=="physicalPileToolObserved" or r.kind=="physicalPersonToolObserved" or r.kind=="physicalRepairObserved" or r.kind=="physicalEatingObserved" or r.kind=="physicalToolExhaustedObserved" then
+   if type(r.data)~="table" then return nil end
+   local out={}; local n=0
+   for k,v in pairs(r.data) do
+@@ -83,7 +83,7 @@
+  end
+  if pairIndex then older[1]=pairIndex end
+  for i=first-1,1,-1 do
+-  local r=events[i];if i~=pairIndex and type(r)=='table' and (r.kind=='projectMaterialReceipt' or r.kind=='physicalPaymentObserved' or r.kind=='physicalGeometryObserved' or r.kind=='physicalAccessObserved' or r.kind=='physicalBenchOutputObserved' or r.kind=='physicalBedRestObserved' or r.kind=='physicalMiningObserved' or r.kind=='physicalChestTransferObserved' or r.kind=='physicalCookingObserved' or r.kind=='physicalPileToolObserved') then older[#older+1]=i;if #older>=2 then break end end
++  local r=events[i];if i~=pairIndex and type(r)=='table' and (r.kind=='projectMaterialReceipt' or r.kind=='physicalPaymentObserved' or r.kind=='physicalGeometryObserved' or r.kind=='physicalAccessObserved' or r.kind=='physicalBenchOutputObserved' or r.kind=='physicalBedRestObserved' or r.kind=='physicalMiningObserved' or r.kind=='physicalChestTransferObserved' or r.kind=='physicalCookingObserved' or r.kind=='physicalPileToolObserved' or r.kind=='physicalPersonToolObserved' or r.kind=='physicalRepairObserved' or r.kind=='physicalEatingObserved' or r.kind=='physicalToolExhaustedObserved') then older[#older+1]=i;if #older>=2 then break end end
+  end
+  table.sort(older,function(a,b)return a>b end)
+  for i=#older,1,-1 do local r=events[older[i]];e[#e+1]={tick=number(r.tick),kind=text(r.kind,100),data=evidenceData(r),hostRun=text(r.hostRun,32),hostBranch=text(r.hostBranch,32)} end
+@@ -102,7 +102,7 @@
+  if B.costProvider then for kind in pairs(projects) do local cost=B.costProvider(kind);if type(cost)=='table' then costs[kind]=clean(cost,1) end end end
+  local inventory={};local invKeys={};for k,v in pairs(p.inventory or {}) do if type(k)=='string' and #k<=64 and scalar(v)~=nil then invKeys[#invKeys+1]=k end end;table.sort(invKeys);for i=1,math.min(48,#invKeys) do local k=invKeys[i];inventory[k]=scalar(p.inventory[k]) end
+  local blockers={};for k,v in pairs(spark.blockedCapabilities or {}) do if type(k)=='string' and type(v)=='table' and number(v.retryTick) and v.retryTick>tick then blockers[k]=clean(v,1) end end
+- local tools={};for _,tool in ipairs((p.inventory or {}).tools or {}) do if #tools<12 and type(tool)=='table' then tools[#tools+1]={type=text(tool.type,80),durability=number(tool.durability),maxDurability=number(tool.maxDurability)} end end
++ local tools={};for _,tool in ipairs((p.inventory or {}).tools or {}) do if #tools<12 and type(tool)=='table' then tools[#tools+1]={artifact=text(tool.id,160),type=text(tool.type,80),durability=number(tool.durability),maxDurability=number(tool.maxDurability)} end end
+  local preparation=spark.terrainPreparation;local terrain=type(preparation)=='table' and {stage=text(preparation.stage,80),obstacle=text(preparation.obstacle,240),remainingCuts=number(preparation.remainingCuts),remainingFills=number(preparation.remainingFills),operations=number(preparation.operations),requiredMaterials=clean(preparation.requiredMaterials,1)} or nil
+  local m=p.motionSample;local movement={state=text(p.navigationState,80),blocker=p.navigation and text(p.navigation.blocker,240),stationaryTicks=m and number(m.stationary),routeWaitTicks=m and number(m.routeWaitTicks),lastRecovery=clean(spark.lastStallRecovery,1)}
+  return {identity=p.identityKey,name=text(p:fullName(),160) or p.identityKey,tick=tick,needs=clean(p.needs,1),traits=clean(p.traits,1),skills=clean(p.skills,1),activity=p.task and text(p.task.type,80),ownInventory=inventory,storedInventory=B.storedProvider and B.storedProvider(p) or {},projectEvidence=B.projectEvidenceProvider and B.projectEvidenceProvider(p,tick) or nil,materialCosts=costs,knownPlaces=known,projects=projects,currentBlockers=clean(blockers,2),movement=movement,tools=tools,terrainPreparation=terrain,personalEvents=e,lastDecision=clean(brain.lastDecision,1),lastOutcome=clean(brain.lastOutcome,1),lastReview=clean(brain.lastReview,1),previousLetter=previous}
+--- HK259/Complete_Embedded_Source/ServerStorage/HeelKawn/Person.luau
++++ HK259L/Complete_Embedded_Source/ServerStorage/HeelKawn/Person.luau
+@@ -499,7 +499,7 @@
+ function Person:sparkEvent(tick,kind,data)
+     local s=self:sparkState()
+     local event={tick=tick,kind=kind,data=data}
+-    if Person.hostObservationScope and (kind=='projectMaterialReceipt' or kind=='physicalPaymentObserved' or kind=='physicalGeometryObserved' or kind=='physicalAccessObserved' or kind=='physicalBenchOutputObserved' or kind=='purposeFulfilled' or kind=='physicalBedRestObserved' or kind=='physicalMiningObserved' or kind=='physicalChestTransferObserved' or kind=='physicalCookingObserved' or kind=='physicalPileToolObserved') then
++    if Person.hostObservationScope and (kind=='projectMaterialReceipt' or kind=='physicalPaymentObserved' or kind=='physicalGeometryObserved' or kind=='physicalAccessObserved' or kind=='physicalBenchOutputObserved' or kind=='purposeFulfilled' or kind=='physicalBedRestObserved' or kind=='physicalMiningObserved' or kind=='physicalChestTransferObserved' or kind=='physicalCookingObserved' or kind=='physicalPileToolObserved' or kind=='physicalPersonToolObserved' or kind=='physicalRepairObserved' or kind=='physicalEatingObserved' or kind=='physicalToolExhaustedObserved') then
+         local scope=Person.hostObservationScope()
+         if scope then event.hostRun=scope.run;event.hostBranch=scope.branch end
+     end
+--- HK259/model_bridge.py
++++ HK259L/model_bridge.py
+@@ -12,7 +12,7 @@
+ from Review.HK250E.stage2_ledger import Ledger, Outbox, SCHEMA
+ from Review.HK250E.report_evidence import affordability, need_evidence
+ from host_provenance import validate_host, bind_run
+-from project_reasoning import legacy_projection, validate_project, typed_projection, recent_exact, measured_project_transfers, project_tradeoffs, physical_observations, physical_stage_comparison, measured_use, measured_storage, comparable_mining, measured_pile_tools
++from project_reasoning import legacy_projection, validate_project, typed_projection, recent_exact, measured_project_transfers, project_tradeoffs, physical_observations, physical_stage_comparison, measured_use, measured_storage, comparable_mining, measured_pile_tools, measured_life_events, current_tool_context
+ 
+ def exact_ledger(root):
+     path=Path(root);path.mkdir(parents=True,exist_ok=True)
+@@ -33,7 +33,7 @@
+ 
+ MODEL='qwen3.5:9b'
+ PROTOCOL=242  # wire-compatible so a running 242 world can reconnect
+-BUILD=25900
++BUILD=25901
+ INFERENCE_TIMEOUT=240
+ PIN_PATH=Path(os.environ.get('LOCALAPPDATA',str(ROOT)))/'HeelKawn'/'GenesisBridge'/'model_identity.json'
+ DATA=ROOT/'Resident_Minds'
+@@ -323,10 +323,14 @@
+             row['storageNote']='Remembered personal chest quantities are not payment or verified current access.'
+         ctx['derivedEvidence']['competingBudgets']=legacy_projection(p)
+         if 'hostContext' in p:ctx['derivedEvidence']['hostContinuityNote']='Host-reported lineage, not authenticated ownership. Physical mutation persistence unavailable. A fork has independent live receipt scope. Older personal events are historical; do not combine physical stages from different run groups or treat unknown legacy scope as current.'
++        life=measured_life_events(p)
++        if life:ctx['derivedEvidence']['measuredLifeEvents']=life
+         use=measured_use(p)
+         if use:ctx['derivedEvidence']['measuredUse']=use
+         comparisons=comparable_mining(p)
+         if comparisons:ctx['derivedEvidence']['comparableMining']=comparisons
++        tool_context=current_tool_context(p,life,comparisons)
++        if tool_context:ctx['derivedEvidence']['currentToolContext']=tool_context
+         piles=measured_pile_tools(p)
+         if piles:ctx['derivedEvidence']['measuredPileTools']=piles
+         storage=measured_storage(p)
+@@ -357,6 +361,8 @@
+         if len(dump(ctx).encode())>32000:ctx['derivedEvidence'].pop('measuredStorage',None)
+         if len(dump(ctx).encode())>32000:ctx['derivedEvidence'].pop('comparableMining',None)
+         if len(dump(ctx).encode())>32000:ctx['derivedEvidence'].pop('measuredPileTools',None)
++        if len(dump(ctx).encode())>32000:ctx['derivedEvidence'].pop('measuredLifeEvents',None)
++        if len(dump(ctx).encode())>32000:ctx['derivedEvidence'].pop('currentToolContext',None)
+         if len(dump(ctx).encode())>32000:raise ValueError('current observation exceeds context budget')
+         rid=uuid.uuid4().hex;digest=fingerprint(ctx)
+         with self.db() as c:c.execute('INSERT INTO traces(id,kind,tick,model,digest,packet,status) VALUES(?,?,?,?,?,?,?)',(rid,kind,p['tick'],MODEL,digest,dump(ctx),'pending'))
+@@ -389,9 +395,11 @@
+                 prompt[key]=list(prompt[key])[:limits[key]]
+                 while len(dump(prompt).encode())>7000 and prompt[key]:prompt[key].pop()
+             # Keep original context in the trace. Drop optional additional summaries first if near budget.
+-            for extra in ('exactHistory','competingBudgets','projectTransfers','physicalStageComparison','physicalConstruction','measuredUse','measuredStorage','comparableMining','measuredPileTools'):
++            for extra in ('exactHistory','competingBudgets','projectTransfers','physicalStageComparison','physicalConstruction','measuredUse','measuredStorage','comparableMining','measuredPileTools','measuredLifeEvents','currentToolContext'):
+                 if len(dump(prompt).encode())>16000:prompt['derivedEvidence'].pop(extra,None)
+             if len(dump(prompt).encode())>16000:raise ValueError('Current personal observation exceeds model input budget')
++            if kind=='action' and any(k in prompt['derivedEvidence'] for k in ('comparableMining','measuredLifeEvents','currentToolContext')):
++                system+=' When relevant to an offered action, weigh observed yield per commit, energy, wear, measured repair inputs and present affordability separately. Do not assume custody from past transfers, compare per-time efficiency without timing, or claim a repair/meal occurred from crafting alone. Choose freely; survival needs may take precedence.'
+             messages=[{'role':'system','content':system},{'role':'user','content':dump(prompt)}]
+             if hasattr(backend,'resident_response'):
+                 count=0
+--- HK259/project_reasoning.py
++++ HK259L/project_reasoning.py
+@@ -508,3 +508,82 @@
+         groups.setdefault(key,{})[json.dumps(row,sort_keys=True)]=row
+     out=[next(iter(g.values())) for g in groups.values() if len(g)==1]
+     return sorted(out,key=lambda r:r['tick'],reverse=True)[:limit]
++
++
++def measured_life_events(p,limit=4):
++    """Firsthand committed gift/delivery, repair and eating evidence only.
++    A transfer is not a custody chain; a meal is not a cooking provenance link.
++    Conflicting sequence payloads withhold the sequence, even if one is invalid.
++    """
++    import math
++    kinds={'physicalPersonToolObserved','physicalRepairObserved','physicalEatingObserved','physicalToolExhaustedObserved'}
++    events=p.get('personalEvents') or []
++    if not isinstance(events,list):return []
++    groups={}
++    for ev in events[:64]:
++        if not isinstance(ev,dict) or ev.get('kind') not in kinds:continue
++        scope=observation_scope(p,ev);d=ev.get('data');at=ev.get('tick')
++        if not scope or scope[2] not in ('current_run','other_run_historical') or not isinstance(d,dict) or not quantity(d.get('sequence')) or not d['sequence'] or type(at) is not int or not 0<=at<=p['tick']:continue
++        key=(scope[0],scope[1],d['sequence'])
++        groups.setdefault(key,{})[json.dumps(ev,sort_keys=True)]=(ev,scope)
++    out=[]
++    def fraction(n):return type(n) in (int,float) and math.isfinite(n) and 0<=n<=1
++    def eq(a,b):return abs(a-b)<=1e-8
++    for group in groups.values():
++        if len(group)!=1:continue
++        ev,scope=next(iter(group.values()));d=ev['data'];kind=ev['kind']
++        if not all(quantity(d.get(k)) for k in ('bodyEpoch','controlEpoch')):continue
++        row={k:d[k] for k in ('sequence','bodyEpoch','controlEpoch')};row.update(tick=ev['tick'],hostRun=scope[0],hostBranch=scope[1],scopeStatus=scope[2])
++        ex=p.get('exactScope') or {};row['epochRelation']='matching_current' if scope[2]=='current_run' and ex.get('body')==d['bodyEpoch'] and ex.get('control')==d['controlEpoch'] else 'historical_or_unknown'
++        if kind=='physicalPersonToolObserved':
++            if not all(name(d.get(k)) for k in ('artifact','toolType','peer')) or d['peer']==p.get('identity') or d.get('method') not in ('direct_gift','artisan_delivery') or not quantity(d.get('paymentFood')) or (d['method']=='direct_gift' and d['paymentFood']!=0):continue
++            direction=d.get('direction');expected=(1,0,1) if direction=='give' else (0,1,-1) if direction=='receive' else None
++            if expected is None or any(type(d.get(k)) is not int for k in ('carriedBefore','carriedAfter','pairedDelta')) or tuple(d[k] for k in ('carriedBefore','carriedAfter','pairedDelta'))!=expected:continue
++            row.update({k:d[k] for k in ('artifact','toolType','peer','method','direction','carriedBefore','carriedAfter','pairedDelta','paymentFood')});row.update(stage='person_tool_transfer',basis='host-reported paired membership at one commit; later custody unknown')
++        elif kind=='physicalRepairObserved':
++            if not all(name(d.get(k)) for k in ('artifact','toolType','incarnation')) or not quantity(d.get('component')) or not d['component']:continue
++            if not all(quantity(d.get(k)) for k in ('durabilityBefore','durabilityAfter','maxDurability','repairsBefore','repairsAfter')) or not d['durabilityBefore']<d['durabilityAfter']==d['maxDurability'] or d['repairsAfter']!=d['repairsBefore']+1:continue
++            if not all(fraction(d.get(k)) for k in ('energyBefore','energyAfter')) or not eq(d['energyBefore']-d['energyAfter'],.025):continue
++            try:paid,before,after=(qmap(d.get(k),12) for k in ('paid','before','after'))
++            except ValueError:continue
++            if not paid or set(paid)!=set(before) or set(paid)!=set(after) or any(not n or before[k]-after[k]!=n for k,n in paid.items()):continue
++            row.update({k:d[k] for k in ('artifact','toolType','component','incarnation','durabilityBefore','durabilityAfter','maxDurability','repairsBefore','repairsAfter')});row.update(stage='paid_repair',paid=paid,durabilityRestored=d['durabilityAfter']-d['durabilityBefore'],energySpent=d['energyBefore']-d['energyAfter'],basis='observed restoration and debit; no remaining life or profitability guarantee')
++        elif kind=='physicalToolExhaustedObserved':
++            if not all(name(d.get(k)) for k in ('artifact','toolType')) or not all(quantity(d.get(k)) for k in ('durabilityBefore','durabilityAfter','maxDurability','usesBefore','usesAfter')):continue
++            if d['durabilityBefore']!=1 or d['durabilityAfter']!=0 or d['maxDurability']<1 or d['usesAfter']!=d['usesBefore']+1:continue
++            row.update({k:d[k] for k in ('artifact','toolType','durabilityBefore','durabilityAfter','maxDurability','usesBefore','usesAfter')});row.update(stage='tool_exhaustion',basis='zero durability at observed wear commit; not destruction or current condition')
++        else:
++            source,item=d.get('source'),d.get('item')
++            if source not in ('carried','shared_stock','berry_source') or item not in ('food','berries','sunlightBerries','lunarBerries') or (source=='shared_stock' and item!='food') or (source=='berry_source' and item=='food'):continue
++            if not all(quantity(d.get(k)) for k in ('amount','inputBefore','inputAfter')) or d['amount']!=1 or d['inputBefore']-d['inputAfter']!=1:continue
++            if not all(fraction(d.get(k)) for k in ('hungerBefore','hungerAfter','energyBefore','energyAfter')):continue
++            hg,eg=(.9,.25) if source=='carried' and item=='food' else (.35,.08)
++            if not eq(d['hungerAfter'],min(1,d['hungerBefore']+hg)) or not eq(d['energyAfter'],min(1,d['energyBefore']+eg)):continue
++            row.update(stage='food_consumption',source=source,item=item,consumed=1,hungerBefore=d['hungerBefore'],hungerAfter=d['hungerAfter'],energyBefore=d['energyBefore'],energyAfter=d['energyAfter'],basis='game need recovery at consumption; no health or cooking-origin inference')
++        out.append(row)
++    return sorted(out,key=lambda r:(r['tick'],r['sequence']),reverse=True)[:limit]
++
++
++def current_tool_context(p,life,comparisons,limit=2):
++    """Join a bounded own-inventory snapshot to matching exact historical artifact IDs.
++    No transfer chain, action override, rate estimate, or predictive repair guarantee.
++    """
++    tools=p.get('tools') or []
++    if not isinstance(tools,list):return []
++    counts={}
++    for t in tools:
++        if isinstance(t,dict) and name(t.get('artifact')):counts[t['artifact']]=counts.get(t['artifact'],0)+1
++    out=[];scope=p.get('exactScope') or {};inv=p.get('ownInventory') or {}
++    for t in tools:
++        if not isinstance(t,dict) or not name(t.get('artifact')) or counts.get(t['artifact'])!=1 or not name(t.get('type')) or not all(quantity(t.get(k)) for k in ('durability','maxDurability')) or not 0<=t['durability']<=t['maxDurability'] or not t['maxDurability']:continue
++        same=lambda r:r.get('artifact')==t['artifact'] and r.get('toolType')==t['type'] and r.get('scopeStatus')=='current_run' and r.get('bodyEpoch')==scope.get('body') and r.get('controlEpoch')==scope.get('control')
++        pair=next((r for r in comparisons if same(r)),None);repair=next((r for r in life if r['stage']=='paid_repair' and same(r)),None)
++        if pair is None and repair is None:continue
++        row=dict(artifact=t['artifact'],toolType=t['type'],observedDurability=t['durability'],maxDurability=t['maxDurability'],basis='bounded current carried snapshot plus scoped past observations; custody continuity and future costs unknown')
++        if pair:row['pastMatchedCommits']={k:pair[k] for k in ('handAmount','toolAmount','handCommitEnergySpent','toolCommitEnergySpent','toolDurabilitySpent','handTick','toolTick')}
++        if repair:
++            row['pastRepair']={'paid':repair['paid'],'durabilityRestored':repair['durabilityRestored'],'energySpent':repair['energySpent'],'tick':repair['tick']}
++            if isinstance(inv,dict) and all(quantity(inv.get(k)) for k in repair['paid']):row['carriedCoversPastRepairInputs']=all(inv[k]>=n for k,n in repair['paid'].items())
++        out.append(row)
++        if len(out)>=limit:break
++    return out
+--- HK259/launch_heelkawn.py
++++ HK259L/launch_heelkawn.py
+@@ -3,7 +3,7 @@
+ from pathlib import Path
+ import model_bridge as b
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_259_Comparable_Experience.rbxlx'
++WORLD=ROOT/'HeelKawn_259L_Personal_Experience.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+--- HK259/test254.py
++++ HK259L/test254.py
+@@ -48,7 +48,7 @@
+   self.assertIn('and Survival.domesticFurnishingFits(person,t,pos,rot) then',W)
+   self.assertIn('if not Survival.domesticFurnishingFits(person,t,t.site,t.rotation or 0) then',W)
+   self.assertIn('person.task=storageTask.intentKind and Survival.taskFromDesire(person,storageTask) or storageTask',W)
+-  self.assertIn('version = "HK259-comparable-experience"',W)
++  self.assertIn('version = "HK259L-personal-experience"',W)
+  def test_snapshot_keeps_two_older_receipts_and_recent_order(self):
+   run('local B=(function()\n'+trans(B)+'\nend)();local events={};for i=1,12 do events[i]={tick=i,kind=(i<=4 or i==10) and "projectMaterialReceipt" or "ordinary",data={n=i}} end;local p={identityKey="A",fullName=function()return "A" end,spark={events=events}};local r=B.snapshot(p,12,{}).personalEvents;assert(#r==8 and r[1].tick==3 and r[2].tick==4 and r[3].tick==7 and r[6].tick==10 and r[8].tick==12)')
+ class Bridge(unittest.TestCase):
+--- /dev/null
++++ HK259L/test259l.py
+@@ -0,0 +1,71 @@
++import copy,json,tempfile,unittest
++from pathlib import Path
++from lua_test_harness import run,extract,translate
++from test253 import trans
++from test258 import ev,obs
++from project_reasoning import measured_life_events
++P=Path(__file__).parent;R=P/'Complete_Embedded_Source';W=(R/'ServerScriptService/HeelKawnWorld.luau').read_text();B=(R/'ServerStorage/HeelKawn/CreatorBoard.luau').read_text();S=(R/'ServerStorage/HeelKawn/Person.luau').read_text()
++SCOPE=trans(extract(W,'function Survival.experienceScope(p)','function Survival.repair(person'))
++REPAIR=trans(extract(W,'function Survival.repairSpec','function Survival.enqueueRepair'))
++GIFT=trans(extract(W,'function Survival.transferToolCount','function Survival.enqueueGift'))
++ARTISAN=trans(extract(W,'function Survival.artisanTransfer','function Survival.artisanReserve'))
++EAT=trans(extract(W,'function Survival.captureEating','local function playerRestore'))
++SHARED=trans(extract(W,'function Survival.eatSharedFood','function Survival.sharedFoodStep'))
++BASE='''local simTick=10;local Survival={count=function()end,stockQuantity=function(x)return type(x)=='number' and x>=0 and x<1e12 and x%1==0 end};local Config={MEAL_HUNGER_GAIN=.9,MEAL_ENERGY_GAIN=.25,EAT_HUNGER=.7};table.clone=function(t)local x={};for k,v in pairs(t)do x[k]=v end;return x end
++local function actor(id)local p={identityKey=id,alive=true,model={},bodyEpoch=1,controlEpoch=2,inventory={food=3,berries=2,stone=3,tools={}},needs={hunger=.4,energy=.8},events={}};p.sparkEvent=function(self,t,k,d)table.insert(self.events,{kind=k,data=d})end;p.fullName=function()return id end;p.ensureArtifact=function()end;p.slotsUsed=function(self)return #self.inventory.tools+self.inventory.food end;p.slotCapacity=function()return 20 end;return p end
++local a,b=actor('A'),actor('B');local t={id='X',type='stone',durability=5,maxDurability=100,repairs=1,technique='stone'};a.inventory.tools={t};Survival.personKey=function(p)return p.identityKey end;Survival.cwKey=Survival.personKey;SurvivalBerryLabel=function(i)return i end;LandWorks={record=function()end};
++'''
++GIFT_FIX='''local vec=setmetatable({},{__sub=function()return {Magnitude=1}end});a.model.PrimaryPart={Position=vec};b.model.PrimaryPart={Position=vec};getNearbyPeople=function()return {b}end;LandWorks.ray=function()return {Instance={IsDescendantOf=function(_,m)return m==b.model end}}end;Survival.payload=function(p)return {artifact=t,item='tool:stone',amount=1},1 end;Survival.takePayload=function(p,_,i)table.remove(p.inventory.tools,i)end;Survival.acceptPayload=function(p,pl)table.insert(p.inventory.tools,pl.artifact);return 1 end;Survival.artifactReceived=function()end;'''
++ART_FIX='''local order={artifactId='X',technique='stone',paymentFood=2,id='order'};Survival.artisanReady=function()return true end;Survival.helpContact=function()return true end;Survival.artisanCommitmentValid=function()return true end;Survival.artisanSpec=function()return {kind='stone'}end;Survival.artisanFoodSurplus=function()return true end;Survival.artisanFinish=function()end;Survival.artisanRememberMarket=function()end;a.artisanState=function()return {}end;b.artisanState=function()return {}end;b.hasTool=function()return false end;b.rememberArtisanFulfillment=function()end;'''
++class Host(unittest.TestCase):
++ def test_gift_actual_commit(self):
++  run(BASE+SCOPE+GIFT+GIFT_FIX+'''assert(Survival.give(a,{},'tool:stone',1,'X'));assert(#a.inventory.tools==0 and #b.inventory.tools==1);local x,y=a.events[1].data,b.events[1].data;assert(x.sequence==y.sequence and x.peer=='B' and y.peer=='A' and x.carriedAfter==0 and y.carriedAfter==1 and x.pairedDelta==1 and y.pairedDelta==-1)''')
++ def test_gift_refused_no_evidence(self):
++  run(BASE+SCOPE+GIFT+GIFT_FIX+'''Survival.acceptPayload=function()return 0 end;assert(not Survival.give(a,{},'tool:stone',1,'X'));assert(#a.events==0 and #b.events==0 and #a.inventory.tools==1)''')
++ def test_gift_scope_or_duplicate_abstains(self):
++  run(BASE+SCOPE+GIFT+GIFT_FIX+'''local p={artifact=t,item='tool:stone',amount=1};local s=Survival.capturePersonTool(a,b,p,'direct_gift',0);a.inventory.tools={};b.inventory.tools={t};b.controlEpoch=3;Survival.recordPersonTool(a,b,s,1);assert(#a.events==0 and #b.events==0);a.inventory.tools={t};assert(not Survival.capturePersonTool(a,b,p,'direct_gift',0))''')
++ def test_gift_one_callback_failure_other_still_records(self):
++  run(BASE+SCOPE+GIFT+GIFT_FIX+'''a.sparkEvent=function()error('unavailable')end;assert(Survival.give(a,{},'tool:stone',1,'X'));assert(#b.events==1 and #b.inventory.tools==1 and #a.inventory.tools==0)''')
++ def test_paid_artisan_actual_commit(self):
++  run(BASE+SCOPE+GIFT+GIFT_FIX+ARTISAN+ART_FIX+'''assert(Survival.artisanTransfer(a,b,order));assert(a.inventory.food==5 and b.inventory.food==1 and #a.inventory.tools==0 and #b.inventory.tools==1);assert(a.events[1].data.paymentFood==2 and b.events[1].data.method=='artisan_delivery')''')
++ def test_artisan_payment_refusal(self):
++  run(BASE+SCOPE+GIFT+GIFT_FIX+ARTISAN+ART_FIX+'''Survival.artisanFoodSurplus=function()return false end;assert(not Survival.artisanTransfer(a,b,order));assert(a.inventory.food==3 and b.inventory.food==3 and #a.events==0 and #b.events==0)''')
++ def test_repair_actual_commit_and_no_second_full_repair(self):
++  run(BASE+REPAIR+'''local bench={id=1,incarnation='bench'};Survival.fieldRecipes={};Survival.workStation=function()return bench end;Survival.stationContact=function()return true end;Survival.recordFacilityUse=function()end;assert(Survival.repair(a,'stone','X',1));assert(t.durability==100 and a.inventory.stone==2);local r=a.events[1].data;assert(r.paid.stone==1 and r.before.stone==3 and r.after.stone==2 and r.repairsAfter==2 and r.durabilityBefore==5);assert(not Survival.repair(a,'stone','X',1));assert(#a.events==1)''')
++ def test_repair_no_material(self):
++  run(BASE+REPAIR+'''Survival.fieldRecipes={};Survival.workStation=function()return {id=1,incarnation='bench'}end;Survival.stationContact=function()return true end;a.inventory.stone=0;assert(not Survival.repair(a,'stone','X'));assert(t.durability==5 and #a.events==0)''')
++ def test_carried_meal_actual_commit_and_saturation(self):
++  run(BASE+SCOPE+EAT+'''assert(Survival.playerEat(a,'food'));local d=a.events[1].data;assert(a.inventory.food==2 and d.hungerAfter==1 and d.energyAfter==1 and d.inputBefore==3 and d.inputAfter==2);assert(not Survival.playerEat(a,'food'));assert(#a.events==1)''')
++ def test_berry_meal_actual_commit(self):
++  run(BASE+SCOPE+EAT+'''assert(Survival.playerEat(a,'berries'));assert(a.inventory.berries==1 and a.events[1].data.hungerAfter==.75 and math.abs(a.events[1].data.energyAfter-.88)<1e-8)''')
++ def test_shared_food_commit_and_contact_refusal(self):
++  run(BASE+SCOPE+EAT+SHARED+'''local pool={food=2};local node={Position={X=1,Y=2,Z=3}};Person={Reason={observeSupply=function()end}};Survival.sharedFoodSource=function()return pool,node,'v' end;Survival.sharedFoodContact=function()return false end;Survival.finishSharedFoodTask=function()end;WorldMemory={record=function()end};assert(not Survival.eatSharedFood(a));assert(#a.events==0);Survival.sharedFoodContact=function()return true end;assert(Survival.eatSharedFood(a));assert(pool.food==1 and a.inventory.food==3 and a.events[1].data.source=='shared_stock' and a.events[1].data.hungerAfter==.75)''')
++ def test_measurement_failure_preserves_eating(self):
++  run(BASE+SCOPE+EAT+'''Survival.recordEating=function()error('test')end;assert(Survival.playerEat(a,'food'));assert(a.inventory.food==2 and #a.events==0 and a.needs.hunger==1)''')
++ def test_board_and_scope(self):
++  f=extract(S,'function Person:sparkState()','function Person:sparkObserve');run('local Person={hostObservationScope=function()return {run="R",branch="B"}end};'+f+'''local p=setmetatable({identityKey='P',fullName=function()return 'P'end},{__index=Person});p:sparkEvent(1,'physicalRepairObserved',{sequence=1,artifact='X',paid={stone=1},before={stone=2},after={stone=1},bodyEpoch=1,controlEpoch=2});p:sparkEvent(2,'physicalEatingObserved',{sequence=2,item='food'});p:sparkEvent(3,'physicalPersonToolObserved',{sequence=3,peer='Q'});local board=(function()\n'''+translate(B)+'''\nend)();local e=board.snapshot(p,3,{}).personalEvents;assert(#e==3 and e[1].data.paid.stone==1 and e[1].hostRun=='R' and e[2].data.item=='food' and e[3].data.peer=='Q')''')
++def gift(**d):return ev('physicalPersonToolObserved',dict(sequence=1,artifact='X',toolType='stone',peer='B',method='direct_gift',direction='give',carriedBefore=1,carriedAfter=0,pairedDelta=1,paymentFood=0,**d))
++def meal(**d):
++ v=dict(sequence=2,item='food',source='carried',amount=1,inputBefore=3,inputAfter=2,hungerBefore=.4,hungerAfter=1,energyBefore=.8,energyAfter=1);v.update(d);return ev('physicalEatingObserved',v)
++def repair(**d):
++ v=dict(sequence=3,artifact='X',toolType='stone',component=1,incarnation='bench',paid={'stone':1},before={'stone':3},after={'stone':2},durabilityBefore=5,durabilityAfter=100,maxDurability=100,repairsBefore=1,repairsAfter=2,energyBefore=.8,energyAfter=.775);v.update(d);return ev('physicalRepairObserved',v)
++class Projection(unittest.TestCase):
++ def test_three_stages(self):self.assertEqual([x['stage'] for x in measured_life_events(obs(gift(),meal(),repair()))],['paid_repair','food_consumption','person_tool_transfer'])
++ def test_duplicate_and_conflicting_event(self):
++  a=meal();b=meal(inputAfter=1);self.assertEqual(len(measured_life_events(obs(a,a))),1);self.assertEqual(measured_life_events(obs(a,b)),[])
++ def test_invalid_gift(self):
++  for key,value in [('paymentFood',1),('pairedDelta',0),('carriedBefore',True),('peer','actor')]:
++   g=gift();g['data'][key]=value;self.assertEqual(measured_life_events(obs(g)),[],key)
++ def test_invalid_repair(self):
++  for changes in [dict(after={'stone':1}),dict(durabilityAfter=99),dict(energyAfter=.7),dict(repairsAfter=1)]:self.assertEqual(measured_life_events(obs(repair(**changes))),[])
++ def test_invalid_eating_and_shared_formula(self):
++  self.assertEqual(measured_life_events(obs(meal(hungerAfter=.9))),[]);self.assertEqual(measured_life_events(obs(meal(inputAfter=3))),[]);self.assertEqual(measured_life_events(obs(meal(source='shared_stock'))),[]);self.assertEqual(measured_life_events(obs(meal(source='shared_stock',hungerAfter=.75,energyAfter=.88)))[0]['stage'],'food_consumption')
++ def test_historical_scope(self):
++  a=meal();a['hostRun']='e'*32;self.assertEqual(measured_life_events(obs(a)),[]);a['hostBranch']='d'*32;self.assertEqual(measured_life_events(obs(a))[0]['scopeStatus'],'other_run_historical')
++ def test_fake_backend_context_and_guidance(self):
++  import model_bridge as bridge
++  from test252 import Fake
++  p=bridge.validate('action',obs(gift(),meal(),repair()));f=Fake()
++  with tempfile.TemporaryDirectory() as d:bridge.ResidentMind(d,p).infer('action',p,f)
++  messages=f.calls[0][0];ctx=json.loads(messages[-1]['content'])['derivedEvidence'];self.assertEqual(len(ctx['measuredLifeEvents']),3);self.assertIn('Choose freely',messages[0]['content'])
++if __name__=='__main__':unittest.main(verbosity=2)
+--- /dev/null
++++ HK259L/test259l_extra.py
+@@ -0,0 +1,19 @@
++import unittest
++from test259l import BASE,SCOPE,W,B,S,obs,ev,repair
++from test259 import sample
++from test253 import trans
++from lua_test_harness import run,extract,translate
++from project_reasoning import measured_life_events,comparable_mining,current_tool_context
++WEAR=trans(extract(W,'function Survival.wearArtifact','-- Tyarohan:'))
++class More(unittest.TestCase):
++ def test_exhaustion_commit_once(self):
++  run(BASE+SCOPE+WEAR+'''Survival.repairSpec=function()return 100 end;t.uses=4;t.durability=1;Survival.wearArtifact(a,t);assert(t.durability==0 and t.uses==5 and #a.inventory.tools==1 and #a.events==1 and a.events[1].data.usesAfter==5);Survival.wearArtifact(a,t);assert(#a.events==1)''')
++ def test_exhaustion_reject_wrong_artifact(self):
++  run(BASE+SCOPE+WEAR+'''Survival.repairSpec=function()return 100 end;t.uses=4;t.durability=1;a.inventory.tools={};Survival.wearArtifact(a,t);assert(#a.events==0 and t.durability==0)''')
++ def test_projection_exhaustion(self):
++  e=ev('physicalToolExhaustedObserved',dict(sequence=4,artifact='X',toolType='stone',durabilityBefore=1,durabilityAfter=0,maxDurability=100,usesBefore=4,usesAfter=5));self.assertEqual(measured_life_events(obs(e))[0]['stage'],'tool_exhaustion');e['data']['usesAfter']=6;self.assertEqual(measured_life_events(obs(e)),[])
++ def test_current_tool_context(self):
++  p=obs(repair(),sample(),sample('tool',9));p['tools']=[dict(artifact='X',type='stone',durability=40,maxDurability=100)];p['ownInventory']={'stone':1};r=current_tool_context(p,measured_life_events(p),comparable_mining(p))[0];self.assertEqual(r['observedDurability'],40);self.assertTrue(r['carriedCoversPastRepairInputs']);self.assertNotIn('pastMatchedCommits',r);p['tools'][0]['type']='woodPickaxe';r=current_tool_context(p,measured_life_events(p),comparable_mining(p))[0];self.assertEqual(r['pastMatchedCommits']['toolAmount'],2);self.assertNotIn('pastRepair',r);p['tools']*=2;self.assertEqual(current_tool_context(p,measured_life_events(p),comparable_mining(p)),[])
++ def test_board_includes_own_exact_tool_identity(self):
++  run('local B=(function()\n'+translate(B)+'\nend)()\n'+'''local p={identityKey='A',fullName=function()return 'A'end,inventory={tools={{id='X',type='stone',durability=10,maxDurability=100}}}};local t=B.snapshot(p,10,{}).tools[1];assert(t.artifact=='X' and t.durability==10)''')
++if __name__=='__main__':unittest.main(verbosity=2)
+--- /dev/null
++++ HK259L/build259l.py
+@@ -0,0 +1,38 @@
++from pathlib import Path
++from lxml import etree as E
++import zipfile,hashlib,json,difflib,sys
++P=Path(__file__).resolve().parent;sha=lambda b:hashlib.sha256(b).hexdigest();base=Path(sys.argv[1]);oldname='HeelKawn_259_Comparable_Experience.rbxlx';newname='HeelKawn_259L_Personal_Experience.rbxlx'
++expected={'ServerScriptService/HeelKawnWorld','ServerStorage/HeelKawn/Person','ServerStorage/HeelKawn/CreatorBoard'}
++def scripts(t):
++ d={}
++ for s in t.xpath('//Item/Properties/ProtectedString[@name="Source"]'):
++  x=s.getparent().getparent();n=[]
++  while x is not None and x.tag=='Item':
++   n.append(x.findtext('Properties/string[@name="Name"]') or x.get('class'));x=x.getparent()
++  k='/'.join(reversed(n));assert k not in d;d[k]=s
++ return d
++with zipfile.ZipFile(base) as z:
++ assert z.testzip() is None
++ manifest=json.loads(z.read('MANIFEST_259.json'));raw=z.read(oldname);assert sha(raw)==manifest['candidate_sha256']
++ t=E.fromstring(raw);m=scripts(t);old={k:v.text or '' for k,v in m.items()};assert len(old)==46
++ assert all(z.read('Complete_Embedded_Source/'+k+'.luau').decode()==s and sha(s.encode())==manifest['source_sha256'][k] for k,s in old.items())
++ new={k:(P/'Complete_Embedded_Source'/(k+'.luau')).read_text() for k in m};assert {k for k in m if new[k]!=old[k]}==expected
++ for k in expected:m[k].text=E.CDATA(new[k])
++ E.ElementTree(t).write(str(P/newname),encoding='utf-8',xml_declaration=False)
++ v=E.parse(str(P/newname));assert {k:s.text or '' for k,s in scripts(v).items()}==new
++ a=E.fromstring(raw)
++ for q in (a,v):
++  for item in scripts(q).values():item.text='SOURCE'
++ assert E.tostring(a,method='c14n')==E.tostring(v,method='c14n')
++ g=json.loads(z.read('GENESIS_SOURCE_MANIFEST.json'))['source_sha256'];assert len(g)==161 and all(sha((P/'Genesis_Source'/k).read_bytes())==h for k,h in g.items())
++ ref=[k for k in z.namelist() if k.startswith('Review/') and not k.endswith('/')];assert all((P/k).read_bytes()==z.read(k) for k in ref)
++ files=['Complete_Embedded_Source/'+k+'.luau' for k in sorted(expected)]+['model_bridge.py','project_reasoning.py','launch_heelkawn.py','test254.py','test259l.py','test259l_extra.py','build259l.py','upgrade259l.py','extend259l.py','CreatorBoard.luau','host_candidate/HeelKawnWorld.luau','host_candidate/CreatorBoard.luau']
++ patch=[]
++ for f in files:
++  prior=z.read(f).decode().splitlines(True) if f in z.namelist() else []
++  patch.extend(difflib.unified_diff(prior,(P/f).read_text().splitlines(True),fromfile='HK259/'+f if prior else '/dev/null',tofile='HK259L/'+f))
++ (P/'CHANGES_259L.patch').write_text(''.join(patch))
++ info={**manifest,'destination':'embodiment development conversation','correspondence':'259L','input_archive_sha256':sha(base.read_bytes()),'base_sha256':sha(raw),'candidate_sha256':sha((P/newname).read_bytes()),'changed_scripts':sorted(expected),'unchanged_scripts':43,'source_sha256':{k:sha(s.encode()) for k,s in new.items()},'bridge_build':25901,'native_verified':False,'selected_integration_tests':213,'inherited_integration_tests':188,'new_tests':25,'reference_ledger_tests':31,'reference_durable_tests':25,'legacy_regression_failures':10,'legacy_regression_errors':9,'active_features':manifest['active_features']+['paired exact tool gift and artisan delivery measurements','paid repair inputs and durability change','zero durability transition with no destruction inference','actual carried/shared/bush consumption and capped need recovery','current personal tool ID and historical matched evidence context']}
++ for f in ('MANIFEST_259L.json','MANIFEST.json'):(P/f).write_text(json.dumps(info,indent=2)+'\n')
++ print(f'PASS: 46 embedded scripts; 3 changed, 43 unchanged; equivalent non-source XML; 161 Genesis files and {len(ref)} reference files preserved.')
++ print('Input archive sha256:',sha(base.read_bytes()));print('World sha256:',info['candidate_sha256'])
+--- /dev/null
++++ HK259L/upgrade259l.py
+@@ -0,0 +1,121 @@
++from pathlib import Path
++P=Path(__file__).resolve().parent;R=P/'Complete_Embedded_Source';W=R/'ServerScriptService/HeelKawnWorld.luau';B=R/'ServerStorage/HeelKawn/CreatorBoard.luau';S=R/'ServerStorage/HeelKawn/Person.luau'
++s=W.read_text()
++def replace(a,b):
++ global s
++ assert s.count(a)==1,a;s=s.replace(a,b)
++# Shared observation helpers. Non-authoritative; call in protected measurement boundaries.
++replace('function Survival.repair(person,id,expected,componentId)', '''function Survival.experienceScope(p)
++ if not p or not p.alive or not p.model or type(p.identityKey)~="string" or p.identityKey=="" then return nil end
++ return {actor=p.identityKey,body=p.model,bodyEpoch=p.bodyEpoch or 0,controlEpoch=p.controlEpoch or 0}
++end
++function Survival.experienceScopeMatches(p,b)
++ return b and p.alive and p.identityKey==b.actor and p.model==b.body and (p.bodyEpoch or 0)==b.bodyEpoch and (p.controlEpoch or 0)==b.controlEpoch
++end
++function Survival.experienceSequence()
++ Survival.experienceSequenceValue=(Survival.experienceSequenceValue or 0)+1
++ return Survival.experienceSequenceValue
++end
++function Survival.experienceEmit(p,kind,d)
++ d.sequence=Survival.experienceSequence()
++ p:sparkEvent(simTick,kind,d)
++ Survival.count(kind)
++end
++function Survival.captureRepairMeasurement(p,t,bench,cost)
++ local b=Survival.experienceScope(p); if not b or type(t.id)~="string" or t.id=="" then return nil end
++ b.artifact=t.id;b.toolType=t.type;b.durability=t.durability;b.max=t.maxDurability;b.repairs=t.repairs;b.energy=p.needs.energy;b.component=bench.id;b.incarnation=bench.incarnation;b.before={};b.paid={}
++ for k,n in pairs(cost) do b.before[k]=p.inventory[k];b.paid[k]=n end
++ return b
++end
++function Survival.recordRepairMeasurement(p,t,bench,b)
++ if not Survival.experienceScopeMatches(p,b) or t.id~=b.artifact or t.type~=b.toolType or bench.id~=b.component or bench.incarnation~=b.incarnation or t.maxDurability~=b.max or t.durability~=b.max or t.durability<=b.durability or t.repairs~=b.repairs+1 then return end
++ local count=0;for _,v in ipairs(p.inventory.tools or {}) do if v.id==t.id then count+=1;if v~=t then return end end end;if count~=1 then return end
++ local after={};for k,n in pairs(b.paid) do after[k]=p.inventory[k];if b.before[k]-after[k]~=n then return end end
++ if math.abs(b.energy-p.needs.energy-.025)>1e-8 then return end
++ Survival.experienceEmit(p,"physicalRepairObserved",{artifact=b.artifact,toolType=b.toolType,component=b.component,incarnation=b.incarnation,bodyEpoch=b.bodyEpoch,controlEpoch=b.controlEpoch,before=b.before,after=after,paid=b.paid,durabilityBefore=b.durability,durabilityAfter=t.durability,maxDurability=b.max,repairsBefore=b.repairs,repairsAfter=t.repairs,energyBefore=b.energy,energyAfter=p.needs.energy})
++end
++function Survival.repair(person,id,expected,componentId)''')
++replace(' for k,n in pairs(cost) do inv[k]-=n end\n person.needs.energy=math.max(0,person.needs.energy-.025)\n tool.durability=max;', ''' local measured,before=pcall(Survival.captureRepairMeasurement,person,tool,bench,cost)
++ if not measured then before=nil;Survival.count("physicalMeasurementErrors") end
++ for k,n in pairs(cost) do inv[k]-=n end
++ person.needs.energy=math.max(0,person.needs.energy-.025)
++ tool.durability=max;''')
++replace(' Survival.count("toolsRepaired")\n LandWorks.record' if ' Survival.count("toolsRepaired")\n LandWorks.record' in s else '; Survival.count("toolsRepaired")\n LandWorks.record', '''; Survival.count("toolsRepaired")
++ if before and not pcall(Survival.recordRepairMeasurement,person,tool,bench,before) then Survival.count("physicalMeasurementErrors") end
++ LandWorks.record''')
++replace('function Survival.give(person,target,item,amount,row)', '''-- Exact paired membership, with agreed food only for an artisan transaction.
++function Survival.transferToolCount(p,id,kind)
++ local count=0;for _,t in ipairs(p.inventory.tools or {}) do if t.id==id then if t.type~=kind then return nil end;count+=1 end end
++ return count
++end
++function Survival.capturePersonTool(a,b,payload,method,payment)
++ if a==b or a.inventory==b.inventory or a.inventory.tools==b.inventory.tools then return nil end
++ local x,y=Survival.experienceScope(a),Survival.experienceScope(b);local t=payload.artifact
++ if not x or not y or x.actor==y.actor or type(t)~="table" or type(t.id)~="string" or t.id=="" or type(t.type)~="string" or payload.item~="tool:"..t.type or payload.amount~=1 then return nil end
++ if Survival.transferToolCount(a,t.id,t.type)~=1 or Survival.transferToolCount(b,t.id,t.type)~=0 then return nil end
++ if not Survival.stockQuantity(payment) then return nil end
++ local af,bf=a.inventory.food or 0,b.inventory.food or 0
++ if payment>0 and (not Survival.stockQuantity(af) or not Survival.stockQuantity(bf)) then return nil end
++ return {a=x,b=y,artifact=t.id,toolType=t.type,method=method,payment=payment,af=af,bf=bf}
++end
++function Survival.recordPersonTool(a,b,s,amount)
++ if not s or amount~=1 or not Survival.experienceScopeMatches(a,s.a) or not Survival.experienceScopeMatches(b,s.b) or Survival.transferToolCount(a,s.artifact,s.toolType)~=0 or Survival.transferToolCount(b,s.artifact,s.toolType)~=1 then return end
++ if s.payment>0 and ((a.inventory.food or 0)-s.af~=s.payment or s.bf-(b.inventory.food or 0)~=s.payment) then return end
++ local sequence=Survival.experienceSequence()
++ for _,row in ipairs({{actor=a,scope=s.a,peer=s.b.actor,direction="give",before=1,after=0},{actor=b,scope=s.b,peer=s.a.actor,direction="receive",before=0,after=1}}) do
++  -- Independent best-effort local histories; one failure cannot erase the other's observation.
++  local ok=pcall(function() row.actor:sparkEvent(simTick,"physicalPersonToolObserved",{sequence=sequence,artifact=s.artifact,toolType=s.toolType,method=s.method,peer=row.peer,direction=row.direction,carriedBefore=row.before,carriedAfter=row.after,pairedDelta=row.before-row.after,paymentFood=s.payment,bodyEpoch=row.scope.bodyEpoch,controlEpoch=row.scope.controlEpoch}) end)
++  if ok then Survival.count("physicalPersonToolObserved") else Survival.count("physicalMeasurementErrors") end
++ end
++end
++function Survival.give(person,target,item,amount,row)''')
++replace(' local n=Survival.acceptPayload(recipient,p); if n<1 then return false,"Recipient has no space; item retained" end', ''' local measured,before=pcall(Survival.capturePersonTool,person,recipient,p,"direct_gift",0)
++ if not measured then before=nil;Survival.count("physicalMeasurementErrors") end
++ local n=Survival.acceptPayload(recipient,p); if n<1 then return false,"Recipient has no space; item retained" end''')
++replace(' p.amount=n; Survival.takePayload(person,p,index); Survival.count("gifts")', ''' p.amount=n; Survival.takePayload(person,p,index); Survival.count("gifts")
++ if before and not pcall(Survival.recordPersonTool,person,recipient,before,n) then Survival.count("physicalMeasurementErrors") end''')
++replace(' local payment=order.paymentFood or 0\n if payment>0 then', ''' local payment=order.paymentFood or 0
++ local measured,before=pcall(Survival.capturePersonTool,provider,requester,p,"artisan_delivery",payment)
++ if not measured then before=nil;Survival.count("physicalMeasurementErrors") end
++ if payment>0 then''')
++replace(' -- Commit both sides before publishing history; a callback failure cannot replay delivery.', ''' if before and not pcall(Survival.recordPersonTool,provider,requester,before,1) then Survival.count("physicalMeasurementErrors") end
++ -- Commit both sides before publishing history; a callback failure cannot replay delivery.''')
++replace('local function playerEat(person,item)', '''function Survival.captureEating(p,item,source,quantity)
++ local b=Survival.experienceScope(p);if not b then return nil end
++ b.item=item;b.source=source;b.quantity=quantity;b.hunger=p.needs.hunger;b.energy=p.needs.energy
++ return b
++end
++function Survival.recordEating(p,b,quantity)
++ if not Survival.experienceScopeMatches(p,b) or not Survival.stockQuantity(b.quantity) or not Survival.stockQuantity(quantity) or b.quantity-quantity~=1 then return end
++ local h,e=p.needs.hunger,p.needs.energy
++ local hg,eg=.35,.08
++ if b.source=="carried" and b.item=="food" then hg,eg=Config.MEAL_HUNGER_GAIN,Config.MEAL_ENERGY_GAIN end
++ for _,n in ipairs({b.hunger,b.energy,h,e}) do if type(n)~="number" or n~=n or n<0 or n>1 then return end end
++ if math.abs(h-math.min(1,b.hunger+hg))>1e-8 or math.abs(e-math.min(1,b.energy+eg))>1e-8 then return end
++ Survival.experienceEmit(p,"physicalEatingObserved",{item=b.item,source=b.source,amount=1,inputBefore=b.quantity,inputAfter=quantity,hungerBefore=b.hunger,hungerAfter=h,energyBefore=b.energy,energyAfter=e,bodyEpoch=b.bodyEpoch,controlEpoch=b.controlEpoch})
++end
++local function playerEat(person,item)''')
++replace(' inv[item]-=1\n person.needs.hunger=math.min(1,person.needs.hunger+(item=="food"', ''' local measured,before=pcall(Survival.captureEating,person,item,"carried",quantity)
++ if not measured then before=nil;Survival.count("physicalMeasurementErrors") end
++ inv[item]-=1
++ person.needs.hunger=math.min(1,person.needs.hunger+(item=="food"''')
++replace(' Survival.count("foodEnergyRecoveries"); Survival.count(item=="food"', ''' if before and not pcall(Survival.recordEating,person,before,inv[item]) then Survival.count("physicalMeasurementErrors") end
++ Survival.count("foodEnergyRecoveries"); Survival.count(item=="food"''')
++replace(' pool.food=amount-1\n p.needs.hunger=math.min(1,p.needs.hunger+0.35)', ''' local measured,before=pcall(Survival.captureEating,p,"food","shared_stock",amount)
++ if not measured then before=nil;Survival.count("physicalMeasurementErrors") end
++ pool.food=amount-1
++ p.needs.hunger=math.min(1,p.needs.hunger+0.35)''')
++replace(' p.needs.energy=math.min(1,p.needs.energy+0.08)\n Survival.finishSharedFoodTask(p,false)', ''' p.needs.energy=math.min(1,p.needs.energy+0.08)
++ if before and not pcall(Survival.recordEating,p,before,pool.food) then Survival.count("physicalMeasurementErrors") end
++ Survival.finishSharedFoodTask(p,false)''')
++replace('                b.Berries.Value-=1\n                person.needs.hunger=', '''                local measured,before=pcall(Survival.captureEating,person,berryItem,"berry_source",b.Berries.Value)
++                if not measured then before=nil;Survival.count("physicalMeasurementErrors") end
++                b.Berries.Value-=1
++                person.needs.hunger=''')
++replace('                person.needs.energy=math.min(1,person.needs.energy+0.08)\n                local q=b.Position;', '''                person.needs.energy=math.min(1,person.needs.energy+0.08)
++                if before and not pcall(Survival.recordEating,person,before,b.Berries.Value) then Survival.count("physicalMeasurementErrors") end
++                local q=b.Position;''')
++W.write_text(s)
++for path in (B,S):
++ s=path.read_text().replace("or r.kind=='physicalPileToolObserved')", "or r.kind=='physicalPileToolObserved' or r.kind=='physicalPersonToolObserved' or r.kind=='physicalRepairObserved' or r.kind=='physicalEatingObserved')").replace("or kind=='physicalPileToolObserved')", "or kind=='physicalPileToolObserved' or kind=='physicalPersonToolObserved' or kind=='physicalRepairObserved' or kind=='physicalEatingObserved')").replace('or r.kind=="physicalPileToolObserved" then','or r.kind=="physicalPileToolObserved" or r.kind=="physicalPersonToolObserved" or r.kind=="physicalRepairObserved" or r.kind=="physicalEatingObserved" then');path.write_text(s)
++for dst,src in [('host_candidate/HeelKawnWorld.luau',W),('host_candidate/CreatorBoard.luau',B),('CreatorBoard.luau',B)]: (P/dst).write_bytes(src.read_bytes())
+--- /dev/null
++++ HK259L/extend259l.py
+@@ -0,0 +1,33 @@
++from pathlib import Path
++P=Path(__file__).resolve().parent;R=P/'Complete_Embedded_Source';W=R/'ServerScriptService/HeelKawnWorld.luau';B=R/'ServerStorage/HeelKawn/CreatorBoard.luau';S=R/'ServerStorage/HeelKawn/Person.luau'
++s=W.read_text().replace('version = "HK259-comparable-experience"','version = "HK259L-personal-experience"');old=' p:ensureArtifact(t,base); t.durability=math.max(0,t.durability-1); t.uses+=1; t.lastUse=simTick'
++assert s.count(old)==1
++s=s.replace(old,''' p:ensureArtifact(t,base)
++ local before
++ if t.durability==1 then
++  local measured,snapshot=pcall(Survival.captureExhaustion,p,t)
++  if measured then before=snapshot else Survival.count("physicalMeasurementErrors") end
++ end
++ t.durability=math.max(0,t.durability-1); t.uses+=1; t.lastUse=simTick
++ if before and not pcall(Survival.recordExhaustion,p,t,before) then Survival.count("physicalMeasurementErrors") end''')
++old='function Survival.captureRepairMeasurement(p,t,bench,cost)';assert s.count(old)==1
++s=s.replace(old,'''-- Exhaustion is a zero-durability transition, not disappearance or destruction.
++function Survival.captureExhaustion(p,t)
++ local b=Survival.experienceScope(p);if not b or type(t.id)~="string" or t.id=="" or t.durability~=1 then return nil end
++ local n=0;for _,v in ipairs(p.inventory.tools or {}) do if v.id==t.id then if v~=t then return nil end;n+=1 end end
++ if n~=1 then return nil end;b.artifact=t.id;b.toolType=t.type;b.uses=t.uses;b.max=t.maxDurability;return b
++end
++function Survival.recordExhaustion(p,t,b)
++ if not Survival.experienceScopeMatches(p,b) or t.id~=b.artifact or t.type~=b.toolType or t.durability~=0 or t.maxDurability~=b.max or t.uses~=b.uses+1 then return end
++ local n=0;for _,v in ipairs(p.inventory.tools or {}) do if v.id==t.id then if v~=t then return end;n+=1 end end
++ if n~=1 then return end
++ Survival.experienceEmit(p,"physicalToolExhaustedObserved",{artifact=t.id,toolType=t.type,durabilityBefore=1,durabilityAfter=0,maxDurability=b.max,usesBefore=b.uses,usesAfter=t.uses,bodyEpoch=b.bodyEpoch,controlEpoch=b.controlEpoch})
++end
++function Survival.captureRepairMeasurement(p,t,bench,cost)''');W.write_text(s)
++for path in (B,S):
++ s=path.read_text().replace("or r.kind=='physicalEatingObserved')", "or r.kind=='physicalEatingObserved' or r.kind=='physicalToolExhaustedObserved')").replace("or kind=='physicalEatingObserved')", "or kind=='physicalEatingObserved' or kind=='physicalToolExhaustedObserved')").replace('or r.kind=="physicalEatingObserved" then','or r.kind=="physicalEatingObserved" or r.kind=="physicalToolExhaustedObserved" then')
++ if path==B:
++  old='tools[#tools+1]={type=text(tool.type,80),durability=number(tool.durability),maxDurability=number(tool.maxDurability)}';assert s.count(old)==1
++  s=s.replace(old,'tools[#tools+1]={artifact=text(tool.id,160),type=text(tool.type,80),durability=number(tool.durability),maxDurability=number(tool.maxDurability)}')
++ path.write_text(s)
++for dst,src in [('host_candidate/HeelKawnWorld.luau',W),('host_candidate/CreatorBoard.luau',B),('CreatorBoard.luau',B)]: (P/dst).write_bytes(src.read_bytes())
+--- HK259/CreatorBoard.luau
++++ HK259L/CreatorBoard.luau
+@@ -39,7 +39,7 @@
+ -- Typed evidence needs intact scalar fields and dense artifact arrays. Do not
+ -- truncate a measurement to an arbitrary subset of twelve hash keys.
+ local function evidenceData(r)
+- if r.kind=="physicalBenchOutputObserved" or r.kind=="physicalBedRestObserved" or r.kind=="physicalMiningObserved" or r.kind=="physicalChestTransferObserved" or r.kind=="physicalCookingObserved" or r.kind=="physicalPileToolObserved" then
++ if r.kind=="physicalBenchOutputObserved" or r.kind=="physicalBedRestObserved" or r.kind=="physicalMiningObserved" or r.kind=="physicalChestTransferObserved" or r.kind=="physicalCookingObserved" or r.kind=="physicalPileToolObserved" or r.kind=="physicalPersonToolObserved" or r.kind=="physicalRepairObserved" or r.kind=="physicalEatingObserved" or r.kind=="physicalToolExhaustedObserved" then
+   if type(r.data)~="table" then return nil end
+   local out={}; local n=0
+   for k,v in pairs(r.data) do
+@@ -83,7 +83,7 @@
+  end
+  if pairIndex then older[1]=pairIndex end
+  for i=first-1,1,-1 do
+-  local r=events[i];if i~=pairIndex and type(r)=='table' and (r.kind=='projectMaterialReceipt' or r.kind=='physicalPaymentObserved' or r.kind=='physicalGeometryObserved' or r.kind=='physicalAccessObserved' or r.kind=='physicalBenchOutputObserved' or r.kind=='physicalBedRestObserved' or r.kind=='physicalMiningObserved' or r.kind=='physicalChestTransferObserved' or r.kind=='physicalCookingObserved' or r.kind=='physicalPileToolObserved') then older[#older+1]=i;if #older>=2 then break end end
++  local r=events[i];if i~=pairIndex and type(r)=='table' and (r.kind=='projectMaterialReceipt' or r.kind=='physicalPaymentObserved' or r.kind=='physicalGeometryObserved' or r.kind=='physicalAccessObserved' or r.kind=='physicalBenchOutputObserved' or r.kind=='physicalBedRestObserved' or r.kind=='physicalMiningObserved' or r.kind=='physicalChestTransferObserved' or r.kind=='physicalCookingObserved' or r.kind=='physicalPileToolObserved' or r.kind=='physicalPersonToolObserved' or r.kind=='physicalRepairObserved' or r.kind=='physicalEatingObserved' or r.kind=='physicalToolExhaustedObserved') then older[#older+1]=i;if #older>=2 then break end end
+  end
+  table.sort(older,function(a,b)return a>b end)
+  for i=#older,1,-1 do local r=events[older[i]];e[#e+1]={tick=number(r.tick),kind=text(r.kind,100),data=evidenceData(r),hostRun=text(r.hostRun,32),hostBranch=text(r.hostBranch,32)} end
+@@ -102,7 +102,7 @@
+  if B.costProvider then for kind in pairs(projects) do local cost=B.costProvider(kind);if type(cost)=='table' then costs[kind]=clean(cost,1) end end end
+  local inventory={};local invKeys={};for k,v in pairs(p.inventory or {}) do if type(k)=='string' and #k<=64 and scalar(v)~=nil then invKeys[#invKeys+1]=k end end;table.sort(invKeys);for i=1,math.min(48,#invKeys) do local k=invKeys[i];inventory[k]=scalar(p.inventory[k]) end
+  local blockers={};for k,v in pairs(spark.blockedCapabilities or {}) do if type(k)=='string' and type(v)=='table' and number(v.retryTick) and v.retryTick>tick then blockers[k]=clean(v,1) end end
+- local tools={};for _,tool in ipairs((p.inventory or {}).tools or {}) do if #tools<12 and type(tool)=='table' then tools[#tools+1]={type=text(tool.type,80),durability=number(tool.durability),maxDurability=number(tool.maxDurability)} end end
++ local tools={};for _,tool in ipairs((p.inventory or {}).tools or {}) do if #tools<12 and type(tool)=='table' then tools[#tools+1]={artifact=text(tool.id,160),type=text(tool.type,80),durability=number(tool.durability),maxDurability=number(tool.maxDurability)} end end
+  local preparation=spark.terrainPreparation;local terrain=type(preparation)=='table' and {stage=text(preparation.stage,80),obstacle=text(preparation.obstacle,240),remainingCuts=number(preparation.remainingCuts),remainingFills=number(preparation.remainingFills),operations=number(preparation.operations),requiredMaterials=clean(preparation.requiredMaterials,1)} or nil
+  local m=p.motionSample;local movement={state=text(p.navigationState,80),blocker=p.navigation and text(p.navigation.blocker,240),stationaryTicks=m and number(m.stationary),routeWaitTicks=m and number(m.routeWaitTicks),lastRecovery=clean(spark.lastStallRecovery,1)}
+  return {identity=p.identityKey,name=text(p:fullName(),160) or p.identityKey,tick=tick,needs=clean(p.needs,1),traits=clean(p.traits,1),skills=clean(p.skills,1),activity=p.task and text(p.task.type,80),ownInventory=inventory,storedInventory=B.storedProvider and B.storedProvider(p) or {},projectEvidence=B.projectEvidenceProvider and B.projectEvidenceProvider(p,tick) or nil,materialCosts=costs,knownPlaces=known,projects=projects,currentBlockers=clean(blockers,2),movement=movement,tools=tools,terrainPreparation=terrain,personalEvents=e,lastDecision=clean(brain.lastDecision,1),lastOutcome=clean(brain.lastOutcome,1),lastReview=clean(brain.lastReview,1),previousLetter=previous}
+--- HK259/host_candidate/HeelKawnWorld.luau
++++ HK259L/host_candidate/HeelKawnWorld.luau
+@@ -70,7 +70,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK259-comparable-experience", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK259L-personal-experience", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+ Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
+@@ -3180,7 +3180,14 @@
+ end
+ function Survival.wearArtifact(p,t)
+  local base=Survival.repairSpec(t.type) or math.max(1,t.durability or 1)
+- p:ensureArtifact(t,base); t.durability=math.max(0,t.durability-1); t.uses+=1; t.lastUse=simTick
++ p:ensureArtifact(t,base)
++ local before
++ if t.durability==1 then
++  local measured,snapshot=pcall(Survival.captureExhaustion,p,t)
++  if measured then before=snapshot else Survival.count("physicalMeasurementErrors") end
++ end
++ t.durability=math.max(0,t.durability-1); t.uses+=1; t.lastUse=simTick
++ if before and not pcall(Survival.recordExhaustion,p,t,before) then Survival.count("physicalMeasurementErrors") end
+  -- Personal use evidence is distinct from the lifetime use count of a traded artifact.
+  if type(p.identityKey)=="string" and p.identityKey~="" then
+   if t.lastUserIdentity~=p.identityKey then t.lastUserIdentity=p.identityKey; t.personalUses=0 end
+@@ -3850,6 +3857,47 @@
+  if id=="stone" then return 100,{stone=1} elseif id=="hafted" then return 160,{stone=1,fiber=1} end
+  return nil,nil
+ end
++function Survival.experienceScope(p)
++ if not p or not p.alive or not p.model or type(p.identityKey)~="string" or p.identityKey=="" then return nil end
++ return {actor=p.identityKey,body=p.model,bodyEpoch=p.bodyEpoch or 0,controlEpoch=p.controlEpoch or 0}
++end
++function Survival.experienceScopeMatches(p,b)
++ return b and p.alive and p.identityKey==b.actor and p.model==b.body and (p.bodyEpoch or 0)==b.bodyEpoch and (p.controlEpoch or 0)==b.controlEpoch
++end
++function Survival.experienceSequence()
++ Survival.experienceSequenceValue=(Survival.experienceSequenceValue or 0)+1
++ return Survival.experienceSequenceValue
++end
++function Survival.experienceEmit(p,kind,d)
++ d.sequence=Survival.experienceSequence()
++ p:sparkEvent(simTick,kind,d)
++ Survival.count(kind)
++end
++-- Exhaustion is a zero-durability transition, not disappearance or destruction.
++function Survival.captureExhaustion(p,t)
++ local b=Survival.experienceScope(p);if not b or type(t.id)~="string" or t.id=="" or t.durability~=1 then return nil end
++ local n=0;for _,v in ipairs(p.inventory.tools or {}) do if v.id==t.id then if v~=t then return nil end;n+=1 end end
++ if n~=1 then return nil end;b.artifact=t.id;b.toolType=t.type;b.uses=t.uses;b.max=t.maxDurability;return b
++end
++function Survival.recordExhaustion(p,t,b)
++ if not Survival.experienceScopeMatches(p,b) or t.id~=b.artifact or t.type~=b.toolType or t.durability~=0 or t.maxDurability~=b.max or t.uses~=b.uses+1 then return end
++ local n=0;for _,v in ipairs(p.inventory.tools or {}) do if v.id==t.id then if v~=t then return end;n+=1 end end
++ if n~=1 then return end
++ Survival.experienceEmit(p,"physicalToolExhaustedObserved",{artifact=t.id,toolType=t.type,durabilityBefore=1,durabilityAfter=0,maxDurability=b.max,usesBefore=b.uses,usesAfter=t.uses,bodyEpoch=b.bodyEpoch,controlEpoch=b.controlEpoch})
++end
++function Survival.captureRepairMeasurement(p,t,bench,cost)
++ local b=Survival.experienceScope(p); if not b or type(t.id)~="string" or t.id=="" then return nil end
++ b.artifact=t.id;b.toolType=t.type;b.durability=t.durability;b.max=t.maxDurability;b.repairs=t.repairs;b.energy=p.needs.energy;b.component=bench.id;b.incarnation=bench.incarnation;b.before={};b.paid={}
++ for k,n in pairs(cost) do b.before[k]=p.inventory[k];b.paid[k]=n end
++ return b
++end
++function Survival.recordRepairMeasurement(p,t,bench,b)
++ if not Survival.experienceScopeMatches(p,b) or t.id~=b.artifact or t.type~=b.toolType or bench.id~=b.component or bench.incarnation~=b.incarnation or t.maxDurability~=b.max or t.durability~=b.max or t.durability<=b.durability or t.repairs~=b.repairs+1 then return end
++ local count=0;for _,v in ipairs(p.inventory.tools or {}) do if v.id==t.id then count+=1;if v~=t then return end end end;if count~=1 then return end
++ local after={};for k,n in pairs(b.paid) do after[k]=p.inventory[k];if b.before[k]-after[k]~=n then return end end
++ if math.abs(b.energy-p.needs.energy-.025)>1e-8 then return end
++ Survival.experienceEmit(p,"physicalRepairObserved",{artifact=b.artifact,toolType=b.toolType,component=b.component,incarnation=b.incarnation,bodyEpoch=b.bodyEpoch,controlEpoch=b.controlEpoch,before=b.before,after=after,paid=b.paid,durabilityBefore=b.durability,durabilityAfter=t.durability,maxDurability=b.max,repairsBefore=b.repairs,repairsAfter=t.repairs,energyBefore=b.energy,energyAfter=p.needs.energy})
++end
+ function Survival.repair(person,id,expected,componentId)
+  if type(id)~="string" then return false,"Select a tool" end
+  local max,cost=Survival.repairSpec(id); if not max then return false,"Unknown tool" end
+@@ -3861,9 +3909,12 @@
+  if not tool then return false,"Tool is full durability or no longer carried" end
+  person:ensureArtifact(tool,max); max=tool.maxDurability
+  for k,n in pairs(cost) do if (inv[k] or 0)<n then return false,"Repair needs "..n.." "..k end end
++ local measured,before=pcall(Survival.captureRepairMeasurement,person,tool,bench,cost)
++ if not measured then before=nil;Survival.count("physicalMeasurementErrors") end
+  for k,n in pairs(cost) do inv[k]-=n end
+  person.needs.energy=math.max(0,person.needs.energy-.025)
+  tool.durability=max; tool.repairs+=1; tool.lastRepair={actor=Survival.personKey(person),tick=simTick,materials=table.clone(cost)}; Survival.count("toolsRepaired")
++ if before and not pcall(Survival.recordRepairMeasurement,person,tool,bench,before) then Survival.count("physicalMeasurementErrors") end
+  LandWorks.record(person,"survivalCraft",{category="repair",tool=id,artifactId=tool.id,durability=max,cost=cost},person:fullName().." repaired "..id)
+  Survival.recordFacilityUse(person,bench,"repair")
+  return true,"Repaired "..id.." to "..max.." durability"
+@@ -6828,6 +6879,31 @@
+  end end
+  return false,"Resource pile is empty"
+ end
++-- Exact paired membership, with agreed food only for an artisan transaction.
++function Survival.transferToolCount(p,id,kind)
++ local count=0;for _,t in ipairs(p.inventory.tools or {}) do if t.id==id then if t.type~=kind then return nil end;count+=1 end end
++ return count
++end
++function Survival.capturePersonTool(a,b,payload,method,payment)
++ if a==b or a.inventory==b.inventory or a.inventory.tools==b.inventory.tools then return nil end
++ local x,y=Survival.experienceScope(a),Survival.experienceScope(b);local t=payload.artifact
++ if not x or not y or x.actor==y.actor or type(t)~="table" or type(t.id)~="string" or t.id=="" or type(t.type)~="string" or payload.item~="tool:"..t.type or payload.amount~=1 then return nil end
++ if Survival.transferToolCount(a,t.id,t.type)~=1 or Survival.transferToolCount(b,t.id,t.type)~=0 then return nil end
++ if not Survival.stockQuantity(payment) then return nil end
++ local af,bf=a.inventory.food or 0,b.inventory.food or 0
++ if payment>0 and (not Survival.stockQuantity(af) or not Survival.stockQuantity(bf)) then return nil end
++ return {a=x,b=y,artifact=t.id,toolType=t.type,method=method,payment=payment,af=af,bf=bf}
++end
++function Survival.recordPersonTool(a,b,s,amount)
++ if not s or amount~=1 or not Survival.experienceScopeMatches(a,s.a) or not Survival.experienceScopeMatches(b,s.b) or Survival.transferToolCount(a,s.artifact,s.toolType)~=0 or Survival.transferToolCount(b,s.artifact,s.toolType)~=1 then return end
++ if s.payment>0 and ((a.inventory.food or 0)-s.af~=s.payment or s.bf-(b.inventory.food or 0)~=s.payment) then return end
++ local sequence=Survival.experienceSequence()
++ for _,row in ipairs({{actor=a,scope=s.a,peer=s.b.actor,direction="give",before=1,after=0},{actor=b,scope=s.b,peer=s.a.actor,direction="receive",before=0,after=1}}) do
++  -- Independent best-effort local histories; one failure cannot erase the other's observation.
++  local ok=pcall(function() row.actor:sparkEvent(simTick,"physicalPersonToolObserved",{sequence=sequence,artifact=s.artifact,toolType=s.toolType,method=s.method,peer=row.peer,direction=row.direction,carriedBefore=row.before,carriedAfter=row.after,pairedDelta=row.before-row.after,paymentFood=s.payment,bodyEpoch=row.scope.bodyEpoch,controlEpoch=row.scope.controlEpoch}) end)
++  if ok then Survival.count("physicalPersonToolObserved") else Survival.count("physicalMeasurementErrors") end
++ end
++end
+ function Survival.give(person,target,item,amount,row)
+  local hit,why=LandWorks.ray(person,target); if not hit then return false,why end
+  local root=person.model and person.model.PrimaryPart; if not root then return false,"No character" end
+@@ -6837,8 +6913,11 @@
+  end
+  if not recipient then return false,"Aim at another nearby person to give; item retained" end
+  local p,index=Survival.payload(person,item,amount,row); if not p then return false,index end
++ local measured,before=pcall(Survival.capturePersonTool,person,recipient,p,"direct_gift",0)
++ if not measured then before=nil;Survival.count("physicalMeasurementErrors") end
+  local n=Survival.acceptPayload(recipient,p); if n<1 then return false,"Recipient has no space; item retained" end
+  p.amount=n; Survival.takePayload(person,p,index); Survival.count("gifts")
++ if before and not pcall(Survival.recordPersonTool,person,recipient,before,n) then Survival.count("physicalMeasurementErrors") end
+  if p.artifact then for _,t in ipairs(recipient.inventory.tools) do if t.id==p.artifact.id then Survival.artifactReceived(recipient,t,person); break end end end
+  LandWorks.record(person,"giveResource",{category="inventory",recipient=Survival.personKey(recipient),item=item,amount=n,artifactId=p.artifact and p.artifact.id},person:fullName().." gave "..n.." "..item.." to "..recipient:fullName())
+  return true,"Gave "..n.." "..item.." to "..recipient:fullName()
+@@ -7914,6 +7993,20 @@
+ 	return true, "Warmed up"
+ end
+ 
++function Survival.captureEating(p,item,source,quantity)
++ local b=Survival.experienceScope(p);if not b then return nil end
++ b.item=item;b.source=source;b.quantity=quantity;b.hunger=p.needs.hunger;b.energy=p.needs.energy
++ return b
++end
++function Survival.recordEating(p,b,quantity)
++ if not Survival.experienceScopeMatches(p,b) or not Survival.stockQuantity(b.quantity) or not Survival.stockQuantity(quantity) or b.quantity-quantity~=1 then return end
++ local h,e=p.needs.hunger,p.needs.energy
++ local hg,eg=.35,.08
++ if b.source=="carried" and b.item=="food" then hg,eg=Config.MEAL_HUNGER_GAIN,Config.MEAL_ENERGY_GAIN end
++ for _,n in ipairs({b.hunger,b.energy,h,e}) do if type(n)~="number" or n~=n or n<0 or n>1 then return end end
++ if math.abs(h-math.min(1,b.hunger+hg))>1e-8 or math.abs(e-math.min(1,b.energy+eg))>1e-8 then return end
++ Survival.experienceEmit(p,"physicalEatingObserved",{item=b.item,source=b.source,amount=1,inputBefore=b.quantity,inputAfter=quantity,hungerBefore=b.hunger,hungerAfter=h,energyBefore=b.energy,energyAfter=e,bodyEpoch=b.bodyEpoch,controlEpoch=b.controlEpoch})
++end
+ local function playerEat(person,item)
+  local inv=person.inventory
+  if item~=nil and item~="berries" and item~="food" and item~="sunlightBerries" and item~="lunarBerries" then return false,"Select an edible item" end
+@@ -7922,9 +8015,12 @@
+  if type(quantity)~="number" or quantity<1 or quantity>=math.huge or quantity%1~=0 then return false,"No valid "..(item=="food" and "prepared food" or SurvivalBerryLabel(item)).." in inventory" end
+  for _,k in ipairs({"hunger","energy"}) do local n=person.needs[k]; if type(n)~="number" or n~=n or n<0 or n>1 then return false,"Invalid bodily need" end end
+  if person.needs.hunger>=0.999 and person.needs.energy>=0.999 then return false,"Already full and rested" end
++ local measured,before=pcall(Survival.captureEating,person,item,"carried",quantity)
++ if not measured then before=nil;Survival.count("physicalMeasurementErrors") end
+  inv[item]-=1
+  person.needs.hunger=math.min(1,person.needs.hunger+(item=="food" and Config.MEAL_HUNGER_GAIN or 0.35))
+  person.needs.energy=math.min(1,person.needs.energy+(item=="food" and Config.MEAL_ENERGY_GAIN or 0.08))
++ if before and not pcall(Survival.recordEating,person,before,inv[item]) then Survival.count("physicalMeasurementErrors") end
+  Survival.count("foodEnergyRecoveries"); Survival.count(item=="food" and "preparedMealsEaten" or "rawBerriesEaten")
+  return true,"Ate "..(item=="food" and "prepared food" or SurvivalBerryLabel(item))..": food and energy restored"
+ end
+@@ -11768,9 +11864,12 @@
+ 		end
+ 		if gathered==0 then
+             if person.needs.hunger<Config.EAT_HUNGER and b.Berries.Value>0 then
++                local measured,before=pcall(Survival.captureEating,person,berryItem,"berry_source",b.Berries.Value)
++                if not measured then before=nil;Survival.count("physicalMeasurementErrors") end
+                 b.Berries.Value-=1
+                 person.needs.hunger=math.min(1,person.needs.hunger+0.35)
+                 person.needs.energy=math.min(1,person.needs.energy+0.08)
++                if before and not pcall(Survival.recordEating,person,before,b.Berries.Value) then Survival.count("physicalMeasurementErrors") end
+                 local q=b.Position; person:sparkObserve(simTick,"berries",b.Name,q.X,q.Y,q.Z,b.Berries.Value,true)
+                 LandWorks.record(person,"forage",{category="forage",action="eatAtSource",source=b.Name,amount=1},person:fullName().." ate a berry at the bush")
+                 Survival.count("berriesEatenAtSource")
+@@ -13442,9 +13541,12 @@
+   return false
+  end
+  if p.needs.hunger>=Config.EAT_HUNGER then return false end
++ local measured,before=pcall(Survival.captureEating,p,"food","shared_stock",amount)
++ if not measured then before=nil;Survival.count("physicalMeasurementErrors") end
+  pool.food=amount-1
+  p.needs.hunger=math.min(1,p.needs.hunger+0.35)
+  p.needs.energy=math.min(1,p.needs.energy+0.08)
++ if before and not pcall(Survival.recordEating,p,before,pool.food) then Survival.count("physicalMeasurementErrors") end
+  Survival.finishSharedFoodTask(p,false)
+  pcall(Person.Reason.observeSupply,p,id,simTick,pool,{x=node.Position.X,y=node.Position.Y,z=node.Position.Z})
+  if pool==stockpile and not pcall(updateStockpileVisuals) then Survival.count("stockpileVisualFailures") end
+@@ -15095,6 +15197,8 @@
+  if matches~=1 then return false,"Conflicting source artifact identity" end
+  for _,tool in ipairs(target.tools or {}) do if tool.id==order.artifactId then return false,"Duplicate artifact" end end
+  local payment=order.paymentFood or 0
++ local measured,before=pcall(Survival.capturePersonTool,provider,requester,p,"artisan_delivery",payment)
++ if not measured then before=nil;Survival.count("physicalMeasurementErrors") end
+  if payment>0 then
+   if not Survival.artisanFoodSurplus(requester,payment) then return false,"Agreed food no longer available above household reserve" end
+   -- Simulate both post-exchange inventories before touching either actual inventory.
+@@ -15116,6 +15220,7 @@
+   target.tools=target.tools or {}
+   table.remove(source.tools,index); table.insert(target.tools,p.artifact)
+  end
++ if before and not pcall(Survival.recordPersonTool,provider,requester,before,1) then Survival.count("physicalMeasurementErrors") end
+  -- Commit both sides before publishing history; a callback failure cannot replay delivery.
+  local delivered
+  for _,tool in ipairs(requester.inventory.tools) do if tool.id==order.artifactId then
+--- HK259/host_candidate/CreatorBoard.luau
++++ HK259L/host_candidate/CreatorBoard.luau
+@@ -39,7 +39,7 @@
+ -- Typed evidence needs intact scalar fields and dense artifact arrays. Do not
+ -- truncate a measurement to an arbitrary subset of twelve hash keys.
+ local function evidenceData(r)
+- if r.kind=="physicalBenchOutputObserved" or r.kind=="physicalBedRestObserved" or r.kind=="physicalMiningObserved" or r.kind=="physicalChestTransferObserved" or r.kind=="physicalCookingObserved" or r.kind=="physicalPileToolObserved" then
++ if r.kind=="physicalBenchOutputObserved" or r.kind=="physicalBedRestObserved" or r.kind=="physicalMiningObserved" or r.kind=="physicalChestTransferObserved" or r.kind=="physicalCookingObserved" or r.kind=="physicalPileToolObserved" or r.kind=="physicalPersonToolObserved" or r.kind=="physicalRepairObserved" or r.kind=="physicalEatingObserved" or r.kind=="physicalToolExhaustedObserved" then
+   if type(r.data)~="table" then return nil end
+   local out={}; local n=0
+   for k,v in pairs(r.data) do
+@@ -83,7 +83,7 @@
+  end
+  if pairIndex then older[1]=pairIndex end
+  for i=first-1,1,-1 do
+-  local r=events[i];if i~=pairIndex and type(r)=='table' and (r.kind=='projectMaterialReceipt' or r.kind=='physicalPaymentObserved' or r.kind=='physicalGeometryObserved' or r.kind=='physicalAccessObserved' or r.kind=='physicalBenchOutputObserved' or r.kind=='physicalBedRestObserved' or r.kind=='physicalMiningObserved' or r.kind=='physicalChestTransferObserved' or r.kind=='physicalCookingObserved' or r.kind=='physicalPileToolObserved') then older[#older+1]=i;if #older>=2 then break end end
++  local r=events[i];if i~=pairIndex and type(r)=='table' and (r.kind=='projectMaterialReceipt' or r.kind=='physicalPaymentObserved' or r.kind=='physicalGeometryObserved' or r.kind=='physicalAccessObserved' or r.kind=='physicalBenchOutputObserved' or r.kind=='physicalBedRestObserved' or r.kind=='physicalMiningObserved' or r.kind=='physicalChestTransferObserved' or r.kind=='physicalCookingObserved' or r.kind=='physicalPileToolObserved' or r.kind=='physicalPersonToolObserved' or r.kind=='physicalRepairObserved' or r.kind=='physicalEatingObserved' or r.kind=='physicalToolExhaustedObserved') then older[#older+1]=i;if #older>=2 then break end end
+  end
+  table.sort(older,function(a,b)return a>b end)
+  for i=#older,1,-1 do local r=events[older[i]];e[#e+1]={tick=number(r.tick),kind=text(r.kind,100),data=evidenceData(r),hostRun=text(r.hostRun,32),hostBranch=text(r.hostBranch,32)} end
+@@ -102,7 +102,7 @@
+  if B.costProvider then for kind in pairs(projects) do local cost=B.costProvider(kind);if type(cost)=='table' then costs[kind]=clean(cost,1) end end end
+  local inventory={};local invKeys={};for k,v in pairs(p.inventory or {}) do if type(k)=='string' and #k<=64 and scalar(v)~=nil then invKeys[#invKeys+1]=k end end;table.sort(invKeys);for i=1,math.min(48,#invKeys) do local k=invKeys[i];inventory[k]=scalar(p.inventory[k]) end
+  local blockers={};for k,v in pairs(spark.blockedCapabilities or {}) do if type(k)=='string' and type(v)=='table' and number(v.retryTick) and v.retryTick>tick then blockers[k]=clean(v,1) end end
+- local tools={};for _,tool in ipairs((p.inventory or {}).tools or {}) do if #tools<12 and type(tool)=='table' then tools[#tools+1]={type=text(tool.type,80),durability=number(tool.durability),maxDurability=number(tool.maxDurability)} end end
++ local tools={};for _,tool in ipairs((p.inventory or {}).tools or {}) do if #tools<12 and type(tool)=='table' then tools[#tools+1]={artifact=text(tool.id,160),type=text(tool.type,80),durability=number(tool.durability),maxDurability=number(tool.maxDurability)} end end
+  local preparation=spark.terrainPreparation;local terrain=type(preparation)=='table' and {stage=text(preparation.stage,80),obstacle=text(preparation.obstacle,240),remainingCuts=number(preparation.remainingCuts),remainingFills=number(preparation.remainingFills),operations=number(preparation.operations),requiredMaterials=clean(preparation.requiredMaterials,1)} or nil
+  local m=p.motionSample;local movement={state=text(p.navigationState,80),blocker=p.navigation and text(p.navigation.blocker,240),stationaryTicks=m and number(m.stationary),routeWaitTicks=m and number(m.routeWaitTicks),lastRecovery=clean(spark.lastStallRecovery,1)}
+  return {identity=p.identityKey,name=text(p:fullName(),160) or p.identityKey,tick=tick,needs=clean(p.needs,1),traits=clean(p.traits,1),skills=clean(p.skills,1),activity=p.task and text(p.task.type,80),ownInventory=inventory,storedInventory=B.storedProvider and B.storedProvider(p) or {},projectEvidence=B.projectEvidenceProvider and B.projectEvidenceProvider(p,tick) or nil,materialCosts=costs,knownPlaces=known,projects=projects,currentBlockers=clean(blockers,2),movement=movement,tools=tools,terrainPreparation=terrain,personalEvents=e,lastDecision=clean(brain.lastDecision,1),lastOutcome=clean(brain.lastOutcome,1),lastReview=clean(brain.lastReview,1),previousLetter=previous}

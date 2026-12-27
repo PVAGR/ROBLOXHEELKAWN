@@ -1,0 +1,7 @@
+# HK322 verification
+- 10 new focused tests passed: 7 adapted Lua tests and 3 Python mock-model/ledger tests. The 7 Lua checks fail on HK321 because the new functions are absent; this is not a native reproduction of a gameplay failure.
+- 40 inherited focused tests passed. Existing SQLite resource warnings remain.
+- Portable compilation: 77 embedded scripts, 4 optional probes. Rebuild: non-script XML unchanged, 229 terrain pages and 161 original Genesis files verified, 837 runtime hashes.
+- Launcher: real disposable local HTTP and WebSocket services, mocked model verification, named world checkpoint retained after return. No actual Studio, GPU or Qwen inference.
+- No native claims. Frontier lesson consent is a local eligibility/availability policy, not a separate dialogue. The model selects bounded offers only; the local executor revalidates before action. Deferred/expired choices are not accomplishments. A collection outcome is not delivery. The existing delayed shipment abstraction is unchanged. No new manufacturing recipes or physical inter-civilization trade. Native navigation, lesson completion, production, Qwen participation and full restoration still need qualification.
+- Independent choices: 100-tick lesson reservation, 18-tick contact interval, 360-tick model offer expiry, alternating frontier/guardian automatic inference slots, soft stock threshold of six goods for repeat production. Existing user conversations and ordinary resident gate preserved. Model work interrupted by restoration is not replayed or credited.

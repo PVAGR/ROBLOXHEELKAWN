@@ -1,0 +1,2 @@
+# Native qualification HOLD
+Not approved for gameplay. No native test performed. The next qualified engineer must review driver remediation and stability, then isolate the render workload from all inference. Confirm dedicated CPU server process environment and actual 100% CPU model residency before future bridge use; stop on any driver timeout or abnormal symptoms. Do not change TDR limits. This package contains no automatic launch path for gameplay.

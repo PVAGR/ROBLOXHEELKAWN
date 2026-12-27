@@ -1,0 +1,2 @@
+# THQ engineering correspondence 243
+Scope: restore genuine resident inference and Creator correspondence without resetting unsaved user world. Evidence: HK242 report and console, not speculation. 31 portable/mock/static checks passed; no live Qwen inference or Studio test performed here. Existing collision hold retained. No compulsory letters. New bridge can reconnect existing 242 session; 243 world only needed for updated proposal age. See verification and current startup instructions. Live. Create. Love.

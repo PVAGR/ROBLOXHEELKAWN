@@ -1,0 +1,16 @@
+Continue HeelKawn development from the attached HK286 integrated engineering package. Read official correspondence, verification, source patches, previous decisions, native gameplay evidence and the original philosophical master handoff.
+
+Your objective is to conclude the engineering cycle with substantially improved, intelligent, stable and playable living existence, not merely advance version numbers.
+
+Prioritize:
+1. Qualify the remaining graphics crash and competing terrain/intelligence workloads on authorized native developer hardware, if available.
+2. Measure actual navigation, construction continuity, material accounting and resource utilization; verify HK286's workshop and exact-planner corrections against real behavior.
+3. Demonstrate meaningful intelligence through voluntary concrete decisions, physical accomplishments, independent discoveries and subsequent application of firsthand evidence, not resident letters alone.
+4. Qualify actual physical checkpoint capture and restoration with ancestry protection.
+5. Preserve the entire landscape, Sun Tree, Moon Tree, Dreamland, existing gameplay mechanics, original Genesis intelligence architecture, Torres Principle, Truman Principle and Ouroboros of Knowledge.
+
+Use my existing Qwen3.5:9b model and existing 12 GPU layers. No additional downloads, Windows modifications or unnecessary gameplay restrictions. Execute available relevant tests and distinguish native from isolated/fixture results. Do not claim graphics, intelligence or persistence qualification without evidence.
+
+Do not instruct me to play an unfinished version. If native hardware access is the remaining blocker and no further substantial, reproducible engineering correction is justified, conclude correspondence and retain the held candidate. Do not return a review-only ZIP. Only if meaningful additional engineering or qualification progress is demonstrated, return exactly one complete appropriately named ZIP (SEND_TO_INTELLIGENCE_HK287_IMPLEMENTATION.zip for continued engineering; INSTALL_AND_PLAY only if both branches have concluded and native qualification supports release). Include integrated source, rebuilt world, patches, test evidence, verification, official correspondence, family handoff and receiving prompt.
+
+Live. Create. Love.

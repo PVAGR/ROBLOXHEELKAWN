@@ -1,0 +1,5 @@
+# Release manifests hash exact bytes. Disable automatic line-ending conversion.
+* -text
+*.rbxlx -diff -merge
+*.rbxl -diff -merge
+*.blend -diff -merge

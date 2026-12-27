@@ -1,0 +1,1 @@
+PASS: exact input archive and checksums; 2 scripts updated, 44 unchanged; non-source XML canonically identical; 161 Genesis sources and model bridge unchanged; developer variants and isolated checkpoint prepared offline. No native execution.

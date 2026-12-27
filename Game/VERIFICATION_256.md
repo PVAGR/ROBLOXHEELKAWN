@@ -1,0 +1,7 @@
+# Verification HK256
+- 114 selected tests passed: `python -m unittest test256.Debit test255h test_debit255h test255 test254g test254 test253f test253 test252`.
+- 31 reference ledger tests passed: `python -m unittest discover -s Review/HK250E -p test_stage2.py -v`.
+- Python compilation: model_bridge.py, project_reasoning.py, launch_heelkawn.py passed.
+- XML rebuild: 46 embedded scripts, exactly two changed; 44 unchanged. All non-source XML canonical-equivalent. All 161 original Genesis files match hashes.
+- Reproduce using `python build256.py /path/to/SEND_TO_EMBODIMENT_HK255H_INTELLIGENCE_RESPONSE.zip` (lxml required; final sources included). Historical builders and tests may require original releases. Historical failures remain documented.
+- Native Roblox Studio, live Qwen, Windows launcher, movement, persistence and actual habitation not executed. Guard is limited to placement and portable construction kit craft and existing furniture goal scope. No comprehensive hold, durable evidence outbox, or navigation fix claimed. Native checklist: same conditions as NATIVE_255_CHECK.md with build 256; additionally verify conflicting unpaid furniture spend leaves inventory and component count unchanged, allowed surplus/own-project kit pays once, critical-needs override remains functional, and denied attempts are visible in furniturePaymentProtected counter. Inspect physicalStageComparison on actual input and compare with raw receipts. No forced resource grants or falsified events.

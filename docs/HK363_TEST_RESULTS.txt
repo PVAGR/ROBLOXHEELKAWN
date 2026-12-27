@@ -1,0 +1,75 @@
+HK363 new tests
+test_active_paths_no_whole_house_or_lodge (__main__.Architecture.test_active_paths_no_whole_house_or_lodge) ... ok
+test_actual_shortfall_retained (__main__.Architecture.test_actual_shortfall_retained) ... ok
+test_cannot_adopt_without_authority (__main__.Architecture.test_cannot_adopt_without_authority) ... ok
+test_civic_personal_selection (__main__.Architecture.test_civic_personal_selection) ... ok
+test_foreign_investment_not_overwritten (__main__.Architecture.test_foreign_investment_not_overwritten) ... ok
+test_group_must_be_accepted_and_cannot_take_private_home (__main__.Architecture.test_group_must_be_accepted_and_cannot_take_private_home) ... ok
+test_individual_component_paid_once_and_work_separate (__main__.Architecture.test_individual_component_paid_once_and_work_separate) ... ok
+test_legacy_restore_and_vocation_guards (__main__.Architecture.test_legacy_restore_and_vocation_guards) ... ok
+test_no_contact_no_payment (__main__.Architecture.test_no_contact_no_payment) ... ok
+test_original_defect_reproduced (__main__.Architecture.test_original_defect_reproduced) ... ok
+test_preferred_unaffordable_does_not_erase_legal_alternative (__main__.Architecture.test_preferred_unaffordable_does_not_erase_legal_alternative) ... ok
+test_resume_paid_incarnation_after_interruption (__main__.Architecture.test_resume_paid_incarnation_after_interruption) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.022s
+
+OK
+
+Prior compatible tests executed against HK363
+--- HK356 ---
+
+----------------------------------------------------------------------
+Ran 14 tests in 0.215s
+
+OK
+--- HK357 ---
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.092s
+
+OK
+--- HK358 ---
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.032s
+
+OK
+--- HK359 ---
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.009s
+
+OK
+--- HK360 ---
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.181s
+
+OK
+--- HK361 ---
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.068s
+
+OK
+
+Historical HK362 template tests executed with original HK362 World source
+test_actual_exchange_funds_same_project_then_existing_builder (__main__.Village.test_actual_exchange_funds_same_project_then_existing_builder) ... [WorldMemory] Imported 0 chronicle lines, 4 memory units
+ok
+test_blocked_plot_no_fake_success (__main__.Village.test_blocked_plot_no_fake_success) ... ok
+test_current_village_report_not_legacy_site (__main__.Village.test_current_village_report_not_legacy_site) ... ok
+test_home_funded_or_invalid_report_no_offer (__main__.Village.test_home_funded_or_invalid_report_no_offer) ... ok
+test_no_project_for_child_or_funded_person (__main__.Village.test_no_project_for_child_or_funded_person) ... ok
+test_selected_prerequisite_creates_real_project_not_speculation (__main__.Village.test_selected_prerequisite_creates_real_project_not_speculation) ... ok
+test_source_wiring_and_actual_minimum_cost (__main__.Village.test_source_wiring_and_actual_minimum_cost) ... ok
+test_stale_or_changed_project_does_not_link (__main__.Village.test_stale_or_changed_project_does_not_link) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.052s
+
+OK
+
+REBUILD_CURRENT: 80 scripts / 229 pages / non-script structure unchanged; candidate 897 hashes.
+PROMOTE_CANDIDATE: 896 hashes verified; launch_unified.py --check: Verified 896 runtime files.

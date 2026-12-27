@@ -1,0 +1,36 @@
+test_bed_costs (test_stage2.T.test_bed_costs) ... ok
+test_body_change (test_stage2.T.test_body_change) ... ok
+test_conflict (test_stage2.T.test_conflict) ... ok
+test_duplicate_register (test_stage2.T.test_duplicate_register) ... ok
+test_exact_option (test_stage2.T.test_exact_option) ... ok
+test_failure_supported_prediction (test_stage2.T.test_failure_supported_prediction) ... ok
+test_false_ack (test_stage2.T.test_false_ack) ... ok
+test_fullness (test_stage2.T.test_fullness) ... ok
+test_historical_not_inventory (test_stage2.T.test_historical_not_inventory) ... ok
+test_hypothesis (test_stage2.T.test_hypothesis) ... ok
+test_invalid_proposal (test_stage2.T.test_invalid_proposal) ... ok
+test_measurement_mismatch (test_stage2.T.test_measurement_mismatch) ... ok
+test_measurement_window (test_stage2.T.test_measurement_window) ... ok
+test_missing_inventory (test_stage2.T.test_missing_inventory) ... ok
+test_no_entry (test_stage2.T.test_no_entry) ... ok
+test_no_new (test_stage2.T.test_no_new) ... ok
+test_peer (test_stage2.T.test_peer) ... ok
+test_plant_vs_harvest (test_stage2.T.test_plant_vs_harvest) ... ok
+test_reorder (test_stage2.T.test_reorder) ... ok
+test_restart_lost_ack (test_stage2.T.test_restart_lost_ack) ... ok
+test_rollback_before_ack (test_stage2.T.test_rollback_before_ack) ... ok
+test_routine (test_stage2.T.test_routine) ... ok
+test_scope (test_stage2.T.test_scope) ... ok
+test_stale (test_stage2.T.test_stale) ... ok
+test_stale_entry (test_stage2.T.test_stale_entry) ... ok
+test_success_prediction (test_stage2.T.test_success_prediction) ... ok
+test_sufficient_not_permission (test_stage2.T.test_sufficient_not_permission) ... ok
+test_terminal_retry (test_stage2.T.test_terminal_retry) ... ok
+test_tick_regression (test_stage2.T.test_tick_regression) ... ok
+test_unchanged_evidence (test_stage2.T.test_unchanged_evidence) ... ok
+test_unknown_terminal (test_stage2.T.test_unknown_terminal) ... ok
+
+----------------------------------------------------------------------
+Ran 31 tests in 0.376s
+
+OK

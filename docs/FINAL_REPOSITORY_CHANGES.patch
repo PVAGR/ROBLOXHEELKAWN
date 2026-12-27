@@ -1,0 +1,435 @@
+--- a/Game/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ b/Game/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -8565,10 +8565,11 @@
+  return true
+ end
+ function Survival.deliveryReserve(p)
+- local r={wood=p.task and p.task.type=="workshopBuild" and 16 or 0,stone=0}
+- local t=p.task; local workshop=Survival.workshop
+- if t and t.type=="workshopBuild" and workshop and Survival.workshopState then
+-  local i,c=Survival.workshopState(workshop); if i and not c then local step=Survival.workshopSteps(workshop)[i]; local def=Construction.getComponentType(step.kind); r.wood=math.max(r.wood,def.cost.wood or 0) end
++ local r={wood=0,stone=0}
++ local workshop=p.spark and p.spark.projects and p.spark.projects.workshop
++ if workshop and workshop.site and workshop.status~="completed" and workshop.status~="abandoned" then
++  local cost=workshop.nextStep and workshop.nextStep.cost
++  if type(cost)=="table" then for k in pairs(r) do if Survival.stockQuantity(cost[k]) then r[k]=cost[k] end end end
+  end
+  local a=p.spark and p.spark.artisan; local order=a and a.order
+  if order and order.status=="accepted" and not order.artifactId then
+@@ -15111,6 +15112,10 @@
+  local x,z=Survival.workshopOffset(q,0,q.layout=="grand" and 12 or 8)
+  return {x=q.x+x,z=q.z+z,hx=3,hz=3}
+ end
++function Survival.workshopProjectSite(p)
++ local q=p.spark and p.spark.projects and p.spark.projects.workshop
++ if q and q.status~="abandoned" then return q.site end
++end
+ function Survival.plotBuildAllowed(actor,footprint)
+  -- Existing plans/assignments are reservations, not titles; no eviction or
+  -- ownership transfer. An accepted member may work on its exact group plot.
+@@ -15119,7 +15124,7 @@
+   return group and group.project and group.project.site and Survival.residenceExactSite(group.project.site,site)
+  end
+  for _,other in ipairs(people) do if other~=actor and other.alive then
+-  for _,site in pairs({home=other.homeSite,plan=other.shelterSite}) do
++  for _,site in pairs({home=other.homeSite,plan=other.shelterSite,workshop=Survival.workshopProjectSite(other)}) do
+    if Survival.plotOverlap(footprint,site,math.max(.01,site.yardMargin or 0)) and not authorized(site) then
+     -- A legacy overlapping assignment is not by itself ownership. Allow
+     -- an actor's own exact reservation to continue, not expand into it.
+@@ -15829,37 +15834,16 @@
+  t.workId=id; t.workIncarnation=token
+  return c
+ end
+--- Explicit communal workshop commission remains a bounded, legacy construction option.
+--- Autonomous residential work never calls this blueprint installer.
+-function Survival.planStep(p,t,kind)
+- if kind~="Workshop" then return end
+- local seed=0;local name=tostring(p.identityKey or p.name)
+- for i=1,#name do seed=(seed*31+string.byte(name,i))%997 end
+- local ok,note,approach,plot=HKDiag.town.build(p,kind,1+seed%3,1,simTick,t.planRejected or {})
+- if not ok and approach then
+-  t.planStarted=t.planStarted or simTick
+-  if simTick-t.planStarted<240 and not (p.navigationFailureTick and p.navigationFailureTick>=(t.planAttempt or t.planStarted)) then
+-   t.planAttempt=t.planAttempt or simTick;moveTo(p,approach,2.5);return
+-  end
+-  plot=plot or approach;t.planRejected=t.planRejected or {};t.planRejected[plot.X..":"..plot.Z]=true
+-  t.planAttempt=simTick+1;Survival.routeStop(p)
+-  if simTick-t.planStarted<240 then return end
+-  note="Could not reach a suitable workshop plot"
+- end
+- p.workshopRetry=simTick+150
+- if not ok then
+-  local town=HKDiag.town
+-  if town.mind and town.mind.workAttempt then town.mind.workAttempt(town,town.index(p),"Works",p.identityKey,note,simTick) end
+- end
+- HKDiag.genesis.outcome(p,t.type,ok,simTick,currentWeather,"placement")
+- p.task=nil;Survival.routeStop(p)
+-end
++-- Explicit communal workshop commission: retired autonomous blueprint bridge.
+ -- HK363: survey -> compare -> select a component -> collect -> physically
+ -- approach -> pay once -> work -> reassess. Existing Spark and Construction
+ -- records remain authoritative; no generated whole-house template is used.
+ function Survival.modularSiteAllowed(p,t,site)
+  if not Survival.residenceFootprintValid(site) then return false end
+  if not Survival.plotBuildAllowed(p,site) then return false end
++ if t.type=="workshopBuild" then
++  if Survival.plotOverlap(site,p.homeSite,0) or Survival.plotOverlap(site,p.shelterSite,0) then return false end
++ elseif Survival.workshopProjectSite and Survival.plotOverlap(site,Survival.workshopProjectSite(p),0) then return false end
+  if t.cwGroup then
+   local g,m=Survival.cwMember(p)
+   if not g or g.id~=t.cwGroup or not m or m.role~="builder" or m.identityKey~=p.identityKey then return false end
+@@ -15884,10 +15868,11 @@
+ function Survival.modularStop(p,t,q,reason,status)
+  if p.task~=t then return end
+  if t.cwGroup then Survival.cwClearStep(p,t,reason) end
+- p:sparkProjectStatus(simTick,"shelter",status or "paused",reason)
+- p.lastConstructTick=simTick
++ local kind=t.type=="workshopBuild" and "workshop" or "shelter"
++ p:sparkProjectStatus(simTick,kind,status or "paused",reason)
++ if kind=="workshop" then p.workshopRetry=simTick+60 else p.lastConstructTick=simTick end
+  setConstructStatus(p,status=="blocked" and "Blocked" or status=="completed" and "Complete" or "Paused",reason)
+- HKDiag.genesis.outcome(p,t.type,status=="completed",simTick,currentWeather,"modular shelter")
++ HKDiag.genesis.outcome(p,t.type,status=="completed",simTick,currentWeather,kind=="workshop" and "modular workshop" or "modular shelter")
+  p.task=nil;Survival.routeStop(p)
+ end
+ function Survival.modularNeed(p,q,o,action,def)
+@@ -15895,7 +15880,55 @@
+  o.pendingCost=table.clone(def.cost);o.pendingStep={kind=action.type,x=action.position.X,y=action.position.Y,z=action.position.Z,rotation=action.rotationY or 0}
+  o.currentPrerequisite="materials for "..action.type
+ end
++function Survival.workshopBenchPlan(p,site,existingOnly)
++ local def=Construction.getComponentType("workbench")
++ local root=p.model and p.model.PrimaryPart
++ if not def or not root then return end
++ local rows=Construction.getNearXZ(site.x,site.z,site.hx+site.hz+3)
++ table.sort(rows,function(a,b)return a.id<b.id end)
++ for _,c in ipairs(rows) do
++  if c.type=="workbench" and Survival.paidWorkActor(p,c) and math.abs(c.position.X-site.x)<site.hx and math.abs(c.position.Z-site.z)<site.hz then
++   if c.progress<1 then if not existingOnly then return {kind="finish",componentId=c.id,workIncarnation=c.incarnation} end else
++   for _,stand in ipairs(Construction.facilityPoints(c.type,c.position,c.rotationY,Survival.bodyRadius(p))) do
++    if HKDiag.town.modularSpace(site,p.identityKey,stand) then return nil,c,stand end
++   end
++   end
++  end
++ end
++ if existingOnly then return end
++ local best,score
++ for _,floor in ipairs(rows) do
++  if Construction.isFloor(floor.type) and floor.progress>=1 and Survival.paidWorkActor(p,floor) then
++   local fd=Construction.getComponentType(floor.type)
++   for _,off in ipairs({{0,0},{-1,-1},{1,-1},{-1,1},{1,1}}) do
++    local pos=Vector3.new(floor.position.X+off[1]*fd.size.X*.25,floor.position.Y+fd.size.Y/2+def.size.Y/2,floor.position.Z+off[2]*fd.size.Z*.25)
++    for _,rot in ipairs({0,90}) do
++     local hx,hz=def.size.X/2,def.size.Z/2;if rot==90 then hx,hz=hz,hx end
++     if math.abs(pos.X-site.x)+hx<site.hx and math.abs(pos.Z-site.z)+hz<site.hz and ConstructionMind.furnishingPreservesEntrance(site,"workbench",pos,rot) and not Survival.furnishingSiteDeferred(p,"workbench",pos,rot) and Construction.validatePlacement("workbench",pos,rot) and LandWorks.furnishingClear(p,"workbench",pos,rot) and LandWorks.furnishingEntranceClear(p,"workbench",pos,rot) then
++      for _,stand in ipairs(Construction.facilityPoints("workbench",pos,rot,Survival.bodyRadius(p))) do
++       if HKDiag.town.modularSpace(site,p.identityKey,stand) then
++        local n=(stand-root.Position).Magnitude
++        if not score or n<score then best={kind="place",type="workbench",position=pos,rotationY=rot};score=n end
++       end
++      end
++     end
++    end
++   end
++  end
++ end
++ return best
++end
+ function Survival.modularFinish(p,t,q,o,site,ev)
++ if t.type=="workshopBuild" then
++  if not ev or not ev.entrance or ev.accessible==false then return false end
++  local _,bench,stand=Survival.workshopBenchPlan(p,site,true)
++  if not bench or not HKDiag.town.registerModularWorkshop(p,site,bench,stand,simTick) then return false end
++  q.nextStep=nil;Survival.resetPendingConstructionMaterials(o);o.status="realized"
++  Survival.count("modularWorkshopsCompleted")
++  WorldMemory.storeMemoryUnit({tick=simTick,type="modular_workshop_completed",category="construction",actor=p:fullName(),actorIdentity=p.identityKey,description="A paid workbench with covered working space was established; actual use remains to be observed",success=true,position={x=site.x,y=site.groundY,z=site.z}})
++  Survival.modularStop(p,t,q,"Workshop has verified working geometry; use not yet observed","completed")
++  return true
++ end
+  if not ConstructionMind.isResidence(ev,shelterStandardOf(p)) then return false end
+  if t.cwGroup then
+   -- The existing group evaluator derives group usability from physical geometry.
+@@ -15927,14 +15960,20 @@
+   group,member=Survival.cwMember(p)
+   if not group or group.id~=t.cwGroup or not member or member.role~="builder" or member.identityKey~=p.identityKey then p.task=nil;Survival.routeStop(p);return end
+  end
+- local q=p:sparkProject(simTick,"shelter","Create or improve a functional dwelling")
++ local workshop=t.type=="workshopBuild"
++ local projectKind=workshop and "workshop" or "shelter"
++ local prior=workshop and p.spark and p.spark.projects and p.spark.projects.workshop
++ -- A damaged personal workplace can be repaired without discarding its site.
++ if prior and prior.status=="completed" and prior.site then prior.status="paused" end
++ local q=p:sparkProject(simTick,projectKind,workshop and "Create a useful covered workplace" or "Create or improve a functional dwelling")
+  -- Preserve a previous actual project ID and its exchange history; discard only
+  -- the obsolete fixed blueprint prerequisite. Existing structures remain intact.
+  if q.nextStep and q.nextStep.kind=="village" then q.nextStep=nil;if q.imagination then Survival.resetPendingConstructionMaterials(q.imagination) end end
+- local o=Person.Reason.habitationOutcome(q,simTick,ConstructionMind.initialHabitationArea(householdSizeOf(p)))
++ local household=workshop and 1 or householdSizeOf(p)
++ local o=Person.Reason.habitationOutcome(q,simTick,ConstructionMind.initialHabitationArea(household))
+  local site=t.site
+- if not site then if group then site=group.project.site else site=p.shelterSite end end
+- if not site and not group and p.homeSite then
++ if not site then if workshop then site=q.site elseif group then site=group.project.site else site=p.shelterSite end end
++ if not site and not workshop and not group and p.homeSite then
+   if not Survival.homeAssessmentNear(p,p.homeSite) then moveTo(p,Vector3.new(p.homeSite.x,p.homeSite.groundY+3,p.homeSite.z),12);return end
+   site=Survival.adaptiveHomeSite(p)
+   if not site then return Survival.modularStop(p,t,q,"No locally authorized improvement to existing home") end
+@@ -15945,18 +15984,18 @@
+   return Survival.siteAvailable(p,x,z,hx,hz,true) and Survival.modularSiteAllowed(p,t,{x=x,z=z,hx=hx,hz=hz,groundY=root.Position.Y-3})
+  end
+  if not site then
+-  if not group then site=Survival.recoverBuildSite(p) end
++  if not workshop and not group then site=Survival.recoverBuildSite(p) end
+   if not site then
+    local barrier
+-   site,barrier=Survival.imagineShelter(p,root.Position,householdSizeOf(p),acceptSite,q)
++   site,barrier=Survival.imagineShelter(p,root.Position,household,acceptSite,q)
+    if not site then
+-    if not group and Survival.prepareSite(p,t,root.Position,acceptSite,barrier) then return end
++    if not workshop and not group and Survival.prepareSite(p,t,root.Position,acceptSite,barrier) then return end
+     return Survival.modularStop(p,t,q,barrier or "No locally surveyed building site","blocked")
+    end
+   end
+  end
+  if not Survival.modularSiteAllowed(p,t,site) then return Survival.modularStop(p,t,q,"Site investment or reservation changed","blocked") end
+- t.site=site;if not group then p.shelterSite=table.clone(site) end;q.site=table.clone(site);o.site=table.clone(site)
++ t.site=site;if not workshop and not group then p.shelterSite=table.clone(site) end;q.site=table.clone(site);o.site=table.clone(site)
+  if group then Survival.cwSite(p,t) end
+  if not Survival.homeAssessmentNear(p,site) and not t.action and not t.workId then
+   moveTo(p,Vector3.new(site.x,site.groundY+3,site.z),12);return
+@@ -15976,14 +16015,16 @@
+   end
+   local function allowed(rec) return rec.position and math.abs(rec.position.X-site.x)<=site.hx+.1 and math.abs(rec.position.Z-site.z)<=site.hz+.1 and Survival.workAllowed(p,rec,t.cwGroup) end
+   local function preference(kind) return p:sparkPreference("build:"..kind) end
+-  local action,trace=ConstructionMind.planNextAction(p.identityKey,site,affordable,true,preference,allowed,context)
++  local action,trace
++  if workshop and ev and ev.entrance and ev.accessible~=false then action=Survival.workshopBenchPlan(p,site) end
++  if not action then action,trace=ConstructionMind.planNextAction(p.identityKey,site,affordable,true,preference,allowed,context) end
+   q.lastBarriers=trace and trace.rejected or {}
+   if not action then
+    -- An unaffordable option is a real prerequisite, not permission to place.
+    action=ConstructionMind.planNextAction(p.identityKey,site,nil,false,preference,allowed,context)
+    if not action then
+     Survival.resetPendingConstructionMaterials(o);q.nextStep=nil
+-    if not group and not p.homeSite and Survival.spatialReconsider(p,t,q,o,ev,"No legal functional improvement",trace) then p.lastConstructTick=simTick;p.task=nil;Survival.routeStop(p);return end
++    if not workshop and not group and not p.homeSite and Survival.spatialReconsider(p,t,q,o,ev,"No legal functional improvement",trace) then p.lastConstructTick=simTick;p.task=nil;Survival.routeStop(p);return end
+     return Survival.modularStop(p,t,q,"No legal functional improvement in current survey","blocked")
+    end
+   end
+@@ -16015,9 +16056,9 @@
+   Survival.count("modularComponentsCompleted")
+   local ev=ConstructionMind.evaluateSite(site)
+   if Survival.modularFinish(p,t,q,o,site,ev) then return end
+-  if Survival.continueConstructionSession(p,t,ev,"shelter") then Survival.resetConstructionStep(p,t,simTick);return end
++  if not workshop and Survival.continueConstructionSession(p,t,ev,"shelter") then Survival.resetConstructionStep(p,t,simTick);return end
+   -- Other ambitions regain a decision boundary after a bounded work session.
+-  p:sparkProjectStatus(simTick,"shelter","paused","Component completed; remaining dwelling work can resume")
++  p:sparkProjectStatus(simTick,projectKind,"paused","Component completed; remaining work can resume")
+   p.task=nil;Survival.routeStop(p);return
+  end
+  local action=t.action
+@@ -16040,6 +16081,10 @@
+  if why then return Survival.modularStop(p,t,q,why,"blocked") end
+  if not reached or p.task~=t then return end
+  if not Survival.modularSiteAllowed(p,t,site) or not Survival.placementContact(p,action) then return end
++ if workshop and action.type=="workbench" and (not ConstructionMind.furnishingPreservesEntrance(site,"workbench",action.position,action.rotationY) or not LandWorks.furnishingClear(p,"workbench",action.position,action.rotationY)) then
++  Survival.rememberPlacementFailure(p,action,"Workshop access changed","placement")
++  return Survival.modularStop(p,t,q,"Workshop access changed","blocked")
++ end
+  local placed=Construction.placeComponent(p,action.type,action.position,action.rotationY or 0,{tick=simTick})
+  if not placed.success then
+   Survival.rememberPlacementFailure(p,action,placed.reason or "Placement failed","placement")
+@@ -17962,7 +18007,7 @@
+  for i=#rows,1,-1 do if rows[i].key==key then table.remove(rows,i) end end
+  rows[#rows+1]={key=key,x=c.position.X,y=c.position.Y,z=c.position.Z,geometry=Construction.localGeometryKey(c.position.X,c.position.Z,20,20),tick=simTick,reviewAfter=simTick+180,reason=reason,scope=scope or "placement"}
+  while #rows>24 do table.remove(rows,1) end
+- local project=state.projects and state.projects.shelter
++ local project=state.projects and state.projects[p.task and p.task.type=="workshopBuild" and "workshop" or "shelter"]
+  if project and scope~="approach" then project.nextStep=nil; if project.imagination then project.imagination.pendingStep=nil; project.imagination.pendingCost=nil; project.imagination.obstacle=reason end end
+ end
+ function Survival.placementFilter(p)
+@@ -18577,11 +18622,16 @@
+  if HKDiag.town and HKDiag.town.hasWorkshop(p) then return nil end
+  local root=p.model and p.model.PrimaryPart
+  if not root then return nil end
+- if (p.inventory and p.inventory.wood or 0)<16 then
+-  local option,search=Survival.prerequisiteGather(p,"wood")
+-  if not option and search then option=Survival.prerequisiteSearchOption(p,"wood") end
+-  if option then option.weight=1.2+(traits.community or 0) end
+-  return option
++ local q=p.spark and p.spark.projects and p.spark.projects.workshop
++ local cost=q and q.nextStep and q.nextStep.cost
++ if type(cost)=="table" then
++  for _,item in ipairs({"wood","stone"}) do
++   if (p.inventory[item] or 0)<(cost[item] or 0) then
++    local option,search=Survival.prerequisiteGather(p,item)
++    if not option and search then option=Survival.prerequisiteSearchOption(p,item) end
++    if option then option.weight=1.2+(traits.community or 0);return option end
++   end
++  end
+  end
+  return {type="workshopBuild",weight=1.2+(traits.community or 0)}
+ end
+@@ -18611,7 +18661,7 @@
+ end
+ function Survival.workshopBuildStep(p,t)
+  if p.isChild or not p.alive or HKDiag.town.hasWorkshop(p) then p.task=nil;return end
+- Survival.planStep(p,t,"Workshop")
++ doConstruct(p)
+ end
+ function Survival.workshopWorkPoint(c,pos)
+  if HKDiag.town and HKDiag.town.workPoint and HKDiag.town.workPoint(c,pos) then return true end
+@@ -24118,6 +24168,7 @@
+  end
+  if old and p.task~=old and old.type=="benchCraft" and old.benchAttempt and not old.benchAttempt.ended then Survival.benchAttempt(p,old,nil,"interrupted",old.navigationDeferredTick and "computational_wait" or "undertaking replaced or approach ended") end
+  if old and p.task~=old and old.type=="knowledgeLearn" and (not old.studyAttempt or not old.studyAttempt.ended) then Survival.studyPause(p,"Undertaking interrupted or replaced","undertaking_interrupted",old) end
++ if old and p.task~=old and old.type=="workshopBuild" then local q=p.spark and p.spark.projects and p.spark.projects.workshop;if q and q.status=="active" then p:sparkProjectStatus(simTick,"workshop","paused","Workshop undertaking interrupted") end end
+  if old and p.task~=old and old.workshopAdaptive then Survival.workshopAdaptiveSurveyFinish(p,old,"interrupted") end
+  if old and p.task~=old and p.localDepartureTask==old then
+   if Survival.departureFinish then Survival.departureFinish(p,"interrupted","undertaking ended or replaced") end
+@@ -24305,8 +24356,7 @@
+  elseif k=="repairTool" then return Survival.toolCareOption(p,{industriousness=.75,curiosity=.5,community=.5},HKDiag.town.bench(i))
+  elseif k=="Workshop" or k=="House" then
+   if k=="House" and HKDiag.town.hasHome(p) or k=="Workshop" and HKDiag.town.hasWorkshop(p) then return end
+-  if (p.inventory.wood or 0)<16 then return Survival.productionMaterial(p,{wood=16},"village",2,false) end
+-  return {type=k=="House" and "construct" or "workshopBuild"}
++   return {type=k=="House" and "construct" or "workshopBuild"}
+  elseif k=="garden_bed" or k=="hearth" then
+   local cost=Construction.getComponentType(k).cost
+   local plan=Survival.productionMaterial(p,cost,"village",2,false)
+@@ -24506,7 +24556,7 @@
+  if kind=="gatheringVisit" then Survival.count("gatheringVisit_timeout"); p.gatheringRetry=simTick+120 end
+  if kind=="marketVisit" then Survival.count("marketVisit_timeout"); p.marketRetry=simTick+120 end
+  if kind=="supplyShed" then p.supplyShedRetry=simTick+100; HKDiag.supplyYardError="Shed task timeout" end
+- if kind=="workshopBuild" then p.workshopRetry=simTick+80; HKDiag.workshopBlocker="Workshop task timeout" end
++ if kind=="workshopBuild" then p.workshopRetry=simTick+80; HKDiag.workshopBlocker="Workshop task timeout";p:sparkProjectStatus(simTick,"workshop","paused","Workshop task timeout") end
+  if kind=="relight" then p.lastLightWork=simTick end
+  if kind=="cookMeal" then p.cookRetry=simTick+80 end
+  if kind=="sharedFood" then p.sharedFoodRetry=simTick+40 end
+--- a/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/Township.luau
++++ b/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/Township.luau
+@@ -190,8 +190,8 @@
+ end
+ function T.build(p,kind,style,size,tick,rejected)
+  if not p or not p.model or not p.model.PrimaryPart or not p.alive then return false,"Builder unavailable" end
+- -- NPC homes and ordinary furnishings use the paid modular executor.
+- if not p.isPlayer and kind~="Workshop" then return false,"Autonomous construction requires local modular planning" end
++ -- All autonomous ordinary buildings use the paid modular executor.
++ if not p.isPlayer then return false,"Autonomous construction requires local modular planning" end
+  local main=kind=="House" or kind=="Workshop"
+  local i=index(p)
+  if p.isPlayer then
+@@ -248,9 +248,49 @@
+  return false,last
+ end
+ local kitVisual={}
++-- Establish a workplace from existing paid physical components, not a facade.
++function T.modularSpace(site,owner,stand)
++ if not site or not stand or math.abs(stand.X-site.x)>=site.hx or math.abs(stand.Z-site.z)>=site.hz then return end
++ local fi,ri=T.C.floorAt(stand,stand.Y-3),T.C.getOverheadCover(stand,stand.Y+2)
++ if not fi or not ri then return end
++ local floor,roof=T.C.getComponent(fi),T.C.getComponent(ri)
++ local function valid(c)
++  return c and c.progress>=1 and T.C.validIncarnation(c.incarnation) and c.payment and c.payment.payer==owner and math.abs(c.position.X-site.x)<=site.hx and math.abs(c.position.Z-site.z)<=site.hz
++ end
++ if valid(floor) and valid(roof) and T.C.isFloor(floor.type) and T.C.isRoof(roof.type) then return floor,roof end
++end
++function T.registerModularWorkshop(p,site,c,stand,tick)
++ if not p or not p.alive or p.isChild or not c or c.type~="workbench" or c.progress<1 or not T.C.validIncarnation(c.incarnation) or not c.payment or c.payment.payer~=p.identityKey then return false end
++ if not site or not stand or T.C.getComponent(c.id)~=c or (stand-c.position).Magnitude>9 or math.abs(c.position.X-site.x)>=site.hx or math.abs(c.position.Z-site.z)>=site.hz then return false end
++ local floor,roof=T.modularSpace(site,p.identityKey,stand)
++ if not floor then return false end
++ local i=index(p)
++ local existing
++ for _,q in ipairs(T.state.buildings) do
++  if q.kind=="Workshop" and q.modular and q.owner==p.identityKey and q.town==i and q.x==site.x and q.z==site.z and q.y==site.groundY and q.w==site.hx and q.h==site.hz then existing=q;break end
++  if q.kind=="Workshop" and q.bench==c.id and q.benchLife==c.incarnation then return false end
++ end
++ if existing and T.modularBench(existing)==c then return true end
++ local q={town=i,kind="Workshop",modular=true,site=table.clone(site),x=site.x,y=site.groundY,z=site.z,w=site.hx,h=site.hz,owner=p.identityKey,bench=c.id,benchLife=c.incarnation,roof=roof.id,roofLife=roof.incarnation,floor=floor.id,floorLife=floor.incarnation,stand={x=stand.X,y=stand.Y,z=stand.Z},walls={}}
++ if existing then
++  q.uses=existing.uses;q.lastUse=existing.lastUse
++  for k,value in pairs(q) do existing[k]=value end
++ else T.state.buildings[#T.state.buildings+1]=q end
++ S.advance(i,"Workshop",tick,p.identityKey)
++ if (T.state.works[i].spares or 0)>0 then T.showKits(i) end
++ return true
++end
++function T.modularBench(q)
++ local c=q.bench and T.C.getComponent(q.bench)
++ if not c or c.incarnation~=q.benchLife or c.progress<1 or c.type~="workbench" or not c.payment or c.payment.payer~=q.owner or not q.stand then return end
++ local floor,roof=T.modularSpace(q.site,q.owner,v(q.stand.x,q.stand.y,q.stand.z))
++ if floor and floor.id==q.floor and floor.incarnation==q.floorLife and roof.id==q.roof and roof.incarnation==q.roofLife then return c,q end
++end
+ function T.bench(i)
+  for _,q in ipairs(T.state.buildings) do
+-  if q.kind=="Workshop" and q.town==i then
++  if q.kind=="Workshop" and q.town==i and q.modular then
++   local c=T.modularBench(q);if c then return c,q end
++  elseif q.kind=="Workshop" and q.town==i then
+    local roof=T.C.getComponent(q.roof)
+    if roof and roof.type=="grand_roof" and roof.progress==1 and (not q.roofLife or roof.incarnation==q.roofLife) then
+     local function fits(c)
+@@ -271,6 +311,7 @@
+  if not c or c.type~="workbench" then return false end
+  for _,q in ipairs(T.state.buildings) do
+   if q.kind=="Workshop" and c.id==q.bench and c.incarnation==q.benchLife then
++   if q.modular then return T.modularBench(q)~=nil and T.modularSpace(q.site,q.owner,pos)~=nil end
+    return math.abs(pos.X-q.x)<q.w-.5 and math.abs(pos.Z-q.z)<q.h-.5 and T.C.floorAt(pos,pos.Y-3)~=nil and T.C.getOverheadCover(pos,pos.Y+2)==q.roof
+   end
+  end
+@@ -297,7 +338,7 @@
+ function T.benchSite(i)
+  if T.bench(i) then return end
+  for _,q in ipairs(T.state.buildings) do
+-  if q.kind=="Workshop" and q.town==i then
++  if q.kind=="Workshop" and q.town==i and not q.modular then
+    local roof=T.C.getComponent(q.roof)
+    if roof and roof.progress==1 and roof.type=="grand_roof" and (not q.roofLife or q.roofLife==roof.incarnation) then
+     local stand=v(q.x,q.y+3.5,q.z)
+@@ -349,7 +390,13 @@
+ function T.workshopUse(p,c,kind,floor,roof,tick)
+  if not p.identityKey or c.type~="workbench" or c.progress<1 or not floor or not roof or (kind~="craft" and kind~="repair" and kind~="medicine" and kind~="bundle") then return false end
+  for _,q in ipairs(T.state.buildings) do
+-  if q.kind=="Workshop" and math.abs(c.position.X-q.x)<q.w and math.abs(c.position.Z-q.z)<q.h then
++  if q.kind=="Workshop" and q.modular and c.id==q.bench and c.incarnation==q.benchLife then
++   local root=p.model and p.model.PrimaryPart
++   if root and (root.Position-c.position).Magnitude<=9 and T.modularBench(q) then
++    local base,cover=T.modularSpace(q.site,q.owner,root.Position)
++    if base and base.id==floor and cover.id==roof then q.uses=(q.uses or 0)+1;q.lastUse={actor=p.identityKey,tick=tick,kind=kind,bench=c.id,incarnation=c.incarnation};return true end
++   end
++  elseif q.kind=="Workshop" and not q.modular and math.abs(c.position.X-q.x)<q.w and math.abs(c.position.Z-q.z)<q.h then
+    local cover=T.C.getComponent(roof);local base=T.C.getComponent(floor)
+    if cover and base and cover.type=="grand_roof" and base.type=="grand_floor" and cover.progress==1 and base.progress==1 and math.abs(cover.position.X-q.x)<q.w and math.abs(cover.position.Z-q.z)<q.h and math.abs(base.position.X-q.x)<q.w and math.abs(base.position.Z-q.z)<q.h then
+     q.uses=(q.uses or 0)+1;q.lastUse={actor=p.identityKey,tick=tick,kind=kind,bench=c.id,incarnation=c.incarnation};return true
+@@ -374,7 +421,7 @@
+ end
+ function T.hasWorkshop(p)
+  local i=index(p)
+- for _,q in ipairs(T.state.buildings) do if q.town==i and q.kind=="Workshop" and T.C.getComponent(q.roof) then return true end end
++ for _,q in ipairs(T.state.buildings) do if q.town==i and q.kind=="Workshop" and (q.modular and T.modularBench(q) or not q.modular and T.C.getComponent(q.roof)) then return true end end
+  return false
+ end
+ function T.volunteer(p,tick)
+@@ -401,11 +448,7 @@
+      local g=r.ground(center.X+(j%4-2)*4,center.Z+8+math.floor(j/4)*4) or center
+      p.model:PivotTo(cf(g+v(0,3,0)))
+      p.homeSite=nil;p.shelterSite=nil;p.constructWorkId=nil;p.furnishGoal=nil
+-     if not p.isChild then
+-      -- Initial placement is not authority over an individual's vocation.
+-      for _,k in ipairs({"wood","stone","fiber","food","berries","berrySeeds","treeSeeds"}) do p.inventory[k]=0 end
+-      p:sparkEvent(tick,"foundingSupplies",{wood=0,fiber=0})
+-     end
++     -- Placement is not authority to erase personally allocated supplies.
+      local state=p:sparkState()
+      for _,k in ipairs({"bed","chest","workbench","shelter","hearth","garden_bed"}) do
+       if state.blockedCapabilities then state.blockedCapabilities[k]=nil end
+@@ -416,7 +459,7 @@
+    end
+   end
+  end
+- for _,q in ipairs(T.state.buildings) do dress(q) end
++ for _,q in ipairs(T.state.buildings) do if not q.modular then dress(q) end end
+  if T.civicInit then T.civicInit(tick) end
+ end
+ function T.step(tick)

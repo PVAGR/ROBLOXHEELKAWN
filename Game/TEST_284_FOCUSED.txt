@@ -1,0 +1,15 @@
+test_bridge_funded_pending (__main__.Accounting.test_bridge_funded_pending) ... ok
+test_funded_pending_not_travel (__main__.Accounting.test_funded_pending_not_travel) ... ok
+test_sparse_known_stack_prioritized_and_malformed_unknown (__main__.Accounting.test_sparse_known_stack_prioritized_and_malformed_unknown) ... ok
+test_changed_choice_rejected (__main__.Offers.test_changed_choice_rejected) ... ok
+test_distinct_families_and_exact_selection (__main__.Offers.test_distinct_families_and_exact_selection) ... ok
+test_fresh_hypothesis_replaces_old (__main__.Planning.test_fresh_hypothesis_replaces_old) ... ok
+test_inaccessible_pool_excluded (__main__.Planning.test_inaccessible_pool_excluded) ... ok
+test_one_snapshot_and_superseded_hypothesis (__main__.Planning.test_one_snapshot_and_superseded_hypothesis) ... ok
+test_retained_action_not_replanned (__main__.Planning.test_retained_action_not_replanned) ... ok
+test_discretionary_invite_deferred_not_consumed (__main__.Social.test_discretionary_invite_deferred_not_consumed) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.025s
+
+OK

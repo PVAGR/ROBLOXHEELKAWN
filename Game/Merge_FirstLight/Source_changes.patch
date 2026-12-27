@@ -1,0 +1,1807 @@
+--- a/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ b/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -5,10 +5,18 @@
+ -- Causal chain: PRESSURE -> INDIVIDUAL DECISION -> PHYSICAL ACTION
+ --              -> FACTUAL EVENT -> MEMORY -> CONSEQUENCE -> FUTURE DECISION
+ 
++local function startWorld()
+ local ServerStorage = game:GetService("ServerStorage")
+ local Workspace = game:GetService("Workspace")
+ local ReplicatedStorage = game:GetService("ReplicatedStorage")
+ Workspace:SetAttribute("HeelKawnStartup", "Loading modules")
++assert(game:GetService("RunService"):IsStudio(),"This local test world is for Studio Play only")
++Workspace:SetAttribute("HeelKawnBuild","HK286")
++Workspace:SetAttribute("HeelKawnGenesisModel",false)
++Workspace:SetAttribute("HeelKawnGenesisDisabled",false)
++Workspace:SetAttribute("HeelKawnCreatorBoardDisabled",true)
++Workspace:SetAttribute("HeelKawnAllowTestMutations",false)
++Workspace:SetAttribute("HeelKawnSessionOnly",true)
+ Workspace:SetAttribute("HeelKawnStartupError", "")
+ Workspace:SetAttribute("HeelKawnLiveTick", 0)
+ Workspace:SetAttribute("HeelKawnCompletedTick", 0)
+@@ -70,7 +78,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK284-decision-funding-qualification", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK286-FirstLight", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+ Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
+@@ -91,6 +99,8 @@
+  end)
+ end
+ HKDiag.creatorBoard = require(ServerStorage.HeelKawn.CreatorBoard)
++HKDiag.book=require(ServerStorage.HeelKawn.VillageBook)
++HKDiag.benchMemory=require(ServerStorage.HeelKawn.WorkshopMemory)
+ HKDiag.creatorLetters = HKDiag.creatorBoard.new()
+ HKDiag.genesis.proposalObserver=function(payload,result,village) HKDiag.creatorBoard.recordProposal(HKDiag.creatorLetters,payload,result,village) end
+ HKDiag.genesis.proposalStatus=function(id,status) HKDiag.creatorBoard.proposalStatus(HKDiag.creatorLetters,id,status) end
+@@ -799,7 +809,20 @@
+ 	local genStats
+ 	if sameSeed and (savedRev == 2 or savedRev == 4 or savedRev == 7 or savedRev == 8 or savedRev == 9 or savedRev == 10 or savedRev == 11) then
+ 		if upgradeUnderground then WorldGeo.generateTerrain(Workspace.Terrain, true) end
+-		genStats = WorldGeo.generateTerrain(Workspace.Terrain, false, WorldGeo.getUpgradeRegions(savedRev))
++		local strips=ServerStorage and ServerStorage:FindFirstChild("HK286Terrain")
++  if savedRev==7 and strips and ServerStorage.HeelKawn:FindFirstChild("TerrainStrips") then
++   local loader=require(ServerStorage.HeelKawn.TerrainStrips)
++   Workspace:SetAttribute("HeelKawnTerrainPath","Cached strips")
++   genStats=loader.apply(WorldGeo,Workspace.Terrain,strips,function(n,total)
++    Workspace:SetAttribute("HeelKawnRegionProgress",n/total)
++   end)
++  end
++  if not genStats then
++   Workspace:SetAttribute("HeelKawnTerrainPath","Full generator")
++   Workspace:SetAttribute("HeelKawnStartup","Generating terrain from the world seed")
++   genStats = WorldGeo.generateTerrain(Workspace.Terrain, false, WorldGeo.getUpgradeRegions(savedRev))
++  end
++  Workspace:SetAttribute("HeelKawnRegionProgress",1)
+ 	else
+ 		genStats = WorldGeo.generateTerrain(Workspace.Terrain, upgradeUnderground, WorldGeo.getGenerationRegions(), true)
+ 	end
+@@ -3201,6 +3224,12 @@
+ function Survival.count(key,amount)
+  Survival.counts[key]=(Survival.counts[key] or 0)+(amount or 1)
+ end
++function Survival.journeyStep(person,key)
++ if person.isPlayer and not person.observerMode then
++  person.firstJourney=person.firstJourney or {}
++  if not person.firstJourney[key] then person.firstJourney[key]=simTick end
++ end
++end
+ -- Artifact records travel with their physical payload; no separate item registry.
+ function Survival.recordFacilityUse(p,c,kind)
+  local root=p.model and p.model.PrimaryPart
+@@ -4871,6 +4900,7 @@
+   if recipe.id=="torch" or recipe.id=="pack" then
+    pcall(LandWorks.record,person,"survivalCraft",{category="experiment",recipe=recipe.id,success=true,ingredients=ingredients},person:fullName().." made a "..recipe.id)
+   end
++  if recipe.id=="stoneTool" then Survival.journeyStep(person,"tool") end
+   Survival.count("successfulExperiments")
+   local station=stationId and Construction.getComponent(stationId)
+   if station then pcall(Survival.recordFacilityUse,person,station,"craft") end
+@@ -6563,7 +6593,7 @@
+     local ok,msg
+     if q.ingredients then ok,msg=Survival.experiment(q.person,q.ingredients) else ok,msg=Survival.craft(q.person,q.recipe) end
+     Survival.count(ok and "craftJobsCompleted" or "craftJobsFailed")
+-    if civDataEvent then civDataEvent:FireClient(player,{type="actionResult",action="gear",success=ok,message=msg,inventory=q.person.inventory,inventoryUsed=q.person:slotsUsed(),inventoryCapacity=q.person:slotCapacity()}) end
++    if civDataEvent then civDataEvent:FireClient(player,{type="actionResult",action="gear",success=ok,message=msg,firstJourney=q.person.firstJourney or {},inventory=q.person.inventory,inventoryUsed=q.person:slotsUsed(),inventoryCapacity=q.person:slotCapacity()}) end
+    else Survival.count("craftJobsCancelled") end
+   end
+  end
+@@ -6641,7 +6671,7 @@
+    elseif q.target then ok,msg,releaseToken=Survival.interact(q.person,q.target,q.selected)
+    elseif q.drop then ok,msg=Survival.drop(q.person,q.drop,q.amount,q.row)
+    else ok,msg=Survival.craft(q.person,q.recipe) end
+-   if civDataEvent then civDataEvent:FireClient(q.player,{type="actionResult",action=q.materialOrderCancel and "materialOrderCancel" or (q.materialTrade and "materialTrade" or (q.wildlife and "wildlife" or (q.stockWithdrawal and "withdrawStock" or (q.target and "interact" or "gear")))),success=ok,message=msg,releaseToken=releaseToken,inventory=q.person.inventory,inventoryUsed=q.person:slotsUsed(),inventoryCapacity=q.person:slotCapacity()}) end
++   if civDataEvent then civDataEvent:FireClient(q.player,{type="actionResult",action=q.materialOrderCancel and "materialOrderCancel" or (q.materialTrade and "materialTrade" or (q.wildlife and "wildlife" or (q.stockWithdrawal and "withdrawStock" or (q.target and "interact" or "gear")))),success=ok,message=msg,releaseToken=releaseToken,firstJourney=q.person.firstJourney or {},inventory=q.person.inventory,inventoryUsed=q.person:slotsUsed(),inventoryCapacity=q.person:slotCapacity()}) end
+   end
+  end
+ end
+@@ -7391,7 +7421,7 @@
+  if target and item~=nil then
+   if type(item)~="string" or #item>200 then return false,"Invalid selected tool" end
+   local kind=item:match("^([^|]+)|") or item
+-  if item~="familyFriend" and item~="familyDecline" and item~="rainInspect" and item~="rainBuild1" and item~="rainBuild2" and item~="rainWater" and item~="rainShare" and item~="fiber" and item~="releaseCrop" and not item:match("^releaseCrop|%d+$") and kind~="water" and kind~="stone" and kind~="hafted" and not Survival.fieldRecipes[kind] then return false,"Invalid selected tool" end
++  if item~="shareWood" and item~="familyFriend" and item~="familyDecline" and item~="rainInspect" and item~="rainBuild1" and item~="rainBuild2" and item~="rainWater" and item~="rainShare" and item~="fiber" and item~="releaseCrop" and not item:match("^releaseCrop|%d+$") and kind~="water" and kind~="stone" and kind~="hafted" and not Survival.fieldRecipes[kind] then return false,"Invalid selected tool" end
+  end
+  if not target and (not Survival.validItem(item) or type(amount)~="number" or not (amount>=1 and amount<math.huge)) then return false,"Invalid drop" end
+  if Survival.pending[player] or #Survival.requests>=64 then return false,"Wait for current action" end
+@@ -7735,7 +7765,7 @@
+             local position,why,valid=LandWorks.buildSnap(person,hit,componentType,rotation)
+             if not valid or not position then return LandWorks.reject(person,mode,why) end
+ 			local r=Construction.placeComponent(person,componentType,position,rotation,{tick=simTick,initialProgress=1,prepared=true})
+-			ok,msg=r.success,r.success and ("Placed completed "..componentType) or r.reason
++			ok,msg=r.success,r.success and ("Placed "..(def.label or componentType:gsub("_"," "))) or r.reason
+ 			if ok then LandWorks.record(person,"constructPlace",{category="construct",action="place",componentId=r.id,componentType=componentType,materials=r.materials,player=true},person:fullName().." placed "..componentType) end
+ 		end
+ 		if ok then person.needs.energy=math.max(0,person.needs.energy-0.012); person.lastToolBuild=simTick; person:gainSkill("building",0.25) end
+@@ -7869,7 +7899,8 @@
+ 		logMessage = person:fullName() .. " gathered " .. gathered .. " berries from " .. best.Name,
+ 		effects = { amount = gathered, resource = berryItem, source = best.Name, category = "forage", alignmentDelta = Config.ALIGNMENT_GAIN_GATHER },
+ 	})
+-	return true, "Foraged " .. gathered .. " " .. SurvivalBerryLabel(berryItem) .. (seed>0 and " + berry seed" or "")
++	Survival.journeyStep(person,"berries")
++ return true, "Foraged " .. gathered .. " " .. SurvivalBerryLabel(berryItem) .. (seed>0 and " + berry seed" or "")
+ end
+ 
+ local function playerChop(person, preferred, tool)
+@@ -7903,7 +7934,8 @@
+ 		logMessage = person:fullName() .. " gathered " .. gathered .. " wood from " .. best.Name,
+ 		effects = { amount = gathered, resource = "wood", source = best.Name, category = "chop", alignmentDelta = Config.ALIGNMENT_GAIN_GATHER },
+ 	})
+-	return true, "Chopped " .. gathered .. " wood"
++	Survival.journeyStep(person,"wood")
++ return true, "Chopped " .. gathered .. " wood"
+ end
+ 
+ function LandWorks.useVegetationTool(person,node,resource,selected,deliberate,observedHit)
+@@ -7953,7 +7985,8 @@
+ 		logMessage = person:fullName() .. " gathered " .. mineAmount .. " stone from " .. best.Name,
+ 		effects = { amount = mineAmount, resource = "stone", source = best.Name, category = "mine", alignmentDelta = Config.ALIGNMENT_GAIN_GATHER },
+ 	})
+-	return true, "Mined "..mineAmount.." stone"
++	Survival.journeyStep(person,"stone")
++ return true, "Mined "..mineAmount.." stone"
+ end
+ 
+ local function playerCraft(person)
+@@ -8106,11 +8139,18 @@
+  return amounts
+ end
+ 
+-local function playerDeliver(person)
++local function playerDeliver(person,oneWood)
+  local pool,node=Survival.sharedFoodSource(person)
+  if not pool or not Survival.sharedFoodContact(person,node) then return false,"Reach your settlement's storage surface" end
+  local cap=Survival.stockCapacity(pool)
+- local w,s,b=Survival.commitDelivery(person,pool,cap,0)
++ local woodOnly,keepBerries
++ if oneWood then
++  local inv=person.inventory
++  if not Survival.stockQuantity(inv.wood) or inv.wood<1 then return false,"Gather wood from a tree first" end
++  woodOnly={wood=inv.wood-1,stone=inv.stone}
++  keepBerries=inv.berries
++ end
++ local w,s,b=Survival.commitDelivery(person,pool,cap,keepBerries or 0,woodOnly)
+  if w==nil then return false,"Invalid stored quantities" end
+  if w == 0 and s == 0 and b == 0 then return false, "Nothing to deliver" end
+ 	if w > 0 then
+@@ -8140,7 +8180,8 @@
+ 	if pool==stockpile and not pcall(updateStockpileVisuals) then Survival.count("stockpileVisualFailures") end
+ 	person:addProgression("deeds", Config.PROG_GAIN_DELIVER)
+ 	adjustHarmonyIndex(Config.HARMONY_GAIN_DELIVER, person)
+-	return true, "Delivered resources to stockpile"
++	if w>0 then Survival.journeyStep(person,"shared") end
++ return true, string.format("Stored %d wood, %d stone and %d food",w,s,b)
+ end
+ 
+ local function playerBuild(person)
+@@ -8955,6 +8996,11 @@
+  local hit,why=LandWorks.ray(person,target); if not hit then return false,why end
+  if simTick-(person.lastInteract or -999)<1 then return false,"Wait for the next action" end
+  person.lastInteract=simTick
++ if selected=="shareWood" then
++  local _,node=Survival.sharedFoodSource(person)
++  if not node or not (hit.Instance==node or hit.Instance:IsDescendantOf(node)) then return false,"Aim at your stockpile" end
++  return playerDeliver(person,true)
++ end
+  if selected=="releaseCrop" or type(selected)=="string" and selected:match("^releaseCrop|%d+$") then
+   local id=LandWorks.hitComponentId(hit); local c=id and Construction.getComponent(id)
+   return Survival.gardenReleasePlayer(person,c,selected)
+@@ -10319,7 +10365,9 @@
+  local distant=dx*dx+dz*dz>24*24
+  return not distant,distant
+ end
++require(ServerStorage.HeelKawn.CloseApproach).start(Construction,Survival,game:GetService("RunService"))
+ local function moveTo(person,targetPos,range,speed)
++ if person and Survival.endCloseStep then Survival.endCloseStep(person) end
+  if not person or typeof(targetPos)~="Vector3" then return false end
+  local hum=person.humanoid; local root=person.model and person.model.PrimaryPart
+  if not hum or hum.Health<=0 or not root then return false end
+@@ -10375,6 +10423,9 @@
+  targetSpeed=Survival.motionSpeed(targetSpeed)
+  targetSpeed=Survival.approachMotionSpeed(person,pos,waypoint,targetSpeed,person.navigation and person.navigation.departure)
+  if hum.WalkSpeed~=targetSpeed then hum.WalkSpeed=targetSpeed end
++ if Survival.closeStep and Survival.closeStep(person,waypoint,targetSpeed) then
++  person.model:SetAttribute("NPCAction",nil);person.moveTick=simTick;return false
++ end
+  if not person.moveTarget or (person.moveTarget-waypoint).Magnitude>0.4 or simTick-(person.moveTick or -999)>12 then
+   person.model:SetAttribute("NPCAction",nil); hum:MoveTo(waypoint); person.moveTarget=waypoint; person.moveTick=simTick
+  end
+@@ -10786,6 +10837,7 @@
+  end
+ end
+ function Survival.routeStop(p,why)
++ if Survival.endCloseStep then Survival.endCloseStep(p) end
+  if Survival.departureFinish then Survival.departureFinish(p,why and "failed" or "interrupted",why or "route stopped") end
+  p.departureResuming=nil; p.localDepartureTask=nil
+  local root=p.model and p.model.PrimaryPart; if root and p.humanoid then p.humanoid:MoveTo(root.Position) end
+@@ -15514,6 +15566,12 @@
+ function Survival.taskFromDesire(person,d)
+  local t={}; for k,v in pairs(d) do if k~="weight" and k~="intentKind" and k~="intentReason" and k~="supplyReview" and k~="timberReview" then t[k]=v end end
+  if t.type=="knowledgeLearn" then t.lessonSelectedTick=simTick end
++ if t.seedGather then Survival.count("forestryTripsSelected") end
++ if d.returnBenchId and d.productionKind=="tool" and d.productionCost then
++  if d.benchFollowUp then Survival.count("benchFollowUpChoices") end
++  person.productionReserve={cost=table.clone(d.productionCost),untilTick=simTick+150}
++  if d.type=="benchCraft" then person.benchReturn=nil else HKDiag.benchMemory.plan(person,d,simTick) end
++ end
+  if t.communityHearth and person.model and person.model.PrimaryPart then t.communityHearthOrigin=person.model.PrimaryPart.Position end
+  if t.type=="trialHarvest" then
+   local q,m=LandWorks.trialReturnMemory(person)
+@@ -16164,7 +16222,15 @@
+     missing=true
+     local reserve=Survival.reservePossessionPlan(p,item,q.cost[item]); if reserve then return reserve,"Retrieve remembered experiment materials" end
+     local gather,canGather=Survival.prerequisiteGather(p,item)
+-    if gather then q.detail="Obtain "..item; return gather,q.detail end
++    if gather then
++     q.detail="Obtain "..item
++     -- This personal trial can need timber before stone for a quarry tool.
++     -- An accepted commission above still has its own commitments.
++     if item=="stone" and gather.type=="chop" then
++      gather.quarryTimber=true;q.detail="Gather wood for quarry tools"
++     end
++     return gather,q.detail
++    end
+     if canGather and not search then search=Survival.prerequisiteSearchOption(p,item) end
+    end
+   end
+@@ -16948,6 +17014,18 @@
+  p.task=nil
+ end
+ 
++-- Several plans may call for the same ordinary trip. Preserve the single
++-- best weight and a real observed target. Never merge paid or reserved work.
++function Survival.timberOption(options,d)
++ for _,other in ipairs(options) do
++  if other.type=="chop" and (other.seedGather or other.quarryTimber) and (not d.resourceTarget or other.resourceTarget==d.resourceTarget) then
++   other.weight=math.max(other.weight,d.weight)
++   if d.quarryTimber then other.quarryTimber=true end
++   return
++  end
++ end
++ options[#options+1]=d
++end
+ function Survival.forestryPlan(p)
+  local state=p:sparkState(); local f=state.forestry
+  if f and simTick<(f.nextReview or 0) then return nil end
+@@ -16976,7 +17054,7 @@
+  if (p.inventory.treeSeeds or 0)<1 then
+   local reserve=Survival.reservePossessionPlan(p,"treeSeeds",1)
+   if reserve then f.barrier=nil; return reserve,"Retrieve remembered seed for future timber" end
+-  local tree=nearestTree(p); if tree and p:freeFor("wood")>0 and p:freeFor("treeSeeds")>0 then return {type="chop",resourceTarget=tree},"Gather timber and obtain seed" end
++  local tree=nearestTree(p); if tree and p:freeFor("wood")>0 and p:freeFor("treeSeeds")>0 then return {type="chop",resourceTarget=tree,seedGather=true},"Gather timber and obtain seed" end
+   f.barrier="No accessible seed or carrying space"; p:sparkProjectStatus(simTick,"forestry","blocked",f.barrier); return nil
+  end
+  local site=LandWorks.findPlantSite(p,center,f.anchor)
+@@ -18040,6 +18118,7 @@
+   local r=Construction.advanceProgress(c.id,Config.CONSTRUCT_PROGRESS_PER_TICK,p,simTick)
+   if not r.success then stop(r.reason or "Workshop work rejected"); return end
+   if r.progress>before then t.workshopLastLaborTick=simTick end
++  if before<1 and r.progress>=1 and (i==6 or i==7) then HKDiag.benchMemory.see(p,c,simTick) end
+   p.needs.energy=math.max(0,p.needs.energy-.008); p:gainSkill("building",1)
+   if r.progress>=1 then
+    Survival.count("workshopComponentsCompleted"); if i==6 then Survival.count("workshopsCompleted") elseif i==7 then Survival.count("workshopExtraBenchesCompleted") end
+@@ -18483,6 +18562,7 @@
+    if d>32 then return end
+    local hit=LandWorks.ray(p,c.position); if not hit or LandWorks.hitComponentId(hit)~=c.id then return end
+   end
++  if not remembered and kind=="workbench" then HKDiag.benchMemory.see(p,c,simTick) end
+   seen[c.id]=true
+   -- At most six studs of extra travel for predicted sheltered working space.
+   if d>score+6 then return end
+@@ -18495,6 +18575,11 @@
+   if c and Construction.validIncarnation(ref.incarnation) and c.incarnation==ref.incarnation then consider(c,true) end
+  end
+  for _,c in ipairs(Construction.getNearXZ(root.Position.X,root.Position.Z,32)) do consider(c,false) end
++ if kind=="workbench" then
++  HKDiag.benchMemory.recall(p,simTick,Construction,function(c)
++   if (c.position-root.Position).Magnitude<=96 then consider(c,true) end
++  end)
++ end
+  if kind=="workbench" and Survival.workshop then
+   local q=Survival.workshop;local ref=q.rows and q.rows[6];local extra=q.expansion and q.rows and q.rows[7]
+   local function matches(c,r) return c and r and c.id==r.id and c.incarnation==r.incarnation end
+@@ -18696,7 +18781,8 @@
+    if affordable and Survival.productionCapacity(p,cost,nil) then
+     options[#options+1]={type="benchCraft",componentId=bench.id,componentIncarnation=bench.incarnation,productionKind="tool",productionCost=cost,learnedPracticeIntent=untested==true,weight=weight}
+    elseif not affordable and hunger>=.55 and energy>=.45 then
+-    local d=Survival.productionMaterial(p,cost,"tool",weight*.65,false); if d then options[#options+1]=d end
++    local d=Survival.productionMaterial(p,cost,"tool",weight*.65,false)
++    if d then d.returnBenchId=bench.id; d.returnBenchIncarnation=bench.incarnation; options[#options+1]=d end
+    end
+   end
+  end
+@@ -19449,7 +19535,18 @@
+      -- Periodic seed investment competes with other projects before artisan supply trips.
+      if needs.energy>=0.45 and needs.hunger>=0.55 then
+       local forestTask,forestReason=Survival.forestryPlan(person)
+-      if forestTask and (not person.stallRetry or (person.stallRetry[forestTask.type] or 0)<=simTick) then person.task=forestTask; Survival.noteEarlyAmbition(person); Survival.count("forestryTripsSelected"); HKDiag.decision(person,"forestry: "..forestReason); return end
++      if forestTask and (not person.stallRetry or (person.stallRetry[forestTask.type] or 0)<=simTick) then
++       if forestTask.seedGather then
++        -- An empty seed pouch is an opportunity. Keep emergency needs,
++        -- actual planting, committed offers and real project costs intact.
++        if not Survival.spatialDeferred(person) then
++         forestTask.weight=.36+.38*p.industriousness+.26*p.community+(person.profession=="Woodcutter" and .24 or 0)
++         Survival.timberOption(materialOptions,forestTask)
++        end
++       else
++        person.task=forestTask; Survival.noteEarlyAmbition(person); Survival.count("forestryTripsSelected"); HKDiag.decision(person,"forestry: "..forestReason); return
++       end
++      end
+       if (inv.berrySeeds or 0)>=1 and simTick>=(person.berryPlantReview or 0) and ((inv.berries or 0)<18 or (pool.food or 0)<20) then
+        person.berryPlantReview=simTick+80
+        local site=LandWorks.findBerrySite(person)
+@@ -19461,7 +19558,12 @@
+      local supply=Survival.supplyOpportunity(person,p,pool,belief)
+      if supply then person.task=Survival.taskFromDesire(person,supply); Survival.noteEarlyAmbition(person); HKDiag.decision(person,"elective: replenish observed settlement supplies"); return end
+      local artisanTask,artisanReason=Survival.artisanPlan(person,p)
+-     if artisanTask then person.task=artisanTask; Survival.noteEarlyAmbition(person); HKDiag.decision(person,"artisan: "..artisanReason); return end
++     if artisanTask and artisanTask.quarryTimber then
++      if not Survival.spatialDeferred(person) then
++       artisanTask.weight=.48+.55*p.curiosity
++       Survival.timberOption(materialOptions,artisanTask)
++      end
++     elseif artisanTask then person.task=artisanTask; Survival.noteEarlyAmbition(person); HKDiag.decision(person,"artisan: "..artisanReason); return end
+      local imaginedTask=Survival.imaginationNeed(person)
+      if imaginedTask and (not person.stallRetry or (person.stallRetry[imaginedTask.type] or 0)<=simTick) then person.task=imaginedTask; Survival.noteEarlyAmbition(person); HKDiag.decision(person,"imagination: satisfy outstanding prerequisite"); return end
+      local prep=person:sparkState().terrainPreparation
+@@ -19478,7 +19580,7 @@
+      end
+      if not Survival.spatialDeferred(person) and (person.shelterSite or not person.homeSite) and (pool.wood or 0)+(inv.wood or 0)<5 and person:freeFor("wood")>0 then
+       local tree=nearestTree(person)
+-      if tree then materialOptions[#materialOptions+1]={type="chop",resourceTarget=tree,weight=0.65+p.ambition*0.35}
++      if tree then Survival.timberOption(materialOptions,{type="chop",resourceTarget=tree,weight=0.65+p.ambition*0.35})
+       elseif simTick-(person.lastTimberSearch or -999)>35 then
+        materialOptions[#materialOptions+1]={type="roam",seekResource="wood",weight=0.25+p.curiosity*0.45,timberReview=true}
+       end
+@@ -19491,6 +19593,10 @@
+ 	-- then roll a weighted random choice. Personality shapes the weights
+ 	-- so each NPC feels like an individual making their own choices.
+ 	local desires = materialOptions
++ do
++  local follow=HKDiag.benchMemory.followUp(person,p,simTick,Construction,Survival,needs)
++  if follow then desires[#desires+1]=follow;Survival.count("benchFollowUpOffers") end
++ end
+  local trialReturn=LandWorks.trialReturnOption(person,p); if trialReturn then table.insert(desires,trialReturn) end
+  local shed=Survival.supplyShedOption(person,p); if shed then desires[#desires+1]=shed end
+  local workshop=Survival.workshopOption(person,p); if workshop then desires[#desires+1]=workshop end
+@@ -19588,7 +19694,7 @@
+ 		local urgency = math.clamp(woodDeficit / order.wood, 0, 1)
+ 		local w = 0.15 + p.industriousness * 0.35 + urgency * 0.3
+ 		if person.profession == "Woodcutter" then w += 0.45 end
+-		table.insert(desires, { type = "chop", weight = w })
++		Survival.timberOption(desires,{type="chop",weight=w})
+ 	end
+ 
+ 	-- Delivery competes with private use; no terrain-alignment penalty for carrying.
+@@ -26264,6 +26370,18 @@
+ 	-- nearby farm soil.
+ 	LandWorks.processRequests()
+ 	HKDiag.measure("survival",Survival.tick)
++ -- Report actual queued work. A pause, interrupted session or slow frame
++ -- cannot advance this indicator beyond what the server has processed.
++ for plr in pairs(playerPeople) do
++  if plr.Parent==Players then
++   local job=Survival.craftJobs[plr]
++   local left=job and math.max(0,job.readyTick-simTick) or 0
++   if plr:GetAttribute("HeelKawnCraftSteps")~=left then
++    plr:SetAttribute("HeelKawnCraftTotal",job and Survival.craftDuration(job) or 0)
++    plr:SetAttribute("HeelKawnCraftSteps",left)
++   end
++  end
++ end
+ 	if simTick%5==0 then
+      Construction.retrySolidity()
+      local actors={}; for _,p in ipairs(people) do local root=p.alive and p.model and p.model.PrimaryPart; if root then table.insert(actors,{position=root.Position,autonomous=not p.isPlayer or p.observerMode,moving=p.moveTarget~=nil}) end end
+@@ -27013,6 +27131,11 @@
+   if HKDiag.enabled and os.clock()-(HKDiag.lastPulse or -100)>=1 then
+    HKDiag.lastPulse=os.clock()
+    Workspace:SetAttribute("HeelKawnSchedulerPulse",HKDiag.lastPulse)
++   Workspace:SetAttribute("HeelKawnLocalChoices",Survival.counts.genesisDecision or 0)
++   Workspace:SetAttribute("HeelKawnBenchTools",Survival.counts.physicalBenchOutputObserved or 0)
++   Workspace:SetAttribute("HeelKawnWorkshopUses",Survival.counts.dedicatedWorkshopUses or 0)
++   Workspace:SetAttribute("HeelKawnCloseSteps",Survival.counts.closeStepStarted or 0)
++   Workspace:SetAttribute("HeelKawnCloseStepErrors",Survival.counts.closeStepError or 0)
+    Workspace:SetAttribute("HeelKawnEffectiveSpeed",speed)
+    Workspace:SetAttribute("HeelKawnRequestedSpeed",Config.TIME_SPEED)
+    Workspace:SetAttribute("HeelKawnRuntimeStatus",Survival.clockFault and "Fault - paused" or HKDiag.residentError and "Resident fault - paused" or speed<=0 and "Paused" or speed<Config.TIME_SPEED and "Safety or mode speed restriction" or "Running")
+@@ -27020,7 +27143,7 @@
+    Workspace:SetAttribute("HeelKawnExactDecisionEnabled",HKDiag.genesis.enabled() and Workspace:GetAttribute("HeelKawnGenesisDisabled")~=true)
+    Workspace:SetAttribute("HeelKawnExactBound",gs.exactBound or 0);Workspace:SetAttribute("HeelKawnExactEntered",gs.exactEntered or 0);Workspace:SetAttribute("HeelKawnExactAcked",gs.exactAcked or 0);Workspace:SetAttribute("HeelKawnExactQueued",gs.exactQueued or 0);Workspace:SetAttribute("HeelKawnExactReceiptError",gs.exactReceiptError or "");Workspace:SetAttribute("HeelKawnExactReceiptOverflow",gs.exactReceiptOverflow or 0)
+    HKDiag.genesis.flushExact()
+-   Workspace:SetAttribute("HeelKawnModelWork",gs.activeKind and (gs.activeKind.." "..math.floor(os.clock()-(gs.activeSince or os.clock())).."s") or "Ready")
++   Workspace:SetAttribute("HeelKawnModelWork",HKDiag.genesis.enabled() and "Ready" or "Local decisions")
+    Workspace:SetAttribute("HeelKawnModelProposals",gs.received);Workspace:SetAttribute("HeelKawnModelApplied",gs.applied);Workspace:SetAttribute("HeelKawnModelDiscarded",gs.discarded);Workspace:SetAttribute("HeelKawnModelFailures",gs.failed)
+   end
+   if speed<=0 then
+@@ -28221,7 +28344,7 @@
+ elseif WorldSave.isAvailable() then
+ 	print("[HeelKawnWorld] Auto-save every " .. Config.AUTOSAVE_INTERVAL .. "s, BindToClose registered")
+ else
+-	print("[HeelKawnWorld] DataStore not available — running without persistence")
++	print("[HK286] Session only. Stop ends this world. Live storage is isolated.")
+ end
+ 
+ function HKDiag.worldOverview()
+@@ -28913,6 +29036,7 @@
+                 civDataEvent:FireClient(player, {
+                     torchBurning=Survival.night() and person.inventory.torchEquipped==true and (person.inventory.torchFuel or 0)>0,
+ 					type = "playerState",
++                    firstJourney=person.firstJourney or {},
+                     materialOrder=Survival.manualLeatherView(person,player),
+ 					needs = person.needs,
+ 					inventory = person.inventory,
+@@ -29098,6 +29222,14 @@
+ playerActionEvent.OnServerEvent:Connect(function(player, action, ...)
+     if action=="clientReady" then
+         player:SetAttribute("HeelKawnClientReady",true)
++        return
++    elseif action=="villageBook" then
++        local actor=playerPeople[player];local now=os.clock()
++        if not HKDiag.enabled or not actor or not actor.alive or now-(actor.bookAt or -100)<.65 then return end
++        actor.bookAt=now
++        local ok,book=pcall(HKDiag.book.view,actor,people,simTick,trees,stones,bushes,Survival,Construction)
++        if ok and book then civDataEvent:FireClient(player,book)
++        elseif not ok then warn("[HK286] Field book: "..tostring(book)) end
+         return
+     elseif action=="creatorBoardPage" then
+         -- Local solo Studio research only, not a public game channel.
+@@ -29370,6 +29502,7 @@
+ 	end)
+ end
+ 
++Workspace:SetAttribute("HeelKawnActionsReady",true)
+ Players.PlayerAdded:Connect(onPlayerAdded)
+ for _, player in ipairs(Players:GetPlayers()) do
+  task.spawn(onPlayerAdded,player)
+@@ -29529,3 +29662,11 @@
+ 	end
+ 	hook.Parent = ServerStorage
+ end
++
++end
++local ok,why=xpcall(startWorld,debug.traceback)
++if not ok then
++ workspace:SetAttribute("HeelKawnStartupError",tostring(why):sub(1,1000))
++ workspace:SetAttribute("HeelKawnStartup","World startup stopped")
++ warn("[HK286] "..tostring(why))
++end
+--- /dev/null
++++ b/Complete_Embedded_Source/ServerStorage/HeelKawn/CloseApproach.luau
+@@ -0,0 +1,71 @@
++-- Roblox may finish MoveTo about a stud short. The world needs tighter
++-- waypoints. Only walk the last short segment, never rewrite the root.
++local Approach={}
++function Approach.start(C,S,run)
++ local active={}
++ local function stop(p,a,why)
++  active[p]=nil
++  local h=a.h
++  if h and h.Parent and p.humanoid==h and p.controlEpoch==a.control and p.bodyEpoch==a.body then
++   if not p.moveTarget or p.moveTarget==a.target then
++    h:Move(Vector3.zero,false)
++    p.moveTarget=nil
++   end
++   if h.WalkSpeed==a.speed then h.WalkSpeed=a.requested end
++  end
++  S.count(why)
++ end
++ function S.endCloseStep(p)
++  local a=active[p]
++  if a then stop(p,a,"closeStepCancelled") end
++ end
++ local function valid(p,a)
++  local n=a.route
++  return p.alive and not p.isPlayer and not S.clockFault and (S.committedSpeed or 1)>0
++   and p.model and p.model.PrimaryPart==a.root and a.root.Parent and p.task==a.task and a.task
++   and p.controlEpoch==a.control and p.bodyEpoch==a.body and p.navigation==n
++   and n.path==a.path and n.index==a.index and not n.departure and p.moveTarget==a.target
++   and a.h.Parent and p.humanoid==a.h and a.h.Health>0 and not a.h.Sit and not a.h.PlatformStand
++   and p.authorityRoot==a.root and p.physicsAuthorityReady and p.authorityMode=="server"
++ end
++ local function advance(p,a,dt)
++  if not valid(p,a) or os.clock()>a.expires or a.h.WalkSpeed~=a.speed or dt>.12 then
++   stop(p,a,"closeStepCancelled");return
++  end
++  local pos=a.root.Position
++  local delta=Vector3.new(a.target.X-pos.X,0,a.target.Z-pos.Z)
++  local distance=delta.Magnitude
++  if distance<=.45 or delta:Dot(a.heading)<=0 then stop(p,a,"closeStepEnded");return end
++  if distance>1.65 or a.h.FloorMaterial==Enum.Material.Air then stop(p,a,"closeStepCancelled");return end
++  local radius=S.bodyRadius(p)
++  -- Check current support AND the whole short segment again every frame.
++  if not C.navigationStandingAdvance(pos,a.target,radius) or C.navigationAdvance(pos,a.target,radius)~=a.target then
++   stop(p,a,"closeStepBlocked");return
++  end
++  a.h:Move(delta.Unit,false)
++ end
++ function S.closeStep(p,waypoint,requested)
++  local n=p.navigation;local root=p.model and p.model.PrimaryPart
++  if not root or p.isPlayer or not n or not n.path or n.departure or not n.path[n.index] or requested<=0 then return false end
++  local d=waypoint-root.Position
++  local planar=Vector3.new(d.X,0,d.Z)
++  if planar.Magnitude<.5 or planar.Magnitude>1.5 or math.abs(d.Y)>.35 then return false end
++  if not C.navigationStandingAdvance(root.Position,waypoint,S.bodyRadius(p)) then return false end
++  local a={h=p.humanoid,task=p.task,root=root,route=n,path=n.path,index=n.index,control=p.controlEpoch,
++   body=p.bodyEpoch,target=waypoint,heading=planar.Unit,expires=os.clock()+.38,speed=math.min(requested,3.5),requested=requested}
++  local old=p.moveTarget;p.moveTarget=waypoint
++  if not valid(p,a) then p.moveTarget=old;return false end
++  active[p]=a
++  a.h.WalkSpeed=a.speed
++  a.h:Move(Vector3.zero,false)
++  S.count("closeStepStarted")
++  return true
++ end
++ run.PreSimulation:Connect(function(dt)
++  for p,a in pairs(active) do
++   local ok=pcall(advance,p,a,dt)
++   if not ok then stop(p,a,"closeStepError") end
++  end
++ end)
++end
++return Approach
+--- /dev/null
++++ b/Complete_Embedded_Source/ServerStorage/HeelKawn/TerrainStrips.luau
+@@ -0,0 +1,279 @@
++-- Derived from the shipped WorldGeo, seed 4401. Each block describes exactly
++-- one original WriteVoxels region. Zero is "preserve original" at clipped edges.
++local Strips={}
++local pages={
++ {"Slice0001",5,94952,66900},
++ {"Slice0002",6,100730,66600},
++ {"Slice0003",6,106700,72064},
++ {"Slice0004",7,110506,69936},
++ {"Slice0005",6,98836,64828},
++ {"Slice0006",7,108310,67816},
++ {"Slice0007",6,102870,64496},
++ {"Slice0008",6,101324,64280},
++ {"Slice0009",6,101150,64024},
++ {"Slice0010",6,94442,60456},
++ {"Slice0011",10,109708,49316},
++ {"Slice0012",14,105832,12188},
++ {"Slice0013",15,106788,11984},
++ {"Slice0014",16,77364,14368},
++ {"Slice0015",16,75506,14400},
++ {"Slice0016",16,73450,12956},
++ {"Slice0017",16,78742,13560},
++ {"Slice0018",16,72062,13236},
++ {"Slice0019",16,77794,13460},
++ {"Slice0020",16,73760,12844},
++ {"Slice0021",16,78766,12764},
++ {"Slice0022",16,72372,11968},
++ {"Slice0023",16,78250,13516},
++ {"Slice0024",16,76152,12816},
++ {"Slice0025",16,74486,12980},
++ {"Slice0026",16,84216,21880},
++ {"Slice0027",16,73082,12860},
++ {"Slice0028",8,108762,80756},
++ {"Slice0029",8,107486,78472},
++ {"Slice0030",16,76964,19284},
++ {"Slice0031",8,100238,67016},
++ {"Slice0032",6,110144,74056},
++ {"Slice0033",7,110500,76416},
++ {"Slice0034",16,92488,36488},
++ {"Slice0035",7,99894,68632},
++ {"Slice0036",5,95626,55508},
++ {"Slice0037",6,109462,69732},
++ {"Slice0038",16,109844,52336},
++ {"Slice0039",9,101586,67172},
++ {"Slice0040",6,106182,71620},
++ {"Slice0041",7,110610,78092},
++ {"Slice0042",16,80194,25348},
++ {"Slice0043",11,109896,69148},
++ {"Slice0044",10,107948,70780},
++ {"Slice0045",16,72262,11540},
++ {"Slice0046",16,79106,13876},
++ {"Slice0047",16,69886,12328},
++ {"Slice0048",16,74282,13632},
++ {"Slice0049",16,71016,12856},
++ {"Slice0050",16,74570,14620},
++ {"Slice0051",16,69994,12420},
++ {"Slice0052",16,91526,29772},
++ {"Slice0053",16,72636,14092},
++ {"Slice0054",14,110886,59116},
++ {"Slice0055",7,105806,76284},
++ {"Slice0056",15,107930,55492},
++ {"Slice0057",12,104850,61204},
++ {"Slice0058",5,94374,60056},
++ {"Slice0059",6,109606,74416},
++ {"Slice0060",14,106570,55960},
++ {"Slice0061",10,94840,53224},
++ {"Slice0062",5,98070,62980},
++ {"Slice0063",6,108414,64264},
++ {"Slice0064",9,107982,68300},
++ {"Slice0065",16,108058,51612},
++ {"Slice0066",6,101504,70172},
++ {"Slice0067",6,99658,68520},
++ {"Slice0068",15,106338,52232},
++ {"Slice0069",14,108514,54360},
++ {"Slice0070",10,109724,71616},
++ {"Slice0071",16,73846,11316},
++ {"Slice0072",16,80034,12712},
++ {"Slice0073",16,72418,11964},
++ {"Slice0074",16,77468,13796},
++ {"Slice0075",16,73602,13172},
++ {"Slice0076",16,72236,13140},
++ {"Slice0077",16,75996,13896},
++ {"Slice0078",16,68768,12504},
++ {"Slice0079",16,76376,14592},
++ {"Slice0080",16,69338,12176},
++ {"Slice0081",16,77070,14328},
++ {"Slice0082",16,70352,13328},
++ {"Slice0083",16,68600,11820},
++ {"Slice0084",16,68472,12540},
++ {"Slice0085",16,75144,14740},
++ {"Slice0086",16,76718,13820},
++ {"Slice0087",16,74568,13552},
++ {"Slice0088",16,75122,13836},
++ {"Slice0089",16,75128,12812},
++ {"Slice0090",16,76616,14300},
++ {"Slice0091",16,79148,17804},
++ {"Slice0092",16,77676,13000},
++ {"Slice0093",16,74790,13376},
++ {"Slice0094",14,103450,50108},
++ {"Slice0095",7,99198,73160},
++ {"Slice0096",10,107064,69932},
++ {"Slice0097",16,76496,14044},
++ {"Slice0098",16,75098,14000},
++ {"Slice0099",15,108750,51396},
++ {"Slice0100",6,105898,78640},
++ {"Slice0101",6,102122,76040},
++ {"Slice0102",6,101680,72952},
++ {"Slice0103",11,106200,64468},
++ {"Slice0104",16,78886,13684},
++ {"Slice0105",16,77168,13068},
++ {"Slice0106",11,110232,63372},
++ {"Slice0107",5,93066,65444},
++ {"Slice0108",6,105296,71876},
++ {"Slice0109",7,110868,79896},
++ {"Slice0110",10,107892,68632},
++ {"Slice0111",16,79212,13988},
++ {"Slice0112",16,78228,13340},
++ {"Slice0113",11,102992,60092},
++ {"Slice0114",6,102074,68560},
++ {"Slice0115",8,104698,66340},
++ {"Slice0116",7,94622,67716},
++ {"Slice0117",12,107754,60164},
++ {"Slice0118",16,79022,13228},
++ {"Slice0119",16,78368,15812},
++ {"Slice0120",8,102142,69740},
++ {"Slice0121",5,91758,64504},
++ {"Slice0122",7,102652,67672},
++ {"Slice0123",7,104346,75872},
++ {"Slice0124",16,110380,48456},
++ {"Slice0125",16,78636,14180},
++ {"Slice0126",16,74382,13184},
++ {"Slice0127",7,95418,63092},
++ {"Slice0128",6,106378,72848},
++ {"Slice0129",6,104582,76628},
++ {"Slice0130",7,110120,83652},
++ {"Slice0131",16,90896,31760},
++ {"Slice0132",16,76932,14228},
++ {"Slice0133",16,73646,13116},
++ {"Slice0134",10,103580,65944},
++ {"Slice0135",6,100282,73328},
++ {"Slice0136",7,103690,80772},
++ {"Slice0137",16,82842,20076},
++ {"Slice0138",16,75034,14052},
++ {"Slice0139",16,73446,14420},
++ {"Slice0140",14,107818,58244},
++ {"Slice0141",8,110322,81604},
++ {"Slice0142",16,74370,14128},
++ {"Slice0143",16,73374,12552},
++ {"Slice0144",16,74462,12696},
++ {"Slice0145",16,76096,14936},
++ {"Slice0146",16,76312,14148},
++ {"Slice0147",16,75986,13096},
++ {"Slice0148",16,74404,13008},
++ {"Slice0149",16,77460,14004},
++ {"Slice0150",16,81058,15020},
++ {"Slice0151",5,24428,4940}
++}
++local probes={
++ {344,-14,112.0001072204574},
++ {482,10,71.374512139341},
++ {620,34,61.35547137972677},
++ {757,58,42.81457152658211},
++ {895,82,54.38829466077719},
++ {-896,-14,51.08519373173891},
++ {-758,10,54.82135002462783},
++ {-620,34,45.8782700695827},
++ {-483,58,43.82208583712986},
++ {-345,82,40.21415607743855},
++ {-280,-1564,24},
++ {-140,-1540,24},
++ {0,-1515,24},
++ {140,-1491,24},
++ {280,-1466,24},
++ {1525,-44,24},
++ {2175,33,24},
++ {2825,110,60.04607823341695},
++ {3475,187,170.9798450913929},
++ {4125,264,24},
++ {-4125,-44,24},
++ {-3475,33,365.287199423571},
++ {-2825,110,60.32463952443267},
++ {-2175,187,24},
++ {-1525,264,24},
++ {-1178,-3583,24},
++ {-589,-3423,24},
++ {0,-3262,24},
++ {588,-3102,24},
++ {1177,-2942,24}
++}
++local materials={Enum.Material.Air,Enum.Material.Basalt,Enum.Material.Grass,Enum.Material.Ground,Enum.Material.Ice,Enum.Material.LeafyGrass,Enum.Material.Limestone,Enum.Material.Mud,Enum.Material.Rock,Enum.Material.Sand,Enum.Material.Sandstone,Enum.Material.Slate,Enum.Material.Snow,Enum.Material.Water}
++local function applyBlock(b,k,terrain)
++ local x,y,z=buffer.readi16(b,k),buffer.readi16(b,k+2),buffer.readi16(b,k+4)
++ local nx,ny,nz,keep=buffer.readu8(b,k+6),buffer.readu8(b,k+7),buffer.readu8(b,k+8),buffer.readu8(b,k+9)
++ assert(nx>0 and nx<=16 and ny>0 and ny<=132 and nz>0 and nz<=64 and y==-112 and keep<=1)
++ local region=Region3.new(Vector3.new(x,y,z),Vector3.new(x+nx*4,y+ny*4,z+nz*4))
++ k=k+10
++ local oldM,oldO
++ if keep==1 then oldM,oldO=terrain:ReadVoxels(region,4) end
++ local M,O=table.create(nx),table.create(nx)
++ for i=1,nx do
++  local sliceM,sliceO=table.create(ny),table.create(ny)
++  for j=1,ny do
++   local rowM,rowO
++   local first=1
++   while first<=nz do
++    local length,code=buffer.readu8(b,k),buffer.readu8(b,k+1)
++    k=k+2
++    local last=first+length-1
++    assert(length>0 and last<=nz and code<48)
++    local id=code%16
++    local occ=code>=16 and 1 or 0
++    if code>=32 then occ=buffer.readf64(b,k); k=k+8 end
++    if id==0 then
++     if not rowM then rowM=table.create(nz);rowO=table.create(nz) end
++     for a=first,last do rowM[a],rowO[a]=oldM[i][j][a],oldO[i][j][a] end
++    else
++     local mat=materials[id]
++     assert(mat and occ>=0 and occ<=1)
++     if not rowM then
++      rowM=table.create(nz,mat);rowO=table.create(nz,occ)
++     else
++      for a=first,last do rowM[a]=mat;rowO[a]=occ end
++     end
++    end
++    first=last+1
++   end
++   sliceM[j]=rowM;sliceO[j]=rowO
++  end
++  M[i]=sliceM;O[i]=sliceO
++ end
++ local start=os.clock()
++ terrain:WriteVoxels(region,4,M,O)
++ return k,nx*ny*nz,(os.clock()-start)*1000
++end
++function Strips.apply(G,terrain,folder,report)
++ if not folder or G.getSeed()~=4401 or G.getWorldSize()~=1200 or G.getSeaLevel()~=40 or
++  terrain:GetAttribute("HeelKawnTerrainRev")~=7 or terrain:GetAttribute("HeelKawnSeed")~=4401 then return nil end
++ for _,v in ipairs(probes) do
++  if math.abs(G.heightAt(v[1],v[2])-v[3])>1e-6 then return nil end
++ end
++ -- An older Studio can use the unmodified procedural generator. Check every
++ -- page before any writes so a decode error cannot leave a partial migration.
++ local ok,decoded=pcall(function()
++  local service=game:GetService("EncodingService")
++  local cache={}
++  for index,page in ipairs(pages) do
++   local obj=folder:FindFirstChild(page[1])
++   assert(obj and #obj.Value==page[4])
++   local d=service:DecompressBuffer(service:Base64Decode(buffer.fromstring(obj.Value)),Enum.CompressionAlgorithm.Zstd)
++   assert(buffer.len(d)==page[3])
++   cache[index]=d
++   if index%8==0 then task.wait() end
++  end
++  return cache
++ end)
++ if not ok then return nil end
++ local e={calls=0,completed=0,voxels=0,totalMs=0,maxMs=0,maxVoxelsPerWrite=0}
++ G.generationWriteEvidence=e
++ for index,page in ipairs(pages) do
++  local b=decoded[index]
++  local cursor=0
++  for _=1,page[2] do
++   e.calls=e.calls+1
++   local nextIndex,volume,ms=applyBlock(b,cursor,terrain)
++   cursor=nextIndex
++   e.completed=e.completed+1;e.voxels=e.voxels+volume
++   e.totalMs=e.totalMs+ms;e.maxMs=math.max(e.maxMs,ms)
++   e.maxVoxelsPerWrite=math.max(e.maxVoxelsPerWrite,volume)
++   if e.completed%16==0 or e.completed==1845 then report(e.completed,1845) end
++   task.wait()
++  end
++  assert(cursor==buffer.len(b))
++  decoded[index]=nil
++ end
++ assert(e.completed==1845 and e.voxels==92641824)
++ terrain.WaterColor=Color3.fromRGB(45,102,110)
++ terrain.WaterWaveSize=.18;terrain.WaterWaveSpeed=14;terrain.WaterTransparency=.72;terrain.WaterReflectance=.35
++ return {seed=4401,landPercent=17,peakHeight=400,columns=1827724}
++end
++return Strips
+--- /dev/null
++++ b/Complete_Embedded_Source/ServerStorage/HeelKawn/VillageBook.luau
+@@ -0,0 +1,113 @@
++-- Read-only spatial hints, public work, and firsthand evidence for a Studio observer.
++-- No remote material access, claims of completion, or private model text.
++local Book={}
++local function label(s)
++ local spaced=tostring(s or "waiting"):gsub("_"," "):gsub("(%l)(%u)","%1 %2")
++ return spaced:sub(1,1):upper()..spaced:sub(2):lower()
++end
++local function mark(point,text)
++ return {position=point,label=text}
++end
++local function nearest(list,value,origin,title)
++ local d=480;local node
++ for _,v in ipairs(list) do
++  if v and v.Parent then
++   local dist=(v.Position-origin).Magnitude
++   if dist<d then
++    local amount=v:FindFirstChild(value)
++    if amount and amount.Value>0 then node=v;d=dist end
++   end
++  end
++ end
++ return node and mark(node.Position,title) or nil
++end
++local function readActor(p,root,observation)
++ local q={name=p:fullName(),job=label(p.profession),task=label(p.task and p.task.type or "between tasks"),pos=root.Position,id=p.identityKey or p.name}
++ if observation then
++  local g=p.spark and p.spark.genesis
++  local app=g and g.lastApplication
++  local outcome=g and g.lastOutcome
++  local r=p.lastBenchUndertaking
++  q.adjustment=app and ("Tick "..app.tick.."   •   "..tostring(app.weather).."   •   "..tostring(app.summary)) or nil
++  q.last=outcome and (label(outcome.action).."   •   "..(outcome.success==true and "succeeded" or outcome.success==false and "unsuccessful" or "unresolved").." at tick "..outcome.tick) or nil
++  q.bench=r and r.ended and (label(r.phase).." at tick "..r.ended) or nil
++  q.decisions=g and g.decisions or 0
++  local choice=g and g.lastDecision
++  local observed=p.observedDecision
++  if observed and (not choice or observed.tick>choice.tick or (observed.tick==choice.tick and observed.selected~=choice.action)) then
++   local reason=tostring(observed.reason or "local plan"):gsub("^[^:]+: ",""):sub(1,54)
++   q.choice=label(observed.selected).." at tick "..observed.tick.."   /   "..reason
++  elseif choice then
++   q.choice=label(choice.action).." from "..(choice.alternatives or 0).." options at tick "..choice.tick
++  end
++  q.route=p.navigationState and label(p.navigationState) or nil
++ end
++ return q
++end
++function Book.view(p,people,tick,trees,stones,bushes,S,C)
++ local root=p.model and p.model.PrimaryPart
++ if not root then return end
++ local observer=p.observerMode==true
++ local pos=root.Position
++ local book={type="villageBook",tick=tick,observer=observer,people={},places={},living=0}
++ local spots=book.places
++ spots.wood=nearest(trees,"Wood",pos,"Timber")
++ spots.stone=nearest(stones,"Stone",pos,"Loose stone")
++ spots.berries=nearest(bushes,"Berries",pos,"Ripe berries")
++ local supplies,node=S.sharedFoodSource(p)
++ if supplies and node then
++  spots.store=mark(node.Position,"Stockpile")
++  if (node.Position-pos).Magnitude<=45 or observer then book.stock={wood=supplies.wood,stone=supplies.stone,food=supplies.food} end
++ end
++ for _,v in ipairs(people) do
++  local base=v.model and v.model.PrimaryPart
++  if v.alive and base and v~=p then
++   book.living=book.living+1
++   if (not v.isPlayer) and (observer or (base.Position-pos).Magnitude<=60) then
++    book.people[#book.people+1]=readActor(v,base,observer)
++   end
++  end
++ end
++ table.sort(book.people,function(a,b)
++  if a.name==b.name then return tostring(a.id)<tostring(b.id) end
++  return a.name<b.name
++ end)
++ while #book.people>60 do table.remove(book.people) end
++ local workshop=S.workshop
++ local detail="No site chosen"
++ if workshop then
++  local i,component,status=S.workshopState(workshop)
++  local steps=S.workshopSteps(workshop)
++  local point=Vector3.new(workshop.x,workshop.y,workshop.z)
++  local base=true
++  for index=1,6 do
++   local c=S.workshopRecord(workshop,index)
++   if not c or c.progress<1 then base=false; break end
++  end
++  if base then
++   local count=S.counts.dedicatedWorkshopUses or 0
++   detail=string.format("Open   •   %d verified uses",count)
++   if i==7 then detail=detail.."   •   Expanding" end
++   spots.workshop=mark(S.workshopRecord(workshop,6).position,"Workshop bench")
++  elseif i and steps[i] then
++   local def=C.getComponentType(steps[i].kind)
++   local action=label(steps[i].kind)
++   if component then action=action.."  "..math.floor(component.progress*100).."%"
++   elseif def and def.cost then
++    local parts={}
++    for _,k in ipairs({"wood","stone","fiber"}) do
++     if def.cost[k] then parts[#parts+1]=def.cost[k].." "..k end
++    end
++    if #parts>0 then action=action.."   •   "..table.concat(parts,", ") end
++   end
++   detail=string.format("Step %d of 6   •   %s",i,action)
++   spots.workshop=mark(point,"Workshop site")
++  else detail="Site under review" end
++ end
++ book.workshop=detail
++ book.outputs=S.counts.physicalBenchOutputObserved or 0
++ book.components=C.count()
++ book.meals=S.counts.preparedMealsEaten or 0
++ return book
++end
++return Book
+--- /dev/null
++++ b/Complete_Embedded_Source/ServerStorage/HeelKawn/WorkshopMemory.luau
+@@ -0,0 +1,69 @@
++-- A resident can see a bench, leave to get materials, and remember the way back.
++-- Seeing it is not proof of access, use, public ownership or payment.
++local Memory={}
++function Memory.see(p,c,tick)
++ if not p.identityKey or c.type~="workbench" or c.progress<1 then return end
++ local s=p:sparkState()
++ local r=s.benchSightings or {}
++ s.benchSightings=r
++ local index
++ for i,v in ipairs(r) do if v.id==c.id then index=i; break end end
++ if index then table.remove(r,index) end
++ table.insert(r,1,{id=c.id,incarnation=c.incarnation,tick=tick})
++ while #r>4 do table.remove(r) end
++end
++function Memory.recall(p,tick,C,consider)
++ local r=p.spark and p.spark.benchSightings
++ if type(r)~="table" then return end
++ for i=1,math.min(#r,4) do
++  local v=r[i]
++  if type(v)=="table" and type(v.id)=="number" and type(v.tick)=="number" and tick>=v.tick
++   and tick-v.tick<=1200 and C.validIncarnation(v.incarnation) then
++   local c=C.getComponent(v.id)
++   if c and c.incarnation==v.incarnation and c.type=="workbench" and c.progress>=1 then consider(c,true) end
++  end
++ end
++end
++-- Loss of the exact facility invalidates the return plan. Nothing is claimed.
++function Memory.plan(p,d,tick)
++ if d.productionKind~="tool" or not d.productionCost then return end
++ if not d.returnBenchId then return end
++ local inv=p.inventory
++ local function amount(k)return math.min(d.productionCost[k] or 0,inv[k] or 0)end
++ p.benchReturn={id=d.returnBenchId,incarnation=d.returnBenchIncarnation,tick=tick,
++  body=p.bodyEpoch,control=p.controlEpoch,owner=p.identityKey,have=amount("stone")+amount("fiber")+amount("wood")}
++end
++function Memory.current(p,tick,C)
++ local r=p.benchReturn
++ if not r or tick<r.tick or tick-r.tick>150 or r.body~=p.bodyEpoch or r.control~=p.controlEpoch or r.owner~=p.identityKey then return end
++ local c=C.getComponent(r.id)
++ if not c or c.type~="workbench" or c.progress<1 or not C.validIncarnation(r.incarnation) or c.incarnation~=r.incarnation then return end
++ local inv=p.inventory
++ local have=math.min(inv.stone or 0,2)+math.min(inv.wood or 0,1)+math.min(inv.fiber or 0,1)
++ if have>r.have then return c,have end
++end
++-- Offer one follow-up only on improved holdings. Remove stale explanations,
++-- keep the original costs, capacity, interests and bodily constraints.
++function Memory.followUp(p,traits,tick,C,S,needs)
++ local bench,have=Memory.current(p,tick,C)
++ if not bench or not S.helpAutonomous(p) or p.isChild or needs.hunger<.55 or needs.energy<.45 or needs.warmth<.25 then return end
++ if tick<(p.benchRevisitAfter or 0) or tick-(p.lastBenchExperiment or -999)<60 then return end
++ local a=p.spark and p.spark.artisan
++ if a and ((a.order and a.order.status=="accepted") or (a.request and a.request.status=="accepted")) then return end
++ local root=p.model and p.model.PrimaryPart
++ if not root or (root.Position-bench.position).Magnitude>96 or S.facilityDeferred(p,bench) then return end
++ if p:hasTool() and (p:knowsTechnique("haftedTool") or (traits.curiosity or 0)<=.65) then return end
++ p.benchRevisitAfter=tick+12
++ local cost={wood=1,stone=2,fiber=1}
++ local d
++ if have==4 and S.productionCapacity(p,cost,nil) then
++  d={type="benchCraft",componentId=bench.id,componentIncarnation=bench.incarnation,productionKind="tool",productionCost=cost,weight=1.4+.65*(traits.industriousness or .5)}
++ elseif have<4 then
++  d=S.productionMaterial(p,cost,"tool",1+.45*(traits.industriousness or .5),false)
++ end
++ if d then
++  d.returnBenchId=bench.id;d.returnBenchIncarnation=bench.incarnation;d.benchFollowUp=true
++  return d
++ end
++end
++return Memory
+--- a/Complete_Embedded_Source/ServerStorage/HeelKawn/WorldSave.luau
++++ b/Complete_Embedded_Source/ServerStorage/HeelKawn/WorldSave.luau
+@@ -59,7 +59,9 @@
+  end)
+ end
+ 
+-if not storeAvailable then
++if studio and testNamespace==nil then
++ initError="Separate Studio session. No live world will be loaded."
++elseif not storeAvailable then
+ 	initError = "DataStore not available (Studio without API access, or service error)"
+ 	warn("[WorldSave] " .. initError)
+ end
+@@ -317,7 +319,7 @@
+  storageAudit.legacyCalls=storageAudit.legacyCalls+1
+ 	saveKey = saveKey or "HeelKawnWorld"
+ 	if not storeAvailable then
+-		warn("[WorldSave] Auto-save disabled — DataStore not available")
++		if not studio or testNamespace~=nil then warn("[WorldSave] Auto-save disabled — DataStore not available") end
+ 		return
+ 	end
+ 
+--- a/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/CreatorBoardUI.luau
++++ b/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/CreatorBoardUI.luau
+@@ -3,6 +3,7 @@
+ local ReplicatedStorage=game:GetService('ReplicatedStorage')
+ local player=Players.LocalPlayer
+ if not game:GetService('RunService'):IsStudio() then return end
++if workspace:GetAttribute("HeelKawnGenesisModel")~=true then return end
+ local actions=ReplicatedStorage:WaitForChild('HeelKawnPlayerAction')
+ local civ=ReplicatedStorage:WaitForChild('HeelKawnCivData')
+ local gui=Instance.new('ScreenGui');gui.Name='HeelKawnCreatorBoard';gui.ResetOnSpawn=false;gui.DisplayOrder=22;gui.Parent=player:WaitForChild('PlayerGui')
+--- /dev/null
++++ b/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/FieldBook.luau
+@@ -0,0 +1,194 @@
++-- A read-only field book. Refresh only when in use. One marker, no travel actions.
++local Players=game:GetService("Players")
++local RS=game:GetService("RunService")
++local Input=game:GetService("UserInputService")
++local store=game:GetService("ReplicatedStorage")
++local me=Players.LocalPlayer
++local pg=me:WaitForChild("PlayerGui")
++local core=pg:WaitForChild("HeelKawnPlayerUI")
++local nav=pg:WaitForChild("HeelKawnUINavigation")
++local actions=store:WaitForChild("HeelKawnPlayerAction")
++local data=store:WaitForChild("HeelKawnCivData")
++local gui=Instance.new("ScreenGui");gui.Name="HKFieldBook";gui.ResetOnSpawn=false;gui.DisplayOrder=23;gui.Parent=pg
++local ink=Color3.fromRGB(245,239,221)
++local gold=Color3.fromRGB(232,193,126)
++local pale=Color3.fromRGB(178,201,189)
++local pine=Color3.fromRGB(23,37,36)
++local card=Color3.fromRGB(39,57,51)
++local green=Color3.fromRGB(70,102,79)
++local function item(parent,kind,x,y,w,h,bg)
++ local o=Instance.new(kind);o.Size=UDim2.fromOffset(w,h);o.Position=UDim2.fromOffset(x,y)
++ o.BackgroundTransparency=bg and 0 or 1;o.BorderSizePixel=0
++ if bg then o.BackgroundColor3=bg;local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,8);c.Parent=o end
++ o.Parent=parent;return o
++end
++local function text(parent,x,y,w,h,s,n,c)
++ local o=item(parent,"TextLabel",x,y,w,h);o.Text=s;o.TextXAlignment=Enum.TextXAlignment.Left;o.TextWrapped=true
++ o.TextSize=n;o.TextColor3=c or ink;o.Font=Enum.Font.GothamMedium;return o
++end
++local function button(parent,x,y,w,h,s,handler)
++ local b=item(parent,"TextButton",x,y,w,h,card);b.Text=s;b.TextColor3=ink;b.TextSize=14;b.Font=Enum.Font.GothamMedium;b.TextWrapped=true;b.Activated:Connect(handler);return b
++end
++local book=item(gui,"Frame",0,0,724,448,pine);book.Name="FieldBook";book.AnchorPoint=Vector2.new(.5,.5);book.Position=UDim2.fromScale(.5,.5);book.Visible=false;book.Active=true
++local outer=Instance.new("UIStroke");outer.Color=green;outer.Parent=book
++text(book,20,10,475,31,"Field book",23,gold)
++local stamp=text(book,320,9,288,34,"Waiting for the settlement",13,pale);stamp.TextXAlignment=Enum.TextXAlignment.Right
++button(book,622,10,84,32,"Close  X",function() book.Visible=false end)
++local summary=item(book,"Frame",18,56,688,82,card)
++local work=text(summary,14,8,660,21,"",15,ink)
++local stock=text(summary,14,30,660,22,"",14,pale)
++local facts=text(summary,14,53,660,21,"",13,gold)
++local list=item(book,"ScrollingFrame",18,195,242,230)
++list.ScrollBarThickness=4;list.ScrollBarImageColor3=green;list.CanvasSize=UDim2.new()
++local page=item(book,"Frame",274,195,432,230,card)
++local heading=text(page,16,10,400,32,"Choose a place or a person",19,gold)
++local details=item(page,"ScrollingFrame",16,46,400,121)
++details.CanvasSize=UDim2.fromOffset(0,0);details.ScrollBarThickness=3;details.ScrollBarImageColor3=pale
++details.AutomaticCanvasSize=Enum.AutomaticSize.Y
++local story=text(details,0,0,390,0,"",14,ink);story.TextYAlignment=Enum.TextYAlignment.Top;story.AutomaticSize=Enum.AutomaticSize.Y
++local note=text(book,262,145,444,40,"",13,pale);note.TextXAlignment=Enum.TextXAlignment.Right
++local rowButtons={}
++local descriptions={
++ wood="Look for a tree trunk. Press 1 for empty hands, then aim and press E. Trees also yield bark fiber and seeds when there is room in your pack.",
++ stone="Aim at loose rock and press E. With two stones, open Craft (C) and try Stone tool. A failed discovery leaves your material intact.",
++ berries="Press E at ripe fruit. Select your berries in Inventory (I), close it and click in the world to eat when hungry.",
++ store="Stand beside the stockpile. Aim at it and press Shift + E to give one wood. E alone shares spare wood, stone and berries up to capacity.",
++ workshop="Look for the workbench under the roof. Stand close and try 1 wood, 2 stone and 1 fiber in Craft. An unfinished workshop still needs real labor."
++}
++local names={wood="Timber",stone="Loose stone",berries="Ripe berries",store="Stockpile",workshop="Workshop"}
++local keys={"wood","stone","berries","store","workshop"}
++local snap,active,selected,pin,last,seen,marker,render=nil,"places","wood",nil,-5,-10,nil,nil
++local function ask()
++ if workspace:GetAttribute("HeelKawnActionsReady") and os.clock()-last>.83 then last=os.clock();actions:FireServer("villageBook") end
++end
++local function locate(key)
++ if not snap or not key then return end
++ if snap.places[key] then return snap.places[key] end
++ for _,actor in ipairs(snap.people) do
++  if actor.id==key then return {position=actor.pos,label=actor.name},actor end
++ end
++end
++local function choosePin(key)
++ pin=key;if key then ask() end
++ if snap then marker=locate(key) end
++end
++local track=button(page,16,177,197,37,"Show direction",function()
++ if locate(selected) then choosePin(selected);book.Visible=false end
++end)
++local clear=button(page,222,177,193,37,"Clear marker",function()
++ choosePin(nil);core:SetAttribute("GuideTarget","");render()
++end)
++local placeTab=button(book,18,150,114,34,"Places",function() active="places";selected="wood";list.CanvasPosition=Vector2.zero;render() end)
++local peopleTab=button(book,139,150,114,34,"Residents",function() active="people";selected=nil;list.CanvasPosition=Vector2.zero;render() end)
++local function distance(pos)
++ local base=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
++ return base and math.floor((pos-base.Position).Magnitude+.5) or 0
++end
++render=function()
++ if not snap or not book.Visible then return end
++ local people=active=="people"
++ placeTab.BackgroundColor3=people and card or green
++ peopleTab.BackgroundColor3=people and green or card
++ stamp.Text=string.format("%d others alive    /    Tick %d",snap.living,snap.tick)
++ work.Text="Workshop    ·    "..snap.workshop
++ stock.Text=snap.stock and string.format("Stores    ·    %d wood    /    %d stone    /    %d food",snap.stock.wood,snap.stock.stone,snap.stock.food) or "Walk closer to the stockpile to check supplies."
++ facts.Text=string.format("%d building pieces    /    %d bench tools made    /    %d prepared meals eaten",snap.components,snap.outputs,snap.meals)
++ note.Text=people and (snap.observer and "Observer view   /   Personal records" or "In sight of the village   /   F for more detail") or "Available resources within 480 studs of your body"
++ local n=people and #snap.people or #keys
++ if not selected or (people and not select(2,locate(selected))) then selected=people and snap.people[1] and snap.people[1].id or nil end
++ for i=1,math.max(#rowButtons,n) do
++  local b=rowButtons[i]
++  if not b then
++   b=button(list,0,(i-1)*46,230,41,"",function() local e=rowButtons[i];selected=e:GetAttribute("Key");details.CanvasPosition=Vector2.zero;render() end)
++   rowButtons[i]=b
++  end
++  b.Visible=i<=n
++  if i<=n then
++   local k=people and snap.people[i].id or keys[i]
++   local place=locate(k)
++   b:SetAttribute("Key",k)
++   b.Text=(people and snap.people[i].name or names[k])..(place and ("   ·   "..distance(place.position).." st") or "")
++   b.BackgroundColor3=selected==k and green or card;b.TextColor3=place and ink or pale
++  end
++ end
++ list.CanvasSize=UDim2.fromOffset(0,n*46)
++ local point,actor=locate(selected)
++ track.Active=point~=nil;track.BackgroundColor3=point and green or pine
++ track.Text=point and "Show direction" or "No current location"
++ clear.Visible=pin~=nil
++ if actor then
++  heading.Text=actor.name.."   /   "..actor.job
++  local lines={"Now   ·   "..actor.task..(actor.route and ("   /   "..actor.route) or "")}
++  if snap.observer then
++   lines[#lines+1]=actor.choice and ("Choice   ·   "..actor.choice) or "No independent choice recorded yet."
++   if actor.last then lines[#lines+1]="Last outcome   ·   "..actor.last end
++   if actor.bench then lines[#lines+1]="Bench   ·   "..actor.bench end
++   lines[#lines+1]=actor.adjustment and ("Last weather adjustment   ·   "..actor.adjustment) or "No weather-based adjustment recorded yet."
++  else lines[#lines+1]="Press F to let your resident act independently. Open this book in observer mode to see individual outcomes." end
++  story.Text=table.concat(lines,"\n")
++ elseif people then
++  heading.Text="Nobody nearby";story.Text="Walk closer to the settlement, or press F to watch the whole community."
++ else
++  heading.Text=names[selected] or "Choose a destination"
++  story.Text=(descriptions[selected] or "")..(point and "" or "\n\nNo current marker. Check back as the village changes.")
++ end
++end
++local compass=item(gui,"Frame",0,0,186,32,pine)
++compass.Name="Bearing";compass.AnchorPoint=Vector2.new(.5,.5);compass.Visible=false;compass.BackgroundTransparency=.11
++local arrow=text(compass,3,2,28,28,"▲",16,gold);arrow.TextXAlignment=Enum.TextXAlignment.Center
++local way=text(compass,33,1,148,30,"",12,ink);way.TextTruncate=Enum.TextTruncate.AtEnd;way.TextWrapped=false
++local function toggle()
++ book.Visible=not book.Visible
++ if book.Visible then ask();render() end
++end
++nav.Event:Connect(function(command)
++ if command=="FieldBook" then toggle()
++ elseif command=="Close" then book.Visible=false end
++end)
++Input.InputBegan:Connect(function(input,processed)
++ if not processed and not Input:GetFocusedTextBox() and input.KeyCode==Enum.KeyCode.N then toggle() end
++end)
++local function guide()
++ local key=core:GetAttribute("GuideTarget");choosePin(key and key~="" and key or nil)
++end
++core:GetAttributeChangedSignal("GuideTarget"):Connect(guide);guide()
++data.OnClientEvent:Connect(function(d)
++ if type(d)~="table" then return end
++ if d.type=="villageBook" then
++  snap=d;seen=os.clock();marker=locate(pin);render()
++ elseif d.type=="modeChange" then snap=nil;marker=nil;pin=nil;book.Visible=false end
++end)
++task.spawn(function()
++ while gui.Parent do
++  if book.Visible or pin then ask() end
++  if os.clock()-seen>6 then
++   marker=nil
++   if book.Visible then stamp.Text="Updating…";track.Active=false end
++  end
++  task.wait(1.6)
++ end
++end)
++local elapsed=0
++RS.RenderStepped:Connect(function(dt)
++ elapsed=elapsed+dt;if elapsed<.045 then return end;elapsed=0
++ local cam=workspace.CurrentCamera
++ if not marker or not cam or core:GetAttribute("InterfaceModal") or core:GetAttribute("InterfaceShowHUD")==false then compass.Visible=false;return end
++ local v,visible=cam:WorldToScreenPoint(marker.position+Vector3.new(0,3,0))
++ local sizes=gui.AbsoluteSize;local w,h=sizes.X,sizes.Y
++ if w<235 or h<270 then compass.Visible=false;return end
++ local shell=pg:FindFirstChild("HeelKawnInterface")
++ local upper=(shell and shell:GetAttribute("HeaderHeight") or 62)+22
++ local lower=h-(shell and shell:GetAttribute("BottomReserve") or 118)-90
++ if lower<=upper then compass.Visible=false;return end
++ local x,y=v.X,v.Y
++ if v.Z<=0 then x=w-x;y=h-y end
++ local sx=math.clamp(x,100,w-100)
++ local sy=math.clamp(y-35,upper,lower)
++ if core:GetAttribute("GuideTarget")~="" and core:GetAttribute("GuideTarget") and sx<504 and sy<upper+145 then
++  if w>=612 then sx=math.max(sx,506) else sy=math.min(lower,upper+150) end
++ end
++ compass.Position=UDim2.fromOffset(sx,sy)
++ arrow.Rotation=math.deg(math.atan2(y-sy,x-sx))+90
++ way.Text=marker.label.."  ·  "..distance(marker.position).." st"
++ compass.Visible=true
++end)
+--- /dev/null
++++ b/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/FirstLight.luau
+@@ -0,0 +1,122 @@
++-- Stay independent of the main HUD. Even an early server error must be visible.
++local pl=game:GetService("Players").LocalPlayer
++local pg=pl:WaitForChild("PlayerGui")
++local gui=Instance.new("ScreenGui")
++gui.Name="FirstLight"
++gui.IgnoreGuiInset=true;gui.DisplayOrder=500;gui.ResetOnSpawn=false
++local ink=Color3.fromRGB(241,237,217)
++local gold=Color3.fromRGB(239,193,116)
++local sage=Color3.fromRGB(172,206,185)
++local bg=Color3.fromRGB(15,30,33)
++local function box(parent,size,pos,color)
++ local v=Instance.new("Frame");v.Size=size;v.Position=pos;v.BorderSizePixel=0;v.BackgroundColor3=color;v.Parent=parent;return v
++end
++local backdrop=box(gui,UDim2.fromScale(1,1),UDim2.new(),Color3.new(1,1,1))
++backdrop.Active=true
++local gradient=Instance.new("UIGradient")
++gradient.Color=ColorSequence.new(Color3.fromRGB(12,26,35),Color3.fromRGB(34,62,55));gradient.Rotation=74;gradient.Parent=backdrop
++local center=box(backdrop,UDim2.fromOffset(660,430),UDim2.fromScale(.5,.5),bg)
++center.AnchorPoint=Vector2.new(.5,.5);center.BackgroundTransparency=1
++local size=Instance.new("UIScale");size.Parent=center
++local function text(y,s,n,c,font)
++ local t=Instance.new("TextLabel");t.Size=UDim2.fromOffset(640,48);t.Position=UDim2.fromOffset(10,y)
++ t.BackgroundTransparency=1;t.TextColor3=c;t.TextSize=n;t.Font=font or Enum.Font.GothamMedium;t.TextWrapped=true;t.Text=s;t.Parent=center;return t
++end
++local function disc(x,y,r,color)
++ local v=box(center,UDim2.fromOffset(r,r),UDim2.fromOffset(x,y),color);v.AnchorPoint=Vector2.new(.5,.5)
++ local round=Instance.new("UICorner");round.CornerRadius=UDim.new(1,0);round.Parent=v;return v
++end
++-- Twin crowns above one branching trunk.
++local function line(x1,y1,x2,y2,w,col)
++ local dx,dy=x2-x1,y2-y1
++ local p=box(center,UDim2.fromOffset(math.sqrt(dx*dx+dy*dy)+1,w),UDim2.fromOffset((x1+x2)/2,(y1+y2)/2),col)
++ p.AnchorPoint=Vector2.new(.5,.5);p.Rotation=math.deg(math.atan2(dy,dx))
++end
++disc(292,52,38,gold)
++disc(368,52,36,sage);disc(361,47,30,Color3.fromRGB(22,42,43))
++for _,sign in ipairs({-1,1}) do
++ local c=sign==-1 and gold or sage
++ local function branch(x,y,u,v,w)line(330+x*sign,y,330+u*sign,v,w,c) end
++ branch(0,116,0,82,3);branch(0,100,44,72,2);branch(19,88,19,70,2);branch(33,79,55,81,2)
++ branch(0,116,23,124,2);branch(0,116,45,116,1)
++ for i=1,4 do disc(330+sign*(57+i*6),86-i*9,i%2+2,c) end
++end
++line(330,86,330,38,2,gold);disc(330,34,6,gold)
++text(155,"HeelKawn",51,ink,Enum.Font.Garamond)
++text(207,"F I R S T    L I G H T",13,gold)
++local phase=text(260,"Waiting for the valley",17,ink)
++local rail=box(center,UDim2.fromOffset(444,3),UDim2.fromOffset(108,318),Color3.fromRGB(58,84,78))
++local progress=box(rail,UDim2.fromScale(.02,1),UDim2.new(),gold)
++local foot=text(335,"Each resident makes their own choices. Press F to watch.",15,sage)
++local byline=text(390,"RICHARD TORRES     /     SOLO STUDIO     /     SESSION ONLY",11,sage)
++local start=os.clock()
++local control=game:GetService("ContextActionService")
++local action="HK286Loading"
++pcall(function()
++ control:BindActionAtPriority(action,function() return Enum.ContextActionResult.Sink end,false,4000,Enum.PlayerActions.CharacterForward,Enum.PlayerActions.CharacterBackward,Enum.PlayerActions.CharacterLeft,Enum.PlayerActions.CharacterRight,Enum.PlayerActions.CharacterJump)
++end)
++gui.Parent=pg
++local stages={
++ ["Loading modules"]={.03,"Opening the world"},
++ ["Preparing terrain"]={.05,"Finding the homeland"},
++ ["Raising the celestial trees"]={.81,"Growing the Sun and Moon Trees"},
++ ["Creating landscape resources"]={.86,"Placing fruit, timber and stone"},
++ ["Creating founding inhabitants"]={.90,"Meeting the first inhabitants"},
++ ["Restoring world state"]={.93,"Preparing the settlement"},
++ ["Starting simulation"]={.95,"Starting the world clock"},
++ ["Running"]={.98,"Joining the settlement"}
++}
++local show=Instance.new("TextButton")
++show.Text="Show world   /   Check Output";show.Font=Enum.Font.GothamMedium
++show.TextSize=15;show.TextColor3=ink;show.BackgroundColor3=Color3.fromRGB(46,83,70)
++show.Position=UDim2.fromOffset(204,384);show.Size=UDim2.fromOffset(252,38)
++show.Visible=false;show.Parent=center
++local dismissed=false
++show.Activated:Connect(function() dismissed=true end)
++local sent=false
++local function loading()
++ while gui.Parent and not dismissed do
++  local view=backdrop.AbsoluteSize
++  size.Scale=math.min(1,math.max(.1,(view.X-14)/660),math.max(.1,(view.Y-24)/430))
++  local stage=workspace:GetAttribute("HeelKawnStartup")
++  local errorText=workspace:GetAttribute("HeelKawnStartupError")
++  local join=pl:GetAttribute("HeelKawnPlayerStartup") or ""
++  local status=stages[stage] or {.02,stage or "Connecting to the world"}
++  local hud=pg:FindFirstChild("HeelKawnPlayerUI")
++  local ready=hud and hud:GetAttribute("HUDReady")
++  local elapsed=math.floor(os.clock()-start)
++  local remote=game:GetService("ReplicatedStorage"):FindFirstChild("HeelKawnPlayerAction")
++  if ready and not sent and remote and workspace:GetAttribute("HeelKawnActionsReady") then
++   remote:FireServer("clientReady");sent=true
++  end
++  if stage=="Restoring sacred islands and Dreamland terrain" then
++   local f=workspace:GetAttribute("HeelKawnRegionProgress") or 0
++   status={.06+.73*f,"Shaping the islands and Dreamland   "..math.floor(100*f).."%"}
++  elseif stage=="Running" then
++   if ready and sent and hud:GetAttribute("PlayerStateReady") and join=="Avatar ready" then return end
++   status[2]=(join=="Avatar ready" and "Connecting the controls") or (join~="" and join or "Joining the settlement")
++  end
++  phase.Text=status[2]..string.format("    %d:%02d",math.floor(elapsed/60),elapsed%60);progress.Size=UDim2.fromScale(status[1],1)
++  if errorText and errorText~="" or join:lower():find("error") or join:lower():find("failed") then
++   phase.Text="Startup stopped. Open Studio’s Output window for details."
++   foot.Text=tostring(errorText~="" and errorText or join):sub(1,126)
++   byline.Text="STOP PLAY    /    KEEP THIS LOCAL COPY"
++   return true
++  end
++  if elapsed>0 then
++   foot.Text=({"WASD to walk. Hold the right mouse button to look around.","Press N to find timber, stone, berries and the stockpile.","Every inhabitant has a life of their own. Press F to observe.","Try combining two stones. A failed trial keeps the materials."})[math.floor(elapsed/6)%4+1]
++  end
++  if elapsed>30 and stage=="Running" then
++   show.Visible=true;byline.Visible=false
++  end
++  if elapsed>90 and (not stage or stage=="Running") then
++   phase.Text="Still waiting for the "..(not stage and "server" or not ready and "interface" or "avatar")..". Check Studio’s Output window."
++   control:UnbindAction(action)
++  end
++  task.wait(.15)
++ end
++end
++local ok,keep=xpcall(loading,debug.traceback)
++control:UnbindAction(action)
++if not ok then warn(keep) end
++if not ok or not keep then gui:Destroy() end
+--- a/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/HeelKawnInterface.luau
++++ b/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/HeelKawnInterface.luau
+@@ -56,14 +56,15 @@
+ local sky="";local clock=label(header,"",13);clock.TextColor3=muted;clock.TextXAlignment=Enum.TextXAlignment.Right
+ local mode=button(header,"Play / Observe [F]",function() nav:Fire("Close");remote:FireServer("toggleMode") end)
+ local close=button(header,"Close [X]",function() nav:Fire("Close") end)
++local field=button(header,"Field book [N]",function() nav:Fire("FieldBook") end)
+ local resize
+-local expanded=true
++local expanded=false
+ local menu=button(header,"Menu",function() expanded=not expanded;if resize then resize() end end)
+ local settingsButton=button(header,"Settings",function() nav:Fire("Settings") end)
+ local headerScale=Instance.new("UIScale");headerScale.Parent=header
+-local mainItems={{"Inventory","Inventory [I]"},{"Craft","Craft [C]"},{"Build","Build [B]"},{"Trade","Trade [K]"},{"Journal","Journal [M]"},{"World","World"},{"Chronicle","Chronicle"},{"Inspector","Inspector"},{"Guide","Guide [H]"},{"Relationships","Relationships"},{"FreeObserver","Free camera [V]"}}
++local mainItems={{"FieldBook","Field book [N]"},{"Inventory","Inventory [I]"},{"Craft","Craft [C]"},{"Build","Build [B]"},{"Trade","Trade [K]"},{"Journal","Journal [M]"},{"World","World"},{"Chronicle","Chronicle"},{"Inspector","Inspector"},{"Guide","Guide [H]"},{"FreeObserver","Free camera [V]"}}
+ if RunService:IsStudio() then
+- table.insert(mainItems,{"CreatorBoard","Creator's Board"})
++ if workspace:GetAttribute("HeelKawnGenesisModel")==true then table.insert(mainItems,{"CreatorBoard","Creator's Board"}) end
+  table.insert(mainItems,{"Creator","Diagnostics"})
+  table.insert(mainItems,{"Companions","Companions"})
+ end
+@@ -204,7 +205,7 @@
+  end
+ end
+ adopt()
+-local modalNames={PersonalPack="Inventory",ExperimentBench="Craft",BuildPalette="Build",LocalMaterialExchange="Trade",WorldOverview="World",LiveInspector="Inspector",ChronicleFrame="Chronicle",GuideWindow="Guide",CreatorBoardWindow="CreatorBoard",RelationshipWindow="Relationships"}
++local modalNames={FieldBook="FieldBook",PersonalPack="Inventory",ExperimentBench="Craft",BuildPalette="Build",LocalMaterialExchange="Trade",WorldOverview="World",LiveInspector="Inspector",ChronicleFrame="Chronicle",GuideWindow="Guide",CreatorBoardWindow="CreatorBoard",RelationshipWindow="Relationships"}
+ local entries={};local current=nil;local changing=false
+ local layout=P.layout(math.max(1,root.AbsoluteSize.X),math.max(1,root.AbsoluteSize.Y),true,preferences)
+ local function isOpen(e)
+@@ -229,11 +230,22 @@
+  messageId+=1;local id=messageId;message.Text=t;message.Visible=true
+  task.delay(4,function() if messageId==id then message.Visible=false end end)
+ end
++local function faultNotice()
++ local fault=workspace:GetAttribute("HeelKawnStartupError")
++ if type(fault)=="string" and fault~="" then
++  messageId+=1
++  message.Visible=true
++  message.Text="World paused. Open Studio Output for details, then stop Play."
++  message.TextColor3=Color3.fromRGB(255,180,139)
++ end
++end
++workspace:GetAttributeChangedSignal("HeelKawnStartupError"):Connect(faultNotice)
++faultNotice()
+ local function status()
+  core:SetAttribute("InterfaceModal",current~=nil)
+  core:SetAttribute("ActivePanel",current or "")
+  gui:SetAttribute("ActivePanel",current or "")
+- close.Visible=current~=nil
++ close.Visible=current~=nil;field.Visible=current==nil
+  for k,b in pairs(buttons) do local c=k==current and green or card;b:SetAttribute("BaseColor",c);b.BackgroundColor3=c end
+ end
+ local function closeAll(except)
+@@ -246,7 +258,7 @@
+  local e={node=node,property=property or "Visible"};entries[key]=e
+  node:GetPropertyChangedSignal(e.property):Connect(function()
+   if changing or entries[key]~=e then return end
+-  if isOpen(e) then closeAll(key);current=key
++  if isOpen(e) then closeAll(key);current=key;expanded=false
+   elseif current==key then current=nil end
+   status()
+  end)
+@@ -273,6 +285,8 @@
+  if board then local f=board:FindFirstChild("CreatorBoardWindow");if f then observeEntry("CreatorBoard",f);board:SetAttribute("ManagedByInterface",true) end end
+  local relation=pg:FindFirstChild("HeelKawnFriendship")
+  if relation then local f=relation:FindFirstChild("RelationshipWindow");if f then observeEntry("Relationships",f);relation:SetAttribute("ManagedByInterface",true) end end
++ local book=pg:FindFirstChild("HKFieldBook")
++ if book and book:FindFirstChild("FieldBook") then observeEntry("FieldBook",book.FieldBook) end
+  local guide=pg:FindFirstChild("HeelKawnOnboarding")
+  if guide then local f=guide:FindFirstChild("GuideWindow");if f then observeEntry("Guide",f) end end
+  local dev=pg:FindFirstChild("HeelKawnObserver");if dev then observeEntry("Creator",dev,"Enabled") end
+@@ -300,10 +314,12 @@
+  for i,b in ipairs({menu,mode,settingsButton,close}) do
+   b.Position=UDim2.new(start+(i-1)*remaining/4,2,0,4);b.Size=UDim2.new(remaining/4,-4,0,30);b.TextSize=12
+  end
++ field.Position=close.Position;field.Size=close.Size;field.TextSize=12;field.Visible=current==nil
++ field.BackgroundColor3=green;field:SetAttribute("BaseColor",green)
+  menu.Text=expanded and "Hide menu" or "Menu"
+  for i,v in ipairs(mainItems) do local b=buttons[v[1]];local c=(i-1)%layout.columns;local r=math.floor((i-1)/layout.columns);b.Position=UDim2.new(c/layout.columns,4,0,layout.buttonTop+r*layout.rowStep);b.Size=UDim2.new(1/layout.columns,-8,0,layout.buttonHeight);b.TextSize=preferences.toolbarDensity=="compact" and 11 or 12;b.Visible=expanded end
+  sizeFor(journal,752,470)
+- local fixed={Inventory={528,440},Craft={454,538},Build={490,432},Trade={474,498},World={780,550},Inspector={310,420},Chronicle={580,430},Guide={620,456},Settings={620,664},Relationships={420,460}}
++ local fixed={FieldBook={724,448},Inventory={528,440},Craft={454,538},Build={490,432},Trade={474,498},World={780,550},Inspector={310,420},Chronicle={580,430},Guide={620,456},Settings={620,664},Relationships={420,460}}
+  for k,d in pairs(fixed) do local e=entries[k];if e and e.node.Parent then
+   local o=e.node;o.Size=UDim2.fromOffset(d[1],d[2]);sizeFor(o,d[1],d[2])
+  end end
+@@ -354,7 +370,7 @@
+  if type(command)~="string" then return end
+  if command=="WorldUnavailable" then notify("Press F to observe your resident, then open World.")
+  elseif command=="PlayUnavailable" then notify("Return to direct play with F to use that action.")
+- elseif command=="Close" then closeAll();current=nil;status()
++ elseif command=="Close" then closeAll();current=nil;expanded=false;status();resize()
+  elseif command=="Settings" then settings.Visible=not settings.Visible
+  elseif command=="CreatorBoard" and (not entries.CreatorBoard or #Players:GetPlayers()~=1) then notify("Creator's Board is available in solo Studio.")
+  elseif command=="Relationships" and (not entries.Relationships or not entries.Relationships.node.Parent.Enabled) then notify("Relationship choices are available only in the resident preview during direct play.")
+@@ -386,7 +402,7 @@
+ end
+ -- Wait for actual client widgets; they may arrive in a different order.
+ task.spawn(function()
+- for _=1,40 do refresh();if core:GetAttribute("HUDReady") and entries.World and entries.Chronicle and entries.Guide and entries.Trade and (not RunService:IsStudio() or entries.CreatorBoard) then break end;task.wait(.25) end
++ for _=1,40 do refresh();if core:GetAttribute("HUDReady") and entries.World and entries.Chronicle and entries.Guide and entries.Trade and entries.FieldBook then break end;task.wait(.25) end
+ end)
+ pg.ChildAdded:Connect(function() task.defer(refresh) end)
+ core.ChildAdded:Connect(function(o) if modalNames[o.Name] or legacy[o.Name] or hidden[o.Name] or o.Name=="SurvivalHotbar" or o.Name=="SurvivalNeeds" then task.defer(refresh) end end)
+--- a/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/HeelKawnObserver.luau
++++ b/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/HeelKawnObserver.luau
+@@ -119,8 +119,8 @@
+ local popVal = makeRow("Population:")
+ local speedVal = makeRow("Speed:")
+ local runtimeVal = makeRow("Simulation:")
+-local modelVal = makeRow("Qwen:")
+-local proposalVal = makeRow("Applied / received:")
++local modelVal = makeRow("Decisions")
++local proposalVal = makeRow("Choices / tools")
+ if game:GetService("RunService"):IsStudio() then task.spawn(function()
+  local w=game:GetService("Workspace");local previous,lastChange=nil,os.clock()
+  while runtimeVal.Parent do
+@@ -128,8 +128,8 @@
+   if pulse~=previous then previous=pulse;lastChange=os.clock() end
+   local startup=w:GetAttribute("HeelKawnStartup") or ""
+   if startup:find("error",1,true) then status="Fault - paused" elseif pulse and os.clock()-lastChange>5 then status="No scheduler pulse" end
+-  runtimeVal.Text=status;modelVal.Text=w:GetAttribute("HeelKawnModelWork") or "Not connected"
+-  proposalVal.Text=tostring(w:GetAttribute("HeelKawnModelApplied") or 0).." / "..tostring(w:GetAttribute("HeelKawnModelProposals") or 0)
++  runtimeVal.Text=status;modelVal.Text=w:GetAttribute("HeelKawnModelWork") or "Starting"
++  proposalVal.Text=tostring(w:GetAttribute("HeelKawnLocalChoices") or 0).." / "..tostring(w:GetAttribute("HeelKawnBenchTools") or 0)
+   task.wait(1)
+  end
+ end) end
+--- a/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/HeelKawnOnboarding.luau
++++ b/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/HeelKawnOnboarding.luau
+@@ -31,14 +31,17 @@
+ local stack=Instance.new("UIListLayout");stack.Padding=UDim.new(0,6);stack.Parent=scroll
+ local intro=text(scroll,"",0,0,562,0,15,ink);intro.AutomaticSize=Enum.AutomaticSize.Y
+ local guidePages={
+- {name="First steps",body=[=[Follow nine short introductions: move, gather, inspect inventory, eat, craft, build, trade, read your journal and observe the world.
++ {name="First steps",body=[=[Begin with empty hands. Find a tree and leave one wood in the village store. Gather stone and try making a tool. Look inside your pack and meet the people who are changing the valley.
+ 
+-The tracker advances only after real movement and successful server results for gathering and eating. Opening Craft or Build introduces the screen; it does not claim you made something. Choose Later when the world has not yet supplied what a step needs.]=]},
++The first journey points you toward real supplies. Pick Later to skip a step. Open the field book with N to find a different destination. You can also explore freely and come back here with H.
++
++Solo Studio play lasts until you stop the session. Your other worlds and saved minds stay separate.]=]},
+  {name="Controls",body=[=[WASD  Walk                 Shift  Sprint
+-E  Context interaction     1–8 / wheel  Select hotbar
++E  Context interaction     1–8  Select hotbar
+ I  Inventory               C  Craft
+ B  Build                   K  Nearby trade
+ M  Journal                 F  Play / observe
++N  Field book              Shift + E  Store one wood
+ V  Free observer           Z  Rotate placement
+ X  Close / cancel          H  This guide
+ O  Interface settings
+@@ -87,18 +90,29 @@
+ local direct=true
+ local moved,lastRoot,lastPos=0,nil,nil
+ local beginButton
++local latest={}
++local function aim()
++ local step=P.STEPS[index]
++ local target=active and not paused and direct and step and step.target or ""
++ if active and not paused and direct and step and step.id=="shared" and (latest.carriedWood or 0)<1 then target="wood" end
++ if active and not paused and direct and step and step.id=="tool" and (latest.carriedStone or 0)<2 and not latest.tool then target="stone" end
++ core:SetAttribute("GuideTarget",target)
++end
+ local function finish()
+  active=false;paused=false;finished=true;seen=true;remote:FireServer("tutorialDone")
+  title.Text="Your first journey";subtitle.Text=string.format("%d of %d introductions completed · %d postponed",done,#P.STEPS,skipped)
+  currentGuidePage=1;completionPrefix="You can continue living in HeelKawn at your own pace. The Guide always remains available with H.\n\n";renderGuidePage()
+- beginButton.Text="Restart tutorial";tracker.Visible=false;guide.Visible=false;task.defer(function() if core:GetAttribute("InterfaceShowTracker")~=false and not guide.Visible and (core:GetAttribute("ActivePanel") or "")=="" then tracker.Visible=true end end)
++ beginButton.Text="Restart tutorial";tracker.Visible=false;guide.Visible=false
+ end
+ local function update()
+- tracker.Visible=core:GetAttribute("InterfaceShowTracker")~=false and (active and not paused or finished) and not guide.Visible and (core:GetAttribute("ActivePanel") or "")==""
++ aim()
++ tracker.Visible=direct and core:GetAttribute("InterfaceShowTracker")~=false and (active and not paused or finished) and not guide.Visible and (core:GetAttribute("ActivePanel") or "")==""
+  if active and P.STEPS[index] then
+   local s=P.STEPS[index];progress.Text=string.format("FIRST STEPS   %d / %d",index,#P.STEPS);stepTitle.Text=s.title;hint.Text=s.hint;progressFill.Size=UDim2.fromScale((index-1)/#P.STEPS,1)
++  if s.id=="shared" and (latest.carriedWood or 0)<1 then hint.Text="Gather wood with E first. Then return to the stockpile and press Shift + E." end
++  if s.id=="tool" and (latest.carriedStone or 0)<2 then hint.Text="Gather two stones first. If your pack is full, transfer spare resources to the stockpile." end
+  end
+- if finished then progress.Text="FIRST STEPS COMPLETE";stepTitle.Text=string.format("%d / %d introductions",done,#P.STEPS);hint.Text="Continue freely. Press H for the guide or dismiss this card.";progressFill.Size=UDim2.fromScale(1,1) end
++ if finished then progress.Text=skipped==0 and "FIRST JOURNEY COMPLETE" or "FIRST JOURNEY ENDED";stepTitle.Text=string.format("%d / %d introductions",done,#P.STEPS);hint.Text="Continue freely. Press H for the guide or dismiss this card.";progressFill.Size=UDim2.fromScale(1,1) end
+  if beginButton then beginButton.Text=active and "Resume tutorial" or finished and "Restart tutorial" or "Begin tutorial" end
+ end
+ local function advance(event,postpone)
+@@ -107,7 +121,7 @@
+  if not step or (not postpone and not P.matches(step,event)) then return end
+  if postpone then skipped+=1 else done+=1 end
+  index+=1
+- if index>#P.STEPS then finish() else update() end
++ if index>#P.STEPS then finish() end; update()
+ end
+ beginButton=button(guide,"Begin tutorial",20,378,280,48,function()
+  if not active then active=true;finished=false;index=1;done=0;skipped=0;moved=0;lastRoot=nil;title.Text="Welcome to HeelKawn";subtitle.Text="A living settlement. Your actions become part of its history.";currentGuidePage=1;completionPrefix="";renderGuidePage() end
+@@ -116,13 +130,17 @@
+ button(guide,"Explore freely",320,378,280,48,function()
+  active=false;paused=false;finished=false;seen=true;remote:FireServer("tutorialDone");guide.Visible=false;update()
+ end)
+-button(guide,"Close",506,12,94,32,function() guide.Visible=false;update() end)
++button(guide,"Close",506,12,94,32,function() paused=false;guide.Visible=false;update() end)
+ button(tracker,"Later / dismiss",12,108,140,26,function() if finished then finished=false;update() else advance(nil,true) end end)
+ button(tracker,"Pause / guide",158,108,124,26,function() if active then paused=true end;guide.Visible=true;update() end)
+-local function toggle() guide.Visible=not guide.Visible;update() end
++local function toggle()
++ guide.Visible=not guide.Visible
++ if guide.Visible and active then paused=true elseif not guide.Visible then paused=false end
++ update()
++end
+ nav.Event:Connect(function(c) if c=="Guide" then toggle() end end)
+ UIS.InputBegan:Connect(function(input,processed) if not processed and not UIS:GetFocusedTextBox() and input.KeyCode==Enum.KeyCode.H then toggle() end end)
+-guide:GetPropertyChangedSignal("Visible"):Connect(update)
++guide:GetPropertyChangedSignal("Visible"):Connect(function() if not guide.Visible then paused=false end;update() end)
+ core:GetAttributeChangedSignal("InterfaceShowTracker"):Connect(update)
+ core:GetAttributeChangedSignal("ActivePanel"):Connect(function()
+  local panel=core:GetAttribute("ActivePanel")
+@@ -148,15 +166,19 @@
+ end)
+ dataEvent.OnClientEvent:Connect(function(d)
+  if type(d)~="table" then return end
+- if d.type=="playerState" then
+-  direct=d.mode~="observer"
+-  if not received then received=true;seen=d.tutorialSeen==true and (tonumber(d.tutorialRevision) or 0)>=220
++ if d.type=="playerState" or (d.type=="actionResult" and d.firstJourney and d.inventory) then
++  if d.type=="playerState" then direct=d.mode~="observer" end
++  latest=table.clone(d.firstJourney or {})
++  latest.carriedStone=d.inventory and d.inventory.stone or 0;latest.carriedWood=d.inventory and d.inventory.wood or 0
++  while active and direct and not paused and P.milestone(P.STEPS[index],latest) do advance(P.STEPS[index].event,false) end
++  update()
++  if d.type=="playerState" and not received then received=true;seen=d.tutorialSeen==true and (tonumber(d.tutorialRevision) or 0)>=220
+    if not seen then task.spawn(function()
+     for _=1,60 do if core:GetAttribute("HUDReady") and pg:FindFirstChild("HeelKawnInterface") then break end;task.wait(.25) end
+     if not seen and not active and (core:GetAttribute("ActivePanel") or "")=="" then guide.Visible=true end
+    end) end
+   end
+- elseif d.type=="modeChange" then direct=d.mode~="observer"
++ elseif d.type=="modeChange" then direct=d.mode~="observer";update()
+  else local event=P.actionEvidence(d);if event then advance(event,false) end end
+ end)
+ update();fitTracker()
+--- a/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/HeelKawnPlayerUI.luau
++++ b/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/HeelKawnPlayerUI.luau
+@@ -2834,7 +2834,7 @@
+   ["Floor (8x8)"]="An 8 x 8 wooden walking surface. Place on level terrain or supports.", ["Wall (full height)"]="An 8-stud wide, 6-stud tall wall that meets the roof directly.", ["Roof (8x8)"]="A broad roof panel supported by full walls or posts. Leave an entrance.", ["Post"]="A vertical 6-stud timber support for beams and roofs.", ["Wall"]="A 4-stud wooden barrier for enclosure and weather protection. Leave room for an entrance.", ["Beam"]="A horizontal 6-stud timber support spanning other components.", ["Roof"]="Overhead protection from weather. Needs supports and enough standing clearance.", ["Foundation"]="A stone base on terrain that supports other components.", ["Plank"]="A small timber surface for detail work. Not a load-bearing support in this build.", ["Binding"]="A lashing for attaching to a completed component. Structural strength is still simplified.", ["Work / finish"]="Aim at an unfinished component and click to advance its construction. Repeat until complete.", ["Excavate"]="Dig a terrain cell. Shovel speeds soil work; pickaxe mines rock. E gathers trees and bushes.", ["Backfill"]="Place a new earth cell against solid terrain, or restore a previous excavation.", ["Plant tree"]="Use a seed on clear soil. The sapling grows and later provides timber.", ["Tiki torch"]="Craft a standing torch kit from 3 wood in Craft items. Place the kit, then refuel with wood when extinguished.", ["Brazier"]="Craft a brazier kit using 3 stone and 1 wood. Place the kit for longer-lasting fire and warmth.", ["Refuel light"]="Aim at a standing light and use wood to replenish its fuel.", ["Remove own"]="Remove a component you own, subject to support and server validation.", ["Workbench"]="Craft into inventory, select and place it on suitable ground or a completed base. Press E for crafting and tool repair.", ["Bed"]="Rest over several ticks to restore energy, using a small amount of food. Reach the bed and press E.", ["Garden bed"]="Finish, sow a berry seed, wait for the crop, then harvest with E."}
+  task.spawn(function() for _=1,10 do local ok=pcall(function() game:GetService("StarterGui"):SetCoreGuiEnabled(Enum.CoreGuiType.Backpack,false) end); if ok then break end; task.wait(0.5) end end)
+  local bar=frame("SurvivalHotbar",screenGui,0,0,636,58); bar.AnchorPoint=Vector2.new(0.5,1); bar.Position=UDim2.new(0.5,0,1,-12)
+- local info=label(bar,"E interact  |  I inventory  |  C craft  |  B build  |  Shift sprint",8,2,620,17,11); info.TextColor3=muted
++ local info=label(bar,"E  Interact     I  Pack     C  Craft     B  Build     N  Field book     H  Guide",8,2,620,17,11); info.TextColor3=muted
+  local hud=frame("SurvivalNeeds",screenGui,0,0,636,42); hud.AnchorPoint=Vector2.new(0,1); hud.Position=UDim2.new(0,16,1,-70)
+  local meters={}
+  for i,entry in ipairs({{"Health",Color3.fromRGB(180,76,74)},{"Energy",Color3.fromRGB(208,173,73)},{"Food",Color3.fromRGB(99,164,96)},{"Warmth",Color3.fromRGB(202,124,65)}}) do
+@@ -2853,6 +2853,8 @@
+  local layout=Instance.new("UIGridLayout"); layout.CellSize=UDim2.fromOffset(94,58); layout.CellPadding=UDim2.fromOffset(5,5); layout.SortOrder=Enum.SortOrder.LayoutOrder; layout.Parent=scroll
+  local possessions={counts={},seen=false,drag=nil,chest=nil,packRows={},manualEmpty={},manualBindings={},waiting={}}
+  local function act(action,...)
++  if workspace:GetAttribute("HeelKawnActionsReady")~=true then return end
++  if action=="experiment" and (player:GetAttribute("HeelKawnCraftSteps") or 0)>0 then return end
+   if observing and not (action=="sprint" and select(1,...)==false) then return end
+   local a=table.pack(...); local i,r
+   if action=="dropResource" then i,r=1,3 elseif action=="giveResource" then i,r=2,4 elseif action=="chestTransfer" and a[2]=="deposit" then i,r=3,5 end
+@@ -3082,7 +3084,7 @@
+  local craft=frame("ExperimentBench",screenGui,0,0,454,538); craft.AnchorPoint=Vector2.new(0.5,0.5); craft.Position=UDim2.fromScale(0.5,0.45); craft.Visible=false; craft.Active=true
+  local title=label(craft,"CRAFT & BUILD / CRAFT",12,8,430,28,18); title.TextColor3=gold
+  local station=label(craft,"Hands / stand near a workbench for advanced tools",12,39,430,28,12)
+- local counts={wood=0,stone=0,fiber=0}; local materialLabels={}; local knowledge={}; local nearBench=false; local nearHearth=false; local buildFunds={}; local recipeButtons={}; local buildButtons={}; local recipes={{"Prepare food",1,0,0,false,"cookMeal"},{"Prepare Tyarohan",0,0,0,true,"prepareTyarohan"},{"Stone axe",2,1,1,false,"stoneAxe"},{"Stone sickle",1,1,1,false,"stoneSickle"},{"Hunting spear",2,1,1,false,"stoneSpear"},{"Work rawhide",1,0,0,true,"tanHide"},{"Leather backpack",2,0,0,true,"leatherPack"},{"Ground leveler",3,0,1,false,"woodLeveler"},{"Hand torch",3,0,0,false,"torch"},{"Backpack",4,0,2,false,"pack"},{"Stone tool",0,2,0},{"Hafted tool",1,2,1,true},{"Standing torch kit",3,0,0,false,"tikiKit"},{"Brazier kit",1,3,0,false,"brazierKit"},{"Miner backpack",4,2,3,false,"minerPack"},{"Farmer backpack",4,0,3,false,"farmerPack"},{"Wooden shovel",2,0,0,false,"woodShovel"},{"Wooden pickaxe",3,0,0,false,"woodPickaxe"},{"Wooden hoe / plow",2,0,0,false,"woodHoe"},{"Stone shovel",0,2,1,true,"stoneShovel"},{"Stone pickaxe",0,2,1,true,"stonePickaxe"},{"Stone hoe / plow",0,2,1,true,"stoneHoe"}}
++ local counts={wood=0,stone=0,fiber=0}; local materialLabels={}; local knowledge={}; local nearBench=false; local nearHearth=false; local buildFunds={}; local recipeButtons={}; local buildButtons={}; local recipes={{"Stone tool",0,2,0},{"Prepare food",1,0,0,false,"cookMeal"},{"Prepare Tyarohan",0,0,0,true,"prepareTyarohan"},{"Stone axe",2,1,1,false,"stoneAxe"},{"Stone sickle",1,1,1,false,"stoneSickle"},{"Hunting spear",2,1,1,false,"stoneSpear"},{"Work rawhide",1,0,0,true,"tanHide"},{"Leather backpack",2,0,0,true,"leatherPack"},{"Ground leveler",3,0,1,false,"woodLeveler"},{"Hand torch",3,0,0,false,"torch"},{"Backpack",4,0,2,false,"pack"},{"Hafted tool",1,2,1,true},{"Standing torch kit",3,0,0,false,"tikiKit"},{"Brazier kit",1,3,0,false,"brazierKit"},{"Miner backpack",4,2,3,false,"minerPack"},{"Farmer backpack",4,0,3,false,"farmerPack"},{"Wooden shovel",2,0,0,false,"woodShovel"},{"Wooden pickaxe",3,0,0,false,"woodPickaxe"},{"Wooden hoe / plow",2,0,0,false,"woodHoe"},{"Stone shovel",0,2,1,true,"stoneShovel"},{"Stone pickaxe",0,2,1,true,"stonePickaxe"},{"Stone hoe / plow",0,2,1,true,"stoneHoe"}}
+  local function updateCraft()
+   for _,k in ipairs({"wood","stone","fiber"}) do materialLabels[k].Text=titleFor(k).."  "..counts[k].." / "..(inv[k] or 0) end
+  end
+@@ -3094,9 +3096,26 @@
+  end
+  local known=label(craft,"Try combining materials. Unsuccessful experiments retain materials.",14,158,426,32,12); known.TextColor3=muted
+  local craftResult=label(craft,"",14,192,426,28,12); craftResult.TextColor3=gold
++ do
++  local rail=frame("CraftProgress",craft,14,70,426,4)
++  rail.BackgroundTransparency=0;rail.BackgroundColor3=Color3.fromRGB(53,66,58)
++  local fill=Instance.new("Frame");fill.Name="Completed";fill.BorderSizePixel=0;fill.BackgroundColor3=gold;fill.Parent=rail
++  local function progress()
++   local total=player:GetAttribute("HeelKawnCraftTotal") or 0
++   local left=player:GetAttribute("HeelKawnCraftSteps") or 0
++   rail.Visible=left>0 and total>0
++   if rail.Visible then
++    fill.Size=UDim2.fromScale(math.clamp(1-left/total,0,1),1)
++    craftResult.Text="Crafting    ·    "..math.max(0,total-left).." of "..total.." steps complete"
++   elseif craftResult.Text:find("^Crafting    ") then craftResult.Text="" end
++  end
++  player:GetAttributeChangedSignal("HeelKawnCraftSteps"):Connect(progress)
++  player:GetAttributeChangedSignal("HeelKawnCraftTotal"):Connect(progress)
++  progress()
++ end
+  button(craft,"Combine materials",14,224,282,38,function() act("experiment",counts.wood,counts.stone,counts.fiber) end)
+  button(craft,"Clear",308,224,132,38,function() counts={wood=0,stone=0,fiber=0}; updateCraft() end)
+- local availableLabel=label(craft,"CRAFTABLE NOW",14,269,426,25,15); availableLabel.TextColor3=gold
++ local availableLabel=label(craft,"RECIPES",14,269,426,25,15); availableLabel.TextColor3=gold
+  local recipeScroll=Instance.new("ScrollingFrame"); recipeScroll.Name="RecipeList"; recipeScroll.Position=UDim2.fromOffset(14,326); recipeScroll.Size=UDim2.fromOffset(426,155); recipeScroll.BackgroundTransparency=1; recipeScroll.BorderSizePixel=0; recipeScroll.ScrollBarThickness=5; recipeScroll.CanvasSize=UDim2.new(); recipeScroll.Parent=craft
+  local function upgradeReady(r)
+   if r[6]=="cookMeal" then return nearHearth and (inv.berries or 0)>=1 end
+@@ -3112,7 +3131,22 @@
+  for i,r in ipairs(recipes) do
+   local entry=r
+   recipeButtons[i]=button(recipeScroll,r[1],((i-1)%2)*211,math.floor((i-1)/2)*45,205,39,function()
+-   if upgradeReady(entry) and (entry[1]~="Hafted tool" or knowledge.haftedTool) and (inv.wood or 0)>=entry[2] and (inv.stone or 0)>=entry[3] and (inv.fiber or 0)>=entry[4] and (not entry[5] or nearBench) and not (entry[1]=="Backpack" and (inv.basicPack or 0)>0) then if entry[6] then gear(entry[6]) else act("experiment",entry[2],entry[3],entry[4]) end end
++   if upgradeReady(entry) and (entry[1]~="Hafted tool" or knowledge.haftedTool) and (inv.wood or 0)>=entry[2] and (inv.stone or 0)>=entry[3] and (inv.fiber or 0)>=entry[4] and (not entry[5] or nearBench) and not (entry[1]=="Backpack" and (inv.basicPack or 0)>0) then
++    if entry[6] then gear(entry[6]) else act("experiment",entry[2],entry[3],entry[4]) end
++   else
++    local missing={}
++    for i,key in ipairs({"wood","stone","fiber"}) do local n=entry[i+1]-(inv[key] or 0);if n>0 then missing[#missing+1]=n.." "..key end end
++    if entry[5] and not nearBench then missing[#missing+1]="a workbench" end
++    if entry[6]=="cookMeal" then
++     if not nearHearth then missing[#missing+1]="a hearth" end
++     if (inv.berries or 0)<1 then missing[#missing+1]="1 berry" end
++    elseif entry[6]=="prepareTyarohan" and (inv.tyarohan or 0)<2 then missing[#missing+1]="2 Tyarohan"
++    elseif entry[6]=="tanHide" and (inv.rawhide or 0)<1 then missing[#missing+1]="1 rawhide"
++    elseif entry[6]=="leatherPack" and (inv.leather or 0)<2 then missing[#missing+1]="2 leather"
++    elseif entry[1]=="Hafted tool" and not knowledge.haftedTool then missing[#missing+1]="try this mix by hand at the bench"
++    elseif not upgradeReady(entry) then missing[#missing+1]="stone tool knowledge and the wooden version" end
++    craftResult.Text=#missing>0 and ("Still need "..table.concat(missing,", ")) or "You already have this pack."
++   end
+   end)
+   attachTip(recipeButtons[i],function() return entry[1],(entry[1]=="Backpack" and "Increases carrying capacity from 6 to 14 slots." or entry[1]=="Hafted tool" and "A more durable tool. Requires a completed workbench nearby." or entry[6]=="cookMeal" and "Prepare one food ration at a completed hearth using one berry and one wood for fuel." or entry[6]=="prepareTyarohan" and "Grind two flowers at a completed workbench into a restorative preparation." or entry[6] and itemDescriptions[entry[6]] or itemDescriptions.tool) end)
+  end
+@@ -3121,16 +3155,23 @@
+   for i,r in ipairs(recipes) do
+    local ready=upgradeReady(r) and (r[1]~="Hafted tool" or knowledge.haftedTool~=nil) and (inv.wood or 0)>=r[2] and (inv.stone or 0)>=r[3] and (inv.fiber or 0)>=r[4] and (not r[5] or nearBench) and not (r[1]=="Backpack" and (inv.basicPack or 0)>0)
+    local group=r[6]=="tanHide" and "Materials" or r[6]=="leatherPack" and "Gear" or r[6]=="cookMeal" and "Cooking" or r[6]=="prepareTyarohan" and "Medicine" or ((r[1]:find("backpack") or r[1]=="Backpack") and "Gear" or ((r[1]:find("tool") or fieldNames[r[6]]) and "Tools" or "Light"))
+-   recipeButtons[i].Visible=ready and (category=="All" or category==group)
++   recipeButtons[i].Visible=category=="All" or category==group
++   recipeButtons[i].BackgroundColor3=ready and Color3.fromRGB(62,92,72) or Color3.fromRGB(31,42,40)
++   recipeButtons[i].TextColor3=ready and cream or muted
+    if recipeButtons[i].Visible then recipeButtons[i].Position=UDim2.fromOffset((index%2)*211,math.floor(index/2)*42); index+=1 end
+    recipeButtons[i].Text=r[6]=="cookMeal" and "Food | 1 berry + 1 wood" or r[6]=="prepareTyarohan" and "Grind 2 Tyarohan" or r[6]=="tanHide" and "Leather | 1 hide + 1 wood" or r[6]=="leatherPack" and "Pack | 2 leather + 2 wood" or r[1].." | "..r[2].."W "..r[3].."S "..r[4].."F"
+-   if ready then table.insert(names,r[1]) end
++   if ready and recipeButtons[i].Visible then table.insert(names,r[1]) end
+   end
+   recipeScroll.CanvasSize=UDim2.fromOffset(0,math.ceil(index/2)*42)
+-  availableLabel.Text=#names>0 and "CRAFTABLE NOW" or "Gather materials to unlock craft options"
++  availableLabel.Text=#names>0 and ("RECIPES    /    "..#names.." ready in green") or "RECIPES    /    Select one to check what you need"
+   return #names
+  end
+- for i,category in ipairs({"All","Tools","Gear","Light","Medicine","Materials"}) do button(craft,category,14+(i-1)*71,294,69,28,function() craft:SetAttribute("Category",category); refreshRecipes() end) end
++ for i,category in ipairs({"All","Tools","Gear","Light","Medicine","Materials","Cooking"}) do
++  local tab=button(craft,category,14+(i-1)*61,294,59,28,function() craft:SetAttribute("Category",category);recipeScroll.CanvasPosition=Vector2.zero;refreshRecipes() end)
++  tab.TextSize=12
++  local function tint() tab.BackgroundColor3=(craft:GetAttribute("Category") or "All")==category and Color3.fromRGB(62,92,72) or cell end
++  craft:GetAttributeChangedSignal("Category"):Connect(tint);tint()
++ end
+  button(craft,"Building pieces",14,487,208,35,function() craft.Visible=false; builder.Visible=true; armed=nil end)
+  button(craft,"Close",232,487,100,35,function() craft.Visible=false end)
+  button(craft,"Repair tool",338,487,102,35,function()
+@@ -3287,7 +3328,7 @@
+  button(builder,"Rotate [Z]",12,310,150,35,function() angle=(angle+90)%360 end)
+  button(builder,"Cancel [X]",170,310,150,35,function() armed=nil; builder.Visible=false end)
+  button(builder,"Craft items",328,310,150,35,function() builder.Visible=false; craft.Visible=true; armed=nil; updateCraft() end)
+- local helper=label(builder,"Craft pieces here; select from inventory to place. Existing unfinished pieces: Work.",10,346,470,20,11); helper.TextColor3=muted
++ local helper=label(builder,"Select a kit in Inventory. Close with X, aim at clear ground and click.",10,346,470,20,11); helper.TextColor3=muted
+  possessions.stockLabel=label(builder,"Communal supplies: approach your settlement storage",10,370,470,20,11); possessions.stockLabel.TextColor3=muted
+  for i,item in ipairs({"wood","stone","berries"}) do
+   local key=item; button(builder,"Take "..(key=="berries" and "1 " or "5 ")..key,12+(i-1)*158,392,150,32,function()
+@@ -3373,6 +3414,10 @@
+     for _=1,8 do
+      if not node or node==workspace then break end
+      if node:GetAttribute("ComponentType")=="workbench" and (node:GetAttribute("Progress") or 0)>=1 then toggleCraft(); return end
++     if node.Name=="Stockpile" then
++      local one=UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) or UserInputService:IsKeyDown(Enum.KeyCode.RightShift)
++      act("interact",mouse.Hit.Position,one and "shareWood" or nil);return
++     end
+      node=node.Parent
+     end
+     act("interact",mouse.Hit.Position,assigned[selected]=="fiber" and "fiber" or (assigned[selected]:sub(1,5)=="tool:" and assigned[selected]:sub(6) or nil))
+@@ -3459,7 +3504,7 @@
+   if k==Enum.KeyCode.B then screenGui.Parent.HeelKawnUINavigation:Fire("Build"); return end
+   if k==Enum.KeyCode.M then screenGui.Parent.HeelKawnUINavigation:Fire("Journal"); return end
+   if k==Enum.KeyCode.Z then if screenGui:GetAttribute("InterfaceModal") then return end; if armed and armed[2]=="level" and mouse.Target then act("worldTool","levelReference",mouse.Hit.Position,armed[3],0) else angle=(angle+90)%360 end; return end
+-  if k==Enum.KeyCode.X then screenGui.Parent.HeelKawnUINavigation:Fire("Close"); possessions.commerce.close(); selectSlot(1); pack.Visible=false; possessions.closeChest(); builder.Visible=false; craft.Visible=false; result=""; preview.hide(); return end
++  if k==Enum.KeyCode.X then local keep=pack.Visible and selected or 1; screenGui.Parent.HeelKawnUINavigation:Fire("Close"); possessions.commerce.close(); selectSlot(keep); pack.Visible=false; possessions.closeChest(); builder.Visible=false; craft.Visible=false; result=""; preview.hide(); return end
+   if k==Enum.KeyCode.E then
+    if screenGui:GetAttribute("InterfaceModal") then return end
+    local ctrl=UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.RightControl)
+@@ -3506,7 +3551,7 @@
+   elseif pile then desc="[E] Pick up "..tostring(target:GetAttribute("ResourceAmount")).." "..tostring(target:GetAttribute("ResourceItem"))
+   elseif light then desc=(target:GetAttribute("LightKind") or "Light").." | fuel "..tostring(target:GetAttribute("FuelTicks") or 0).."  [E refuel]"
+   elseif target and target~=workspace.Terrain then
+-   local node=target; for _=1,8 do if not node then break end; if node:GetAttribute("TyarohanId") then local m=node.Parent; if m and m:GetAttribute("NightVisible") then desc=m:GetAttribute("Blooming") and "[E] Harvest Tyarohan" or "Tyarohan — regrowing" end; break elseif node:FindFirstChild("Wood") then desc=node.Wood.Value>0 and "[E] Gather wood" or "Wood depleted - regrowing"; break elseif node:FindFirstChild("Stone") then desc=node.Stone.Value>0 and "[E] Mine stone" or "Stone depleted"; break elseif node:FindFirstChild("Berries") then desc=node.Berries.Value>0 and "[E] Forage berries" or "No ripe berries - regrowing"; break elseif node.Name=="Stockpile" then desc="[E] Deliver | [B] Collect supplies"; break end; node=node.Parent end
++   local node=target; for _=1,8 do if not node then break end; if node:GetAttribute("TyarohanId") then local m=node.Parent; if m and m:GetAttribute("NightVisible") then desc=m:GetAttribute("Blooming") and "[E] Harvest Tyarohan" or "Tyarohan — regrowing" end; break elseif node:FindFirstChild("Wood") then desc=node.Wood.Value>0 and "[E] Gather wood" or "Wood depleted - regrowing"; break elseif node:FindFirstChild("Stone") then desc=node.Stone.Value>0 and "[E] Mine stone" or "Stone depleted"; break elseif node:FindFirstChild("Berries") then desc=node.Berries.Value>0 and "[E] Forage berries" or "No ripe berries - regrowing"; break elseif node.Name=="Stockpile" then desc="[Shift + E] Give 1 wood  /  [E] Share wood, stone and berries"; break end; node=node.Parent end
+   end
+   local animal,animalId,fallen=possessions.wildlifeTarget(target)
+   if animal then
+@@ -3562,10 +3607,11 @@
+    possessions.commerce.close(); craft.Visible=false; possessions.showChest(data); refreshPack()
+   elseif data.type=="actionResult" then
+    if data.action=="materialTrade" or data.action=="materialQuotes" or data.action=="materialOrderCancel" then possessions.commerce.result(data) end
++   if data.action=="gear" and data.success and (data.message=="Crafted a stone tool" or data.message=="Crafted a hafted stone tool") then counts={wood=0,stone=0,fiber=0} end
+    if data.action=="interact" then cropReleaseToken=data.success and type(data.releaseToken)=="string" and data.releaseToken or nil end
+    if data.inventory then possessions.observeInventory(data.inventory); inv=data.inventory; used=data.inventoryUsed or used; capacity=data.inventoryCapacity or capacity;
+     possessions.sync()
+-    refreshBar(); if pack.Visible then refreshPack() end; refreshRecipes(); refreshBuild() end
++    refreshBar(); if pack.Visible then refreshPack() end; refreshRecipes(); if craft.Visible then updateCraft() end; refreshBuild() end
+    if data.action~="sprint" then if (data.action=="gear" or data.action=="withdrawStock" or data.action=="wildlife" or data.action=="materialTrade") and data.success then showToast(data.message or "Done",Color3.fromRGB(150,220,150)) elseif not data.success then showToast(tostring(data.message or "Action blocked"),Color3.fromRGB(240,165,130)) end; result=(data.success and "" or "Blocked: ")..tostring(data.message or ""); possessions.feedback.Text=result; if craft.Visible then craftResult.Text=result end end
+   end
+  end)
+@@ -3579,6 +3625,6 @@
+   task.spawn(function() while fallback.Parent do local shell=screenGui.Parent:FindFirstChild("HeelKawnInterface");fallback.Enabled=not (shell and shell:GetAttribute("NavigationReady"));task.wait(.5) end end)
+  end
+  screenGui:SetAttribute("HUDReady",true)
+- playerActionEvent:FireServer("clientReady")
++ if workspace:GetAttribute("HeelKawnActionsReady") then playerActionEvent:FireServer("clientReady") end
+ end)
+ 
+--- a/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/InterfacePolicy.luau
++++ b/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/InterfacePolicy.luau
+@@ -127,16 +127,21 @@
+  return "ready"
+ end
+ P.STEPS={
+- {id="move",title="Find your feet",hint="Use W A S D to walk. Hold right mouse to turn the camera. Walk a few steps.",event="move"},
+- {id="gather",title="Gather from the land",hint="Approach a ripe berry bush. Aim at it and press E. If none are nearby, try a tree or stone.",event="gather"},
+- {id="inventory",title="Know your possessions",hint="Open Inventory (I). Click an item to select it, or drag it to an empty hotbar slot.",event="Inventory"},
+- {id="eat",title="Care for yourself",hint="Select berries or prepared food from your inventory, close it, then click in the world to eat. If full or without food, choose Later.",event="eat"},
+- {id="craft",title="Learn to make things",hint="Open Craft (C). Recipes show materials and tools. Try a recipe when you have what it requires.",event="Craft"},
+- {id="build",title="Shape a home",hint="Open Build (B). Choose a component to craft; select the finished kit from inventory and aim to place it.",event="Build"},
+- {id="trade",title="Meet another resident",hint="Stand near an adult resident and open Trade (K). Exchange only when the terms suit you. Available offers depend on real supplies.",event="Trade"},
+- {id="journal",title="Read your world",hint="Open Journal (M). Explore your identity, relationships, settlement and callings.",event="Journal"},
+- {id="world",title="Observe the living world",hint="Press F to let your resident act autonomously. Open World to inspect the settlement and wildlife; F returns to direct play.",event="World"},
++ {id="move",title="Walk into the clearing",hint="Walk with WASD. Hold the right mouse button to look around. N opens the field book.",event="move"},
++ {id="wood",title="Gather timber",hint="Follow the marker. Press 1 for hands, aim at a trunk and press E. Leave room for fiber and seeds.",event="wood",target="wood"},
++ {id="shared",title="Leave one wood for the village",hint="Stand by the stockpile and aim at it. Hold Shift and press E to share one wood. E alone gives more.",event="shared",target="store"},
++ {id="stone",title="Find two stones",hint="Aim at loose stone and press E. Repeat until you have two. Inventory (I) shows the amount.",event="stone",target="stone"},
++ {id="tool",title="Make a stone tool",hint="Press C. Choose Stone tool, then wait for the result. A failed trial keeps both stones. X closes the panel.",event="tool"},
++ {id="inventory",title="Look inside your pack",hint="Open Inventory (I). Select an item or drag it to a hotbar slot. Close with X.",event="Inventory"},
++ {id="berries",title="Forage for food",hint="Press 1. Aim at ripe fruit and press E. When hungry, select the berries and click to eat.",event="berries",target="berries"},
++ {id="build",title="Find a place to settle",hint="Press B. A step block costs 2 wood. Select the finished kit in I, close with X and click on clear ground.",event="Build"},
++ {id="book",title="Watch the village change",hint="Open the field book (N) and choose Residents. Press F to let your own resident act independently.",event="FieldBook"}
+ }
++function P.milestone(step,data)
++ if type(data)~="table" or not step then return false end
++ if step.id=="stone" then return data.tool~=nil or (data.stone~=nil and (data.carriedStone or 0)>=2) end
++ return (step.id=="wood" or step.id=="shared" or step.id=="tool" or step.id=="berries") and type(data[step.id])=="number"
++end
+ function P.matches(step,event)
+  return type(step)=="table" and step.event==event
+ end

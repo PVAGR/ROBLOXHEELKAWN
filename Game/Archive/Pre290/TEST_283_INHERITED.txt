@@ -1,0 +1,26 @@
+Selected modules: test252 test253 test254 test255 test256 test257 test258 test259 test260 test261 test262 test263 test264 test265 test266 test267 test268 test253f test254g test255h test257j test258k test259l test259l_extra test_debit255h test274.Restoration test275 test276 test277 test278 test279 test280
+.....action | actor | tick 10 | proposal generated | 00917a29b5bc428f8a5e4899c89091cd | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.026,"endedUtcEpoch":1797820658.977,"job":"829a4f3926694c2aa1cd15c8a39761fa","kind":"action","startedUtcEpoch":1797820658.952,"tick":10,"traceId":"00917a29b5bc428f8a5e4899c89091cd","unavailable":false,"uncertain":false},"residency":null}
+..................................................................................................................................................................................................................................................................................................................................................[HK279 terrain generation] complete utc=1797820660 calls=0 completed=0 voxels=0 maxHostMs=0.00
+.......................action unavailable: invalid completed JSON | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.017,"endedUtcEpoch":1797820660.115,"job":"6f9c5c29d518438491c3dd8c7795de91","kind":"action","startedUtcEpoch":1797820660.098,"tick":10,"traceId":null,"unavailable":true,"uncertain":false},"residency":null}
+action | actor | tick 10 | proposal generated | x | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.001,"endedUtcEpoch":1797820660.121,"job":"afcad71533a041ea9db16e1cc02bb18c","kind":"action","startedUtcEpoch":1797820660.12,"tick":10,"traceId":"x","unavailable":false,"uncertain":false},"residency":null}
+...action unavailable: socket timed out | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.019,"endedUtcEpoch":1797820660.147,"job":"2ad51779394d41c58efa6e8999480296","kind":"action","startedUtcEpoch":1797820660.128,"tick":10,"traceId":null,"unavailable":true,"uncertain":true},"residency":null}
+..action | actor | tick 10 | proposal generated | x | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.019,"endedUtcEpoch":1797820660.171,"job":"8a6b119f68dc4ec4a3ffc0a84c523b20","kind":"action","startedUtcEpoch":1797820660.152,"tick":10,"traceId":"x","unavailable":false,"uncertain":false},"residency":null}
+...................Release integrity verified: 1 files
+HK282 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.
+Installed models: 
+............Release integrity verified: 1 files
+HK282 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.
+..action unavailable: audit write failed | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.018,"endedUtcEpoch":1797820664.405,"job":"b883c4582ac14c8d9e854ba50366ca56","kind":"action","startedUtcEpoch":1797820664.388,"tick":10,"traceId":null,"unavailable":true,"uncertain":true},"residency":null}
+.....action | actor | tick 10 | proposal generated | fixture | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.003,"durationSeconds":0.015,"endedUtcEpoch":1797820665.542,"job":"ca5afce895f446f887c9252c36ed90ab","kind":"action","startedUtcEpoch":1797820665.527,"tick":10,"traceId":"fixture","unavailable":false,"uncertain":false},"residency":null}
+......................................
+----------------------------------------------------------------------
+Ran 447 tests in 6.806s
+
+OK

@@ -1,0 +1,1 @@
+python -m unittest -v test244.BoardTests test244.BridgeTests test244.RecoveryTests test244.MeetingTransport test243.Inference

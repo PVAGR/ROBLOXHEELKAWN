@@ -1,0 +1,432 @@
+--- HK261/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ HK262/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -70,7 +70,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK260-transfer-evidence", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK262-domestic-continuity", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+ Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
+@@ -13503,11 +13503,14 @@
+       -- One physical transfer per tick; the same project retains its task.
+       return "travelling"
+      end
+-     break
++     -- A rejected row is not a transfer. Reinspect the next eligible row.
+     end
+    end
+   end
+  end
++ -- This chest was physically inspected but yielded none of the outstanding
++ -- material. Do not immediately pick the same unchanged memory again.
++ Survival.deferReserveFood(p,{componentId=c.id,componentIncarnation=c.incarnation})
+  clear();return "travelling"
+ end
+ function Survival.fetchConstructionBundle(p,t,cost)
+@@ -16300,8 +16303,8 @@
+   local pool=Survival.believedSupply(p); local _,center=Survival.settlementSupply(p)
+   if (p.inventory[k] or 0)<n and center and (center-root.Position).Magnitude>60 and (p.inventory[k] or 0)+(Survival.personalStoredEvidence(p)[k] or 0)<n and Survival.planFunds(p,k)>=n then return {type="storageApproach",target=center},"Approach remembered communal materials" end
+   if Survival.planFunds(p,k)<n then
+-   local node=k=="wood" and nearestTree(p) or k=="stone" and nearestStone(p) or nil
+-   if node and p:freeFor(k)>0 then return {type=k=="stone" and "mine" or "chop",resourceTarget=node,intentKind="chest",intentReason="Obtain missing storage material"},"Obtain missing storage material" end
++   local option=Survival.furnishingSupplyOption(p,def.cost,"chest","Obtain missing storage material",1)
++   if option then return option,"Obtain missing storage material" end
+    Survival.abilityBlocked(p,"chest","Missing accessible "..k); return nil
+   end
+  end
+@@ -21579,22 +21582,70 @@
+  if not nextCost then finish(false);return end
+  t.began=simTick;t.stageOutput=nextOutput
+ end
++-- HK262: choose a feasible prerequisite rather than silently discarding a
++-- furnishing ambition when the recipe cannot yet be funded.
++function Survival.furnishingSupplyOption(person,cost,kind,reason,weight)
++ for _,item in ipairs(Person.Reason.sortedKeys(cost)) do
++  local need=cost[item]
++  if Survival.planFunds(person,item)<need and person:freeFor(item)>0 then
++   local option=Survival.reservePossessionPlan(person,item,need) or Survival.prerequisiteGather(person,item) or Survival.prerequisiteSearchOption(person,item)
++   if option then
++    option.intentKind=kind;option.intentReason=reason;option.weight=weight
++    option.prerequisiteItem=item
++    return option
++   end
++  end
++ end
++ return nil
++end
+ function Survival.domesticFacilityOption(person,kind,traits,decision)
+  local home=person.homeSite; local root=person.model and person.model.PrimaryPart
+  if not home or not root or home.hx*home.hz*4<384 or not Survival.homeAssessmentNear(person,home) or not Survival.abilityRetry(person,kind) then return nil end
++ local state=person:sparkState();local known=kind=="chest" and state.storageId or nil
++ local weight=.45+(traits.industriousness or .5)*.45
++ local reason="Equip spacious residence for personal work and storage"
++ local function personal(c)
++  if not c or c.type~=kind or not Construction.validIncarnation(c.incarnation) or not Construction.personalPlacement(person,c) then return false end
++  if kind=="chest" then local group,conflict=Survival.chestGroup(c);if group or conflict then return false end end
++  return true
++ end
++ local function resume(c)
++  if c.progress>=1 or not Survival.furnishingWorkAllowed(person,c) or Survival.facilityDeferred(person,c) then return nil end
++  return {type="furnish",kind=kind,componentId=c.id,componentIncarnation=c.incarnation,intentKind=kind,intentReason="Finish already-paid residential "..kind,domesticFacility=true,domesticSite=table.clone(home),weight=weight+.5}
++ end
++ -- A valid private paid chest suppresses duplicates, not its own completion.
++ local remembered=known and Construction.getComponent(known)
++ if Survival.chestScope(remembered,state.storageIncarnation) and personal(remembered) then
++  if (remembered.position-root.Position).Magnitude<=64 then return resume(remembered) end
++  return nil
++ end
++ local rows=decision and decision.rows
++ if not rows then rows=Construction.getNearXZ(home.x,home.z,home.hx+home.hz);if decision then decision.rows=rows end end
++ local pending,complete
++ for _,c in ipairs(rows) do
++  if personal(c) and math.abs(c.position.X-home.x)<home.hx and math.abs(c.position.Z-home.z)<home.hz then
++   if c.progress>=1 then complete=true
++   elseif not pending or c.id<pending.id then pending=c end
++  end
++ end
++ -- Existing paid work has priority over a new purchase. The executor still
++ -- validates its incarnation, permission, work point and entrance clearance.
++ if pending then return resume(pending) end
++ if complete then return nil end
+  local ev=decision and decision.evaluated and decision.ev
+- if not decision or not decision.evaluated then ev=ConstructionMind.evaluateSite(home); if decision then decision.evaluated=true; decision.ev=ev end end
++ if not decision or not decision.evaluated then ev=ConstructionMind.evaluateSite(home);if decision then decision.evaluated=true;decision.ev=ev end end
+  if not ev or ev.coverage<.9 or ev.floor<.9 or ev.walls<.95 or (ev.walkArea or 0)<180 then return nil end
+- local state=person:sparkState(); local known=kind=="chest" and state.storageId or nil
+- if known and Survival.chestScope(Construction.getComponent(known),state.storageIncarnation) then return nil end
+- local rows=decision and decision.rows
+- if not rows then rows=Construction.getNearXZ(home.x,home.z,home.hx+home.hz); if decision then decision.rows=rows end end
+- for _,c in ipairs(rows) do
+-  if c.type==kind and math.abs(c.position.X-home.x)<home.hx and math.abs(c.position.Z-home.z)<home.hz and Survival.paidWorkActor(person,c) then return nil end
+- end
+- local def=Construction.getComponentType(kind); if not def then return nil end
+- if not Survival.prefabHasKit(person,kind) then for item,n in pairs(def.cost) do if Survival.planFunds(person,item)<n then return nil end end end
+- return {type="furnish",kind=kind,intentKind=kind,intentReason="Equip spacious residence for personal work and storage",domesticFacility=true,domesticSite=table.clone(home),weight=.45+(traits.industriousness or .5)*.45}
++ local def=Construction.getComponentType(kind);if not def or not def.cost then return nil end
++ if not Survival.prefabHasKit(person,kind) then
++  local missing=false
++  for item,n in pairs(def.cost) do if Survival.planFunds(person,item)<n then missing=true;break end end
++  if missing then
++   local option=Survival.furnishingSupplyOption(person,def.cost,kind,reason,weight*.8)
++   if option then option.domesticSupply=true end
++   return option
++  end
++ end
++ return {type="furnish",kind=kind,intentKind=kind,intentReason=reason,domesticFacility=true,domesticSite=table.clone(home),weight=weight}
+ end
+ function Survival.furnishingDesires(person,desires,p)
+  if person.isChild then return end
+@@ -21683,9 +21734,9 @@
+     local missing=nil
+     if not Survival.prefabHasKit(person,kind) then for _,resource in ipairs({"wood","stone","fiber"}) do if def.cost[resource] and Survival.planFunds(person,resource)<def.cost[resource] then missing=resource; break end end end
+     if not missing then table.insert(desires,{type="furnish",kind=kind,intentKind=kind,intentReason=reason,weight=weight})
+-    elseif person:freeFor(missing)>0 then
+-     local supply=Survival.reservePossessionPlan(person,missing,def.cost[missing]) or Survival.prerequisiteGather(person,missing) or Survival.prerequisiteSearchOption(person,missing)
+-     if supply then supply.intentKind=kind;supply.intentReason=reason;supply.weight=weight*.65;table.insert(desires,supply) end
++    else
++     local supply=Survival.furnishingSupplyOption(person,def.cost,kind,reason,weight*.65)
++     if supply then table.insert(desires,supply) end
+     end
+    end
+   end
+--- HK261/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
++++ HK262/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
+@@ -230,7 +230,14 @@
+   elseif rt=='Instance' then label=target.Name
+   elseif type(target)=='table' then label=tostring(target.identityKey or target.name or target.id or '') end
+  end
+- local parts={};for _,k in ipairs({'kind','intentKind','componentId','seekResource','resource','op','recipe','supplyItem','role'}) do local v=d[k];if type(v)=='string' or type(v)=='number' then parts[#parts+1]=k..'='..tostring(v) end end
++ local parts={}
++ -- Prioritize material, direction and exact quantity before general labels.
++ -- Previously two opposite chest actions could look identical to the model.
++ for _,k in ipairs({'direction','item','amount','targetQuantity','prerequisiteItem','kind','intentKind','componentId','toolKind','recipe','seekResource','resource','op','supplyItem','role'}) do
++  local v=d[k];if type(v)=='string' or type(v)=='number' then parts[#parts+1]=k..'='..tostring(v) end
++ end
++ if d.commissionFiber then parts[#parts+1]='gather=fiber' end
++ if d.domesticSupply or d.domesticFacility then parts[#parts+1]='residential=true' end
+  return {action=d.type,target=(label~='' and label or table.concat(parts,', ')):sub(1,180),incarnation=tostring(d.componentIncarnation or (target and ((typeof and typeof(target)=='Instance') or type(target)=='table') and objectId(target)) or 'none'),preconditions=frozen,detail=table.concat(parts,', '):sub(1,180),choice=d}
+ end
+ local function exactEligible(options)
+--- HK261/launch_heelkawn.py
++++ HK262/launch_heelkawn.py
+@@ -4,7 +4,7 @@
+ import model_bridge as b
+ from verify_release import verify
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_260_Transfer_Evidence.rbxlx'
++WORLD=ROOT/'HeelKawn_262_Residential_Continuity.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+@@ -48,7 +48,7 @@
+     for old,new in [('local relayUrl = ""','local relayUrl = '+json.dumps(url)),('local relayToken = ""','local relayToken = '+json.dumps(token))]:
+         if text.count(old)!=1:raise ValueError('Unexpected place template')
+         text=text.replace(old,new,1)
+-    target=source.with_name('HeelKawn_260_HTTPS_PRIVATE.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
++    target=source.with_name('HeelKawn_262_HTTPS_PRIVATE.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
+ 
+ def start_relay(fp):
+     print('OPTIONAL INTERNET MODE: world observations and model replies travel through Cloudflare HTTPS. Qwen and its weights remain local. Never share or publish the generated private place.',flush=True)
+--- HK261/verify_release.py
++++ HK262/verify_release.py
+@@ -4,7 +4,7 @@
+ ROOT=Path(__file__).resolve().parent
+ 
+ def verify(root=ROOT):
+-    root=Path(root);manifest=json.loads((root/'MANIFEST_261.json').read_text(encoding='utf-8'))
++    root=Path(root);manifest=json.loads((root/'MANIFEST_262.json').read_text(encoding='utf-8'))
+     failures=[]
+     for name,expected in manifest['launch_sha256'].items():
+         path=root/name
+--- HK261/test254.py
++++ HK262/test254.py
+@@ -48,7 +48,7 @@
+   self.assertIn('and Survival.domesticFurnishingFits(person,t,pos,rot) then',W)
+   self.assertIn('if not Survival.domesticFurnishingFits(person,t,t.site,t.rotation or 0) then',W)
+   self.assertIn('person.task=storageTask.intentKind and Survival.taskFromDesire(person,storageTask) or storageTask',W)
+-  self.assertIn('version = "HK260-transfer-evidence"',W)
++  self.assertIn('version = "HK262-domestic-continuity"',W)
+  def test_snapshot_keeps_two_older_receipts_and_recent_order(self):
+   run('local B=(function()\n'+trans(B)+'\nend)();local events={};for i=1,12 do events[i]={tick=i,kind=(i<=4 or i==10) and "projectMaterialReceipt" or "ordinary",data={n=i}} end;local p={identityKey="A",fullName=function()return "A" end,spark={events=events}};local r=B.snapshot(p,12,{}).personalEvents;assert(#r==8 and r[1].tick==3 and r[2].tick==4 and r[3].tick==7 and r[6].tick==10 and r[8].tick==12)')
+ class Bridge(unittest.TestCase):
+--- /dev/null
++++ HK262/test262.py
+@@ -0,0 +1,55 @@
++"""Exercise actual modified planning, fetch and exact-option source excerpts."""
++import unittest
++from pathlib import Path
++from lua_test_harness import run,extract
++from test253 import PRE,MEMSTUB,MEM,FETCH
++from test252 import PRE as BPRE
++P=Path(__file__).parent
++W=(P/'Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau').read_text()
++PLANS=extract(W,'function Survival.furnishingSupplyOption','function Survival.furnishingDesires')
++STUB='''
++local home={x=0,z=0,hx=12,hz=10}
++local p={homeSite=home,model={PrimaryPart={Position={X=0,Z=0}}},inventory={wood=3},identityKey='P',spark={},sparkState=function(self)return self.spark end,freeFor=function(self,k)return k=='wood' and 7 or 0 end}
++local pos=setmetatable({X=1,Z=1},{__sub=function()return {Magnitude=2}end})
++local c={id=1,type='chest',incarnation='A',progress=.5,position=pos,payer='P'}
++local rows={};local funds={wood=3};local gathered,search,withdraw,covered,group,conflict,blocked,authorized=nil,nil,nil,true,nil,false,false,true
++local gatherCalls=0;local evaluations=0
++Person.Reason={sortedKeys=function(t)local r={};for k in pairs(t)do r[#r+1]=k end;table.sort(r);return r end}
++Construction={getComponent=function(id)return id==1 and c end,getNearXZ=function()return rows end,validIncarnation=function(i)return type(i)=='string' end,personalPlacement=function(p,c)return c.payer==p.identityKey end,getComponentType=function(kind)return {cost={wood=kind=='chest' and 4 or 5}} end}
++ConstructionMind={evaluateSite=function()evaluations=evaluations+1;return {coverage=covered and 1 or 0,floor=1,walls=1,walkArea=200}end}
++Survival.homeAssessmentNear=function()return true end;Survival.abilityRetry=function()return true end
++Survival.chestScope=function(c,i)return c and c.type=='chest' and c.incarnation==i end;Survival.chestGroup=function()return group,conflict end
++Survival.furnishingWorkAllowed=function()return authorized end;Survival.facilityDeferred=function()return blocked end
++Survival.prefabHasKit=function()return false end;Survival.planFunds=function(p,k)return funds[k] or 0 end
++Survival.reservePossessionPlan=function()return withdraw end
++Survival.prerequisiteGather=function(p,k)gatherCalls=gatherCalls+1;return gathered end
++Survival.prerequisiteSearchOption=function()return search end
++local function option()return Survival.domesticFacilityOption(p,'chest',{industriousness=.5},{})end
++'''
++class Residential(unittest.TestCase):
++ def test_paid_remembered_chest_resumes_without_second_recipe(self):
++  run(PRE+STUB+PLANS+'''p.spark.storageId=1;p.spark.storageIncarnation='A';covered=false;local d=option();assert(d.type=='furnish' and d.componentId==1 and d.componentIncarnation=='A' and d.intentKind=='chest' and d.domesticFacility and evaluations==0 and p.inventory.wood==3)''')
++ def test_paid_complete_no_duplicate(self):
++  run(PRE+STUB+PLANS+'''p.spark.storageId=1;p.spark.storageIncarnation='A';c.progress=1;assert(not option());assert(gatherCalls==0)''')
++ def test_pending_in_house_and_deferred(self):
++  run(PRE+STUB+PLANS+'''rows={c};assert(option().componentId==1);blocked=true;assert(not option());blocked=false;authorized=false;assert(not option())''')
++ def test_wrong_owner_group_and_stale_id_not_resumed(self):
++  run(PRE+STUB+PLANS+'''p.spark.storageId=1;p.spark.storageIncarnation='A';rows={c};c.payer='Q';assert(not option());c.payer='P';group={};assert(not option());group=nil;conflict=true;assert(not option());conflict=false;rows={};p.spark.storageIncarnation='old';assert(not option())''')
++ def test_new_chest_missing_wood_gathers_or_searches(self):
++  run(PRE+STUB+PLANS+'''gathered={type='chop'};local d=option();assert(d.type=='chop' and d.prerequisiteItem=='wood' and d.intentKind=='chest' and d.domesticSupply);gathered=nil;search={type='roam',seekResource='wood'};d=option();assert(d.type=='roam' and d.intentKind=='chest');withdraw={type='personalStorage',direction='withdraw',item='wood'};assert(option().type=='personalStorage');assert(p.inventory.wood==3)''')
++ def test_funded_chest_and_unusable_home(self):
++  run(PRE+STUB+PLANS+'''funds.wood=4;local d=option();assert(d.type=='furnish' and not d.componentId and d.domesticFacility);covered=false;assert(not option());assert(gatherCalls==0)''')
++ def test_skip_unavailable_first_prerequisite(self):
++  run(PRE+STUB+PLANS+'''gathered={type='chop'};local d=Survival.furnishingSupplyOption(p,{fiber=2,wood=4},'bed','rest',.5);assert(d.prerequisiteItem=='wood' and d.intentKind=='bed')''')
++ def test_failed_chest_retries_other_rows_and_defers_empty(self):
++  run(PRE+MEMSTUB+MEM+FETCH+'''Person.Reason={sortedKeys=function()return {'wood'}end};local t={type='furnish',kind='workbench'};p.task=t;local calls=0;local box={revision=5,rows={{item='wood',amount=0},{item='wood',amount=7}}};Survival.routeStop=function()end;Survival.approachFacility=function()return true end;Survival.chestAccess=function()return box end;Survival.observeChestFood=function()end;Survival.chestRowAllowed=function()return true end;Survival.count=function()end;Survival.deferReserveFood=function(_,t)p.spark.chestFood[tostring(t.componentId)].retryAfter=simTick+40 end;Survival.chestTransfer=function(_,id,direction,item,rev,row,_,need)calls=calls+1;if row==1 then return false end;p.inventory.wood=p.inventory.wood+need;box.rows[row].amount=box.rows[row].amount-need;return true end
++assert(Survival.fetchPersonalConstruction(p,t,{wood=4})=='travelling' and calls==2 and p.inventory.wood==4);p.inventory.wood=3;Survival.chestTransfer=function()return false end;assert(Survival.fetchPersonalConstruction(p,t,{wood=4})=='travelling');assert(not t.personalMaterialChest and p.spark.chestFood['1'].retryAfter==140);assert(Survival.personalChestMemories(p)[1].component.id==2)''')
++class Exact(unittest.TestCase):
++ def test_opposite_storage_actions_are_visible_to_model(self):
++  run(BPRE+'''opts={{type='personalStorage',componentId=1,componentIncarnation='A',direction='withdraw',item='wood',targetQuantity=4,intentKind='workbench',weight=5},{type='personalStorage',componentId=1,componentIncarnation='A',direction='deposit',item='stone',amount=3,weight=3}};B.request=function(kind,payload)assert(#payload.exactOptions==2);local a,b=payload.exactOptions[1],payload.exactOptions[2];assert(a.detail:find('direction=withdraw',1,true) and a.detail:find('item=wood',1,true) and a.detail:find('targetQuantity=4',1,true));assert(b.detail:find('direction=deposit',1,true) and b.detail:find('item=stone',1,true) and b.detail:find('amount=3',1,true));return {focus='personalStorage',proposal=id,exactToken=a.token}end;assert(not B.advice(p,opts,10,C,'clear'));cb();local d=B.advice(p,opts,11,C,'clear');assert(d==opts[1] and d.item=='wood')''')
++ def test_fiber_option_identifies_intended_material(self):
++  run(BPRE+'''opts={{type='chop',commissionFiber=true,prerequisiteItem='fiber',intentKind='bed',weight=5}};B.request=function(kind,payload)local a=payload.exactOptions[1];assert(a.detail:find('prerequisiteItem=fiber',1,true) and a.detail:find('gather=fiber',1,true));return {focus='chop',proposal=id,exactToken=a.token}end;assert(not B.advice(p,opts,10,C,'clear'));cb();assert(B.advice(p,opts,11,C,'clear')==opts[1])''')
++ def test_actual_planner_wiring(self):
++  self.assertIn('Survival.furnishingSupplyOption(person,def.cost,kind,reason,weight*.65)',W)
++  self.assertIn('Survival.furnishingSupplyOption(p,def.cost,"chest"',W)
++if __name__=='__main__':unittest.main(verbosity=2)
+--- /dev/null
++++ HK262/upgrade262.py
+@@ -0,0 +1,131 @@
++from pathlib import Path
++P=Path(__file__).resolve().parent
++W=P/'Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau'
++B=P/'Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau'
++s=W.read_text()
++def replace(old,new):
++ global s
++ assert s.count(old)==1,old[:120]
++ s=s.replace(old,new,1)
++# Keep original version tests historically valid via explicit new version check, not a hidden old label.
++replace('version = "HK260-transfer-evidence"','version = "HK262-domestic-continuity"')
++replace('''     break
++    end
++   end
++  end
++ end
++ clear();return "travelling"
++end
++function Survival.fetchConstructionBundle''','''     -- A rejected row is not a transfer. Reinspect the next eligible row.
++    end
++   end
++  end
++ end
++ -- This chest was physically inspected but yielded none of the outstanding
++ -- material. Do not immediately pick the same unchanged memory again.
++ Survival.deferReserveFood(p,{componentId=c.id,componentIncarnation=c.incarnation})
++ clear();return "travelling"
++end
++function Survival.fetchConstructionBundle''')
++# A common actual prerequisite selection, for the standard furnishing planner
++# and for personal residential storage. No material is awarded by planning.
++start=s.index('function Survival.domesticFacilityOption(');end=s.index('function Survival.furnishingDesires(',start)
++s=s[:start]+'''-- HK262: choose a feasible prerequisite rather than silently discarding a
++-- furnishing ambition when the recipe cannot yet be funded.
++function Survival.furnishingSupplyOption(person,cost,kind,reason,weight)
++ for _,item in ipairs(Person.Reason.sortedKeys(cost)) do
++  local need=cost[item]
++  if Survival.planFunds(person,item)<need and person:freeFor(item)>0 then
++   local option=Survival.reservePossessionPlan(person,item,need) or Survival.prerequisiteGather(person,item) or Survival.prerequisiteSearchOption(person,item)
++   if option then
++    option.intentKind=kind;option.intentReason=reason;option.weight=weight
++    option.prerequisiteItem=item
++    return option
++   end
++  end
++ end
++ return nil
++end
++function Survival.domesticFacilityOption(person,kind,traits,decision)
++ local home=person.homeSite; local root=person.model and person.model.PrimaryPart
++ if not home or not root or home.hx*home.hz*4<384 or not Survival.homeAssessmentNear(person,home) or not Survival.abilityRetry(person,kind) then return nil end
++ local state=person:sparkState();local known=kind=="chest" and state.storageId or nil
++ local weight=.45+(traits.industriousness or .5)*.45
++ local reason="Equip spacious residence for personal work and storage"
++ local function personal(c)
++  if not c or c.type~=kind or not Construction.validIncarnation(c.incarnation) or not Construction.personalPlacement(person,c) then return false end
++  if kind=="chest" then local group,conflict=Survival.chestGroup(c);if group or conflict then return false end end
++  return true
++ end
++ local function resume(c)
++  if c.progress>=1 or not Survival.furnishingWorkAllowed(person,c) or Survival.facilityDeferred(person,c) then return nil end
++  return {type="furnish",kind=kind,componentId=c.id,componentIncarnation=c.incarnation,intentKind=kind,intentReason="Finish already-paid residential "..kind,domesticFacility=true,domesticSite=table.clone(home),weight=weight+.5}
++ end
++ -- A valid private paid chest suppresses duplicates, not its own completion.
++ local remembered=known and Construction.getComponent(known)
++ if Survival.chestScope(remembered,state.storageIncarnation) and personal(remembered) then
++  if (remembered.position-root.Position).Magnitude<=64 then return resume(remembered) end
++  return nil
++ end
++ local rows=decision and decision.rows
++ if not rows then rows=Construction.getNearXZ(home.x,home.z,home.hx+home.hz);if decision then decision.rows=rows end end
++ local pending,complete
++ for _,c in ipairs(rows) do
++  if personal(c) and math.abs(c.position.X-home.x)<home.hx and math.abs(c.position.Z-home.z)<home.hz then
++   if c.progress>=1 then complete=true
++   elseif not pending or c.id<pending.id then pending=c end
++  end
++ end
++ -- Existing paid work has priority over a new purchase. The executor still
++ -- validates its incarnation, permission, work point and entrance clearance.
++ if pending then return resume(pending) end
++ if complete then return nil end
++ local ev=decision and decision.evaluated and decision.ev
++ if not decision or not decision.evaluated then ev=ConstructionMind.evaluateSite(home);if decision then decision.evaluated=true;decision.ev=ev end end
++ if not ev or ev.coverage<.9 or ev.floor<.9 or ev.walls<.95 or (ev.walkArea or 0)<180 then return nil end
++ local def=Construction.getComponentType(kind);if not def or not def.cost then return nil end
++ if not Survival.prefabHasKit(person,kind) then
++  local missing=false
++  for item,n in pairs(def.cost) do if Survival.planFunds(person,item)<n then missing=true;break end end
++  if missing then
++   local option=Survival.furnishingSupplyOption(person,def.cost,kind,reason,weight*.8)
++   if option then option.domesticSupply=true end
++   return option
++  end
++ end
++ return {type="furnish",kind=kind,intentKind=kind,intentReason=reason,domesticFacility=true,domesticSite=table.clone(home),weight=weight}
++end
++'''+s[end:]
++replace('''    elseif person:freeFor(missing)>0 then
++     local supply=Survival.reservePossessionPlan(person,missing,def.cost[missing]) or Survival.prerequisiteGather(person,missing) or Survival.prerequisiteSearchOption(person,missing)
++     if supply then supply.intentKind=kind;supply.intentReason=reason;supply.weight=weight*.65;table.insert(desires,supply) end
++''','''    else
++     local supply=Survival.furnishingSupplyOption(person,def.cost,kind,reason,weight*.65)
++     if supply then table.insert(desires,supply) end
++''')
++# Storage congestion path also gets search and known storage retrieval rather
++# than treating no tree in immediate sight as a permanent chest blocker.
++replace('''   local node=k=="wood" and nearestTree(p) or k=="stone" and nearestStone(p) or nil
++   if node and p:freeFor(k)>0 then return {type=k=="stone" and "mine" or "chop",resourceTarget=node,intentKind="chest",intentReason="Obtain missing storage material"},"Obtain missing storage material" end
++''','''   local option=Survival.furnishingSupplyOption(p,def.cost,"chest","Obtain missing storage material",1)
++   if option then return option,"Obtain missing storage material" end
++''')
++W.write_text(s)
++# Expose what the offered action actually does; the frozen executor contract
++# remains exactly as before. Short action-specific details are not receipts.
++b=B.read_text();old=" local parts={};for _,k in ipairs({'kind','intentKind','componentId','seekResource','resource','op','recipe','supplyItem','role'}) do local v=d[k];if type(v)=='string' or type(v)=='number' then parts[#parts+1]=k..'='..tostring(v) end end"
++new=""" local parts={}
++ -- Prioritize material, direction and exact quantity before general labels.
++ -- Previously two opposite chest actions could look identical to the model.
++ for _,k in ipairs({'direction','item','amount','targetQuantity','prerequisiteItem','kind','intentKind','componentId','toolKind','recipe','seekResource','resource','op','supplyItem','role'}) do
++  local v=d[k];if type(v)=='string' or type(v)=='number' then parts[#parts+1]=k..'='..tostring(v) end
++ end
++ if d.commissionFiber then parts[#parts+1]='gather=fiber' end
++ if d.domesticSupply or d.domesticFacility then parts[#parts+1]='residential=true' end"""
++assert b.count(old)==1;b=b.replace(old,new,1);B.write_text(b)
++# Keep duplicate source mirrors used by regression harnesses consistent.
++(P/'host_candidate/HeelKawnWorld.luau').write_bytes(W.read_bytes())
++(P/'GenesisBrain.luau').write_bytes(B.read_bytes())
++p=P/'test254.py';t=p.read_text();assert t.count('version = "HK260-transfer-evidence"')==1;p.write_text(t.replace('version = "HK260-transfer-evidence"','version = "HK262-domestic-continuity"'))
++p=P/'launch_heelkawn.py';t=p.read_text();assert t.count('HeelKawn_260_Transfer_Evidence.rbxlx')==1;p.write_text(t.replace('HeelKawn_260_Transfer_Evidence.rbxlx','HeelKawn_262_Residential_Continuity.rbxlx').replace('HeelKawn_260_HTTPS_PRIVATE.rbxlx','HeelKawn_262_HTTPS_PRIVATE.rbxlx'))
++p=P/'verify_release.py';t=p.read_text();p.write_text(t.replace('MANIFEST_261.json','MANIFEST_262.json'))
+--- /dev/null
++++ HK262/build262.py
+@@ -0,0 +1,44 @@
++"""Rebuild HK262 from the exact HK261 input, preserving all non-script XML."""
++from pathlib import Path
++from lxml import etree as E
++import zipfile,hashlib,json,difflib,sys
++P=Path(__file__).resolve().parent
++base=Path(sys.argv[1]);oldname='HeelKawn_260_Transfer_Evidence.rbxlx';newname='HeelKawn_262_Residential_Continuity.rbxlx'
++sha=lambda b:hashlib.sha256(b).hexdigest()
++expected={'ServerScriptService/HeelKawnWorld','ServerStorage/HeelKawn/GenesisBrain'}
++def scripts(t):
++ d={}
++ for s in t.xpath('//Item/Properties/ProtectedString[@name="Source"]'):
++  x=s.getparent().getparent();n=[]
++  while x is not None and x.tag=='Item':
++   n.append(x.findtext('Properties/string[@name="Name"]') or x.get('class'));x=x.getparent()
++  k='/'.join(reversed(n));assert k not in d;d[k]=s
++ return d
++with zipfile.ZipFile(base) as z:
++ assert z.testzip() is None
++ manifest=json.loads(z.read('MANIFEST_261.json'));raw=z.read(oldname);assert sha(raw)==manifest['candidate_sha256']
++ t=E.fromstring(raw);m=scripts(t);old={k:v.text or '' for k,v in m.items()};assert len(old)==46
++ assert all(z.read('Complete_Embedded_Source/'+k+'.luau').decode()==s and sha(s.encode())==manifest['source_sha256'][k] for k,s in old.items())
++ new={k:(P/'Complete_Embedded_Source'/(k+'.luau')).read_text() for k in m};assert {k for k in m if new[k]!=old[k]}==expected
++ for k in expected:m[k].text=E.CDATA(new[k])
++ E.ElementTree(t).write(str(P/newname),encoding='utf-8',xml_declaration=False)
++ v=E.parse(str(P/newname));assert {k:s.text or '' for k,s in scripts(v).items()}==new
++ a=E.fromstring(raw)
++ for q in (a,v):
++  for item in scripts(q).values():item.text='SOURCE'
++ assert E.tostring(a,method='c14n')==E.tostring(v,method='c14n')
++ g=json.loads(z.read('GENESIS_SOURCE_MANIFEST.json'))['source_sha256'];assert len(g)==161 and all(sha((P/'Genesis_Source'/k).read_bytes())==h for k,h in g.items())
++ ref=[k for k in z.namelist() if k.startswith('Review/') and not k.endswith('/')];assert all((P/k).read_bytes()==z.read(k) for k in ref)
++ for k in ('model_bridge.py','experience_context.py','project_reasoning.py','studio_transport.py','host_provenance.py'):
++  assert (P/k).read_bytes()==z.read(k)
++ files=['Complete_Embedded_Source/'+k+'.luau' for k in sorted(expected)]+['launch_heelkawn.py','verify_release.py','test254.py','test262.py','upgrade262.py','build262.py']
++ patch=[]
++ for f in files:
++  prior=z.read(f).decode().splitlines(True) if f in z.namelist() else []
++  patch.extend(difflib.unified_diff(prior,(P/f).read_text().splitlines(True),fromfile='HK261/'+f if prior else '/dev/null',tofile='HK262/'+f))
++ (P/'CHANGES_262.patch').write_text(''.join(patch))
++ launch={k:sha((P/k).read_bytes()) for k in manifest['launch_sha256'] if k!=oldname};launch[newname]=sha((P/newname).read_bytes())
++ info={**manifest,'destination':'Creator local use only; no further correspondence or required testing','correspondence':'262','input_archive_sha256':sha(base.read_bytes()),'base_sha256':sha(raw),'candidate_sha256':sha((P/newname).read_bytes()),'changed_scripts':sorted(expected),'unchanged_scripts':44,'source_sha256':{k:sha(s.encode()) for k,s in new.items()},'bridge_build':261,'native_verified':False,'selected_integration_tests':249,'inherited_integration_tests':238,'new_tests':11,'reference_ledger_tests':31,'reference_durable_tests':25,'launch_sha256':launch,'active_features':manifest['active_features']+['resume privately paid unfinished domestic furniture without repurchasing','offer gathering, remembered withdrawals or resource search for missing furniture prerequisites','defer inspected unproductive personal chest and try other eligible rows','exact choice descriptions include storage direction, item, quantity and intended fiber gathering']}
++ for f in ('MANIFEST_262.json','MANIFEST.json'):(P/f).write_text(json.dumps(info,indent=2)+'\n')
++ print(f'PASS: 46 embedded scripts; 2 changed, 44 unchanged; equivalent non-source XML; 161 Genesis files and {len(ref)} reference files preserved. Bridge and recall unchanged.')
++ print('Input archive SHA256:',sha(base.read_bytes()));print('World SHA256:',info['candidate_sha256'])

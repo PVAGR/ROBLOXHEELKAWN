@@ -1,0 +1,16 @@
+test_actual_transfer_conserves_and_rejects_stale (__main__.Chest.test_actual_transfer_conserves_and_rejects_stale) ... ok
+test_bridge_separate_carried_and_storage (__main__.Chest.test_bridge_separate_carried_and_storage) ... ok
+test_doubled_limit_and_slot_count (__main__.Chest.test_doubled_limit_and_slot_count) ... ok
+test_fetch_keeps_task_and_does_not_transfer_remotely (__main__.Chest.test_fetch_keeps_task_and_does_not_transfer_remotely) ... ok
+test_fetch_rechecks_owner (__main__.Chest.test_fetch_rechecks_owner) ... ok
+test_full_chest_merge_and_refusal_without_mutation (__main__.Chest.test_full_chest_merge_and_refusal_without_mutation) ... ok
+test_invalid_stored_or_empty_serialization (__main__.Chest.test_invalid_stored_or_empty_serialization) ... ok
+test_native_wiring_and_copy (__main__.Chest.test_native_wiring_and_copy) ... ok
+test_owned_memory_revalidated (__main__.Chest.test_owned_memory_revalidated) ... ok
+test_plan_merge_and_remainder_conserved (__main__.Chest.test_plan_merge_and_remainder_conserved) ... ok
+test_scope_and_artifact_never_merged (__main__.Chest.test_scope_and_artifact_never_merged) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.048s
+
+OK

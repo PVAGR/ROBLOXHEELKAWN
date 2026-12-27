@@ -1,0 +1,34 @@
+test_legacy_overlap (test253f.Budget.test_legacy_overlap) ... ok
+test_no_mutation_and_no_double_spend (test253f.Budget.test_no_mutation_and_no_double_spend) ... ok
+test_reserved_and_capacity (test253f.Budget.test_reserved_and_capacity) ... ok
+test_retry_does_not_conflate_operations (test253f.Budget.test_retry_does_not_conflate_operations) ... ok
+test_sequential_competition (test253f.Budget.test_sequential_competition) ... ok
+test_three_plus_one_is_not_payment (test253f.Budget.test_three_plus_one_is_not_payment) ... ok
+test_transfer_conservation_and_full_bag (test253f.Budget.test_transfer_conservation_and_full_bag) ... ok
+test_actual_budget_provider_paid_kit_raw (test253f.Host.test_actual_budget_provider_paid_kit_raw) ... FAIL
+test_actual_material_receipt (test253f.Host.test_actual_material_receipt) ... ok
+test_board_wiring_and_syntax (test253f.Host.test_board_wiring_and_syntax) ... ok
+test_project_link_actual_task_function (test253f.Host.test_project_link_actual_task_function) ... ok
+test_active_bridge_typed_and_legacy (test253f.Typed.test_active_bridge_typed_and_legacy) ... ok
+test_exact_history_live_bridge_scope_and_unknown (test253f.Typed.test_exact_history_live_bridge_scope_and_unknown) ... ok
+test_paused_no_active_projection (test253f.Typed.test_paused_no_active_projection) ... ok
+test_stale_contested_excluded (test253f.Typed.test_stale_contested_excluded) ... ok
+test_stale_only_unknown (test253f.Typed.test_stale_only_unknown) ... ok
+test_wrong_scope_duplicate_and_future (test253f.Typed.test_wrong_scope_duplicate_and_future) ... ok
+
+======================================================================
+FAIL: test_actual_budget_provider_paid_kit_raw (test253f.Host.test_actual_budget_provider_paid_kit_raw)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk253audit/test253f.py", line 60, in test_actual_budget_provider_paid_kit_raw
+    run('''Survival={stockQuantity=function(n)return type(n)=='number' and n>=0 and n%1==0 end,personalChestMemories=function()return {}end,furnishingPrepared=function(p)return p.kit end};HKDiag={creatorBoard={},genesis={session=function()return 'run'end}};Construction={getComponentType=function()return {cost={wood=4}}end,getComponent=function()return {incarnation='a',type='workbench'}end};local p={identityKey='actor',freeFor=function()return 1 end,spark={projects={workbench={id=7,status='active'}}},task={type='furnish',kind='workbench',intentProjectKind='workbench',intentProjectId=7}};'''+f+'''local x=Survival.projectBudgetEvidence(p,10);assert(x.remainingCost.wood==4 and x.freeUnits.wood==1 and next(x.reservedOther)==nil);p.kit=true;x=Survival.projectBudgetEvidence(p,10);assert(x.remainingCost.kit_workbench==1 and x.remainingCost.wood==nil);p.task.componentId=1;p.task.componentIncarnation='a';x=Survival.projectBudgetEvidence(p,10);assert(next(x.remainingCost)==nil);p.task.componentIncarnation='wrong';assert(not Survival.projectBudgetEvidence(p,10))''')
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk253audit/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "Survival={stockQuantity=function(n)return typ..."]:12: attempt to call a nil value (field 'clone')
+
+----------------------------------------------------------------------
+Ran 17 tests in 0.136s
+
+FAILED (failures=1)

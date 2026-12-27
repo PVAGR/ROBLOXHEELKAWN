@@ -1,0 +1,130 @@
+{
+  "LOD0": {
+    "triangles": 15544,
+    "bounds_m": [
+      [
+        -1.27,
+        -0.9191,
+        -0.12
+      ],
+      [
+        1.27,
+        0.7264,
+        2.6287
+      ]
+    ],
+    "layers": [
+      "Face planes \u2022 Skin",
+      "Neck \u2022 Skin",
+      "Wrapped mantle \u2022 Leather",
+      "Wrapped mantle \u2022 Linen",
+      "Wrapped mantle \u2022 Copper",
+      "Shell ear \u2022 Skin",
+      "Ear hollow \u2022 Ear",
+      "Auricle fold \u2022 Skin",
+      "Orbital fold \u2022 Lid",
+      "Eye \u2022 Wax",
+      "Iris \u2022 Amber",
+      "Pupil \u2022 Pupil",
+      "Glint \u2022 Salt",
+      "Lids \u2022 Skin",
+      "Brows \u2022 Brow",
+      "Nose alae \u2022 Skin",
+      "Nares \u2022 Ear",
+      "Temple braids \u2022 Hair",
+      "Braid clasp \u2022 Copper",
+      "Gorget rim \u2022 Copper",
+      "Bridge \u2022 Skin",
+      "Mouth \u2022 Ear",
+      "Lower lip \u2022 Skin",
+      "Hair cap \u2022 Hair",
+      "Swept locks \u2022 Brow",
+      "Swept locks \u2022 Hair",
+      "Clasp \u2022 Copper",
+      "Salt crystal \u2022 Salt",
+      "Left ear beads \u2022 Copper",
+      "Left ear beads \u2022 Salt"
+    ]
+  },
+  "LOD1": {
+    "triangles": 5854,
+    "bounds_m": [
+      [
+        -1.27,
+        -0.8899,
+        -0.12
+      ],
+      [
+        1.27,
+        0.7264,
+        2.6254
+      ]
+    ],
+    "layers": [
+      "Face planes \u2022 Skin.001",
+      "Neck \u2022 Skin.001",
+      "Wrapped mantle \u2022 Leather.001",
+      "Wrapped mantle \u2022 Linen.001",
+      "Wrapped mantle \u2022 Copper.001",
+      "Shell ear \u2022 Skin.001",
+      "Ear hollow \u2022 Ear.001",
+      "Auricle fold \u2022 Skin.001",
+      "Orbital fold \u2022 Lid.001",
+      "Eye \u2022 Wax.001",
+      "Iris \u2022 Amber.001",
+      "Pupil \u2022 Pupil.001",
+      "Glint \u2022 Salt.001",
+      "Lids \u2022 Skin.001",
+      "Brows \u2022 Brow.001",
+      "Nose alae \u2022 Skin.001",
+      "Nares \u2022 Ear.001",
+      "Temple braids \u2022 Hair.001",
+      "Braid clasp \u2022 Copper.001",
+      "Gorget rim \u2022 Copper.001",
+      "Bridge \u2022 Skin.001",
+      "Mouth \u2022 Ear.001",
+      "Lower lip \u2022 Skin.001",
+      "Hair cap \u2022 Hair.001",
+      "Swept locks \u2022 Brow.001",
+      "Swept locks \u2022 Hair.001",
+      "Clasp \u2022 Copper.001",
+      "Salt crystal \u2022 Salt.001",
+      "Left ear beads \u2022 Copper.001",
+      "Left ear beads \u2022 Salt.001"
+    ]
+  },
+  "Collision": {
+    "triangles": 28,
+    "bounds_m": [
+      [
+        -0.54,
+        -0.54,
+        0.14
+      ],
+      [
+        0.54,
+        0.54,
+        1.85
+      ]
+    ],
+    "layers": [
+      "Proxy00 \u2022 Proxy"
+    ]
+  },
+  "status": "Review only. No approval or publication.",
+  "materials": [
+    "Skin",
+    "Leather",
+    "Linen",
+    "Copper",
+    "Ear",
+    "Lid",
+    "Wax",
+    "Amber",
+    "Pupil",
+    "Salt",
+    "Brow",
+    "Hair",
+    "Proxy"
+  ]
+}

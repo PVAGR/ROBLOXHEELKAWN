@@ -1,0 +1,5 @@
+PASS four independent scheduled decisions through the normal simulation clock
+PASS exact target selection for 4 goblins, three separate stores, salt and cargo conservation, individual contacts and letters
+PASS truce gate, defended target and mid-trip reconstruction
+PASS production prompt and response path with simulated Ollama, four isolated resident stores, applied and outcome receipts
+PASS Hall monitor all four exact entries, deliveries and rejection of mismatched letter

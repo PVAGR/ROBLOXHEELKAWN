@@ -1,0 +1,29 @@
+{
+  "destination": "embodiment",
+  "correspondence": "256I",
+  "base_archive_sha256": "7d78bcaacd03c2de5aa4a846d597f9679731054e797ce2969734a14b4f1a241e",
+  "base_build": 256,
+  "production_changes": false,
+  "tests": {
+    "baseline": 114,
+    "reference": 31,
+    "new": 25
+  },
+  "files": {
+    "START_HERE.md": "96fc7e25e62329ae7cdc23629434075427344be5f2be7969ba33beea9781fc03",
+    "FAMILY_HANDOFF.md": "3086622ba9960f475e37c2a7199a1dc141440640f99c755e5d372d213ec97b23",
+    "Review/HK256I/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "Review/HK256I/durable_evidence.py": "6f49def4f12519ced70646408ec3e8baadf7d8224f8d8ea74922faa1b6a204b9",
+    "Review/HK256I/test_durable_evidence.py": "1ac7c123eb386f7288e460c89929ccb62c66479d1694fb43986315ad886b3403",
+    "OFFICIAL_CORRESPONDENCE_256I.md": "6173b9d92bfb4553f7c11c7c1cc5d305c0e5cf5bdbf5d91b776b5619999e8b39",
+    "VERIFICATION_256I.md": "492a935db6cfe2ba6d942a1b8aaa7547a1120f5b8c772f48781eb25cb3f11313",
+    "FAMILY_HANDOFF_256I.md": "3086622ba9960f475e37c2a7199a1dc141440640f99c755e5d372d213ec97b23",
+    "START_HERE_256I.md": "96fc7e25e62329ae7cdc23629434075427344be5f2be7969ba33beea9781fc03",
+    "START_HERE_256_INPUT.md": "7a9919b796c129a9bd811fe0e0eba835b708d61b198915a1cbfef0a57667ec0f",
+    "FAMILY_HANDOFF_256_INPUT.md": "a81c97839722d16019e7fb3f5c011d9aecbe4b3672720447ba4ff60d23ef468c",
+    "TEST_256I_BASELINE_RESULTS.txt": "92ab5996f4ea30095a080a0b3400916e0b6301b5eb9b804cb45ae768fd2e7abf",
+    "TEST_256I_REFERENCE_RESULTS.txt": "d5a435636f4d03e8fcb4c9c35b0bd3f26b05d7141c357cc28465b8c4bfb00155",
+    "TEST_256I_RESULTS.txt": "fae502a4587e4076d68aebe214fc2b84a39fb777395c3dfd7a4cfdd0b60fd6a1",
+    "CHANGES_256I.patch": "1e590617f286b31c79283681c9428fb1a79583a048bce7d1a47103baf45d8059"
+  }
+}

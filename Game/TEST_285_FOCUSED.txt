@@ -1,0 +1,13 @@
+test_contact_remains_required (__main__.Approach.test_contact_remains_required) ... ok
+test_paid_contact (__main__.Approach.test_paid_contact) ... ok
+test_paid_near_not_arrived (__main__.Approach.test_paid_near_not_arrived) ... ok
+test_placement_near_not_arrived (__main__.Approach.test_placement_near_not_arrived) ... ok
+test_recycled_id_replans (__main__.Approach.test_recycled_id_replans) ... ok
+test_deadline_progress_and_hard_bound (__main__.Workshop.test_deadline_progress_and_hard_bound) ... ok
+test_material_options (__main__.Workshop.test_material_options) ... ok
+test_phase_resets_present_at_real_transitions (__main__.Workshop.test_phase_resets_present_at_real_transitions) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.020s
+
+OK

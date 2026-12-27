@@ -1,0 +1,161 @@
+--- a/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ b/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -19542,6 +19542,72 @@
+  local projected=table.clone(inv); projected[give]=have-n
+  return setmetatable({inventory=projected},{__index=p}):freeFor(take)>=m
+ end
++-- HK361: a firsthand shelter shortage can motivate a voluntary existing barter.
++-- Only scalar report evidence is retained; live identity/contact/terms are checked again.
++function Survival.shelterTradeShortage(p,item)
++ local q=p.spark and p.spark.projects and p.spark.projects.shelter
++ if not q or not p.shelterSite or not (q.status=="active" or q.status=="paused" or q.status=="blocked") then return nil end
++ local cost=q.imagination and q.imagination.pendingCost or q.nextStep and q.nextStep.cost
++ local n=type(cost)=="table" and cost[item]; local have=p.inventory and p.inventory[item]
++ if (item~="wood" and item~="stone") or not Survival.stockQuantity(n) or not Survival.stockQuantity(have) or n<=have then return nil end
++ return n-have,q.id
++end
++function Survival.reportBarterEvidence(p,b,openAttempt)
++ local events=p.spark and p.spark.events or {}
++ for i=#events,1,-1 do
++  local e=events[i];local d=type(e)=="table" and e.data
++  if type(d)=="table" and d.other==b.identityKey then
++   if e.kind=="reportedBarterOpened" and d.attempt~=openAttempt then return nil end
++   if e.kind=="socialConversation" and d.topicKind=="project" and type(d.report)=="table" and d.report.projectKind=="shelter" then
++    local r=d.report
++    if type(e.tick)=="number" and e.tick<=simTick and simTick-e.tick<=150 and r.status~="completed" and type(d.attempt)=="string" and #d.attempt>0 and #d.attempt<=200 and type(r.projectId)=="number" and type(r.shortage)=="table" then return e end
++    return nil
++   end
++  end
++ end
++end
++function Survival.reportBarterCurrent(a,b,o,opened)
++ if not a or not b or a==b or not o or not o.reportAttempt or not Survival.localBarterReady(a) or not Survival.localBarterReady(b) then return false end
++ if a.identityKey~=o.issuerIdentity or b.identityKey~=o.recipientIdentity or a.model~=o.issuerModel or b.model~=o.recipientModel or (a.bodyEpoch or 0)~=o.issuerBody or (b.bodyEpoch or 0)~=o.recipientBody or (a.controlEpoch or 0)~=o.issuerEpoch or (b.controlEpoch or 0)~=o.recipientEpoch then return false end
++ if (a.settlementId or "founding")~=(b.settlementId or "founding") or not Survival.helpContact(a,b) then return false end
++ local ar,br=Person.relationshipFor(a,b),Person.relationshipFor(b,a)
++ if (ar and (ar.trust or 50)<35) or (br and (br.trust or 50)<35) then return false end
++ local e=Survival.reportBarterEvidence(a,b,opened and o.reportAttempt or nil)
++ if not e or e.tick~=o.reportTick or e.data.attempt~=o.reportAttempt or e.data.report.projectId~=o.reportProject then return false end
++ local reported=e.data.report.shortage[o.give];local shortage,id=Survival.shelterTradeShortage(b,o.give)
++ return Survival.stockQuantity(reported) and reported>0 and shortage~=nil and id==o.reportProject and Survival.localBarterWants(a,o.give,o.take) and Survival.localBarterWants(b,o.take,o.give)
++end
++function Survival.reportBarterOption(p,traits)
++ if not (p.spark and p.spark.events and #p.spark.events>0) then return nil end
++ local best
++ for _,b in ipairs(getNearbyPeople(p,5)) do
++  if b~=p and Survival.localBarterReady(b) and simTick>=(b.localBarterRetry or 0) then
++   local e=Survival.reportBarterEvidence(p,b)
++   if e then
++    for _,give in ipairs({"wood","stone"}) do
++     for _,take in ipairs({"wood","stone","berries"}) do
++      if give~=take then
++       local t={type="localBarterOffer",recipient=Survival.personKey(b),issuerIdentity=p.identityKey,recipientIdentity=b.identityKey,issuerModel=p.model,recipientModel=b.model,issuerBody=p.bodyEpoch or 0,recipientBody=b.bodyEpoch or 0,issuerEpoch=p.controlEpoch or 0,recipientEpoch=b.controlEpoch or 0,give=give,take=take,reportAttempt=e.data.attempt,reportTick=e.tick,reportProject=e.data.report.projectId,weight=.85+.4*(traits.community or .5)}
++       if Survival.reportBarterCurrent(p,b,t,false) and (not best or t.reportTick>best.reportTick or (t.reportTick==best.reportTick and t.recipientIdentity<best.recipientIdentity)) then best=t end
++      end
++     end
++    end
++   end
++  end
++ end
++ return best
++end
++function Survival.reportBarterRecord(o,status,n,m)
++ if not o or not o.reportAttempt or o.reportEnded then return end
++ local a,b=o.issuer,o.recipient
++ if status~="opened" then o.reportEnded=true else o.reportOpened=true end
++ local success=nil;if status~="opened" then success=status=="completed" end
++ local data={other=b.identityKey,attempt=o.reportAttempt,reportTick=o.reportTick,projectId=o.reportProject,status=status,give=o.give,take=o.take,giveAmount=n or 0,takeAmount=m or 0}
++ if status=="opened" then a:sparkEvent(simTick,"reportedBarterOpened",data) else a:sparkEvent(simTick,"reportedBarterOutcome",data) end
++ Survival.count("reportedBarter_"..status)
++ local pos=a.model and a.model.PrimaryPart and a.model.PrimaryPart.Position
++ WorldMemory.storeMemoryUnit({tick=simTick,type="reported_barter_"..status,category="logistics",actor=a:fullName(),actorIdentity=a.identityKey,subject=b:fullName(),description=status=="completed" and ("Exchanged "..n.." "..o.give.." for "..m.." "..o.take.." after a shelter report; construction not implied") or ("Shelter-report exchange "..status.."; no materials transferred"),success=success,position=pos and {x=pos.X,y=pos.Y,z=pos.Z} or nil,metadata={otherName=b:fullName(),otherIdentity=b.identityKey,attempt=o.reportAttempt,outcome=status,projectId=o.reportProject,give=o.give,take=o.take,giveAmount=n or 0,takeAmount=m or 0}})
++end
+ function Survival.localBarterLive(o)
+  if not o or not o.issuer or not o.recipient or o.issuer==o.recipient or simTick>=o.expires then return false end
+  local a,b=o.issuer,o.recipient
+@@ -19552,6 +19618,10 @@
+   elseif a.isPlayer or (o.stage~="requested" and (not a.task or a.task.type~="localBarterWait" or a.task.offer~=o or simTick>=a.task.untilTick)) then return false end
+   if o.stage~="requested" and (b.task~=o.supplierTask or b.task.type~="leatherSupply" or b.task.offer~=o) then return false end
+  elseif o.manualPlayer then return false end
++ if o.reportAttempt then
++  if o.reportOpened and (not a.task or a.task.type~="localBarterWait" or a.task.offer~=o or simTick>=a.task.untilTick) then return false end
++  if not Survival.reportBarterCurrent(a,b,o,true) then return false end
++ end
+  if (a.bodyEpoch or 0)~=o.issuerBody or (b.bodyEpoch or 0)~=o.recipientBody or a.model~=o.issuerModel or b.model~=o.recipientModel or a.identityKey~=o.issuerIdentity or b.identityKey~=o.recipientIdentity then return false end
+  if Survival.kitTradeKind(o.take) or o.take=="dressedStone" then
+   if (a.bodyEpoch or 0)~=o.issuerBody or (b.bodyEpoch or 0)~=o.recipientBody or not a.furnishGoal or a.furnishGoal.projectId~=o.buyerProject then return false end
+@@ -19700,7 +19770,7 @@
+   if not Survival.localBarterLive(o) then
+    if o.manufacture=="tanHide" then
+     if not Survival.cancelLeatherOffer(o,"agreement expired or unavailable") then Survival.localBarterOffers[k]=nil end
+-   else Survival.localBarterOffers[k]=nil end
++   else Survival.reportBarterRecord(o,"ended");Survival.localBarterOffers[k]=nil end
+   else n=n+1 end
+  end
+  return n
+@@ -19715,6 +19785,7 @@
+  if best then return {type="localBarterResponse",offer=best,weight=1.1+.4*(traits.community or .5)} end
+  local supply=Survival.leatherSupplyOption(p,traits); if supply then return supply end
+  if count>=64 or Survival.localBarterOffers[key] then return nil end
++ local report=Survival.reportBarterOption(p,traits);if report then return report end
+  local give,take=Survival.dressedTradePair(p)
+  if not give then give,take=Survival.kitTradePair(p) end
+  if not give then give,take=Survival.animalMaterialTradePair(p,true) end
+@@ -19742,12 +19813,15 @@
+  local key=Survival.personKey(p); local count=Survival.localBarterPrune()
+  if count>=64 or Survival.localBarterOffers[key] then return false end
+  local peer=Survival.artisanPeer(p,t.recipient)
++ if t.reportAttempt and not Survival.reportBarterCurrent(p,peer,t,false) then return false end
+  local o={issuer=p,recipient=peer,issuerEpoch=t.issuerEpoch,recipientEpoch=t.recipientEpoch,settlement=p.settlementId or "founding",give=t.give,take=t.take,expires=simTick+90,issuerBody=p.bodyEpoch or 0,recipientBody=peer and (peer.bodyEpoch or 0),issuerModel=p.model,recipientModel=peer and peer.model,issuerIdentity=p.identityKey,recipientIdentity=peer and peer.identityKey,buyerProject=p.furnishGoal and p.furnishGoal.projectId}
+  if t.manufacture~=nil then
+   if t.manufacture~="tanHide" or not peer or peer.identityKey~=t.recipientIdentity or peer.model~=t.recipientBody or (peer.bodyEpoch or 0)~=t.recipientBodyEpoch or not Survival.leatherSupplyCandidate(peer,p) or not HKDiag.materialWorkOrder.init(o,simTick) then return false end
+  end
++ if t.reportAttempt then o.reportAttempt=t.reportAttempt;o.reportTick=t.reportTick;o.reportProject=t.reportProject end
+  if not Survival.localBarterLive(o) or not Survival.helpContact(p,peer) then return false end
+  Survival.localBarterOffers[key]=o; Survival.count("localBarterOffered")
++ Survival.reportBarterRecord(o,"opened")
+  if o.manufacture=="tanHide" then
+   Survival.count("leatherRequestsOpened")
+   pcall(function() p:sparkEvent(simTick,"leatherOrderRequested",{producer=Survival.personKey(peer),payment=2}) end)
+@@ -19779,6 +19853,7 @@
+  if Survival.kitTradeKind(o.take) then Survival.count("kitTradesCompleted") end
+  if o.take=="dressedStone" then Survival.count("dressedStoneTradesCompleted");Survival.count("dressedStoneTraded",m) end
+  Survival.localBarterOffers[key]=nil
++ Survival.reportBarterRecord(o,"completed",n,m)
+  a.localBarterRetry=simTick+35
+  Survival.count("localBarterCompleted"); Survival.count("localBarterUnits_"..o.give,n); Survival.count("localBarterUnits_"..o.take,m)
+  pcall(LandWorks.record,a,"localBarter",{category="logistics",action="localBarter",partner=Survival.personKey(p),give=o.give,giveAmount=n,take=o.take,takeAmount=m,manufacture=o.manufacture,facilityId=o.facilityId},"Voluntary local resource exchange")
+@@ -19838,7 +19913,7 @@
+  if p.task~=t then return end
+  if not o or Survival.localBarterOffers[key]~=o then p.task=nil; Survival.routeStop(p); return end
+  if simTick>=t.untilTick or not Survival.localBarterLive(o) or ((o.manufacture~="tanHide" or o.stage=="requested") and not Survival.kitTradeKind(o.take) and o.take~="dressedStone" and not Survival.helpContact(p,o.recipient)) then
+-  if o.manufacture=="tanHide" then Survival.cancelLeatherOffer(o,"buyer wait or terms ended") else Survival.localBarterOffers[key]=nil end
++  if o.manufacture=="tanHide" then Survival.cancelLeatherOffer(o,"buyer wait or terms ended") else Survival.reportBarterRecord(o,"ended");Survival.localBarterOffers[key]=nil end
+   Survival.count("localBarterWaitEnded"); p.task=nil; Survival.routeStop(p); return
+  end
+  Survival.routeStop(p)
+@@ -21187,7 +21262,14 @@
+    local detail=project.blocker and project.blocker.detail or project.detail
+    if type(detail)=="string" and detail~="" then text=text.." Last recorded difficulty: "..detail:sub(1,120) end
+   end
+-  topics[#topics+1]={kind="project",message=text,priority=3,evidence={projectId=project.id,projectKind=projectKind,status=project.status,tick=project.lastTick}}
++  local shortage
++  if projectKind=="shelter" and p.shelterSite and p.inventory then
++   for _,item in ipairs({"wood","stone"}) do
++    local amount=Survival.shelterTradeShortage(p,item)
++    if amount then shortage=shortage or {};shortage[item]=amount;text=text.." I still need "..amount.." "..item.." for my planned step." end
++   end
++  end
++  topics[#topics+1]={kind="project",message=text,priority=3,evidence={projectId=project.id,projectKind=projectKind,status=project.status,tick=project.lastTick,shortage=shortage}}
+  end
+  local needs=p.needs or {}
+  if type(needs.hunger)=="number" and needs.hunger<.70 then topics[#topics+1]={kind="condition",message="I could use something to eat.",priority=4,evidence={need="hunger",value=needs.hunger,tick=simTick}}
+@@ -23834,7 +23916,7 @@
+   if old.type=="cargoReturn" then local r=Survival.caravanReturnMemory(p); if r and r.tick==old.created then r.retry=simTick+60 end end
+   if old.childSupplyIndex and (p.inventory[old.childSupplyItem] or 0)<=old.childSupplyBefore then p.childExperimentRetry=simTick+15 end
+   if old.type=="localBarterWait" and Survival.localBarterOffers[Survival.personKey(p)]==old.offer then
+-   if old.offer and old.offer.manufacture=="tanHide" then Survival.cancelLeatherOffer(old.offer,"buyer selected another undertaking") else Survival.localBarterOffers[Survival.personKey(p)]=nil end
++   if old.offer and old.offer.manufacture=="tanHide" then Survival.cancelLeatherOffer(old.offer,"buyer selected another undertaking") else Survival.reportBarterRecord(old.offer,"interrupted");Survival.localBarterOffers[Survival.personKey(p)]=nil end
+   end
+   if old.type=="leatherSupply" and old.offer then
+    if Survival.cancelLeatherOffer(old.offer,"producer selected another undertaking") then p.leatherSupplyRetry=simTick+60 end

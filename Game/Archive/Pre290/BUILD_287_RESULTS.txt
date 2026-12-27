@@ -1,0 +1,1 @@
+PASS: input member hashes; 46 source bodies in each preview; 44 unchanged from HK286; both non-source XML trees identical to HK286; 161 independent Genesis sources and philosophical handoff unchanged; isolated checkpoint preparation only; no native launch.

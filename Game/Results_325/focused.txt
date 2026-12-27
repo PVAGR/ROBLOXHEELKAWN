@@ -1,0 +1,36 @@
+Eligible reef placements	387	67	70	113	32
+Qwen connection restored; model identity verified. No failed turn replayed.
+Qwen connection restored; model identity verified. No failed turn replayed.
+Archived uncertain turn in Old | owner exited | no replay
+Qwen connection restored; model identity verified. No failed turn replayed.
+127.0.0.1 - - [25/Dec/2026 19:46:55] "GET /health HTTP/1.1" 200 -
+Opening HeelKawn. Press Play; choose New World or Load World in game. Qwen connects automatically.
+World selected: OldWorld | saves retained after exit
+Qwen paused in world | Ollama or a runner is still present, or process status is unknown.
+Archived unresolved request in world | owner exited and local model stopped | no replay
+Qwen connection restored; model identity verified. No failed turn replayed.
+watch | resident | tick 1 | watch review | test | 0.0s
+HK276 inference telemetry {"job":{"actor":"resident","dispatchDelaySeconds":0.0,"durationSeconds":0.0,"endedUtcEpoch":1798228017.575,"job":"228e9fef338f4e1f883f9ac0229b2725","kind":"watch","startedUtcEpoch":1798228017.575,"tick":1,"traceId":"test","unavailable":false,"uncertain":false},"residency":null}
+Release integrity verified: 1 files
+Qwen safety hold retained. Stop Studio and launcher, exit Ollama, then use the normal launcher again. No uncertain request will be replayed.
+World ready. Opening Studio. Press Play, then choose the available world entry.
+watch unavailable: tags timeout | 0.0s
+HK276 inference telemetry {"job":{"actor":"resident","dispatchDelaySeconds":0.0,"durationSeconds":0.0,"endedUtcEpoch":1798228017.591,"job":"e60c92f2062741078d359960e017bdae","kind":"watch","startedUtcEpoch":1798228017.591,"tick":1,"traceId":null,"unavailable":true,"uncertain":false},"residency":null}
+Qwen connection restored; model identity verified. No failed turn replayed.
+watch unavailable: tags timeout | 0.0s
+HK276 inference telemetry {"job":{"actor":"resident","dispatchDelaySeconds":0.0,"durationSeconds":0.0,"endedUtcEpoch":1798228017.604,"job":"73adf9091ae34c0b808a782d4a9c49ef","kind":"watch","startedUtcEpoch":1798228017.604,"tick":1,"traceId":null,"unavailable":true,"uncertain":false},"residency":null}
+Qwen connection restored; model identity verified. No failed turn replayed.
+Release integrity verified: 1 files
+Qwen not ready yet. Automatic connection retry is enabled: starting
+World ready. Opening Studio. Press Play, then choose the available world entry.
+Qwen connection restored; model identity verified. No failed turn replayed.
+watch unavailable: lost chat | 0.0s
+HK276 inference telemetry {"job":{"actor":"resident","dispatchDelaySeconds":0.0,"durationSeconds":0.0,"endedUtcEpoch":1798228017.622,"job":"cec7da13dd134cb9a9faaac486704192","kind":"watch","startedUtcEpoch":1798228017.622,"tick":1,"traceId":null,"unavailable":true,"uncertain":true},"residency":null}
+communion | watch:1 | tick 50 | private communion generated | 4417f6750d6d4c6383c27f489a551147 | 0.0s
+HK276 inference telemetry {"job":{"actor":"watch:1","dispatchDelaySeconds":0.0,"durationSeconds":0.006,"endedUtcEpoch":1798228017.674,"job":"c6ee2a8fb1e14ce3b0fd5c39324057fd","kind":"communion","startedUtcEpoch":1798228017.668,"tick":50,"traceId":"4417f6750d6d4c6383c27f489a551147","unavailable":false,"uncertain":false},"residency":null}
+frontier | frontier:5:1 | tick 1000 | frontier proposal generated | db34f577d6234a688e69f487c74e8593 | 0.0s
+HK276 inference telemetry {"job":{"actor":"frontier:5:1","dispatchDelaySeconds":0.0,"durationSeconds":0.007,"endedUtcEpoch":1798228017.757,"job":"2137eba5655441119b9427e190c73cf6","kind":"frontier","startedUtcEpoch":1798228017.75,"tick":1000,"traceId":"db34f577d6234a688e69f487c74e8593","unavailable":false,"uncertain":false},"residency":null}
+----------------------------------------------------------------------
+Ran 66 tests in 2.069s
+
+OK

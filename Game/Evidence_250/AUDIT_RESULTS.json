@@ -1,0 +1,63 @@
+[
+  {
+    "build": "HK248-stage1-shadow",
+    "tick": 2399,
+    "seed": 4401,
+    "components": 82,
+    "habitation": {
+      "note": "Adequate means complete residence geometry; not verified occupancy or physical traversal.",
+      "unassigned": 0,
+      "provisional": 1,
+      "unusable": 10,
+      "adequate": 0
+    },
+    "workshopUses": 0,
+    "stockpile": {
+      "stone": 16,
+      "wood": 1,
+      "food": 26
+    },
+    "overlappingWideGrandFloorPairs": [],
+    "directProgressStalls": 177,
+    "standingGeometryInvalidations": 95,
+    "modelDecisions": 27,
+    "shadowSummary": null,
+    "coverage": {
+      "people": 0,
+      "groups": 0,
+      "components": 0
+    },
+    "saveAvailable": false
+  },
+  {
+    "build": "HK248-stage1-shadow",
+    "tick": 4145,
+    "seed": 4401,
+    "components": 119,
+    "habitation": {
+      "note": "Adequate means complete residence geometry; not verified occupancy or physical traversal.",
+      "unassigned": 0,
+      "provisional": 1,
+      "unusable": 9,
+      "adequate": 1
+    },
+    "workshopUses": 0,
+    "stockpile": {
+      "stone": 13,
+      "wood": 7,
+      "food": 30
+    },
+    "overlappingWideGrandFloorPairs": [],
+    "directProgressStalls": 387,
+    "standingGeometryInvalidations": 202,
+    "modelDecisions": 38,
+    "shadowSummary": null,
+    "coverage": {
+      "people": 0,
+      "trend": true,
+      "groups": 0,
+      "components": 0
+    },
+    "saveAvailable": false
+  }
+]

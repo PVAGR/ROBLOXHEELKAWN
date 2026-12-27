@@ -1,0 +1,63 @@
+PASS launcher staging, same key, real loopback WebSocket handshake, wrong-key refusal
+PASS missing existing database cannot be replaced by launcher
+Copying resident history...
+PASS HK291 copy import, resident folder, source intact, duplicate refused
+Release integrity verified: 760 files
+Optional tutor verified: qwen3.5:9b | 12 GPU layers. Council voices default to Resident.
+World ready. Opening Studio. Press Play, then choose the available world entry.
+PASS staged launcher with simulated installed-model fingerprint and Studio open
+Looking for HK291 under /tmp/tmpun2gb96j
+Checking /tmp/tmpun2gb96j/Older Game 291
+Copied a committed world from /tmp/tmpun2gb96j/Older Game 291
+PASS discovery, copy and overwrite protection for 291
+Looking for HK292 under /tmp/tmpun2gb96j
+Checking /tmp/tmpun2gb96j/Older Game 292
+Copied a committed world from /tmp/tmpun2gb96j/Older Game 292
+PASS discovery, copy and overwrite protection for 292
+Looking for HK293 under /tmp/tmpun2gb96j
+Checking /tmp/tmpun2gb96j/Older Game 293
+Copied a committed world from /tmp/tmpun2gb96j/Older Game 293
+PASS discovery, copy and overwrite protection for 293
+Looking for HK294 under /tmp/tmpun2gb96j
+Checking /tmp/tmpun2gb96j/Older Game 294
+Copied a committed world from /tmp/tmpun2gb96j/Older Game 294
+PASS discovery, copy and overwrite protection for 294
+Looking for HK295 under /tmp/tmpun2gb96j
+Checking /tmp/tmpun2gb96j/Older Game 295
+Copied a committed world from /tmp/tmpun2gb96j/Older Game 295
+PASS discovery, copy and overwrite protection for 295
+Looking for HK296 under /tmp/tmpun2gb96j
+Checking /tmp/tmpun2gb96j/Older Game 296
+Copied a committed world from /tmp/tmpun2gb96j/Older Game 296
+PASS discovery, copy and overwrite protection for 296
+Looking for HK297 under /tmp/tmpun2gb96j
+Checking /tmp/tmpun2gb96j/Older Game 297
+Copied a committed world from /tmp/tmpun2gb96j/Older Game 297
+PASS discovery, copy and overwrite protection for 297
+Looking for HK298 under /tmp/tmpun2gb96j
+Checking /tmp/tmpun2gb96j/Older Game 298
+Copied a committed world from /tmp/tmpun2gb96j/Older Game 298
+PASS discovery, copy and overwrite protection for 298
+Looking for HK299 under /tmp/tmpun2gb96j
+Checking /tmp/tmpun2gb96j/Older Game 299
+Copied a committed world from /tmp/tmpun2gb96j/Older Game 299
+PASS discovery, copy and overwrite protection for 299
+Looking for HK300 under /tmp/tmpun2gb96j
+Checking /tmp/tmpun2gb96j/Older Game 300
+Copied a committed world from /tmp/tmpun2gb96j/Older Game 300
+PASS discovery, copy and overwrite protection for 300
+First start  /  Checking nearby HK301 and HK300 folders only...
+Found HK300   /   save 1   /   tick 427   /   /tmp/tmpp4f_3tbq/HK300/Game
+Copying closed world and resident records from /tmp/tmpp4f_3tbq/HK300/Game
+Copying resident history...
+World copied. Opening Studio...
+First start  /  Checking nearby HK301 and HK300 folders only...
+Found HK300   /   save 1   /   tick 427   /   /tmp/tmpp4f_3tbq/second/Game
+Found HK300   /   save 1   /   tick 427   /   /tmp/tmpp4f_3tbq/HK300/Game
+Copying closed world and resident records from /tmp/tmpp4f_3tbq/HK300/Game
+Copying resident history...
+World copied. Opening Studio...
+PASS single-click copy from HK300, original intact, ledger preserved, repeat startup, ambiguous source selection
+World committed | generation 1 | bytes 1114
+HK301 simulation paused at tick 89
+PASS wrong readback refused, safe identical retry, separate crash diagnostic leaves last save intact

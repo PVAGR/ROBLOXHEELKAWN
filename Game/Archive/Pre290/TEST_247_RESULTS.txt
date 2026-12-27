@@ -1,0 +1,41 @@
+test_bounded_report_cadence_and_changed_evidence (test247.Board.test_bounded_report_cadence_and_changed_evidence) ... ok
+test_issue_group_latest_and_all_reports_exact (test247.Board.test_issue_group_latest_and_all_reports_exact) ... ok
+test_issue_group_pagination_legacy_meeting (test247.Board.test_issue_group_pagination_legacy_meeting) ... ok
+test_readable_export_retains_classification (test247.Board.test_readable_export_retains_classification) ... ok
+test_routine_reports_do_not_spam_main_board (test247.Board.test_routine_reports_do_not_spam_main_board) ... ok
+test_world_and_ui_integrity (test247.Board.test_world_and_ui_integrity) ... ok
+test_significant_advice_exact_and_ledger (test247.Feedback.test_significant_advice_exact_and_ledger) ... ok
+test_routine_observation_is_original_and_archived (test247.Feedback.test_routine_observation_is_original_and_archived) ... ok
+test_invalid_topic_retry_not_fabrication (test247.Feedback.test_invalid_topic_retry_not_fabrication) ... ok
+test_legacy_letter_remains_unclassified (test247.Feedback.test_legacy_letter_remains_unclassified) ... ok
+test_meeting_does_not_accept_advice_envelope (test247.Feedback.test_meeting_does_not_accept_advice_envelope) ... ok
+test_pass_does_not_become_observation (test247.Feedback.test_pass_does_not_become_observation) ... ok
+test_board_retains_repeated_reports_and_rejects_empty (test246.World.test_board_retains_repeated_reports_and_rejects_empty) ... ok
+test_proposal_history_actual_callback_and_outcomes (test246.World.test_proposal_history_actual_callback_and_outcomes) ... ok
+test_stale_proposal_visible_but_not_applied (test246.World.test_stale_proposal_visible_but_not_applied) ... ok
+test_proposal_bounds_separate_from_reports (test246.World.test_proposal_bounds_separate_from_reports) ... ok
+test_missing_meeting_feedback_explicit_no_fake_report (test246.World.test_missing_meeting_feedback_explicit_no_fake_report) ... ok
+test_readable_export (test246.World.test_readable_export) ... ok
+test_action_advice_is_original_and_not_execution (test246.Feedback.test_action_advice_is_original_and_not_execution) ... ok
+test_current_advice_no_prior_prose (test246.Feedback.test_current_advice_no_prior_prose) ... ok
+test_real_transport_letter_exact (test243.Inference.test_real_transport_letter_exact) ... ok
+test_length_then_valid_action (test243.Inference.test_length_then_valid_action) ... ok
+test_invalid_action_then_fail (test243.Inference.test_invalid_action_then_fail) ... ok
+test_truncated_letter_never_posted (test243.Inference.test_truncated_letter_never_posted) ... ok
+test_real_ws_242_compatibility_and_letter (test243.Inference.test_real_ws_242_compatibility_and_letter) ... letter | a | tick 10 | letter generated (delivery unconfirmed) | ede5dc55f3994e1bbad66aac2c7609b1 | 0.1s
+ok
+test_preflight_pin (test243.Inference.test_preflight_pin) ... ok
+test_timeout_not_repeated (test243.Inference.test_timeout_not_repeated) ... ok
+test_full_meeting_two_contributors_report_original_words (test244.BoardTests.test_full_meeting_two_contributors_report_original_words) ... ok
+test_no_meeting_with_one_person_or_separate_sites (test244.BoardTests.test_no_meeting_with_one_person_or_separate_sites) ... ok
+test_departure_discards_unheard_turn_and_unlocks (test244.BoardTests.test_departure_discards_unheard_turn_and_unlocks) ... ok
+test_expiry_discards_late_response (test244.BoardTests.test_expiry_discards_late_response) ... ok
+test_meeting_real_trace_and_sequential_shared_contribution (test244.BridgeTests.test_meeting_real_trace_and_sequential_shared_contribution) ... ok
+test_forged_turn_rejected (test244.BridgeTests.test_forged_turn_rejected) ... ok
+test_computational_wait_not_counted_as_stalled_physics (test245.Continuity.test_computational_wait_not_counted_as_stalled_physics) ... ok
+test_three_expired_tasks_backoff_real_function (test245.Continuity.test_three_expired_tasks_backoff_real_function) ... ok
+
+----------------------------------------------------------------------
+Ran 35 tests in 9.948s
+
+OK

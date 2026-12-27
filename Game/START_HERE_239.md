@@ -1,0 +1,10 @@
+# HeelKawn 239 — Unified interface
+
+1. Extract the ZIP into a fresh folder. Keep Ollama running; launch START_CREATOR_BOARD.bat if you want live Genesis reasoning and letters. Close any old bridge on port 8766 first. Existing 238 Resident_Minds data is not imported automatically.
+2. Open HeelKawn_239_Interface.rbxlx in Roblox Studio, enable HTTP Requests for the local test place if using Genesis, then Play solo.
+3. Click **Menu** to expand the command deck; click a panel button to open or close it. Click **Close** or X to close the active panel. Settings stays accessible even when the menu is collapsed. O opens Settings, existing keyboard shortcuts remain.
+4. Settings adjusts panel, survival HUD and menu sizes independently (50–140%, actual fit depends on viewport); window placement, toolbar density, sound, reduced motion, notices, survival HUD and tutorial tracker visibility. Reset interface restores defaults. Settings use existing per-resident save flow; no guarantee of cross-session retention if Studio persistence is disabled.
+
+The Creator's Board, Chronicle, inventory, crafting, building, trade, Journal (its eight existing tabs), World, Inspector, Guide, relationship choices and Studio diagnostics/companions share navigation and active-panel close handling. Free camera remains a mode, not a separate window. Existing access restrictions remain; relationships require resident preview/direct play, Creator's Board is solo Studio. Critical startup and fault indicators, transient interaction prompts and engine-owned Roblox UI are intentionally not converted into modal windows. No model-generated text or AI mechanics changed. Original standalone board/relationship launchers are hidden when adopted by the shell and retained as fallback if the shell never adopts them.
+
+See START_HERE_238.md for the original Genesis bridge details, scope and limitations (use the 239 place, not the old file). Native UI appearance, input routing, GUI fit and actual model/gameplay remain unverified here.

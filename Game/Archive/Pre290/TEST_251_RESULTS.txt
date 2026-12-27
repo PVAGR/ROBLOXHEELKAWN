@@ -1,0 +1,17 @@
+test_admission_consumption (__main__.Tests.test_admission_consumption) ... ok
+test_baseline_validity_exact (__main__.Tests.test_baseline_validity_exact) ... ok
+test_bounds (__main__.Tests.test_bounds) ... ok
+test_distant (__main__.Tests.test_distant) ... ok
+test_door_and_terrain (__main__.Tests.test_door_and_terrain) ... ok
+test_exact_options (__main__.Tests.test_exact_options) ... ok
+test_hooks (__main__.Tests.test_hooks) ... ok
+test_local (__main__.Tests.test_local) ... ok
+test_manifest (__main__.Tests.test_manifest) ... ok
+test_missing (__main__.Tests.test_missing) ... ok
+test_rates_missing_and_accounting (__main__.Tests.test_rates_missing_and_accounting) ... ok
+test_ring_and_disabled (__main__.Tests.test_ring_and_disabled) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.113s
+
+OK

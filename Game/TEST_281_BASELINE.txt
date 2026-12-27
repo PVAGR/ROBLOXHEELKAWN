@@ -1,0 +1,69 @@
+test_executor_no_progress (__main__.ResourcePoint.test_executor_no_progress) ... FAIL
+test_exhausted_alternatives_still_fail (__main__.ResourcePoint.test_exhausted_alternatives_still_fail) ... ok
+test_fresh_command_not_abandoned_by_prior_point (__main__.ResourcePoint.test_fresh_command_not_abandoned_by_prior_point) ... FAIL
+test_motion_observer_uses_real_transition (__main__.ResourcePoint.test_motion_observer_uses_real_transition) ... ok
+test_no_contact (__main__.ResourcePoint.test_no_contact) ... FAIL
+test_support_changed (__main__.ResourcePoint.test_support_changed) ... FAIL
+test_unrelated_motion_sample_not_rewritten (__main__.ResourcePoint.test_unrelated_motion_sample_not_rewritten) ... ok
+
+======================================================================
+FAIL: test_executor_no_progress (__main__.ResourcePoint.test_executor_no_progress)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk280_work/test281.py", line 15, in test_executor_no_progress
+    def test_executor_no_progress(self): self.check('no_progress')
+                                         ~~~~~~~~~~^^^^^^^^^^^^^^^
+  File "/mnt/data/hk280_work/test281.py", line 14, in check
+    run(PRE+CODE+f'''m.tick=100;Survival.nextResourcePoint(p,a,'{reason}');assert(a.choice==2 and a.began==60 and a.started==100 and not a.deadline and a.failureSeen==80);assert(not p.moveTarget);assert(m.stationary==0 and m.journeyStationary==0 and not m.stallSince and not m.stallAttempted,'old approach stall state leaked');assert(not a.budgetAllowance and not a.budgetAt);assert(m.travelTicks==70 and m.stalledTravelTicks==47 and p.inventory.wood==3);p.moveTarget={{}};simTick=101;assert(not Survival.observeTaskMotion(p,t));assert(p.task==t and deferred==0 and outcomes==0);''')
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk280_work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "simTick=100;HKDiag={};local counts={};local d..."]:55: old approach stall state leaked
+
+======================================================================
+FAIL: test_fresh_command_not_abandoned_by_prior_point (__main__.ResourcePoint.test_fresh_command_not_abandoned_by_prior_point)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk280_work/test281.py", line 21, in test_fresh_command_not_abandoned_by_prior_point
+    run(PRE+CODE+'''m.tick=100;Survival.nextResourcePoint(p,a,"no_progress");simTick=101;p.moveTarget={};assert(not Survival.observeTaskMotion(p,t),"fresh command abandoned from prior point");assert(p.task==t and deferred==0 and outcomes==0)''')
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk280_work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "simTick=100;HKDiag={};local counts={};local d..."]:55: fresh command abandoned from prior point
+
+======================================================================
+FAIL: test_no_contact (__main__.ResourcePoint.test_no_contact)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk280_work/test281.py", line 17, in test_no_contact
+    def test_no_contact(self): self.check('no_contact')
+                               ~~~~~~~~~~^^^^^^^^^^^^^^
+  File "/mnt/data/hk280_work/test281.py", line 14, in check
+    run(PRE+CODE+f'''m.tick=100;Survival.nextResourcePoint(p,a,'{reason}');assert(a.choice==2 and a.began==60 and a.started==100 and not a.deadline and a.failureSeen==80);assert(not p.moveTarget);assert(m.stationary==0 and m.journeyStationary==0 and not m.stallSince and not m.stallAttempted,'old approach stall state leaked');assert(not a.budgetAllowance and not a.budgetAt);assert(m.travelTicks==70 and m.stalledTravelTicks==47 and p.inventory.wood==3);p.moveTarget={{}};simTick=101;assert(not Survival.observeTaskMotion(p,t));assert(p.task==t and deferred==0 and outcomes==0);''')
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk280_work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "simTick=100;HKDiag={};local counts={};local d..."]:55: old approach stall state leaked
+
+======================================================================
+FAIL: test_support_changed (__main__.ResourcePoint.test_support_changed)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk280_work/test281.py", line 16, in test_support_changed
+    def test_support_changed(self): self.check('support_changed')
+                                    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk280_work/test281.py", line 14, in check
+    run(PRE+CODE+f'''m.tick=100;Survival.nextResourcePoint(p,a,'{reason}');assert(a.choice==2 and a.began==60 and a.started==100 and not a.deadline and a.failureSeen==80);assert(not p.moveTarget);assert(m.stationary==0 and m.journeyStationary==0 and not m.stallSince and not m.stallAttempted,'old approach stall state leaked');assert(not a.budgetAllowance and not a.budgetAt);assert(m.travelTicks==70 and m.stalledTravelTicks==47 and p.inventory.wood==3);p.moveTarget={{}};simTick=101;assert(not Survival.observeTaskMotion(p,t));assert(p.task==t and deferred==0 and outcomes==0);''')
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk280_work/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "simTick=100;HKDiag={};local counts={};local d..."]:55: old approach stall state leaked
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.004s
+
+FAILED (failures=4)

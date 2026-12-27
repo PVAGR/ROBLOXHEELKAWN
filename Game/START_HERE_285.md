@@ -1,0 +1,2 @@
+# HK285 — SEND TO INTELLIGENCE, DO NOT PLAY
+Full integrated held place: HeelKawn_285_Qualification.rbxlx. Read OFFICIAL_CORRESPONDENCE_285.md and NATIVE_285_CHECK.md. Receiving prompt: PROMPT_TO_INTELLIGENCE_285.txt. Source, patch, build and test evidence are included. Native developer tools retained; normal launcher held. No new downloads or changes to Windows, model or private saves. Prioritize actual gameplay improvement over correspondence.

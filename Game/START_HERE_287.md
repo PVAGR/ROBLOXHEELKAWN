@@ -1,0 +1,9 @@
+# HeelKawn HK287 — direct-open development preview
+
+Extract the whole archive into a NEW folder. **START_HEELKAWN.bat** opens the local Studio preview without Python, Ollama, a model download or a bridge. If Windows does not associate the place with Studio, open `HeelKawn_287_Local_Preview.rbxlx` from Studio. This is the complete world, not a reduced map. The existing local Genesis decision/experience logic remains active; Qwen advice and model-backed Creator Board are off in this mode.
+
+**START_WITH_QWEN.bat** is the explicit experimental alternative. It uses the existing installed Python/Ollama/Qwen3.5:9b and 12 GPU layers, checks the model and bridge, then opens `HeelKawn_287_Qwen_Preview.rbxlx`. Keep its console open. No new model or Windows modification. Do not run both worlds together. The previous native device-hung incident is unresolved; stop on display corruption/reset. A prior uncertain inference marker must not be bypassed. Existing bridge and model identity checks remain in force. New folder does not authorize recovery from an uncertain prior session.
+
+Both are Studio-only development previews, not a qualified release. No live DataStore or private checkpoint is opened by ordinary Studio play; progress is not guaranteed to persist. The separate developer checkpoint utility is retained. Do not publish either place. No native Studio/GPU/Qwen test was possible here. The other chat's described terrain cache/field book source was not in the supplied archives and is not claimed as integrated.
+
+Developer materials: OFFICIAL_CORRESPONDENCE_287.md, FAMILY_HANDOFF_287.md, VERIFICATION_287.md, CHANGES_287.patch, PROMPT_TO_INTELLIGENCE_287.txt. The full mixed-mode source is in Complete_Embedded_Source; the local preview differs only by the documented startup flags. Historical manifests and correspondence describe their original versions, not this one.

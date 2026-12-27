@@ -1,0 +1,14 @@
+.......Local worlds, ordered by database modification time
+  #1   2026-12-25 19:18   Living
+Backup: /tmp/tmptud1zsoo/Backups/Living-f06cfc7c9453 generation/tick (1, 10)
+Local worlds, ordered by database modification time
+  #1   2026-12-25 19:18   Living
+  #1   Living-f06cfc7c9453
+Restored copy: /tmp/tmptud1zsoo/Recovered generation/tick (1, 10)
+  #1   Living-f06cfc7c9453
+World committed | generation 2 | bytes 947
+.
+----------------------------------------------------------------------
+Ran 8 tests in 0.102s
+
+OK

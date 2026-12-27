@@ -1,0 +1,12 @@
+test_executor_no_progress (__main__.ResourcePoint.test_executor_no_progress) ... ok
+test_exhausted_alternatives_still_fail (__main__.ResourcePoint.test_exhausted_alternatives_still_fail) ... ok
+test_fresh_command_not_abandoned_by_prior_point (__main__.ResourcePoint.test_fresh_command_not_abandoned_by_prior_point) ... ok
+test_motion_observer_uses_real_transition (__main__.ResourcePoint.test_motion_observer_uses_real_transition) ... ok
+test_no_contact (__main__.ResourcePoint.test_no_contact) ... ok
+test_support_changed (__main__.ResourcePoint.test_support_changed) ... ok
+test_unrelated_motion_sample_not_rewritten (__main__.ResourcePoint.test_unrelated_motion_sample_not_rewritten) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.002s
+
+OK

@@ -1,0 +1,7 @@
+# HK357 verification
+
+Executed in Linux with real source and adapted Lua 5.4 fixtures, not Roblox Studio. Exact baseline retained separately. Source-level changes are in CHANGES_357.patch. `TEST_HK357.py`: 10/10 passed. `TEST_HK356.py`: 14/14 passed. `TEST_WORLD_MENU_324.py`: 7/7 passed. `TEST_RECOVERY_325.py`: 9/9 passed. Two targeted tests from `TEST_INTEGRATION_323.py` passed (corrupt history rejection and independent socket commit/restore); six earlier cases also reported ok before the historical menu test hung. The full historical suite is NOT a pass: `test_explicit_fresh_and_new_only` timed out because it exercises the obsolete console launcher path and launched the current default menu. Do not interpret it as verified. No native Luau compiler or Roblox engine available here.
+
+Rebuild: 80 scripts, 229 unchanged terrain pages. Structural hash check passed (non-script place data unchanged); candidate verified, promoted, and `launch_unified.py --check` passed for 896 immutable runtime files. Four changed live scripts only. All original artistic files byte-identical. No user world files touched.
+
+Remaining limitations: bounded historical retention, ordinary conversation templates, actual resident intelligence and long-run outcomes unverified, private Qwen availability depends on the local environment, multi-client native test outstanding, native UI layout/focus/council playback unverified. No claim of a complete proof of concept. No claim that all 12 creative domains are fully integrated.

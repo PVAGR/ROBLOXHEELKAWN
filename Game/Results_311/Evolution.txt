@@ -1,0 +1,11 @@
+test_committed_commission_not_displaced (__main__.Tests.test_committed_commission_not_displaced) ... ok
+test_funded_workshop_followup (__main__.Tests.test_funded_workshop_followup) ... ok
+test_hall_model_menu_and_slow_response (__main__.Tests.test_hall_model_menu_and_slow_response) ... ok
+test_hall_move_and_trade (__main__.Tests.test_hall_move_and_trade) ... ok
+test_lesson_contact_lifecycle (__main__.Tests.test_lesson_contact_lifecycle) ... ok
+test_reinspection_replaces_stale_cause (__main__.Tests.test_reinspection_replaces_stale_cause) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.036s
+
+OK

@@ -1,0 +1,2 @@
+# INSTALL AND PLAY HK268
+This package is for Richard, not another AI correspondence. Extract into a fresh folder; do not overwrite previous worlds, resident databases or saves. Close any older bridge and Studio instance, run START_HEELKAWN.bat, and press Play in Studio after the place opens. Existing Qwen model weights are retained. Keep the launcher/bridge window open while playing. All implemented production features are active by default. Native Roblox and actual Qwen behavior are not qualified here; no mandatory further reports or relay. See VERIFICATION_268.md.

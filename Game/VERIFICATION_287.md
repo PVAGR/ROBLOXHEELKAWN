@@ -1,0 +1,3 @@
+# HK287 verification scope
+
+Executed: 447 selected inherited integration tests, 68 recent tests (281-286), 5 focused renewal tests. These exercise real Lua excerpts, mock interfaces, and Python contracts, not the native engine. Focused tests cover proposal versus assignment, needs/stall guards, fresh model review, selection-only cooldown and counts, and actual wiring. No Qwen inference, native movement, graphics or persistence tested. The old HK286 source has the direct assignment `person.task=forestTask`; the new source removes it. No claim of a full native replay or cache/field-book integration. See TEST_287 files and BUILD_287_RESULTS.txt. Older broad historical failures are not resolved by this iteration.

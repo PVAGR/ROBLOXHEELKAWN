@@ -1,0 +1,1050 @@
+--- a/START_HEELKAWN.bat
++++ b/START_HEELKAWN.bat
+@@ -1,20 +1,20 @@
+-@echo off
+-setlocal
+-title HeelKawn HK305 - Fresh test world
+-set "PYTHONUTF8=1"
+-set "PYTHONDONTWRITEBYTECODE=1"
+-cd /d "%~dp0Game"
+-if not exist "launch_unified.py" (
+- echo Extract the complete ZIP, then run START_HEELKAWN.bat from its main folder.
+- pause
+- exit /b 1
+-)
+-where py >nul 2>&1
+-if errorlevel 1 (
+- python -B -u launch_unified.py
+-) else (
+- py -3 -B -u launch_unified.py
+-)
+-set "HK_EXIT=%ERRORLEVEL%"
+-if not "%HK_EXIT%"=="0" pause
+-exit /b %HK_EXIT%
++@echo off
++setlocal
++title HeelKawn HK306 - Named worlds
++set "PYTHONUTF8=1"
++set "PYTHONDONTWRITEBYTECODE=1"
++cd /d "%~dp0Game"
++if not exist "launch_unified.py" (
++ echo Extract the complete ZIP, then run START_HEELKAWN.bat from its main folder.
++ pause
++ exit /b 1
++)
++where py >nul 2>&1
++if errorlevel 1 (
++ python -B -u launch_unified.py %*
++) else (
++ py -3 -B -u launch_unified.py %*
++)
++set "HK_EXIT=%ERRORLEVEL%"
++if not "%HK_EXIT%"=="0" pause
++exit /b %HK_EXIT%
+--- a/Game/launch_unified.py
++++ b/Game/launch_unified.py
+@@ -1,36 +1,65 @@
+-"""HK305. Temporary fresh test worlds, isolated per launcher."""
++"""HK306: one launcher, explicit durable world selection, no automatic deletion."""
+ from pathlib import Path
+-import argparse,sys,tempfile,shutil,traceback
++import argparse,sys,traceback
+ import launch_heelkawn as launch
++import named_worlds as worlds
+ 
+ def main(args=None):
+-    parser=argparse.ArgumentParser(description="HK305 fresh test world")
+-    parser.add_argument('--check',action='store_true',help='Check release files without opening Studio')
++    parser=argparse.ArgumentParser(description='HeelKawn named worlds')
++    group=parser.add_mutually_exclusive_group()
++    group.add_argument('--check',action='store_true')
++    group.add_argument('--list',action='store_true')
++    group.add_argument('--new',metavar='NAME')
++    group.add_argument('--world',metavar='NAME')
++    group.add_argument('--backup',metavar='NAME')
++    group.add_argument('--verify',metavar='NAME',help='Read only saved and live bridge evidence')
++    group.add_argument('--import',dest='source',metavar='CLOSED_WORLD_DIRECTORY')
++    parser.add_argument('--as',dest='destination')
++    parser.add_argument('--closed-source',action='store_true',help='Confirm source Studio and launcher are stopped')
+     options=parser.parse_args(args)
+     for stream in (sys.stdout,sys.stderr):
+         if hasattr(stream,'reconfigure'):stream.reconfigure(errors='replace')
+-    folder=None
+     try:
+         if options.check:
+-            print('Verified',launch.verify(),'runtime files')
++            print('Verified',launch.verify(),'runtime files');return 0
++        base=worlds.root()
++        if options.verify:
++            from VERIFY_WORLD import audit
++            _,ok=audit(worlds.slot(base,options.verify));return 0 if ok else 2
++        with worlds.lock(base):
++            if options.list:
++                print('\n'.join(worlds.names(base)) or 'No named worlds');return 0
++            if options.backup:
++                target,state=worlds.backup(base,options.backup);print('Backup:',target,'generation/tick',state);return 0
++            if options.source:
++                if not options.destination or not options.closed_source:raise ValueError('Import requires --as NAME and --closed-source after stopping the source launcher and Studio')
++                dest=worlds.slot(base,options.destination)
++                if dest.name.lower()=='backups':raise ValueError('Reserved name')
++                print('Imported',worlds.copy_closed(Path(options.source),dest),'into',dest);return 0
++            name=options.new or options.world
++            new=options.new is not None
++            if name is None:
++                print('Saved worlds:',', '.join(worlds.names(base)) or '(none)',flush=True)
++                print('Type a world name to resume, or NEW name to create. Enter alone cancels.',flush=True)
++                answer=input('World: ').strip()
++                if not answer:return 0
++                new=answer.upper().startswith('NEW ');name=answer[4:].strip() if new else answer
++            folder=worlds.slot(base,name)
++            if folder.name.lower()=='backups':raise ValueError('Reserved name')
++            if new:folder.mkdir(exist_ok=False)
++            else:
++                gen,tick,*_=worlds.validate(folder)
++                print('Resuming',name,'generation',gen,'tick',tick,flush=True)
++            print('World files:',folder,'| Never deleted on launcher exit.',flush=True)
++            print('Keep this window open. Save and stop Studio before closing it.',flush=True)
++            # Do not evade an unresolved model request by switching world slots.
++            hold=any(launch.b.hold_path(base/n/'Resident_Minds').exists() for n in worlds.names(base))
++            launch.main(folder,allow_existing=not new,allow_tutor=not hold)
+             return 0
+-        print('HK305 Common Ground | new world | resident minds + optional Qwen3.5:9b',flush=True)
+-        print('No save search or import. Session progress resets on a new launch.',flush=True)
+-        print('Keep this window open. Stop Studio before closing it.',flush=True)
+-        folder=Path(tempfile.mkdtemp(prefix='HeelKawn305_'))
+-        launch.main(folder)
+-        return 0
+     except KeyboardInterrupt:
+-        print('Test session stopped.',flush=True)
+-        return 0
++        print('Session stopped; world retained.',flush=True);return 0
+     except Exception as exc:
+         try:(launch.ROOT/'STARTUP_ERROR.txt').write_text(traceback.format_exc(),encoding='utf-8')
+         except OSError:pass
+-        print('STARTUP FAILED:',launch.b.safe_error(exc),flush=True)
+-        print('See Game/STARTUP_ERROR.txt for details.',flush=True)
+-        return 1
+-    finally:
+-        if folder and not launch.b.hold_path(folder/'Resident_Minds').exists():
+-            shutil.rmtree(folder,ignore_errors=True)
+-if __name__=='__main__':
+-    sys.exit(main())
++        print('STARTUP FAILED:',launch.b.safe_error(exc),flush=True);return 1
++if __name__=='__main__':sys.exit(main())
+--- a/Game/launch_heelkawn.py
++++ b/Game/launch_heelkawn.py
+@@ -4,7 +4,7 @@
+ import model_bridge as b
+ from verify_release import verify
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_305_CommonGround.rbxlx'
++WORLD=ROOT/'HeelKawn_306_CommonGround.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+@@ -45,19 +45,23 @@
+ def wait_for_close():
+     threading.Event().wait()
+ 
+-def main(session):
++def main(session,allow_existing=False,allow_tutor=True):
+     global WORLD
+     import hearth
+     print(f"Release integrity verified: {verify()} files",flush=True)
+-    # Each launcher owns a new empty directory and a new Studio access token.
++    # Named slots reuse their validated checkpoint and private access token.
+     session=Path(session)
+-    if not session.is_dir() or any(session.iterdir()):
+-        raise RuntimeError('The test session directory must be new and empty.')
++    if not session.is_dir() or (not allow_existing and any(session.iterdir())):
++        raise RuntimeError('A new world slot must be empty; existing worlds require explicit resume.')
++    if allow_existing:
++        from named_worlds import validate
++        validate(session)
+     if bridge_status() is not None:
+-        raise RuntimeError('A HeelKawn bridge is already open. Close its Studio test and launcher, then start HK305 again.')
++        raise RuntimeError('A HeelKawn bridge is already open. Close its Studio test and launcher, then start HK306 again.')
+     b.DATA=session/'Resident_Minds'
+     hearth.tutor=False
+     try:
++        if not allow_tutor or b.hold_path(b.DATA).exists():raise RuntimeError("Unresolved inference marker; tutor remains paused. World progress is retained.")
+         ensure_ollama()
+         fp=b.installed_digest()
+         b.check_pin(fp)
+@@ -66,9 +70,9 @@
+     else:
+         hearth.tutor=True
+         print('Optional tutor verified:',b.MODEL,'| 12 GPU layers. Council voices default to Resident.',flush=True)
+-    source=ROOT/'HeelKawn_305_CommonGround.rbxlx'
++    source=ROOT/'HeelKawn_306_CommonGround.rbxlx'
+     WORLD=hearth.boot(session,source)
+-    print('Fresh world ready. Opening Studio. Press Play, then Observe new world.',flush=True)
++    print('World ready. Opening Studio. Press Play, then choose the available world entry.',flush=True)
+     if hearth.tutor:
+         b.serve(fp,on_ready=open_world)
+     else:
+--- a/Game/named_worlds.py
++++ b/Game/named_worlds.py
+@@ -0,0 +1,80 @@
++"""Explicit, durable local world slots. Never search for or delete old sessions."""
++import os, re, sqlite3, shutil, tempfile, uuid
++from contextlib import contextmanager, closing
++from pathlib import Path
++from local_checkpoint import Store
++
++NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,47}\Z')
++
++def root():
++    return Path(os.environ.get('HEELKAWN_WORLD_ROOT') or Path(os.environ.get('LOCALAPPDATA') or Path.home())/'HeelKawn'/'Worlds')
++
++def slot(base, name):
++    if not NAME.fullmatch(name) or name.lower() in {'con','prn','aux','nul',*[f'com{i}' for i in range(1,10)],*[f'lpt{i}' for i in range(1,10)]}:
++        raise ValueError('Use a world name of 1-48 letters, numbers, underscores or hyphens.')
++    p=Path(base)/name
++    if p.is_symlink():raise ValueError('Linked world directories are not supported')
++    return p
++
++@contextmanager
++def lock(base):
++    """OS-owned lock, automatically released after process exit; never unlink it."""
++    base=Path(base);base.mkdir(parents=True,exist_ok=True)
++    with (base/'.launcher.lock').open('a+b') as f:
++        f.seek(0,2)
++        if f.tell()==0:f.write(b'0');f.flush()
++        f.seek(0)
++        if os.name=='nt':
++            import msvcrt
++            try:msvcrt.locking(f.fileno(),msvcrt.LK_NBLCK,1)
++            except OSError as e:raise RuntimeError('Another HeelKawn launcher is using this world collection.') from e
++            try:yield
++            finally:f.seek(0);msvcrt.locking(f.fileno(),msvcrt.LK_UNLCK,1)
++        else:
++            import fcntl
++            try:fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
++            except OSError as e:raise RuntimeError('Another HeelKawn launcher is using this world collection.') from e
++            try:yield
++            finally:fcntl.flock(f,fcntl.LOCK_UN)
++
++def validate(p, committed=False):
++    p=Path(p)
++    if p.is_symlink() or not p.is_dir():raise ValueError('World directory missing or linked')
++    home=p/'My_World'; db=home/'world.sqlite3'; key=home/'local.key'
++    if any(x.is_symlink() for x in (home,db,key,p/'Resident_Minds')):raise ValueError('Linked save files are not supported')
++    if not key.is_file() or not re.fullmatch('[0-9a-f]{64}',key.read_text(encoding='ascii')):raise ValueError('World key missing or invalid; no replacement created')
++    state=Store(db).load()
++    if committed and not state[0]:raise ValueError('No committed physical checkpoint in this source')
++    return state
++
++def names(base):
++    return sorted(p.name for p in Path(base).iterdir() if p.is_dir() and not p.is_symlink() and NAME.fullmatch(p.name) and p.name!='Backups')
++
++def copy_closed(source, dest):
++    """Copy a user-selected, closed world into a new slot. Never overwrite."""
++    source=Path(source);dest=Path(dest)
++    if dest.exists() or dest.is_symlink():raise FileExistsError('Destination exists; choose a new name')
++    state=validate(source,committed=True)
++    # Legacy launchers have no collection lock. Caller must stop them first.
++    for top in (source/'My_World',source/'Resident_Minds'):
++        if top.exists():
++            for f in top.rglob('*'):
++                if f.is_symlink():raise ValueError('Linked source file refused')
++                if f.name.endswith(('-wal','-journal','-shm')):raise ValueError('Database sidecar present; close the source and preserve recovery files')
++    dest.parent.mkdir(parents=True,exist_ok=True)
++    with tempfile.TemporaryDirectory(prefix='.copy-',dir=dest.parent) as d:
++        staged=Path(d)/'world';staged.mkdir();home=staged/'My_World';home.mkdir()
++        shutil.copy2(source/'My_World/world.sqlite3',home/'world.sqlite3')
++        # Key is local access only; preserve the physical envelope and lineage.
++        import secrets
++        (home/'local.key').write_text(secrets.token_hex(32),encoding='ascii')
++        if (source/'Resident_Minds').is_dir():shutil.copytree(source/'Resident_Minds',staged/'Resident_Minds')
++        if validate(staged,True)!=state or validate(source,True)!=state:raise ValueError('Source changed during copy; nothing imported')
++        # All cooperating writers hold collection lock; never replace an existing slot.
++        if dest.exists() or dest.is_symlink():raise FileExistsError('Destination exists; choose a new name')
++        staged.rename(dest) # one same-filesystem publication under the collection lock
++    return state[:2]
++
++def backup(base,name):
++    p=slot(base,name); target=Path(base)/'Backups'/(name+'-'+uuid.uuid4().hex[:12])
++    return target,copy_closed(p,target)
+--- a/Game/model_bridge.py
++++ b/Game/model_bridge.py
+@@ -682,13 +682,27 @@
+             raise
+ 
+ class Service:
+-    def __init__(self,root=DATA,backend=Backend,verified_digest=None):self.root=root;self.backend=backend;self.lock=threading.Lock();self.jobs={};self.active=None;self.verified_digest=verified_digest;self.last_error=None;self.retry_after=0.0;self.uncertain=hold_path(root).exists();self.busy_refusals=0;self.last_success_run=None;self.last_job=None;self.residency=None
++    def __init__(self,root=DATA,backend=Backend,verified_digest=None):self.root=root;self.backend=backend;self.lock=threading.Lock();self.jobs={};self.active=None;self.verified_digest=verified_digest;self.last_error=None;self.retry_after=0.0;self.uncertain=hold_path(root).exists();self.busy_refusals=0;self.last_success_run=None;self.last_job=None;self.residency=None;self.failure_counts={}
++    def record_failure(self,stage,error):
++        reason=str(error)[:180]
++        key=stage+": "+reason
++        if key not in self.failure_counts and len(self.failure_counts)>=40:key="other"
++        self.failure_counts[key]=self.failure_counts.get(key,0)+1
++        try:
++            path=Path(self.root)/"Bridge_Failures_306.jsonl"
++            path.parent.mkdir(parents=True,exist_ok=True)
++            if path.exists() and path.stat().st_size>512000:path.replace(path.with_suffix(".previous.jsonl"))
++            with path.open("a",encoding="utf-8") as f:f.write(dump({"utc":time.time(),"stage":stage,"reason":reason})+"\n")
++        except OSError:pass
+     def status(self):
+         with self.lock:
+             row=self.jobs.get(self.active) if self.active else None
+-            return {'successfulRun':self.last_success_run,'queueDepth':0,'configuredGpuLayers':gpu_layers(),'activeKind':row.get('kind') if row else None,'activeAgeSeconds':round(time.monotonic()-row['time'],3) if row else None,'busyRefusals':self.busy_refusals,'uncertainHold':self.uncertain or (not self.active and hold_path(self.root).exists()),'retryAfterSeconds':max(0,round(self.retry_after-time.monotonic(),3)),'lastJob':self.last_job,'runnerResidency':self.residency}
++            return {'successfulRun':self.last_success_run,'queueDepth':0,'configuredGpuLayers':gpu_layers(),'activeKind':row.get('kind') if row else None,'activeAgeSeconds':round(time.monotonic()-row['time'],3) if row else None,'busyRefusals':self.busy_refusals,'uncertainHold':self.uncertain or (not self.active and hold_path(self.root).exists()),'retryAfterSeconds':max(0,round(self.retry_after-time.monotonic(),3)),'lastJob':self.last_job,'runnerResidency':self.residency,'failureCounts':dict(self.failure_counts)}
+     def submit(self,kind,p):
+-        validate(kind,p)
++        try:validate(kind,p)
++        except (ValueError,TypeError,KeyError) as e:
++            with self.lock:self.record_failure('validation',safe_error(e))
++            raise
+         with self.lock:
+             if self.uncertain:return {'unavailable':True,'error':'Tutor on hold. Resident decisions remain available. '+str(self.last_error or 'Earlier completion uncertain')[:130]}
+             if self.active or time.monotonic()<self.retry_after:
+@@ -724,6 +738,7 @@
+                 self.uncertain=self.uncertain or uncertain;self.residency=residency
+                 self.last_job={'job':job,'actor':p['identity'],'kind':kind,'tick':p['tick'],'startedUtcEpoch':round(started_utc,3),'endedUtcEpoch':round(time.time(),3),'durationSeconds':round(elapsed,3),'dispatchDelaySeconds':round(started-now,3),'unavailable':bool(r.get('unavailable')),'uncertain':uncertain,'traceId':r.get('traceId')}
+                 if r.get('unavailable'):
++                    self.record_failure('uncertain' if uncertain else 'inference',r.get('error','unavailable'))
+                     # Do not immediately resubmit work after a transport/runner error.
+                     # The normal Ollama server owns its runner; never terminate it here.
+                     self.retry_after=time.monotonic()+30
+--- a/Game/WATCH_QWEN.bat
++++ b/Game/WATCH_QWEN.bat
+@@ -1,2 +1,3 @@
+-@echo off
+-call "%~dp0..\START_HEELKAWN.bat" --verify
++@echo off
++if "%~1"=="" (echo Usage: WATCH_QWEN.bat WorldName & exit /b 1)
++call "%~dp0..\START_HEELKAWN.bat" --verify "%~1"
+--- a/Game/TEST_EVOLUTION_306.py
++++ b/Game/TEST_EVOLUTION_306.py
+@@ -0,0 +1,131 @@
++"""Focused actual-source tests with Lua 5.4 adaptation and SQLite; no native engine."""
++import sys,tempfile,json,unittest,os
++from pathlib import Path
++from unittest.mock import patch
++sys.path.insert(0,str(Path(__file__).resolve().parent/'Merge_FirstLight/Tests'))
++from portable import adapt,run
++import named_worlds as worlds, local_checkpoint as cp, hearth, launch_unified as launch, model_bridge as bridge
++S=Path(__file__).resolve().parent/'Complete_Embedded_Source'; W=(S/'ServerScriptService/HeelKawnWorld.luau').read_text(); H=S/'ServerStorage/HeelKawn'
++def chunk(s,a,b):return s[s.index(a):s.index(b,s.index(a))]
++def raw(tick=10):
++ d={k:{} for k in cp.PHYSICAL};d.update(simTick=tick,time={'tick':tick},hostLineage={'schema':'heelkawn.host-context/1','world':'a'*32,'branch':'b'*32,'run':'c'*32,'checkpointTick':tick,'snapshotStorage':'available_not_verified','mutationJournal':'unavailable','origin':'fresh'},people={1:{'inventory':{'wood':4}}},construction={'components':{}},landWorks={'edits':{}})
++ def wire(v):return {'rows':[[k,wire(v[k])] for k in sorted(v,key=lambda k:(isinstance(k,str),k))]} if isinstance(v,dict) else v
++ r={'version':2,'checksumFormat':'typed-wire-v1','revision':1,'writer':'studio-fixture','savedAt':100,'wire':wire(d)};r['checksum']=cp.checksum(r);return json.dumps(r,separators=(',',':')).encode()
++class Tests(unittest.TestCase):
++ def test_named_world_restart_backup_import_and_no_overwrite(self):
++  with tempfile.TemporaryDirectory() as tmp:
++   base=Path(tmp);p=worlds.slot(base,'First');p.mkdir();home=p/'My_World';home.mkdir();(home/'local.key').write_text('1'*64)
++   store=cp.Store(home/'world.sqlite3',create=True);store.commit(0,raw());(p/'Resident_Minds').mkdir();(p/'Resident_Minds'/'notes.txt').write_text('identity history')
++   with worlds.lock(base):
++    with self.assertRaises(RuntimeError):
++     with worlds.lock(base):pass
++    target,state=worlds.backup(base,'First');self.assertEqual(state,(1,10));self.assertEqual(worlds.validate(target)[4],raw())
++    worlds.copy_closed(target,base/'Recovered');self.assertEqual(worlds.validate(base/'Recovered')[4],raw())
++    self.assertEqual((base/'Recovered/Resident_Minds/notes.txt').read_text(),'identity history')
++    with self.assertRaises(FileExistsError):worlds.copy_closed(target,p)
++   with patch.dict(os.environ,{'HEELKAWN_WORLD_ROOT':str(base)}),patch.object(launch.launch,'main') as start:
++    self.assertEqual(launch.main(['--world','First']),0);start.assert_called_once_with(p,allow_existing=True,allow_tutor=True)
++    self.assertEqual(launch.main(['--new','First']),1)
++    self.assertEqual(worlds.validate(p)[4],raw())
++    bridge.hold_path(p/'Resident_Minds').write_text('uncertain')
++    self.assertEqual(launch.main(['--world','Recovered']),0);start.assert_called_with(base/'Recovered',allow_existing=True,allow_tutor=False)
++ def test_missing_save_refuses(self):
++  with tempfile.TemporaryDirectory() as tmp:
++   p=Path(tmp);(p/'My_World').mkdir();(p/'My_World/local.key').write_text('a'*64)
++   with self.assertRaises(FileNotFoundError):worlds.validate(p)
++   self.assertFalse((p/'My_World/world.sqlite3').exists())
++   with self.assertRaises(ValueError):worlds.slot(p,'../escape')
++ def test_field_investigation_and_productive_separation(self):
++  run('table.clone=function(t)local r={} for k,v in pairs(t)do r[k]=v end return r end\nlocal M=(function()\n'+adapt((H/'ResidentMind.luau').read_text())+'''\nend)()
++local t={state={works={{},{},{},{},{trials={{kind="Fields",trace="test",started=0,ends=300,count=2,target=4}}}}},R={letters={rows={}},census=function()return {}end},title=tostring}
++M.review(t,301)
++assert(M.fieldRecovery(t,1,301,"test") and not M.fieldRecovery(t,4,301))
++assert(M.fieldObserved(t,1,"test","p",1,"a","seed",302))
++assert(not M.fieldObserved(t,1,"test","p",1,"a","seed",303))
++local r=M.fieldRecovery(t,1,303);assert(r.causes.seed==1 and r.productive==0)
++M.advance(t,1,"Fields",304,"p");assert(r.productive==1)
++assert(not M.fieldObserved(t,1,"other","p",2,"b","seed",305))
++assert(not M.fieldRecovery(t,1,1202))
++''')
++ def test_field_contact_diagnosis(self):
++  f=chunk(W,'function Survival.fieldDiagnosis','function Survival.gardenAdvance')
++  run('''Survival={gardens={}};simTick=20;local a={};local count=0;local permitted=true;local contact=true;local seed=false
++HKDiag={town={index=function()return 1 end,mind={fieldRecovery=function()return {}end,fieldObserved=function(t,i,tr,actor,id,inc,cause) count=count+1;assert(cause==a.fieldDiagnosisCause)end}}}
++function Survival.gardenContact(p,c)return contact,c end
++function Survival.gardenSoil()return {nutrients=.8}end
++function Survival.observeGardenSoil()return a end
++function Survival.gardenTendAllowed()return permitted end
++function Survival.gardenSeedStock()return seed end
++function Survival.gardenAccessRefused()end
++function Survival.count()end
++'''+adapt(f)+'''
++local p={identityKey="p",freeFor=function()return 10 end};local c={id=1,incarnation="a"}
++assert(Survival.fieldDiagnosis(p,c,"test") and a.fieldDiagnosisCause=="seed")
++seed=true;assert(Survival.fieldDiagnosis(p,c,"test") and a.fieldDiagnosisCause=="ready")
++permitted=false;assert(Survival.fieldDiagnosis(p,c,"test") and a.fieldDiagnosisCause=="permission")
++contact=false;assert(not Survival.fieldDiagnosis(p,c,"test") and count==3)
++''')
++ def test_negative_memory_and_plausible_trial(self):
++  f=chunk(W,'function Survival.rememberMaterialTrial','function Survival.experiment(person')+chunk(W,'function Survival.adultExperimentChoice','function Survival.adultExperimentPlan')
++  run('''Survival={adultMixes={{wood=1,stone=1,fiber=0},{wood=0,stone=2,fiber=0}},recipes={}};simTick=100;Config={CRAFT_RETRY_TICKS=10};math.clamp=function(x,a,b)return math.max(a,math.min(b,x))end
++local s={experiments={}};local p={skills={tooling=1},inventory={wood=10,stone=10,fiber=10},sparkState=function()return s end,knowsTechnique=function()return false end};function Survival.count()end
++'''+adapt(f)+'''
++Survival.rememberMaterialTrial(p,Survival.adultMixes[1],false,1,false,"no_useful_combination")
++Survival.rememberMaterialTrial(p,Survival.adultMixes[2],false,1,false,"plausible_trial_no_result")
++simTick=1000;p.skills.tooling=5;s.materialEvidence["1:1:0"]=nil
++assert(not Survival.adultExperimentChoice(p,1,{}));assert(Survival.adultExperimentChoice(p,2,{}))
++''')
++ def test_exchange_unknown_practiced_technique(self):
++  f=chunk(W,'function Survival.practiceExchange','function Survival.gatheringPracticeReport')
++  run('''Survival={};simTick=100;local reports=0
++function Survival.socialContact()return true end;function Survival.studyReady()return true end;function Survival.teachable()return true end;function Survival.count()end
++function Survival.practiceReport(l,t,id)assert(id=="new");reports=reports+1;return true end
++local l={knowsTechnique=function(self,id)return id=="known"end};local t={knowsTechnique=function()return true end,craftKnowledge={known={successes=3,lastSuccessfulTick=99},new={successes=1,lastSuccessfulTick=50,method="discovery"},untested={successes=0,lastSuccessfulTick=100}}}
++'''+adapt(f)+'''
++assert(Survival.practiceExchange(l,t,"contact",false) and reports==1)
++Survival.socialContact=function()return false end;assert(not Survival.practiceExchange(l,t,"contact",false) and reports==1)
++''')
++ def test_safe_freshness_requires_current_conditions(self):
++  source=(H/'GenesisBrain.luau').read_text()
++  f=chunk(source,'local function signature','local function validId')+chunk(source,'function B.pendingReview','function B.advice')
++  run('''local B={};local advisory={};local now=10;os.clock=function()return now end
++local function finite(x)return type(x)=="number" and x==x end
++'''+adapt(f)+'''
++local p={identityKey="p",model={},needs={hunger=.79,energy=.79,warmth=.79}}
++advisory[p]={focus="gardenTend",identity="p",epoch=0,bodyEpoch=0,body=p.model,tick=1,started=1,completed=9,signature=signature(p),needs={hunger=.79,energy=.79,warmth=.79},weather="Clear"}
++p.needs.hunger=.81;assert(B.pendingReview(p,2,"Clear"))
++p.needs.energy=.4;assert(not B.pendingReview(p,2,"Clear"))
++p.needs.energy=.79;assert(not B.pendingReview(p,2,"Rain"))
++p.controlEpoch=1;assert(not B.pendingReview(p,2,"Clear"))
++''')
++ def test_scoped_facility_failure_does_not_block_alternatives(self):
++  f=chunk(W,'function Survival.facilityDeferred','function Survival.facilityFailed')
++  run('''Survival={stallTravelKinds={gardenTend=true}};simTick=10;local state={accessFailures={["1"]={incarnation="old",retryAfter=100}}}
++local p={task={type="gardenTend"},sparkState=function()return state end};function Survival.count()end
++'''+adapt(f)+'''
++assert(not Survival.facilityDeferred(p,{id=1,incarnation="new"}));assert(state.accessFailures["1"]==nil)
++Survival.noteJourneyFailure(p,"no_progress",true);assert(not p.stallRetry and p.task.stallFailureNoted)
++''')
++ def test_lesson_offer_binds_unknown_intent(self):
++  f=chunk(W,'function Survival.studyDesires','function Survival.studyAttempt')+chunk(W,'function Survival.studyStep',' local a=Survival.studyAttempt(p,t,i)')+'end\n'
++  run('''Survival={};simTick=100;local intent={technique="haftedTool",teacherIdentity="teacher",witnessTick=95,status="considering"}
++local p={spark={study={witnesses={haftedTool={method="conversation_report",tick=95}},intent=intent}}}
++function Survival.studyReady()return true end;function Survival.studyReviewWitnesses()return intent end;function Survival.count()end;function Survival.studyState()return p.spark.study end
++'''+adapt(f)+'''
++local options={};Survival.studyDesires(p,options,{curiosity=.5});local t=options[1];assert(t.lessonTechnique=="haftedTool" and t.lessonTeacher=="teacher" and t.lessonWitnessTick==95 and t.weight>.8)
++p.task=t;intent.technique="pack";Survival.studyStep(p,t);assert(not p.task)
++''')
++ def test_township_workshop_distinct_physical_use(self):
++  f=chunk((H/'Township.luau').read_text(),'function T.workshopUse','function T.hasWorkshop')
++  run('''local q={kind="Workshop",x=0,z=0,w=8,h=8};local floor={type="grand_floor",progress=1,position={X=0,Z=0}};local roof={type="grand_roof",progress=1,position={X=0,Z=0}};local T={state={buildings={q}},C={getComponent=function(id)return id==1 and floor or id==2 and roof or nil end}}
++'''+adapt(f)+'''
++local p={identityKey="p"};local c={type="workbench",id=3,incarnation="b",progress=1,position={X=1,Z=1}}
++assert(T.workshopUse(p,c,"craft",1,2,10) and q.uses==1)
++assert(not T.workshopUse(p,c,"craft",1,nil,11));c.position.X=20;assert(not T.workshopUse(p,c,"craft",1,2,11) and q.uses==1)
++''')
++ def test_bridge_rejection_log(self):
++  with tempfile.TemporaryDirectory() as tmp:
++   service=bridge.Service(root=Path(tmp))
++   with self.assertRaises(ValueError):service.submit('action',{})
++   self.assertTrue(service.status()['failureCounts']);self.assertIn('validation',(Path(tmp)/'Bridge_Failures_306.jsonl').read_text())
++if __name__=='__main__':unittest.main(verbosity=2)
+--- a/Game/TEST_LAUNCH_306.py
++++ b/Game/TEST_LAUNCH_306.py
+@@ -0,0 +1,41 @@
++"""Exercise a session with real local HTTP and both websocket services on disposable ports."""
++from pathlib import Path
++from unittest.mock import patch
++import threading,json,tempfile,os
++import launch_unified as u, launch_heelkawn as l,model_bridge as b,hearth,studio_transport
++from websockets.sync.client import connect
++def run():
++    ports={};ready=threading.Event();done=[]
++    http=b.ThreadingHTTPServer
++    def bind(addr,handler):
++        ports['http']=http(('127.0.0.1',0),handler)
++        return ports['http']
++    def port(label,fn):
++        def wrapped(*args):
++            ports[label]=fn(*args,port=0)
++            return ports[label]
++        return wrapped
++    with tempfile.TemporaryDirectory() as d, patch.dict(os.environ,{"HEELKAWN_WORLD_ROOT":d}), patch.object(l,'ensure_ollama',return_value={}),patch.object(b,'installed_digest',return_value='fixture'),patch.object(b,'check_pin'),patch.object(l,'bridge_status',return_value=None),patch.object(b,'ThreadingHTTPServer',bind),patch.object(studio_transport,'start',port('actor',studio_transport.start)),patch.object(hearth,'start',port('save',hearth.start)),patch.object(l,'open_world',ready.set):
++        t=threading.Thread(target=lambda:done.append(u.main(["--new","LaunchFixture"])),daemon=True)
++        t.start()
++        assert ready.wait(12)
++        try:
++            assert l.WORLD.read_text(encoding='utf-8').count('Config.HK304_TUTOR = true')==1
++            root=l.WORLD.parent.parent
++            h=l.get('http://127.0.0.1:%s/health'%ports['http'].server_address[1])
++            assert h['ready'] and h['bridgeBuild']==304 and h['dataRootId']==b.data_root_id(root/'Resident_Minds')
++            for name,req in [('actor',dict(id='1',path='hello')),('save',dict(id='1',op='load',token=(root/'My_World/local.key').read_text()))]:
++                with connect('ws://127.0.0.1:%s'%ports[name].socket.getsockname()[1],compression=None) as ws:
++                    ws.send(json.dumps(req))
++                    result=json.loads(ws.recv())['result']
++                    if name=='actor':assert result['ready'] and result['exactDecision']
++                    else:assert result['generation']==0 and result['tick']==0
++            print('PASS fresh private world at tick zero and matching Qwen service. HTTP and both WebSockets connected.')
++        finally:
++            ports['save'].shutdown()
++            ports['http'].shutdown()
++            t.join(5)
++        assert done==[0]
++        assert (Path(d)/"LaunchFixture/My_World/world.sqlite3").is_file()
++        print("PASS named checkpoint retained after launcher return")
++if __name__=='__main__':run()
+--- a/Game/RUN_TESTS_306.py
++++ b/Game/RUN_TESTS_306.py
+@@ -0,0 +1,8 @@
++"""Run focused current checks; --portable includes the engine-mock world startup."""
++import argparse,subprocess,sys
++from pathlib import Path
++root=Path(__file__).resolve().parent
++p=argparse.ArgumentParser();p.add_argument('--portable',action='store_true');a=p.parse_args()
++runs=[['launch_unified.py','--check'],['TEST_EVOLUTION_306.py'],['TEST_FIELD_305.py'],['TEST_BRIDGE_301.py'],['TEST_RECEIPTS_301.py'],['TEST_RECOVERY_304.py'],['TEST_LAUNCH_306.py']]
++if a.portable:runs += [['Merge_FirstLight/Tests/portable.py'],['TEST_DIRECT_304.py']]
++for r in runs:subprocess.run([sys.executable,'-Bu',*r],cwd=root,check=True)
+--- a/Game/REBUILD_306.py
++++ b/Game/REBUILD_306.py
+@@ -0,0 +1,36 @@
++"""Synchronize the one HK306 place from source, retaining all non-script XML."""
++from pathlib import Path
++from lxml import etree as E
++import hashlib,json,shutil
++root=Path(__file__).resolve().parent;source=root/'Complete_Embedded_Source';place=root/'HeelKawn_306_CommonGround.rbxlx';prior=root/'HeelKawn_305_CommonGround.rbxlx'
++if not place.exists():prior.rename(place)
++def index(t):
++ d={}
++ for e in t.iter('Item'):
++  names=[];v=e
++  while v is not None and v.tag=='Item':names.append(v.findtext('Properties/string[@name="Name"]') or v.get('class'));v=v.getparent()
++  d['/'.join(names[::-1])]=e
++ return d
++def nonsource(t):
++ for e in t.iter('ProtectedString'):
++  if e.get('name')=='Source':e.text=''
++ return hashlib.sha256(E.tostring(t,method='c14n')).hexdigest()
++def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
++parser=E.XMLParser(huge_tree=True);t=E.parse(str(place),parser);before=nonsource(E.parse(str(place),parser));items=index(t);sources={}
++for f in sorted(source.rglob('*.luau')):
++ k=f.relative_to(source).with_suffix('').as_posix();body=f.read_text(encoding='utf-8');items[k].find('Properties/ProtectedString[@name="Source"]').text=E.CDATA(body);sources[k]=hashlib.sha256(body.encode()).hexdigest()
++ for other in (root/'host_candidate'/f.name,root/f.name):
++  if other.is_file():shutil.copyfile(f,other)
++t.write(str(place),encoding='utf-8',xml_declaration=False)
++check=E.parse(str(place),parser);rows=index(check);assert nonsource(E.parse(str(place),parser))==before
++assert all(hashlib.sha256(rows[k].findtext('Properties/ProtectedString[@name="Source"]').encode()).hexdigest()==v for k,v in sources.items())
++assert len([x for x in rows.values() if x.get('class') in ('Script','LocalScript','ModuleScript')])==len(sources)==64
++assert len(list(root.glob('*.rbxlx')))==1
++terrain=json.loads((root/'WideTerrain/index.json').read_text())
++for name,_,_,digest in terrain['pages']:assert hashlib.sha256(rows['ServerStorage/HK294Terrain/'+name].findtext('Properties/string[@name="Value"]').encode()).hexdigest()==digest
++original=json.loads((root/'GENESIS_SOURCE_MANIFEST.json').read_text())['source_sha256'];assert len(original)==161 and all(sha(root/'Genesis_Source'/k)==v for k,v in original.items())
++old=json.loads((root/'MANIFEST_305.json').read_text());paths={k for k in old['launch_sha256'] if not k.endswith('.rbxlx')}|{place.name,'named_worlds.py','REBUILD_306.py','TEST_EVOLUTION_306.py','TEST_LAUNCH_306.py','RUN_TESTS_306.py','START_HERE_306.md','OFFICIAL_CORRESPONDENCE_306.md','FAMILY_HANDOFF_306.md','VERIFICATION_306.md','NATIVE_CHECKS_306.md','PROMPT_TO_DEVELOPER_306.txt','CHANGES_306.patch'}
++paths.update(f.relative_to(root).as_posix() for f in source.rglob('*.luau'))
++def path(k):return root.parent/k if k=='START_HEELKAWN.bat' and not (root/k).exists() else root/k
++info=dict(correspondence=306,canonical_place=place.name,normal_launcher='START_HEELKAWN.bat',native_verified=False,source_sha256=sources,launch_sha256={k:sha(path(k)) for k in sorted(paths)},candidate_sha256=sha(place),bridge_disabled=False,prior_manifest='MANIFEST_305.json')
++(root/'MANIFEST_UNIFIED.json').write_text(json.dumps(info,indent=2));print('PASS',len(sources),'embedded scripts, non-source XML equality,',len(terrain['pages']),'terrain pages,',len(original),'Genesis source hashes, one place,',len(paths),'runtime hashes')
+--- a/Game/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ b/Game/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -14,7 +14,7 @@
+ Workspace:SetAttribute("HearthInferenceAfter",1e12)
+ Workspace:SetAttribute("HeelKawnGenesisConnection","World loading")
+ assert(game:GetService("RunService"):IsStudio(), "HK304 development preview is Studio-only")
+-Workspace:SetAttribute("HeelKawnBuild","HK305")
++Workspace:SetAttribute("HeelKawnBuild","HK306")
+ if Workspace:GetAttribute("HeelKawnGenesisModel")==nil then Workspace:SetAttribute("HeelKawnGenesisModel",true) end
+ Workspace:SetAttribute("HeelKawnStartupError", "")
+ Workspace:SetAttribute("HeelKawnLiveTick", 0)
+@@ -87,7 +87,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK305-CommonGround", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK306-CommonGround", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.atTitle=HKDiag.enabled
+ Workspace:SetAttribute("HK304Direct",not WorldSave.localEnabled())
+ Workspace:SetAttribute("HKTitle",HKDiag.atTitle)
+@@ -3416,6 +3416,7 @@
+  Survival.count("observedSpaceUses")
+  if p.task and p.task.benchAttempt and p.task.benchAttempt.component==c.id and p.task.benchAttempt.incarnation==c.incarnation and kind=="craft" then local a=p.task.benchAttempt; a.floor=floor; a.roof=roof; a.use=roof and "covered" or "ordinary" end
+  if Survival.workshopUse then Survival.workshopUse(p,c,kind,floor,roof) end
++ if HKDiag.town and HKDiag.town.workshopUse and HKDiag.town.workshopUse(p,c,kind,floor,roof,simTick) then Survival.count("townshipWorkshopUses") end
+  if roof then Survival.count("coveredSpaceUses"); if c.type=="workbench" then Survival.count("coveredWorkshopUses") elseif c.type=="hearth" and kind=="cook" and floor then Survival.count("coveredKitchenUses") end end
+ end
+ function Survival.artifactCopy(t)
+@@ -4731,7 +4732,9 @@
+  if not s or p.isPlayer or not Survival.studyReady(p) then return end
+  local intent=Survival.studyReviewWitnesses(p,s)
+  if not intent or intent.status=="completed" or intent.status=="abandoned" or simTick<(intent.retry or 0) then return end
+- Survival.count("lessonEligibleReviews"); table.insert(desires,{type="knowledgeLearn",weight=0.22+(traits.curiosity or 0.5)*0.7})
++ local witness=s.witnesses and s.witnesses[intent.technique]
++ local freshReport=witness and witness.method=="conversation_report" and simTick-witness.tick<=40
++ Survival.count("lessonEligibleReviews"); table.insert(desires,{type="knowledgeLearn",lessonTechnique=intent.technique,lessonTeacher=intent.teacherIdentity or intent.teacher,lessonWitnessTick=intent.witnessTick or intent.since,weight=0.22+(traits.curiosity or 0.5)*0.7+(freshReport and .35 or 0)})
+ end
+ function Survival.studyAttempt(p,t,i,entered)
+  if t.studyAttempt then return t.studyAttempt end
+@@ -4873,6 +4876,9 @@
+ end
+ function Survival.studyStep(p,t,move)
+  local s=Survival.studyState(p); local i=s.intent
++ if t.lessonTechnique and (not i or t.lessonTechnique~=i.technique or t.lessonTeacher~=(i.teacherIdentity or i.teacher) or t.lessonWitnessTick~=(i.witnessTick or i.since)) then
++  Survival.count("lessonBoundIntentChanged");if p.task==t then p.task=nil end;return
++ end
+  local a=Survival.studyAttempt(p,t,i)
+  if a.ended then return end
+  if not i or t.studyIntent~=i or p:knowsTechnique(i.technique) or i.status=="abandoned" then
+@@ -4974,7 +4980,18 @@
+   if k~=key and (v.tick<oldTick or (v.tick==oldTick and (not oldest or k<oldest))) then oldest,oldTick=k,v.tick end
+  end
+  if count>16 and oldest then evidence[oldest]=nil end
++ if outcome=="no_useful_combination" then
++  -- Keep a separate bounded negative notebook so unrelated experiments cannot evict it.
++  spark.materialNegatives=spark.materialNegatives or {}
++  local negatives=spark.materialNegatives;negatives[key]=simTick
++  local n,oldest,at=0,nil,math.huge
++  for k,v in pairs(negatives) do n+=1;if k~=key and (v<at or v==at and (not oldest or k<oldest)) then oldest,at=k,v end end
++  if n>32 and oldest then negatives[oldest]=nil end
++ end
+  Survival.count("personalMaterialTrials")
++end
++function Survival.materialNegative(spark,key,observed)
++ return (spark.materialNegatives and spark.materialNegatives[key]~=nil) or (observed and observed.outcome=="no_useful_combination") or false
+ end
+ function Survival.experiment(person,ingredients,componentId)
+  if type(ingredients)~="table" then return Survival.experimentBlocked("Invalid material quantity") end
+@@ -5099,6 +5116,7 @@
+  local spark=p:sparkState(); local prior=spark.experiments[key]
+  local observed=spark.materialEvidence and spark.materialEvidence[key]
+  if observed and (not prior or observed.tick>=prior.tick) then prior=observed end
++ if Survival.materialNegative(spark,key,observed) then return nil end
+  -- Learning a technique is new evidence: a failed blind attempt must not
+  -- suppress deliberate application of the now-known method.
+  if prior and simTick-prior.tick<Config.CRAFT_RETRY_TICKS and not (index==2 and not prior.success and p:knowsTechnique("pack")) then return nil end
+@@ -5160,7 +5178,7 @@
+  local observed=spark.materialEvidence and spark.materialEvidence[key]
+  if observed and (not prior or observed.tick>=prior.tick) then prior=observed end
+  if prior and (prior.success or prior.everSucceeded) then return nil end
+- if observed and observed.outcome=="no_useful_combination" and type(observed.skill)=="number" and ((p.skills and p.skills.tooling) or 0)<=observed.skill and (not mix.bench or observed.atBench) then return nil end
++ if Survival.materialNegative(spark,key,observed) then return nil end
+  for _,recipe in ipairs(Survival.recipes) do
+   if recipe.wood==mix.wood and recipe.stone==mix.stone and recipe.fiber==mix.fiber and p:knowsTechnique(recipe.id) then return nil end
+  end
+@@ -6523,6 +6541,26 @@
+  end
+  Person.Reason.experienceCount(person,"gardenInspections"); Survival.count("gardenInspections")
+  return true,"Inspected garden soil: "..math.floor(soil.nutrients*100+.5).."% nutrients, "..math.floor(Survival.gardenMoistureValue(soil.moisture)*100+.5).."% moisture ("..stage..")"
++end
++function Survival.fieldDiagnosis(person,c,trace)
++ local ok,actual=Survival.gardenContact(person,c);if not ok then return false end;c=actual
++ local town=HKDiag.town;local site=town.index(person)
++ if not town.mind.fieldRecovery(town,site,simTick,trace) then return false end
++ local g=Survival.gardens[c.id];local soil=Survival.gardenSoil(c)
++ local stage=g and (Survival.gardenProgress(g)>=120 and "ripe" or "growing") or "empty"
++ local a=Survival.observeGardenSoil(person,c,soil,stage)
++ local cause
++ if not Survival.gardenTendAllowed(person,c,g) then cause="permission";Survival.gardenAccessRefused(person,c)
++ elseif g and stage=="growing" then cause="growth";Survival.observeGardenWater(person,c,soil)
++ elseif g and person:freeFor("berries")<3 then cause="capacity"
++ elseif not g and (soil.organic or 0)>0 then cause="decomposition"
++ elseif not g and not Survival.gardenSeedStock(person) then cause="seed"
++ elseif not g and soil.nutrients<.42 then cause="soil"
++ else cause="ready" end
++ a.fieldDiagnosisTrace=trace;a.fieldDiagnosisTick=simTick;a.fieldDiagnosisCause=cause;a.fieldDiagnosisIncarnation=c.incarnation
++ town.mind.fieldObserved(town,site,trace,person.identityKey,c.id,c.incarnation,cause,simTick)
++ Survival.count("fieldDiagnosis_"..cause)
++ return true
+ end
+ function Survival.gardenAdvance(g,c)
+  local progress=Survival.gardenProgress(g)
+@@ -10650,6 +10688,7 @@
+  if p.isPlayer and not p.observerMode then return false end
+  local state=p:sparkState(); local row=state.accessFailures and state.accessFailures[tostring(c.id)]
+  if not row or simTick>=(row.retryAfter or 0) then return false end
++ if row.incarnation and row.incarnation~=c.incarnation then state.accessFailures[tostring(c.id)]=nil;return false end
+  local root=p.model and p.model.PrimaryPart
+  -- Reopen only on observed local geometry change, never because remote stock changed.
+  if root and (root.Position-c.position).Magnitude<=28 then
+@@ -10662,11 +10701,14 @@
+  end
+  return true
+ end
+-function Survival.noteJourneyFailure(p,reason)
++function Survival.noteJourneyFailure(p,reason,scoped)
+  local t=p.task;if not t or t.stallFailureNoted or t.foodReserve or t.emergencyDelivery then return end
+  local kind=t.type
+  if not Survival.stallTravelKinds or not Survival.stallTravelKinds[kind] then return end
+  t.stallFailureNoted=true
++ -- A failed bound facility is handled by its own incarnation-scoped retry.
++ -- Do not suppress all gardens, beds or workshops after one inaccessible site.
++ if scoped then Survival.count("scopedFacilityJourneyFailures");return end
+  p.journeyFailures=p.journeyFailures or {};local old=p.journeyFailures[kind];local count=old and simTick-old.tick<=500 and old.count+1 or 1
+  p.journeyFailures[kind]={tick=simTick,count=count}
+  if count<3 then return end
+@@ -10675,13 +10717,13 @@
+  p:sparkEvent(simTick,"journeyReconsidered",state.lastStallRecovery);Survival.count("repeatedJourneyReconsidered")
+ end
+ function Survival.facilityFailed(p,c,reason)
+- if reason=="no_progress" or reason=="no_local_route" or reason=="no_route_endpoint" then Survival.noteJourneyFailure(p,reason) end
++ if reason=="no_progress" or reason=="no_local_route" or reason=="no_route_endpoint" then Survival.noteJourneyFailure(p,reason,true) end
+  local state=p:sparkState(); state.accessFailures=state.accessFailures or {}
+  local key=tostring(c.id); local old=state.accessFailures[key]
+  local root=p.model and p.model.PrimaryPart
+  local geometry=root and (root.Position-c.position).Magnitude<=28 and Survival.facilityKey(c) or nil
+- local tries=old and old.geometry==geometry and (old.tries or 0)+1 or 1
+- state.accessFailures[key]={tick=simTick,reason=reason,tries=tries,geometry=geometry,checkedRevision=Construction.geometryRevision(),retryAfter=simTick+math.min(480,80*tries)}
++ local tries=old and old.incarnation==c.incarnation and old.geometry==geometry and (old.tries or 0)+1 or 1
++ state.accessFailures[key]={tick=simTick,incarnation=c.incarnation,reason=reason,tries=tries,geometry=geometry,checkedRevision=Construction.geometryRevision(),retryAfter=simTick+math.min(480,80*tries)}
+  local n,oldest,at=0,nil,math.huge
+  for k,v in pairs(state.accessFailures) do n+=1; if k~=key and (v.tick<at or v.tick==at and (not oldest or k<oldest)) then oldest,at=k,v.tick end end
+  if n>16 and oldest then state.accessFailures[oldest]=nil end
+@@ -10761,6 +10803,10 @@
+   local row=Survival.facilityFailed(p,c,reason)
+   local anchor=Person.Reason.rememberAnchor(p,"facility:"..c.id,{functionKind=c.type,access="approach obstructed",x=c.position.X,y=c.position.Y,z=c.position.Z,observed=simTick,componentId=c.id},simTick)
+   anchor.retryAfter=row.retryAfter; anchor.lastObstacle=reason
++  if t.fieldTrace and t.gardenMode=="diagnose" then
++   local town=HKDiag.town;town.mind.fieldObserved(town,town.index(p),t.fieldTrace,p.identityKey,c.id,c.incarnation,"route",simTick)
++   Survival.count("fieldDiagnosis_route")
++  end
+   Person.Reason.experienceCount(p,"facilityObstructions"); Survival.count("facilityApproachFailures")
+   Survival.routeStop(p); p.task=nil; return false
+  end
+@@ -12356,7 +12402,10 @@
+     end
+     if not b or not b.Parent then
+         b = person.task.supplyBush
+-        if not b or not b.Parent or (bushClaims[b] and bushClaims[b]~=person) or b.Berries.Value<=0 then b=nearestBush(person) end
++        if not b or not b.Parent or (bushClaims[b] and bushClaims[b]~=person) or b.Berries.Value<=0 then
++         if person.task.fieldSeedTrace then person.task=nil;releaseClaim(person);return end
++         b=nearestBush(person)
++        end
+ 		if not b then
+ 			releaseClaim(person)
+ 			person.task = nil
+@@ -12394,7 +12443,13 @@
+         end
+         LandWorks.cropHarvestObserved(person,b,gathered)
+         if tool then Survival.wearArtifact(person,tool); person.needs.energy=math.max(0,person.needs.energy-0.004); Survival.count("sickleHarvests") end
+-		if berryItem=="berries" and person:addItem("berrySeeds",1)>0 then Survival.count("berrySeedsCollected") end
++		if berryItem=="berries" and person:addItem("berrySeeds",1)>0 then
++   Survival.count("berrySeedsCollected")
++   if person.task.fieldSeedTrace then
++    local recovery=HKDiag.town.mind.fieldRecovery(HKDiag.town,HKDiag.town.index(person),simTick,person.task.fieldSeedTrace)
++    if recovery then recovery.seedsAcquired=(recovery.seedsAcquired or 0)+1;Survival.count("fieldRecoverySeedsAcquired") end
++   end
++  end
+ 		local q=b.Position; person:sparkObserve(simTick,"berries",b.Name,q.X,q.Y,q.Z,b.Berries.Value,true)
+         person:sparkOutcome(simTick,"forage",true,{source=b.Name,amount=gathered})
+         Survival.supplyHarvested(person,berryItem,gathered); Survival.livelihoodResult(person,"forage",gathered)
+@@ -19436,6 +19491,22 @@
+  local shed=Survival.supplyShedOption(person,p); if shed then desires[#desires+1]=shed end
+  local workshop=Survival.workshopOption(person,p); if workshop then desires[#desires+1]=workshop end
+  Survival.furnishingDesires(person,desires,p)
++ local recovery=HKDiag.town.mind.fieldRecovery(HKDiag.town,HKDiag.town.index(person),simTick)
++ if recovery and needs.hunger>.55 and needs.energy>.35 then
++  local c=Survival.selectGarden(person,32,"diagnose")
++  if c then desires[#desires+1]={type="gardenTend",gardenMode="diagnose",componentId=c.id,componentIncarnation=c.incarnation,fieldTrace=recovery.trace,weight=.65+(p.curiosity or .5)*.5} end
++  -- A resident who personally found a seed shortage can seek seed even when food is abundant.
++  if not Survival.gardenSeedStock(person) and person:freeFor("berrySeeds")>0 and person:freeFor("berries")>0 then
++   local needsSeed=false
++   for _,a in pairs(Person.Reason.experience(person).anchors) do
++    if a.fieldDiagnosisTrace==recovery.trace and a.fieldDiagnosisCause=="seed" and simTick-(a.fieldDiagnosisTick or -999)<300 then needsSeed=true;break end
++   end
++   if needsSeed then
++    local bush=nearestBush(person)
++    if bush and SurvivalBerryItem(bush)=="berries" then desires[#desires+1]={type="forage",supplyBush=bush,fieldSeedTrace=recovery.trace,weight=.85+(p.industriousness or .5)*.4} end
++   end
++  end
++ end
+  local prefab=Survival.prefabPlan(person,desires,p); if prefab then table.insert(desires,prefab) end
+  local manufacture=Survival.prefabSupplyPlan(person,p); if manufacture then desires[#desires+1]=manufacture end
+  local dressing=Survival.dressedStonePlan(person,p); if dressing then desires[#desires+1]=dressing end
+@@ -19746,7 +19817,7 @@
+  local pool=Survival.believedSupply(person); local cap=Survival.stockCapacityFor(person)
+  for i=#desires,1,-1 do
+   local d=desires[i]; local inv=person.inventory
+-  if (d.type=="forage" and not Survival.foodDemand(person)) or (d.type=="chop" and person:freeFor("wood")==0) or (d.type=="mine" and person:freeFor("stone")==0) or (d.type=="deliver" and not Survival.deliveryAvailable(person,pool,cap,false)) then table.remove(desires,i) end
++  if (d.type=="forage" and not d.fieldSeedTrace and not Survival.foodDemand(person)) or (d.type=="chop" and person:freeFor("wood")==0) or (d.type=="mine" and person:freeFor("stone")==0) or (d.type=="deliver" and not Survival.deliveryAvailable(person,pool,cap,false)) then table.remove(desires,i) end
+  end
+  for _,d in ipairs(desires) do if person.stallRetry and (person.stallRetry[d.type] or 0)>simTick then d.weight=0 end end
+  Survival.applyWorkEvidence(person,desires)
+@@ -20337,6 +20408,26 @@
+  Survival.studyRecord(learner,atGathering and "gatheringPracticeReports" or "conversationPracticeReports",{technique=id,source=Survival.personKey(teacher),sourceName=teacher:fullName(),sourceIdentity=teacher.identityKey,conversationAttempt=attempt,practiceTick=practiced})
+  return true
+ end
++function Survival.practiceExchange(learner,teacher,attempt,atGathering)
++ if not Survival.socialContact(learner,teacher) or not Survival.studyReady(learner) or not Survival.studyReady(teacher) then return false end
++ local offered={}
++ for id,rec in pairs(teacher.craftKnowledge or {}) do
++  local at=type(rec)=="table" and (rec.lastSuccessfulTick or ((rec.failures or 0)==0 and rec.lastApplied or nil))
++  if Survival.teachable(id) and teacher:knowsTechnique(id) and type(at)=="number" and at<=simTick and (tonumber(rec.successes) or 0)>0 then
++   offered[#offered+1]={id=id,at=at,discovery=rec.method=="discovery"}
++  end
++ end
++ table.sort(offered,function(a,b) if a.discovery~=b.discovery then return a.discovery end;if a.at~=b.at then return a.at>b.at end;return a.id<b.id end)
++ -- This is a conversation offer, not remote access to a peer's inventory or private ledger.
++ -- Learner compares their own knowledge and retains at most one new witness.
++ for i=1,math.min(6,#offered) do
++  local id=offered[i].id
++  if not learner:knowsTechnique(id) and Survival.practiceReport(learner,teacher,id,attempt,atGathering) then
++   Survival.count("practiceExchangeAccepted");return true
++  end
++ end
++ return false
++end
+ function Survival.gatheringPracticeReport(learner,teacher,id,attempt)
+  if not Survival.gatheringConversation(learner,teacher) then return false end
+  return Survival.practiceReport(learner,teacher,id,attempt,true)
+@@ -20523,6 +20614,9 @@
+  WorldMemory.storeMemoryUnit({tick=simTick,type="social_conversation",category=(a.gatheringRecent and p.gatheringRecent and Survival.gatheringConversation(a,p)) and "meeting" or "social",actor=a:fullName(),actorIdentity=a.identityKey,subject=p:fullName(),description="Reciprocal conversation with "..p:fullName(),success=true,position={x=pos.X,y=pos.Y,z=pos.Z},metadata={otherName=p:fullName(),otherIdentity=p.identityKey,said=am,reply=bm,attempt=o.id,outcome="Both chose to converse; no agreement or learning implied"}})
+  a:sparkEvent(simTick,"socialConversation",{other=p.identityKey,topic=bt,artifact=bc}); p:sparkEvent(simTick,"socialConversation",{other=a.identityKey,topic=at,artifact=ac})
+  Survival.count("socialConversations"); if a.gatheringRecent and p.gatheringRecent and Survival.gatheringConversation(a,p) then Survival.count("gatheringConversations"); if at then Survival.gatheringPracticeReport(p,a,at,o.id) end; if bt then Survival.gatheringPracticeReport(a,p,bt,o.id) end else if at then Survival.practiceReport(p,a,at,o.id,false) end; if bt then Survival.practiceReport(a,p,bt,o.id,false) end end; if at or bt then Survival.count("socialPracticeStories") end; if ac or bc then Survival.count("creativeStoriesShared") end
++ -- The accepted reciprocal conversation can expose a useful alternative to a familiar topic.
++ local atGathering=Survival.gatheringConversation(a,p)
++ Survival.practiceExchange(p,a,o.id,atGathering);Survival.practiceExchange(a,p,o.id,atGathering)
+  if Survival.socialPresent then pcall(Survival.socialPresent,a,p,am,bm) end
+  return true
+ end
+@@ -21479,6 +21573,10 @@
+  local function eligible(c,visible)
+   if not c or c.type~="garden_bed" or c.progress<1 or Survival.facilityDeferred(person,c) then return false end
+   local a=anchors["facility:"..c.id]
++  if mode=="diagnose" then
++   local town=HKDiag.town;local recovery=town.mind.fieldRecovery(town,town.index(person),simTick)
++   return recovery and not (a and a.fieldDiagnosisTrace==recovery.trace and a.fieldDiagnosisIncarnation==c.incarnation and a.fieldDiagnosisTick and simTick-a.fieldDiagnosisTick<180) and not Survival.gardenAccessDeferred(a,c,simTick)
++  end
+   -- Visible growth stage is observable; soil reserves require contact.
+   local g=visible and Survival.gardens[c.id] or nil
+   if mode=="tend" then
+@@ -22589,6 +22687,10 @@
+     local ok=Survival.amendGarden(person,c,t.soilObserved)
+     if not ok then local a=Person.Reason.experience(person).anchors["facility:"..c.id]; if a then a.gardenAmendRetryAfter=simTick+120 end end
+     person.task=nil; return
++   elseif t.gardenMode=="diagnose" then
++    local ok=Survival.fieldDiagnosis(person,c,t.fieldTrace)
++    HKDiag.genesis.outcome(person,t.type,ok,simTick,currentWeather,"field diagnosis")
++    person.task=nil;return -- observation is never a productive Fields step
+    elseif t.gardenMode then
+     Survival.reviewGarden(person,c,t.gardenMode); person.task=nil; return -- no productivity/harvest credit for observation or restraint
+    else success=Survival.tendGarden(person,c) end
+@@ -28424,7 +28526,7 @@
+ -- trimming order. No invented facts; the full raw snapshot remains available.
+ function HKDiag.integrationEvidence250()
+  local s=HKDiag.genesis.shadowReport(false)
+- local out={schema="heelkawn.integration.evidence/1",build=HKDiag.version,tick=simTick,seed=WorldGeo.getSeed(),shadow={enabled=s.enabled,retained=s.retained,capacity=s.capacity,errors=s.errors,counts=s.counts,latencySamples=s.latencySamples,requestRoundTripP50=s.requestRoundTripP50,requestRoundTripP95=s.requestRoundTripP95,activeCount=#s.active,callMs=s.callMs},actors={},floorAudit=Construction.floorIntegrityAudit(),save=WorldSave.getSaveInfo()}
++ local out={schema="heelkawn.integration.evidence/1",build=HKDiag.version,tick=simTick,seed=WorldGeo.getSeed(),shadow={enabled=s.enabled,retained=s.retained,capacity=s.capacity,errors=s.errors,counts=s.counts,rejectionReasons=s.rejectionReasons,latencySamples=s.latencySamples,requestRoundTripP50=s.requestRoundTripP50,requestRoundTripP95=s.requestRoundTripP95,activeCount=#s.active,callMs=s.callMs},actors={},floorAudit=Construction.floorIntegrityAudit(),save=WorldSave.getSaveInfo()}
+  for _,p in ipairs(people) do if p.alive then
+   local t=p.task;local m=p.motionSample;local q=p.spark and p.spark.projects and p.spark.projects.shelter
+   local motion=m and m.task==t and {stationary=m.stationary,travel=m.travelTicks,stationaryTravel=m.stalledTravelTicks,wait=m.routeWaitTicks} or nil
+@@ -28695,7 +28797,7 @@
+   HKDiag.focusPage("2/5 People and movement",{ambitions={earlyChoices=counts.earlyAmbitionChoices or 0,fullReviewsAfterStreak=counts.ordinaryAmbitionReviews or 0,selectedAfterStreak=counts.ordinaryAmbitionSelections or 0},workLearning={successes=counts.workEvidenceSuccess or 0,accessFailures=counts.workEvidenceAccessFailure or 0,weightedOptions=counts.workEvidenceWeightedOptions or 0},livelihood={selected=counts.livelihoodSelections or 0,wood=counts.livelihood_wood or 0,stone=counts.livelihood_stone or 0,berries=counts.livelihood_berries or 0,delivered=counts.livelihood_delivery or 0,components=counts.livelihood_construction or 0}},actors),
+   HKDiag.focusPage("3/5 Homes and actual use",{completeBeds=beds,coveredBeds=coveredBeds,evidence=evidence,note="Entry and exit counts are sampled; rest and bed use are measured separately."},domestic),
+   HKDiag.focusPage("4/5 Construction and blockers",{renovation={plannedFinishResumed=counts.plannedFinishResumed or 0,plannedFinishRefused=counts.plannedFinishRefused or 0,alternativeDoorPlans=counts.entranceRenovationPlans or 0},componentTypes=types,envelope={policy="wall-supported affordable stages",roofStrategy="exact support heights and optional shared roof panels",continuations=counts.constructionSessionContinuations or 0,materialYields=counts.constructionSessionMaterialYields or 0,progressExtensions=counts.constructionProgressExtensions or 0,wallPlans=(counts.envelopePlan_grand_wall or 0)+(counts.envelopePlan_tall_wall or 0),doorPlans=(counts.envelopePlan_grand_door or 0)+(counts.envelopePlan_tall_door or 0),floorPlans=(counts.envelopePlan_grand_floor or 0)+(counts.envelopePlan_wide_floor or 0),roofPlans=(counts.envelopePlan_grand_roof or 0)+(counts.envelopePlan_tall_roof or 0),postPlans=(counts.envelopePlan_grand_post or 0)+(counts.envelopePlan_tall_post or 0)},adaptive={gatherChoices=counts.prerequisiteGatherChoices or 0,deferred=counts.prerequisiteDeferred or 0,supplyReviews=counts.prerequisiteSupplyReviews or 0,woodSearches=counts.prerequisiteSearch_wood or 0,stoneSearches=counts.prerequisiteSearch_stone or 0,woodDiscoveries=counts.prerequisiteDiscovery_wood or 0,stoneDiscoveries=counts.prerequisiteDiscovery_stone or 0}},projects),
+-  HKDiag.focusPage("5/5 Settlement infrastructure and progress",{historicalArchive=WorldMemory.archiveSummary(),gathering={practiceReports=counts.gatheringPracticeReports or 0,lessonsCompleted=counts.gatheringLessonsCompleted or 0,researchExchanges=counts.gatheringResearchExchanges or 0,completed=counts.gatheringTablesCompleted or 0,arrivals=counts.gatheringArrivals or 0,conversations=counts.gatheringConversations or 0,blocked=counts.gatheringVisit_blocked or 0,finished=counts.gatheringVisit_finished or 0},cooperation={directTransfers=counts.groupDirectTransfers or 0,directUnits=counts.groupDirectUnits or 0,promiseRefusals=counts.groupDirectPromiseRefusals or 0,storageReserveRefusals=counts.groupStorageReserveRefusals or 0,storageReserveReductions=counts.groupStorageReserveReductions or 0},creativeLife={started=counts.creativeStarted or 0,ornamentsStarted=counts.physicalOrnamentsStarted or 0,ornamentsMade=counts.physicalOrnamentsMade or 0,ornamentsInterrupted=counts.physicalOrnamentsInterrupted or 0,namedArtifacts=counts.creativeArtifactsNamed or 0,interrupted=counts.creativeInterrupted or 0,sharedStories=counts.creativeStoriesShared or 0},settlementConnections={reports=counts.settlementReportsReceived or 0,verifiedScouts=counts.settlementScoutVerified or 0,unverifiedScouts=counts.settlementScoutUnverified or 0,cargoReserveRefusals=counts.cargoReserveRefusals or 0,deliveries=counts.physicalCargoDeliveries or 0,barters=counts.physicalCargoBarters or 0,communalBarters=counts.physicalCommunalCargoBarters or 0,returns=counts.physicalCargoReturns or 0},socialLife={invitations=counts.socialInvitations or 0,reviews=counts.socialOpportunityReviews or 0,notReady=counts.socialNotReady or 0,cooldown=counts.socialCooldown or 0,noPeer=counts.socialNoAvailablePeer or 0,options=counts.socialInitiationOptions or 0,idleOpportunities=counts.socialIdleOpportunities or 0,boundarySelected=counts.socialBoundarySelected or 0,boundaryDeclined=counts.socialBoundaryDeclined or 0,approaches=counts.socialApproachStarted or 0,approachRefused=counts.socialApproachRefused or 0,contactRechecks=counts.socialContactRechecks or 0,peerUnavailableCandidates=counts.socialPeerUnavailableCandidates or 0,peerOccludedCandidates=counts.socialPeerOccludedCandidates or 0,idleInitiationDeclined=counts.socialIdleInitiationDeclined or 0,conversations=counts.socialConversations or 0,idleAccepted=counts.socialIdleAccepted or 0,idleDeclined=counts.socialIdleDeclined or 0,practiceStories=counts.socialPracticeStories or 0,ended=counts.socialInvitationsEnded or 0,ambientRemarks=counts.ambientRemarks or 0},knowledgeFlow={lessonLifecycle=Survival.knowledgeSummary(false).counts,personalMaterialTrials=counts.personalMaterialTrials or 0,miningInitiativeSamples=counts.miningInitiativeSamples or 0,miningInitiativeCrafted=counts.miningInitiativeCrafted or 0,miningInitiativeTested=counts.miningInitiativeTested or 0,crossDomainHoesCrafted=counts.crossDomainHoesCrafted or 0,crossDomainHoesApplied=counts.crossDomainHoesApplied or 0,trialReturnsSelected=counts.trialReturn_selected or 0,trialReturnsCompleted=counts.trialReturn_completed or 0,trialReturnsEmpty=counts.trialReturn_empty or 0,trialReturnsMissing=counts.trialReturn_missing or 0,trialReturnsInterrupted=counts.trialReturn_interrupted or 0,trialReturnsBlocked=counts.trialReturn_blocked or 0,trialReturnsUnavailable=counts.trialReturn_unavailable or 0,trialReturnsNoEvidence=counts.trialReturn_noEvidence or 0,cultivationComparisonsSown=counts.cultivationComparisonsSown or 0,cultivationComparisonsCompleted=counts.cultivationComparisonsCompleted or 0,cultivationComparisonsSimilarStart=counts.cultivationComparisonsSimilarStart or 0,cultivationFirstFruitObserved=counts.cultivationFirstFruitObserved or 0,cultivationHarvestObserved=counts.cultivationHarvestObserved or 0,cultivationArchiveRetained=counts.cultivationArchiveRetained or 0,cultivationArchiveNotRetained=counts.cultivationArchiveNotRetained or 0,miningInitiativeHigherYield=counts.miningInitiativeHigherYield or 0,initiativeReportsOffered=counts.initiativeReportsOffered or 0,initiativeReportsReceived=counts.initiativeReportsReceived or 0,initiativeReplications=counts.initiativeReplications or 0,initiativeConsistent=counts.initiativeConsistent or 0,initiativeDifferent=counts.initiativeDifferent or 0,initiativeArchiveRetained=counts.initiativeArchiveRetained or 0,initiativeArchiveNotRetained=counts.initiativeArchiveNotRetained or 0,changedConditionTrials=counts.materialChangedConditionTrials or 0,workbenchExperimentStarts=counts.workbenchExperimentStarted or 0,workbenchExperimentTests=counts.workbenchExperimentTested or 0,workbenchExperimentDiscoveries=counts.workbenchExperimentDiscovered or 0,witnessReviews=counts.studyWitnessReconsidered or 0,experimentStarts=counts.reflectiveExperimentStarted or 0,experimentTests=counts.reflectiveExperimentTested or 0,novelTests=counts.reflectiveExperimentNovel or 0,reconsideredTests=counts.reflectiveExperimentReconsidered or 0,experimentSuccess=counts.reflectiveExperimentSuccess or 0,allSuccessfulExperiments=counts.successfulExperiments or 0,experimentInterruptions=counts.reflectiveExperimentInterrupted or 0,approachTimeouts=counts.studyApproachTimeouts or 0,observations=counts.techniqueObservation or 0,observationLearned=counts.techniqueObservationLearned or 0,lessons=counts.techniqueTeaching or 0,secondGeneration=counts.secondGenerationTeaching or 0,practice=counts.learnedPracticeSuccess or 0,firstPractice=counts.learnedPracticeFirst or 0,observationPractice=counts.learnedPractice_observation or 0,teachingPractice=counts.learnedPractice_teaching or 0},localExchange={marketVisits=counts.marketVisitsSelected or 0,marketArrivals=counts.marketArrivals or 0,marketNegotiations=counts.marketNegotiations or 0,marketTimeouts=counts.marketVisit_timeout or 0,marketBlocked=counts.marketVisit_blocked or 0,waits=counts.localBarterWaits or 0,waitEnded=counts.localBarterWaitEnded or 0,offers=counts.localBarterOffered or 0,completed=counts.localBarterCompleted or 0,commitAttempts=counts.localBarterCommitAttempts or 0,commitInvalidated=counts.localBarterCommitInvalidated or 0,commitContactLost=counts.localBarterCommitContactLost or 0,commitTermsUnavailable=counts.localBarterCommitTermsUnavailable or 0,refused=counts.localBarterRefused or 0,wood=counts.localBarterUnits_wood or 0,stone=counts.localBarterUnits_stone or 0,berries=counts.localBarterUnits_berries or 0},commerce={mealSelections=counts.commerceMealSelections or 0,mealsPrepared=counts.commerceMealsPrepared or 0,responsesSelected=counts.commissionResponsesSelected or 0,workSelected=counts.commissionWorkSelected or 0,ordersAccepted=counts.artisan_accepted or 0,toolsMade=counts.commerceCommissionToolsMade or 0,paidTools=counts.commercePaidTools or 0,giftTools=counts.commerceGiftTools or 0,mealsPaid=counts.commerceMealsPaid or 0,receivedToolUses=counts.receivedArtifactUses or 0},stonework={started=counts.stoneworkStarted or 0,refinedCompleted=counts.refinedMasonryCompleted or 0,dressedSpent=counts.stoneworkDressedSpent or 0,completed=counts.stoneworkCompleted or 0,interrupted=counts.stoneworkInterrupted or 0,stoneSpent=counts.stoneworkStoneSpent or 0},production={dressedStoneRequests=counts.dressedStoneRequests or 0,dressedStoneSupplyBatches=counts.dressedStoneSupplyBatches or 0,dressedStoneTradesCompleted=counts.dressedStoneTradesCompleted or 0,dressedStoneTraded=counts.dressedStoneTraded or 0,dressedStoneProduced=counts.dressedStoneProduced or 0,dressedStoneHearthKits=counts.dressedStoneHearthKits or 0,dressedStoneInterrupted=counts.dressedStoneInterrupted or 0,kitRequestsOpened=counts.kitRequestsOpened or 0,kitSupplyManufactured=counts.kitSupplyManufactured or 0,kitTradesCompleted=counts.kitTradesCompleted or 0,prefabStarted=counts.prefabStarted or 0,prefabManufactured=counts.prefabManufactured or 0,prefabInstalled=counts.prefabInstalled or 0,prefabInterrupted=counts.prefabInterrupted or 0,specialistPacksStarted=counts.specialistPackStarted or 0,specialistPacksMade=counts.specialistPackManufactured or 0,specialistPacksEquippedMiner=counts.specialistPackEquipped_miner or 0,specialistPacksEquippedFarmer=counts.specialistPackEquipped_farmer or 0,specialistPacksInterrupted=counts.specialistPackInterrupted or 0,cookingVisits=counts.cookingVisitsWithOutput or 0,additionalMealsSameVisit=counts.additionalMealsSameVisit or 0,cookingInterruptions=counts.cookingSessionInterrupted or 0,equippedKitchenMeals=counts.equippedKitchenMeals or 0,coveredWorkshopUses=counts.coveredWorkshopUses or 0,toolCareSupply=counts.toolCareSupplySelected or 0,upgradeChoices=counts.toolUpgradeSelected or 0,upgrades=counts.toolUpgradeSuccess or 0,repairChoices=counts.toolRepairSelected or 0,repairs=counts.toolRepairSuccess or 0,careRefused=counts.toolCareRefused or 0,reviews=counts.productionReviews or 0,declined=counts.productionDeclined or 0,hearthChoices=counts.productionSelected_hearth or 0,mealChoices=counts.productionSelected_meal or 0,toolChoices=counts.productionSelected_tool or 0,mealSuccess=counts.productionMealSuccess or 0,mealRefused=counts.productionMealRefused or 0,toolSuccess=counts.productionToolSuccess or 0,toolRefused=counts.productionToolRefused or 0,stationChanged=counts.productionStationChanged or 0},cultivation=LandWorks.cultivationReport(),renewal={hoesCrafted=counts.cultivationHoesCrafted or 0,soilsPrepared=counts.cultivationSoilsPrepared or 0,preparedSeedsSown=counts.cultivationPreparedSeedsSown or 0,preparationRefusals=counts.cultivationPreparationRefused or 0,trees=#LandWorks.forest,bushes=#LandWorks.crops,treePlantings=(LandWorks.totals or {}).plantTree or 0,berryPlantings=(LandWorks.totals or {}).sowBerry or 0,plannedTreePlantings=counts.plannedWoodlandPlantings or 0,forestryTrips=counts.forestryTripsSelected or 0,berryTrips=counts.berryTripsSelected or 0,berrySuccess=counts.berryTripsSucceeded or 0,berryRejected=counts.berryTripsRejected or 0,plantedWoodHarvested=counts.woodlandTimberHarvested or 0,mealsCooked=counts.mealsCooked or 0,mealsEaten=counts.preparedMealsEaten or 0,mealDeferredActorTicks=counts.preparedMealDeferredTicks or 0,mealEligibleActorTicks=counts.preparedMealEligibleTicks or 0,mealRefusals=counts.preparedMealRefusals or 0,mealInvalidActorTicks=counts.preparedMealInvalidActorTicks or 0,rawBerriesEaten=counts.rawBerriesEaten or 0,sharedRawFood=counts.sharedRawFoodEaten or 0},logistics={supplyReviews=counts.supplyEconomyReviews or 0,supplyDeclined=counts.supplyEconomyDeclined or 0,gatherSelected=counts.supplyGatherSelections or 0,gatherCompleted=counts.supplyHarvestsCompleted or 0,gatheredWood=counts.supplyHarvested_wood or 0,gatheredStone=counts.supplyHarvested_stone or 0,gatheredBerries=counts.supplyHarvested_berries or 0,deliverySelected=counts.supplyDeliverySelections or 0,deliveryCompleted=counts.supplyDeliveriesCompleted or 0,deliveryNoTransfer=counts.supplyDeliveryNoTransfer or 0,targetedUnits=counts.supplyUnitsDelivered or 0,woodDelivered=counts.stockpileWoodDelivered or 0,stoneDelivered=counts.stockpileStoneDelivered or 0,berriesDelivered=counts.stockpileBerriesDelivered or 0,withdrawals=counts.projectSupplyWithdrawals or 0,shortages=counts.projectSupplyShortages or 0,capacityBlocks=counts.projectSupplyCapacityBlocks or 0,invalid=counts.projectSupplyInvalid or 0,infrastructureReviews=counts.infrastructureReviews or 0,declined=counts.infrastructureDeclined or 0,earlyShed=counts.earlyShedSelections or 0,earlyWorkshop=counts.earlyWorkshopSelections or 0,earlyMaterialTrips=counts.earlyWorkshopMaterialTrips or 0,cookingFuelTrips=counts.cookingFuelTripsSelected or 0},shed={capacity=Survival.stockCapacity(stockpile),blocker=HKDiag.supplyYardError,structure=HKDiag.supplyShed,rotation=HKDiag.supplyYard and HKDiag.supplyYard.rotation,started=counts.supplyShedsStarted or 0,completed=counts.supplyShedsCompleted or 0,surveys=counts.supplyYardsSurveyed or 0,surveyFailures=counts.supplyYardSurveyFailures or 0,reversed=counts.supplyYardsReversed or 0,reconsidered=counts.supplyYardReconsidered or 0},resourceSurvey={pointStalls=counts.resourcePointStalls or 0,geometryRefreshes=counts.resourceGeometryRefreshes or 0,arrivalDiscoveries=counts.resourceSurveyArrivalDiscoveries or 0,emptyArrivals=counts.resourceSurvey_empty or 0,blocked=counts.resourceSurvey_blocked or 0,rejectedStanding=counts.resourceSurveyRejectedStanding or 0,stoneMined=counts.stoneActuallyMined or 0,started=counts.resourceSurveyStarted or 0,arrived=counts.resourceSurvey_arrived or 0,timeouts=counts.resourceSurvey_timeout or 0,noSite=counts.resourceSurvey_noSite or 0,interrupted=counts.resourceSurvey_interrupted or 0},workshop={expeditions=counts.workshopExpeditionsStarted or 0,benchUsesOutside=counts.workshopBenchUsesOutside or 0,dedicatedRankedFirst=counts.dedicatedStationRankedFirst or 0,dedicatedNotRankedFirst=counts.dedicatedStationNotRankedFirst or 0,expeditionArrivals=counts.workshopExpeditionsArrived or 0,expeditionPlots=counts.workshopExpeditionPlots or 0,layout=Survival.workshop and (Survival.workshop.layout or "compact") or nil,grandPlans=counts.grandWorkshopPlans or 0,expansionPlans=counts.workshopExpansionPlans or 0,extraBenches=counts.workshopExtraBenchesCompleted or 0,extraBenchUses=counts.workshopExtraBenchUses or 0,manufacturingEvidenceFailures=counts.manufacturingEvidenceFailures or 0,expeditionTimeouts=counts.workshopExpedition_timeout or 0,expeditionNoPlot=counts.workshopExpedition_no_clear_plot or 0,sessionContinuations=counts.workshopSessionContinuations or 0,surveyCandidates=counts.workshopSiteCandidates or 0,rotation=Survival.workshop and Survival.workshop.rotation or 0,stage=stage,status=workStatus,blocker=HKDiag.workshopBlocker,uses=counts.dedicatedWorkshopUses or 0,placed=counts.workshopComponentsPlaced or 0,completed=counts.workshopComponentsCompleted or 0},circulation={wornCells=Footpaths.paintedCount or 0,pending=Footpaths.trafficCount or 0},trend=trend,evidence=evidence},groups)
++  HKDiag.focusPage("5/5 Settlement infrastructure and progress",{historicalArchive=WorldMemory.archiveSummary(),gathering={practiceReports=counts.gatheringPracticeReports or 0,lessonsCompleted=counts.gatheringLessonsCompleted or 0,researchExchanges=counts.gatheringResearchExchanges or 0,completed=counts.gatheringTablesCompleted or 0,arrivals=counts.gatheringArrivals or 0,conversations=counts.gatheringConversations or 0,blocked=counts.gatheringVisit_blocked or 0,finished=counts.gatheringVisit_finished or 0},cooperation={directTransfers=counts.groupDirectTransfers or 0,directUnits=counts.groupDirectUnits or 0,promiseRefusals=counts.groupDirectPromiseRefusals or 0,storageReserveRefusals=counts.groupStorageReserveRefusals or 0,storageReserveReductions=counts.groupStorageReserveReductions or 0},creativeLife={started=counts.creativeStarted or 0,ornamentsStarted=counts.physicalOrnamentsStarted or 0,ornamentsMade=counts.physicalOrnamentsMade or 0,ornamentsInterrupted=counts.physicalOrnamentsInterrupted or 0,namedArtifacts=counts.creativeArtifactsNamed or 0,interrupted=counts.creativeInterrupted or 0,sharedStories=counts.creativeStoriesShared or 0},settlementConnections={reports=counts.settlementReportsReceived or 0,verifiedScouts=counts.settlementScoutVerified or 0,unverifiedScouts=counts.settlementScoutUnverified or 0,cargoReserveRefusals=counts.cargoReserveRefusals or 0,deliveries=counts.physicalCargoDeliveries or 0,barters=counts.physicalCargoBarters or 0,communalBarters=counts.physicalCommunalCargoBarters or 0,returns=counts.physicalCargoReturns or 0},socialLife={invitations=counts.socialInvitations or 0,reviews=counts.socialOpportunityReviews or 0,notReady=counts.socialNotReady or 0,cooldown=counts.socialCooldown or 0,noPeer=counts.socialNoAvailablePeer or 0,options=counts.socialInitiationOptions or 0,idleOpportunities=counts.socialIdleOpportunities or 0,boundarySelected=counts.socialBoundarySelected or 0,boundaryDeclined=counts.socialBoundaryDeclined or 0,approaches=counts.socialApproachStarted or 0,approachRefused=counts.socialApproachRefused or 0,contactRechecks=counts.socialContactRechecks or 0,peerUnavailableCandidates=counts.socialPeerUnavailableCandidates or 0,peerOccludedCandidates=counts.socialPeerOccludedCandidates or 0,idleInitiationDeclined=counts.socialIdleInitiationDeclined or 0,conversations=counts.socialConversations or 0,idleAccepted=counts.socialIdleAccepted or 0,idleDeclined=counts.socialIdleDeclined or 0,practiceStories=counts.socialPracticeStories or 0,ended=counts.socialInvitationsEnded or 0,ambientRemarks=counts.ambientRemarks or 0},knowledgeFlow={lessonLifecycle=Survival.knowledgeSummary(false).counts,personalMaterialTrials=counts.personalMaterialTrials or 0,miningInitiativeSamples=counts.miningInitiativeSamples or 0,miningInitiativeCrafted=counts.miningInitiativeCrafted or 0,miningInitiativeTested=counts.miningInitiativeTested or 0,crossDomainHoesCrafted=counts.crossDomainHoesCrafted or 0,crossDomainHoesApplied=counts.crossDomainHoesApplied or 0,trialReturnsSelected=counts.trialReturn_selected or 0,trialReturnsCompleted=counts.trialReturn_completed or 0,trialReturnsEmpty=counts.trialReturn_empty or 0,trialReturnsMissing=counts.trialReturn_missing or 0,trialReturnsInterrupted=counts.trialReturn_interrupted or 0,trialReturnsBlocked=counts.trialReturn_blocked or 0,trialReturnsUnavailable=counts.trialReturn_unavailable or 0,trialReturnsNoEvidence=counts.trialReturn_noEvidence or 0,cultivationComparisonsSown=counts.cultivationComparisonsSown or 0,cultivationComparisonsCompleted=counts.cultivationComparisonsCompleted or 0,cultivationComparisonsSimilarStart=counts.cultivationComparisonsSimilarStart or 0,cultivationFirstFruitObserved=counts.cultivationFirstFruitObserved or 0,cultivationHarvestObserved=counts.cultivationHarvestObserved or 0,cultivationArchiveRetained=counts.cultivationArchiveRetained or 0,cultivationArchiveNotRetained=counts.cultivationArchiveNotRetained or 0,miningInitiativeHigherYield=counts.miningInitiativeHigherYield or 0,initiativeReportsOffered=counts.initiativeReportsOffered or 0,initiativeReportsReceived=counts.initiativeReportsReceived or 0,initiativeReplications=counts.initiativeReplications or 0,initiativeConsistent=counts.initiativeConsistent or 0,initiativeDifferent=counts.initiativeDifferent or 0,initiativeArchiveRetained=counts.initiativeArchiveRetained or 0,initiativeArchiveNotRetained=counts.initiativeArchiveNotRetained or 0,changedConditionTrials=counts.materialChangedConditionTrials or 0,workbenchExperimentStarts=counts.workbenchExperimentStarted or 0,workbenchExperimentTests=counts.workbenchExperimentTested or 0,workbenchExperimentDiscoveries=counts.workbenchExperimentDiscovered or 0,witnessReviews=counts.studyWitnessReconsidered or 0,experimentStarts=counts.reflectiveExperimentStarted or 0,experimentTests=counts.reflectiveExperimentTested or 0,novelTests=counts.reflectiveExperimentNovel or 0,reconsideredTests=counts.reflectiveExperimentReconsidered or 0,experimentSuccess=counts.reflectiveExperimentSuccess or 0,allSuccessfulExperiments=counts.successfulExperiments or 0,experimentInterruptions=counts.reflectiveExperimentInterrupted or 0,approachTimeouts=counts.studyApproachTimeouts or 0,observations=counts.techniqueObservation or 0,observationLearned=counts.techniqueObservationLearned or 0,lessons=counts.techniqueTeaching or 0,secondGeneration=counts.secondGenerationTeaching or 0,practice=counts.learnedPracticeSuccess or 0,firstPractice=counts.learnedPracticeFirst or 0,observationPractice=counts.learnedPractice_observation or 0,teachingPractice=counts.learnedPractice_teaching or 0},localExchange={marketVisits=counts.marketVisitsSelected or 0,marketArrivals=counts.marketArrivals or 0,marketNegotiations=counts.marketNegotiations or 0,marketTimeouts=counts.marketVisit_timeout or 0,marketBlocked=counts.marketVisit_blocked or 0,waits=counts.localBarterWaits or 0,waitEnded=counts.localBarterWaitEnded or 0,offers=counts.localBarterOffered or 0,completed=counts.localBarterCompleted or 0,commitAttempts=counts.localBarterCommitAttempts or 0,commitInvalidated=counts.localBarterCommitInvalidated or 0,commitContactLost=counts.localBarterCommitContactLost or 0,commitTermsUnavailable=counts.localBarterCommitTermsUnavailable or 0,refused=counts.localBarterRefused or 0,wood=counts.localBarterUnits_wood or 0,stone=counts.localBarterUnits_stone or 0,berries=counts.localBarterUnits_berries or 0},commerce={mealSelections=counts.commerceMealSelections or 0,mealsPrepared=counts.commerceMealsPrepared or 0,responsesSelected=counts.commissionResponsesSelected or 0,workSelected=counts.commissionWorkSelected or 0,ordersAccepted=counts.artisan_accepted or 0,toolsMade=counts.commerceCommissionToolsMade or 0,paidTools=counts.commercePaidTools or 0,giftTools=counts.commerceGiftTools or 0,mealsPaid=counts.commerceMealsPaid or 0,receivedToolUses=counts.receivedArtifactUses or 0},stonework={started=counts.stoneworkStarted or 0,refinedCompleted=counts.refinedMasonryCompleted or 0,dressedSpent=counts.stoneworkDressedSpent or 0,completed=counts.stoneworkCompleted or 0,interrupted=counts.stoneworkInterrupted or 0,stoneSpent=counts.stoneworkStoneSpent or 0},production={dressedStoneRequests=counts.dressedStoneRequests or 0,dressedStoneSupplyBatches=counts.dressedStoneSupplyBatches or 0,dressedStoneTradesCompleted=counts.dressedStoneTradesCompleted or 0,dressedStoneTraded=counts.dressedStoneTraded or 0,dressedStoneProduced=counts.dressedStoneProduced or 0,dressedStoneHearthKits=counts.dressedStoneHearthKits or 0,dressedStoneInterrupted=counts.dressedStoneInterrupted or 0,kitRequestsOpened=counts.kitRequestsOpened or 0,kitSupplyManufactured=counts.kitSupplyManufactured or 0,kitTradesCompleted=counts.kitTradesCompleted or 0,prefabStarted=counts.prefabStarted or 0,prefabManufactured=counts.prefabManufactured or 0,prefabInstalled=counts.prefabInstalled or 0,prefabInterrupted=counts.prefabInterrupted or 0,specialistPacksStarted=counts.specialistPackStarted or 0,specialistPacksMade=counts.specialistPackManufactured or 0,specialistPacksEquippedMiner=counts.specialistPackEquipped_miner or 0,specialistPacksEquippedFarmer=counts.specialistPackEquipped_farmer or 0,specialistPacksInterrupted=counts.specialistPackInterrupted or 0,cookingVisits=counts.cookingVisitsWithOutput or 0,additionalMealsSameVisit=counts.additionalMealsSameVisit or 0,cookingInterruptions=counts.cookingSessionInterrupted or 0,equippedKitchenMeals=counts.equippedKitchenMeals or 0,coveredWorkshopUses=counts.coveredWorkshopUses or 0,townshipWorkshopUses=counts.townshipWorkshopUses or 0,toolCareSupply=counts.toolCareSupplySelected or 0,upgradeChoices=counts.toolUpgradeSelected or 0,upgrades=counts.toolUpgradeSuccess or 0,repairChoices=counts.toolRepairSelected or 0,repairs=counts.toolRepairSuccess or 0,careRefused=counts.toolCareRefused or 0,reviews=counts.productionReviews or 0,declined=counts.productionDeclined or 0,hearthChoices=counts.productionSelected_hearth or 0,mealChoices=counts.productionSelected_meal or 0,toolChoices=counts.productionSelected_tool or 0,mealSuccess=counts.productionMealSuccess or 0,mealRefused=counts.productionMealRefused or 0,toolSuccess=counts.productionToolSuccess or 0,toolRefused=counts.productionToolRefused or 0,stationChanged=counts.productionStationChanged or 0},cultivation=LandWorks.cultivationReport(),renewal={hoesCrafted=counts.cultivationHoesCrafted or 0,soilsPrepared=counts.cultivationSoilsPrepared or 0,preparedSeedsSown=counts.cultivationPreparedSeedsSown or 0,preparationRefusals=counts.cultivationPreparationRefused or 0,trees=#LandWorks.forest,bushes=#LandWorks.crops,treePlantings=(LandWorks.totals or {}).plantTree or 0,berryPlantings=(LandWorks.totals or {}).sowBerry or 0,plannedTreePlantings=counts.plannedWoodlandPlantings or 0,forestryTrips=counts.forestryTripsSelected or 0,berryTrips=counts.berryTripsSelected or 0,berrySuccess=counts.berryTripsSucceeded or 0,berryRejected=counts.berryTripsRejected or 0,plantedWoodHarvested=counts.woodlandTimberHarvested or 0,mealsCooked=counts.mealsCooked or 0,mealsEaten=counts.preparedMealsEaten or 0,mealDeferredActorTicks=counts.preparedMealDeferredTicks or 0,mealEligibleActorTicks=counts.preparedMealEligibleTicks or 0,mealRefusals=counts.preparedMealRefusals or 0,mealInvalidActorTicks=counts.preparedMealInvalidActorTicks or 0,rawBerriesEaten=counts.rawBerriesEaten or 0,sharedRawFood=counts.sharedRawFoodEaten or 0},logistics={supplyReviews=counts.supplyEconomyReviews or 0,supplyDeclined=counts.supplyEconomyDeclined or 0,gatherSelected=counts.supplyGatherSelections or 0,gatherCompleted=counts.supplyHarvestsCompleted or 0,gatheredWood=counts.supplyHarvested_wood or 0,gatheredStone=counts.supplyHarvested_stone or 0,gatheredBerries=counts.supplyHarvested_berries or 0,deliverySelected=counts.supplyDeliverySelections or 0,deliveryCompleted=counts.supplyDeliveriesCompleted or 0,deliveryNoTransfer=counts.supplyDeliveryNoTransfer or 0,targetedUnits=counts.supplyUnitsDelivered or 0,woodDelivered=counts.stockpileWoodDelivered or 0,stoneDelivered=counts.stockpileStoneDelivered or 0,berriesDelivered=counts.stockpileBerriesDelivered or 0,withdrawals=counts.projectSupplyWithdrawals or 0,shortages=counts.projectSupplyShortages or 0,capacityBlocks=counts.projectSupplyCapacityBlocks or 0,invalid=counts.projectSupplyInvalid or 0,infrastructureReviews=counts.infrastructureReviews or 0,declined=counts.infrastructureDeclined or 0,earlyShed=counts.earlyShedSelections or 0,earlyWorkshop=counts.earlyWorkshopSelections or 0,earlyMaterialTrips=counts.earlyWorkshopMaterialTrips or 0,cookingFuelTrips=counts.cookingFuelTripsSelected or 0},shed={capacity=Survival.stockCapacity(stockpile),blocker=HKDiag.supplyYardError,structure=HKDiag.supplyShed,rotation=HKDiag.supplyYard and HKDiag.supplyYard.rotation,started=counts.supplyShedsStarted or 0,completed=counts.supplyShedsCompleted or 0,surveys=counts.supplyYardsSurveyed or 0,surveyFailures=counts.supplyYardSurveyFailures or 0,reversed=counts.supplyYardsReversed or 0,reconsidered=counts.supplyYardReconsidered or 0},resourceSurvey={pointStalls=counts.resourcePointStalls or 0,geometryRefreshes=counts.resourceGeometryRefreshes or 0,arrivalDiscoveries=counts.resourceSurveyArrivalDiscoveries or 0,emptyArrivals=counts.resourceSurvey_empty or 0,blocked=counts.resourceSurvey_blocked or 0,rejectedStanding=counts.resourceSurveyRejectedStanding or 0,stoneMined=counts.stoneActuallyMined or 0,started=counts.resourceSurveyStarted or 0,arrived=counts.resourceSurvey_arrived or 0,timeouts=counts.resourceSurvey_timeout or 0,noSite=counts.resourceSurvey_noSite or 0,interrupted=counts.resourceSurvey_interrupted or 0},workshop={expeditions=counts.workshopExpeditionsStarted or 0,benchUsesOutside=counts.workshopBenchUsesOutside or 0,dedicatedRankedFirst=counts.dedicatedStationRankedFirst or 0,dedicatedNotRankedFirst=counts.dedicatedStationNotRankedFirst or 0,expeditionArrivals=counts.workshopExpeditionsArrived or 0,expeditionPlots=counts.workshopExpeditionPlots or 0,layout=Survival.workshop and (Survival.workshop.layout or "compact") or nil,grandPlans=counts.grandWorkshopPlans or 0,expansionPlans=counts.workshopExpansionPlans or 0,extraBenches=counts.workshopExtraBenchesCompleted or 0,extraBenchUses=counts.workshopExtraBenchUses or 0,manufacturingEvidenceFailures=counts.manufacturingEvidenceFailures or 0,expeditionTimeouts=counts.workshopExpedition_timeout or 0,expeditionNoPlot=counts.workshopExpedition_no_clear_plot or 0,sessionContinuations=counts.workshopSessionContinuations or 0,surveyCandidates=counts.workshopSiteCandidates or 0,rotation=Survival.workshop and Survival.workshop.rotation or 0,stage=stage,status=workStatus,blocker=HKDiag.workshopBlocker,uses=counts.dedicatedWorkshopUses or 0,placed=counts.workshopComponentsPlaced or 0,completed=counts.workshopComponentsCompleted or 0},circulation={wornCells=Footpaths.paintedCount or 0,pending=Footpaths.trafficCount or 0},trend=trend,evidence=evidence},groups)
+  }
+ end
+ -- 143: read-only Studio export of the entire retained historical register.
+--- a/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/Stewardship.luau
++++ b/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/Stewardship.luau
+@@ -199,12 +199,15 @@
+  local i=p.soul and 4 or t.index(p)
+  local h=t.state.works[i]
+  local a=h.directive
+- if not full and not a then return end
++ if not full and not a and not h.fieldRecovery then return end
+  local out={community=t.title(i),at=tick}
+  if a then
+   out.decision=a.kind;out.untilTick=a.expires;out.active=tick<=a.expires;out.finishedSteps=a.completed
+   out.latestStep=a.activity;out.from=t.title(a.source)
+   out.lastTest=a.motion
++ end
++ if h.fieldRecovery then
++  local r=h.fieldRecovery;out.fieldInvestigation={trace=r.trace,active=tick<=r.ends,causes=table.clone(r.causes or {}),productive=r.productive or 0,seedsAcquired=r.seedsAcquired or 0}
+  end
+  if not full then return out end
+  if h.feedback then out.review=table.clone(h.feedback) end
+--- a/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
++++ b/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
+@@ -295,7 +295,7 @@
+  local parts={}
+  -- Prioritize material, direction and exact quantity before general labels.
+  -- Previously two opposite chest actions could look identical to the model.
+- for _,k in ipairs({'direction','item','amount','targetQuantity','prerequisiteItem','kind','intentKind','workshopIndex','componentId','toolKind','recipe','seekResource','resource','op','supplyItem','role'}) do
++ for _,k in ipairs({'direction','item','amount','targetQuantity','prerequisiteItem','kind','intentKind','workshopIndex','componentId','toolKind','recipe','seekResource','resource','op','supplyItem','role','gardenMode','fieldTrace','fieldSeedTrace','lessonTechnique','lessonTeacher','lessonWitnessTick'}) do
+   local v=d[k];if type(v)=='string' or type(v)=='number' then parts[#parts+1]=k..'='..tostring(v) end
+  end
+  if d.workshopExpansion then parts[#parts+1]='optional workshop expansion' end
+@@ -402,7 +402,13 @@
+ end
+ function S.attachRejected(p,tick,proposal) local row=advisory[p];if row and row.binding and row.binding.proposal==proposal then queueExact(row.binding,'rejected',tick,'task binding declined');row.binding=nil end;emit('not_applied',tick,scope(p),{proposal=proposal,reason='legacy attachDecision declined'}) end
+ function S.rejected(row,tick,proposal,reason)
+- if row.shadowId then emit('not_applied',tick,row.shadowScope,{observation=row.shadowId,proposal=proposal,reason=reason or 'exact feasibility or freshness check failed'}) end
++ if row.shadowId then
++  local why=reason or 'exact feasibility or freshness check failed'
++  S.rejections=S.rejections or {};local n=0;for _ in pairs(S.rejections) do n+=1 end
++  local key=string.sub(tostring(why),1,120);if not S.rejections[key] and n>=24 then key='other' end
++  S.rejections[key]=(S.rejections[key] or 0)+1
++  emit('not_applied',tick,row.shadowScope,{observation=row.shadowId,proposal=proposal,reason=why})
++ end
+ end
+ local function closeTask(p,a,tick,reason,explicit)
+  if not a then return end
+@@ -465,7 +471,7 @@
+  for p,row in pairs(advisory) do
+   if row.focus and (not p.alive or p.isPlayer or p.model~=row.body or (p.bodyEpoch or 0)~=row.bodyEpoch or (p.controlEpoch or 0)~=row.epoch or tick>row.registry.expires or os.clock()-row.started>120) then
+    local reason=not p.alive and 'resident no longer alive' or p.isPlayer and 'resident now player-controlled' or p.model~=row.body and 'body changed' or (p.bodyEpoch or 0)~=row.bodyEpoch and 'body epoch changed' or (p.controlEpoch or 0)~=row.epoch and 'control epoch changed' or tick>row.registry.expires and 'offer expired before binding' or 'request exceeded 120-second selection freshness'
+-   queueExact({proposal=row.proposal,token=row.token,scope=row.registry.scope,seq=0},'rejected',tick,reason);row.focus=nil;B.stats.discarded=B.stats.discarded+1
++   queueExact({proposal=row.proposal,token=row.token,scope=row.registry.scope,seq=0},'rejected',tick,reason);S.rejected(row,tick,row.proposal,reason);row.focus=nil;B.stats.discarded=B.stats.discarded+1
+    if B.proposalStatus then pcall(B.proposalStatus,row.proposal,'Not applied: '..reason) end
+   end
+  end
+@@ -485,7 +491,7 @@
+  local rows={};if includeEvents then for i=1,S.size do rows[i]=S.ring[(S.head+i-2)%S.capacity+1] end end
+  local times=table.clone(S.latencies);table.sort(times);local active={}
+  for _,a in pairs(S.active) do active[#active+1]={scope=a.scope,proposal=a.proposal,taskId=a.id,phase=a.phase,phaseTicks=a.phaseTicks,activityCounts=a.activityCounts,motion=a.motion,lastFact=a.lastFact,observed=a.outcome,started=a.started} end
+- return {schema='heelkawn.shadow/1',enabled=S.enabled,retained=S.size,capacity=S.capacity,errors=S.errors,callCount=S.callCount or 0,callMs=S.callMs or 0,maxCallMs=S.maxCallMs or 0,counts=table.clone(S.counts),active=active,latencySamples=#times,requestRoundTripP50=times[math.ceil(#times*.5)],requestRoundTripP95=times[math.ceil(#times*.95)],events=rows,note='Volatile diagnostics; request wall time includes transport and inference. Legacy category advice only. Missing terminal evidence remains unknown. Not durable or typed prediction validation.'}
++ return {schema='heelkawn.shadow/1',enabled=S.enabled,retained=S.size,capacity=S.capacity,errors=S.errors,callCount=S.callCount or 0,callMs=S.callMs or 0,maxCallMs=S.maxCallMs or 0,counts=table.clone(S.counts),rejectionReasons=table.clone(S.rejections or {}),active=active,latencySamples=#times,requestRoundTripP50=times[math.ceil(#times*.5)],requestRoundTripP95=times[math.ceil(#times*.95)],events=rows,note='Volatile diagnostics; request wall time includes transport and inference. Legacy category advice only. Missing terminal evidence remains unknown. Not durable or typed prediction validation.'}
+ end
+ 
+ -- Keep the turn history even while someone is travelling. A resident
+@@ -817,7 +823,12 @@
+  if tick<row.tick or tick-row.tick>2400 then return false,'observation tick expired' end
+  if now-row.started>120 then return false,'request exceeded 120-second selection freshness' end
+  if now-row.completed>60 then return false,'response not selected within 60 seconds' end
+- if row.signature~=signature(p) then return false,'needs band changed' end
++ if row.signature~=signature(p) then
++  -- Small changes within safe elective conditions need not discard a completed answer.
++  -- The exact current option must still resolve, and any material deterioration rejects.
++  local n=p.needs or {};local old=row.needs
++  if not old or not finite(n.hunger) or not finite(n.energy) or not finite(n.warmth) or n.hunger<.55 or n.energy<.35 or n.warmth<.35 or old.hunger-n.hunger>.15 or old.energy-n.energy>.15 or old.warmth-n.warmth>.15 then return false,'needs band changed' end
++ end
+  if row.weather~=weather then return false,'weather changed' end
+  return true
+ end
+@@ -847,7 +858,7 @@
+  local payload=board.snapshot(p,tick,{});if board.council and board.council.brief then payload.publicWorks=board.council.brief(p,tick,false) end;payload.worldSession=B.session();payload.actionReceipts=B.receipts(p);payload.candidates=candidates;payload.weather=weather
+  payload.exactOptions=offers;payload.exactScope=registry.scope;payload.exactExpires=registry.expires
+  if not B.reserve('action') then return nil end
+- row={identity=p.identityKey,epoch=epoch,bodyEpoch=bodyEpoch,body=p.model,signature=sig,weather=weather,tick=tick,started=now,pending=true,registry=registry,offers=offers};advisory[p]=row
++ row={identity=p.identityKey,epoch=epoch,bodyEpoch=bodyEpoch,body=p.model,signature=sig,needs={hunger=p.needs.hunger,energy=p.needs.energy,warmth=p.needs.warmth},weather=weather,tick=tick,started=now,pending=true,registry=registry,offers=offers};advisory[p]=row
+  turnAt[p]=now;nextRequest=now+3;lastServed=p;demand[p]=nil;B.stats.requested=B.stats.requested+1
+  local village=board.village(p);B.shadowCall('request',p,row,options,tick)
+  task.spawn(function()
+--- a/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/Township.luau
++++ b/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/Township.luau
+@@ -234,6 +234,18 @@
+   end
+  end
+  return false,last
++end
++function T.workshopUse(p,c,kind,floor,roof,tick)
++ if not p.identityKey or c.type~="workbench" or c.progress<1 or not floor or not roof or (kind~="craft" and kind~="repair" and kind~="medicine") then return false end
++ for _,q in ipairs(T.state.buildings) do
++  if q.kind=="Workshop" and math.abs(c.position.X-q.x)<q.w and math.abs(c.position.Z-q.z)<q.h then
++   local cover=T.C.getComponent(roof);local base=T.C.getComponent(floor)
++   if cover and base and cover.type=="grand_roof" and base.type=="grand_floor" and cover.progress==1 and base.progress==1 and math.abs(cover.position.X-q.x)<q.w and math.abs(cover.position.Z-q.z)<q.h and math.abs(base.position.X-q.x)<q.w and math.abs(base.position.Z-q.z)<q.h then
++    q.uses=(q.uses or 0)+1;q.lastUse={actor=p.identityKey,tick=tick,kind=kind,bench=c.id,incarnation=c.incarnation};return true
++   end
++  end
++ end
++ return false
+ end
+ function T.hasWorkshop(p)
+  local i=index(p)
+--- a/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/ResidentMind.luau
++++ b/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/ResidentMind.luau
+@@ -14,14 +14,18 @@
+  end
+  return g.torres
+ end
+-local function key(action,dest)
+- return tostring(action)..(type(dest)=="number" and dest>0 and ("@"..dest) or "")
++local function key(action,dest,option)
++ local suffix=type(dest)=="number" and dest>0 and ("@"..dest) or ""
++ if option and type(option.componentId)=="number" and type(option.componentIncarnation)=="string" then
++  suffix="@"..option.componentId..":"..option.componentIncarnation..":"..tostring(option.gardenMode or option.kind or "use")
++ end
++ return tostring(action)..suffix
+ end
+ function M.begin(p,t,action,dest,tick,exact)
+  if not p or p.isPlayer or not t or not p.identityKey or not action then return end
+  local old=pending[p]
+  if old and old.task==t then return end
+- local m=memory(p);local k=key(action,dest);local a=m.actions[k]
++ local m=memory(p);local k=key(action,dest,t);local a=m.actions[k]
+  m.entered=m.entered+1
+  local estimate=math.floor(100*((a and a.rate) or .5)+.5)
+  pending[p]={task=t,action=action,owner=p.identityKey,k=k,teacher=exact==true,epoch=p.controlEpoch or 0,bodyEpoch=p.bodyEpoch or 0,body=p.model}
+@@ -51,7 +55,7 @@
+  m.area=family[action]
+ end
+ function M.factor(p,o,tick)
+- local m=memory(p);local a=m.actions[key(o.type,o.destination)]
++ local m=memory(p);local a=m.actions[key(o.type,o.destination,o)]
+  local v=1
+  if a then
+   local age=math.max(0,tick-a.tick)
+@@ -96,6 +100,12 @@
+ local function proposalFor(area,b,challenge)
+  b=b or {}
+  local review=b.review
++ if area=="Fields" and b.fieldInvestigation then
++  local c=b.fieldInvestigation.causes or {}
++  if (c.seed or 0)>0 and (b.fieldInvestigation.seedsAcquired or 0)==0 then return "seek berry seeds for the inspected empty beds" end
++  if (c.permission or 0)>0 then return "ask the rightful gardeners to cooperate or inspect other accessible beds" end
++  if (c.soil or 0)>0 or (c.decomposition or 0)>0 then return "recheck soil recovery and tend a different suitable bed" end
++ end
+  if (review and review.kind==area and review.met==false) or (challenge and challenge.kind==area) then return other[area] end
+  return planFor(area,b)
+ end
+@@ -184,6 +194,8 @@
+ end
+ function M.advance(t,i,kind,tick,who)
+  if not kind then return end
++ local recovery=M.fieldRecovery(t,i,tick)
++ if recovery and kind=="Fields" then recovery.productive=(recovery.productive or 0)+1 end
+  for _,site in ipairs({i,5}) do
+   local h=t.state.works[site]
+   for _,a in ipairs(h.trials or {}) do
+@@ -194,6 +206,21 @@
+   end
+   if i==5 then break end
+  end
++end
++-- A missed field trial opens a bounded voluntary investigation, not a new mandate.
++function M.fieldRecovery(t,i,tick,trace)
++ local h=t.state.works[i];local a=h and h.fieldRecovery
++ if a and tick<=a.ends and (not trace or a.trace==trace) then return a end
++end
++function M.fieldObserved(t,i,trace,actor,id,incarnation,cause,tick)
++ local a=M.fieldRecovery(t,i,tick,trace);if not a then return false end
++ local key=tostring(actor)..":"..tostring(id)..":"..tostring(incarnation)
++ a.observations=a.observations or {};a.causes=a.causes or {}
++ if a.observations[key] then return false end
++ local n=0;for _ in pairs(a.observations) do n+=1 end;if n>=32 then return false end
++ a.observations[key]={actor=actor,id=id,incarnation=incarnation,cause=cause,tick=tick}
++ a.causes[cause]=(a.causes[cause] or 0)+1
++ return true
+ end
+ function M.review(t,tick)
+  for i,h in ipairs(t.state.works) do
+@@ -214,6 +241,9 @@
+    for j=1,4 do
+     if j==i or i==5 then
+      local loc=t.state.works[j];loc.feedback=table.clone(a)
++     if a.kind=="Fields" and not a.met and j<4 then
++      loc.fieldRecovery={trace=a.trace,started=tick,ends=tick+900,observations={},causes={},productive=0}
++     elseif a.kind=="Fields" and a.met then loc.fieldRecovery=nil end
+      if a.met then
+       for _,p in ipairs(t.R.census(j)) do
+        if not p.isPlayer and p.identityKey and p.sparkState then memory(p).shared={kind=a.kind,untilTick=tick+480} end
+--- a/Game/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/FirstLight.luau
++++ b/Game/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/FirstLight.luau
+@@ -478,7 +478,7 @@
+    elseif left=="hold" then tip.Text="The tutor paused after an incomplete reply. You can resume with resident decisions."
+    else tip.Text="Paused. Waiting for Qwen to finish. Keep Studio and the launcher open." end
+   end
+-  link.Text="HK304    /    Resident minds    /    "..(workspace:GetAttribute("HK304Tutor") and "Qwen tutor enabled" or "Local only")
++  link.Text="HK306    /    Resident minds    /    "..(workspace:GetAttribute("HK304Tutor") and "Qwen tutor enabled" or "Local only")
+   local view=surface.AbsoluteSize
+   fit.Scale=math.max(.1,math.min(1.24,(view.X-40)/990,(view.Y-100)/520))
+  end

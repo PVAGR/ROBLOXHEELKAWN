@@ -1,0 +1,2 @@
+# HK309 handoff
+Canonical place: HeelKawn_309_CommonGround.rbxlx. One primary START_HEELKAWN.bat at ZIP root. Read OFFICIAL_CORRESPONDENCE_309.md, CHANGES_309.patch, VERIFICATION_309.md, NATIVE_CHECKS_309.md, Canon/ and prior HK308 evidence. Changed DeepRoad, ResidentMind, Stewardship, HeelKawnWorld and launcher naming. Keep named world slots and backup closed slots before upgrading. Next focus: actual teaching, surface manufacturing and deliveries, Qwen participation and durable native restore. Do not claim native qualification or replace the existing world silently.

@@ -1,0 +1,4 @@
+Neris	dry samples	0	max floor	37.342209576772	min river	0.87785742826357
+Orun	dry samples	0	max floor	37.178981896477	min river	0.9276468069671
+Talar	dry samples	0	max floor	36.001946694907	min river	0.99993591233445
+Sira	dry samples	0	max floor	36.049392692959	min river	0.99139920175581

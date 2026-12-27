@@ -1,0 +1,9 @@
+# Native acceptance — not executed in authoring environment
+
+Use a fresh 255 run; confirm model pin, bridge build 255 and world build HK255-measured-development. Preserve prior data first. Do not use test commands to give NPCs free resources or fabricate successes in the normal world.
+
+- At a selected workbench goal with a shortage, inspect carried wood, chest and project receipt. Actual withdrawal must preserve ownership, conserve units and occur only after contact. Observe that ordinary deposits do not remove the still-needed recipe units. Check true surplus can still be stored. A paid component or carried kit must not require raw recipe twice. Critical needs must remain interruptible.
+- In All reports / Action log Show evidence and local export, check `physicalPaymentObserved` has exact component incarnation and conserved before/after debit. No rejected placement emits that event. Confirm a later actual work completion creates `physicalGeometryObserved`, not a fabricated home or use event.
+- Check `physicalAccessObserved` after real approach, and `physicalBenchOutputObserved` after actual paid tool creation; no output on failed craft. Match carried tool ID, station incarnation and ingredients. Inspect later actual mining separately; do not infer it from craft.
+- At same seed/speed and hardware, record 5,000 and 15,000 tick reports and full evidence export, including route cancellation/geometry evidence and actual rest, construction, home entry, meeting and tool use counts. Compare with prior build only if conditions match. Capture startup errors and model latency. Do not bypass doorway safety restrictions.
+- Run `START_ADVICE_EXPORT.bat` and `START_EVIDENCE_EXPORT.bat`. Send their generated evidence with runtime screenshots if needed. No current native success is asserted by this checklist.

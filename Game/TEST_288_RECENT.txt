@@ -1,0 +1,7 @@
+..........................................................................Use START_WITH_QWEN.bat to opt into mixed inference; START_HEELKAWN.bat opens the local preview.
+Experimental Studio preview; graphics stability is not qualified. Existing Qwen3.5:9b, 12 GPU layers. Stop on display corruption or device reset.
+...........
+----------------------------------------------------------------------
+Ran 85 tests in 13.788s
+
+OK

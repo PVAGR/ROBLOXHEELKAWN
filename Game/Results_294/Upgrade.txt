@@ -1,0 +1,37 @@
+[HeelKawnDuplication] host ready (EntityDuplication + EntityCombat frameworks armed)
+[HeelKawnWorld] Kernel.init done, tick=0
+[EnvironmentAlignment] Grid initialized: 25x25 cells, cellSize=50
+[HeelKawn] Founding biomes: 12 cacti, 12 jungle berries, 10 greatwood, 10 frost berries
+[HeelKawn] Sunlight island: 24 berry bushes, 24 stone nodes
+[HeelKawn] Lunar island: 24 berry bushes, 24 stone nodes
+[HeelKawnWorld] Restoring world from save...
+[EnvironmentAlignment] Imported grid: 0 cells, global alignment=0.0
+[WorldPersistence] Imported state: tick=800, Frashokereti achieved=false
+[WorldMemory] Imported 56 chronicle lines, 43 memory units
+[HeelKawnWorld] World restored: 10 people, Year 1, Tick 800
+[Hearth] Shared world and player autosave active
+PASS server startup	10	45	68	162
+[HeelKawnWorld] Restored player TestPlayer from save (alignment=7, profession=Miner)
+PASS player registered
+PASS verified restart before advancing time	800	10	1
+World committed | generation 15 | bytes 291399
+PASS widen generation 15 tick 800 bytes 291399 socket requests 29
+[HeelKawnDuplication] host ready (EntityDuplication + EntityCombat frameworks armed)
+[HeelKawnWorld] Kernel.init done, tick=0
+[EnvironmentAlignment] Grid initialized: 25x25 cells, cellSize=50
+[HeelKawn] Founding biomes: 12 cacti, 12 jungle berries, 10 greatwood, 10 frost berries
+[HeelKawn] Sunlight island: 24 berry bushes, 24 stone nodes
+[HeelKawn] Lunar island: 24 berry bushes, 24 stone nodes
+[HeelKawnWorld] Restoring world from save...
+[EnvironmentAlignment] Imported grid: 0 cells, global alignment=0.0
+[WorldPersistence] Imported state: tick=800, Frashokereti achieved=false
+[WorldMemory] Imported 56 chronicle lines, 43 memory units
+[HeelKawnWorld] World restored: 10 people, Year 1, Tick 800
+[Hearth] Shared world and player autosave active
+PASS server startup	10	45	68	162
+[HeelKawnWorld] Restored player TestPlayer from save (alignment=7, profession=Miner)
+PASS player registered
+PASS verified restart before advancing time	800	10	1
+PASS ordinary leave position restored
+PASS reopen generation 15 tick 800 bytes 291399 socket requests 14
+PASS HK293 copy, upgrade and second read. Source unchanged.

@@ -1,0 +1,3 @@
+PASS mainland 2400, islands +/-6700, Dreamland -8620
+PASS 229 pages,	3677	writes,	506	fills,	97864128	voxel values,	7354	surface comparisons
+PASS rock cover above the cave homes

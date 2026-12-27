@@ -1,0 +1,21 @@
+test_significant_advice_exact_and_ledger (test247.Feedback.test_significant_advice_exact_and_ledger) ... ok
+test_routine_observation_is_original_and_archived (test247.Feedback.test_routine_observation_is_original_and_archived) ... ok
+test_invalid_topic_retry_not_fabrication (test247.Feedback.test_invalid_topic_retry_not_fabrication) ... ok
+test_legacy_letter_remains_unclassified (test247.Feedback.test_legacy_letter_remains_unclassified) ... ok
+test_meeting_does_not_accept_advice_envelope (test247.Feedback.test_meeting_does_not_accept_advice_envelope) ... ok
+test_pass_does_not_become_observation (test247.Feedback.test_pass_does_not_become_observation) ... ok
+test_issue_group_latest_and_all_reports_exact (test247.Board.test_issue_group_latest_and_all_reports_exact) ... ok
+test_issue_group_pagination_legacy_meeting (test247.Board.test_issue_group_pagination_legacy_meeting) ... ok
+test_routine_reports_do_not_spam_main_board (test247.Board.test_routine_reports_do_not_spam_main_board) ... ok
+test_bounded_report_cadence_and_changed_evidence (test247.Board.test_bounded_report_cadence_and_changed_evidence) ... ok
+test_real_ws_242_compatibility_and_letter (test243.Inference.test_real_ws_242_compatibility_and_letter) ... letter | a | tick 10 | letter generated (delivery unconfirmed) | 505006a777154664aea488f8176950e8 | 0.1s
+ok
+test_preflight_pin (test243.Inference.test_preflight_pin) ... ok
+test_accelerated_advice_still_legal (test243.World.test_accelerated_advice_still_legal) ... ok
+test_accelerated_advice_wrong_weather_rejected (test243.World.test_accelerated_advice_wrong_weather_rejected) ... ok
+test_expired_advice_rejected (test243.World.test_expired_advice_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 4.406s
+
+OK

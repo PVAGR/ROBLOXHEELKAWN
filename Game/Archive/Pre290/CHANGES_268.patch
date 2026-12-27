@@ -1,0 +1,368 @@
+--- HK267/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ HK268/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -70,7 +70,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK266-settlement-hearths", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK268-local-hearths", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
+ Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
+@@ -14195,6 +14195,11 @@
+  if residential then
+   local _,center=Survival.settlementSupply(p)
+   if center and Survival.plotOverlap(proposed,{x=center.X,z=center.Z,hx=24,hz=24},8) then return false end
++  if Construction.getNearXZ and Survival.publicHearthComponent then
++   for _,c in ipairs(Construction.getNearXZ(x,z,math.sqrt(hx*hx+hz*hz)+26)) do
++    if Survival.publicHearthComponent(p,c) and Survival.plotOverlap(proposed,{x=c.position.X,z=c.position.Z,hx=10,hz=10},8) then return false end
++   end
++  end
+  end
+  if Survival.plotOverlap(proposed,Survival.workshop,4) or Survival.plotOverlap(proposed,Survival.workshopApron(Survival.workshop),2) then return false end
+  local yard=HKDiag.supplyYard
+@@ -14501,7 +14506,7 @@
+   local rimDistance=math.sqrt(edgeX*edgeX+edgeZ*edgeZ)
+   local key=x..":"..z
+   if g and (not p.quarryRejected or (p.quarryRejected[key] or 0)<=simTick) and math.abs(g.Y-base.Y)<=2 and rimDistance>=4 and rimDistance<=8 then
+-   local valid=LandWorks.clearArea(g,9,false) and not LandWorks.hasEarthworkNear(gx,gz,7) and (not LandWorks.residentialConflict or not LandWorks.residentialConflict(g,10))
++   local valid=LandWorks.clearArea(g,9,false) and not LandWorks.hasEarthworkNear(gx,gz,7) and (not LandWorks.residentialConflict or not LandWorks.residentialConflict(g,14))
+    if valid then
+     for dx=0,2 do for dz=0,2 do
+      local col=groundPos((x+dx)*4+2,(z+dz)*4+2)
+@@ -14513,8 +14518,8 @@
+  end
+ end
+ function Survival.quarryFace(p,site)
+- -- Only the highest exposed cell per column. Prefer the least excavated
+- -- visible face, so one deep narrow bore is not the first undertaking.
++ -- Only the highest exposed cell per column. Recover reachable exposed rock
++ -- before removing additional soil; otherwise prefer the highest soil face.
+  local best=nil
+  for dx=0,2 do for dz=0,2 do
+   local x,z=site.x+dx,site.z+dz
+@@ -14523,7 +14528,7 @@
+    local hit=LandWorks.ray(p,g)
+    if hit and hit.Instance==Workspace.Terrain and hit.Normal.Y>=0.25 then
+     local c=LandWorks.digCell(hit)
+-    if c and c.x==x and c.z==z and c.center.Y>=site.top-14 and LandWorks.safeCell(c.center) and (not best or c.center.Y>best.cell.center.Y) then best={hit=hit,cell=c} end
++    if c and c.x==x and c.z==z and c.center.Y>=site.top-14 and LandWorks.safeCell(c.center) and (not best or (c.resource=="stone" and best.cell.resource~="stone") or (c.resource==best.cell.resource and c.center.Y>best.cell.center.Y)) then best={hit=hit,cell=c} end
+    end
+   end
+  end end
+@@ -14570,6 +14575,7 @@
+  end
+  if not site or p.needs.energy<.25 or p:freeFor("stone")<1 then stop(30,"Not ready for quarry work");return end
+  p.quarrySite=site
++ if LandWorks.residentialConflict and LandWorks.residentialConflict(Vector3.new(site.x*4+6,site.top,site.z*4+6),14) then stop(120,"Quarry conflicts with a current residential reservation",true);return end
+  if not t.quarryArrivedTick and simTick-(p.taskStart or simTick)>180 then stop(100,"Quarry travel deadline; physical obstruction unconfirmed",true);return end
+  if t.quarryArrivedTick and simTick-t.quarryArrivedTick>90 then stop(60,"Quarry work deadline after arrival",false);return end
+  local root=p.model and p.model.PrimaryPart
+@@ -15280,6 +15286,7 @@
+ function Survival.taskFromDesire(person,d)
+  local t={}; for k,v in pairs(d) do if k~="weight" and k~="intentKind" and k~="intentReason" and k~="supplyReview" and k~="timberReview" then t[k]=v end end
+  if t.type=="knowledgeLearn" then t.lessonSelectedTick=simTick end
++ if t.communityHearth and person.model and person.model.PrimaryPart then t.communityHearthOrigin=person.model.PrimaryPart.Position end
+  if t.type=="trialHarvest" then
+   local q,m=LandWorks.trialReturnMemory(person)
+   if q and q.cropId==t.cropId and q.sown==t.sown then m.retry=simTick+180; Survival.count("trialReturn_selected") end
+@@ -19922,35 +19929,68 @@
+  end
+  return Construction.validatePlacement(kind,pos,0) and LandWorks.furnishingClear(p,kind,pos,0) and #Construction.facilityPoints(kind,pos,0,Survival.bodyRadius(p))>=2
+ end
+-function Survival.publicHearthAt(p,pos)
++function Survival.publicHearthAt(p,pos,range)
+  local _,center=Survival.settlementSupply(p)
+- if not center or (pos-center).Magnitude>55 then return false end
++ if not center or (pos-center).Magnitude>(range or 55) then return false end
+  local q={x=pos.X,z=pos.Z,hx=5,hz=5}
+  for _,a in ipairs(people) do if a.alive and (Survival.plotOverlap(q,a.homeSite,2+(a.homeSite and a.homeSite.yardMargin or 0)) or Survival.plotOverlap(q,a.shelterSite,2+(a.shelterSite and a.shelterSite.yardMargin or 0))) then return false end end
+  for _,g in ipairs(Survival.commonwealth.groups or {}) do if g.project and Survival.plotOverlap(q,g.project.site,2+(g.project.site and g.project.site.yardMargin or 0)) then return false end end
+  return true
+ end
+-function Survival.publicHearthSite(p)
+- local _,center=Survival.settlementSupply(p);if not center then return nil end
++-- A public warming point is local infrastructure, not a single mandatory village destination.
++Survival.hearthDistrictRange=180
++Survival.hearthServiceRange=64
++Survival.hearthDistrictLimit=4
++Survival.sharedHearths={}
++function Survival.publicHearthComponent(p,c)
++ if not c or c.type~="hearth" or not Survival.publicHearthAt(p,c.position,Survival.hearthDistrictRange) then return false end
++ local claim=Survival.sharedHearths[c.id]
++ if claim then return claim.incarnation==c.incarnation and claim.settlement==(p.settlementId or "founding") end
++ -- Preserve legacy core-commons behavior only. A distant private cooking
++ -- hearth is not made communal just because it lies in the district radius.
++ return Survival.publicHearthAt(p,c.position)
++end
++function Survival.publicHearthSite(p,plannedOrigin)
++ local _,center=Survival.settlementSupply(p);local root=p.model and p.model.PrimaryPart
++ if not center or not root then return nil end
++ local location=plannedOrigin or root.Position
++ local origin=(location-center).Magnitude>45 and location or center
++ local existing=Construction.getByType("hearth")
+  for _,r in ipairs({18,26,36,46}) do for i=0,7 do
+-  local a=i*math.pi/4;local gp=groundPos(center.X+math.cos(a)*r,center.Z+math.sin(a)*r)
++  local a=i*math.pi/4;local gp=groundPos(origin.X+math.cos(a)*r,origin.Z+math.sin(a)*r)
+   if gp then
+    local pos=gp+Vector3.new(0,Construction.getComponentType("hearth").size.Y/2,0)
+-   if Survival.publicHearthAt(p,pos) and Survival.siteAvailable(p,pos.X,pos.Z,5,5) and not Survival.furnishingSiteDeferred(p,"hearth",pos,0) and LandWorks.clearArea(gp,5,false) and Construction.validatePlacement("hearth",pos,0) and LandWorks.furnishingClear(p,"hearth",pos,0) and #Construction.facilityPoints("hearth",pos,0,Survival.bodyRadius(p))>=2 then return pos end
++   local separated=true
++   for _,c in ipairs(existing) do if Survival.publicHearthComponent(p,c) and (c.position-pos).Magnitude<48 then separated=false;break end end
++   if separated and Survival.publicHearthAt(p,pos,Survival.hearthDistrictRange) and Survival.siteAvailable(p,pos.X,pos.Z,5,5) and not Survival.furnishingSiteDeferred(p,"hearth",pos,0) and LandWorks.clearArea(gp,5,false) and Construction.validatePlacement("hearth",pos,0) and LandWorks.furnishingClear(p,"hearth",pos,0) and #Construction.facilityPoints("hearth",pos,0,Survival.bodyRadius(p))>=2 then return pos end
+   end
+  end end
++end
++function Survival.publicHearthCommitAllowed(p,pos)
++ if not Survival.publicHearthAt(p,pos,Survival.hearthDistrictRange) then return false end
++ local _,center=Survival.settlementSupply(p);local count=0
++ for _,c in ipairs(Construction.getByType("hearth")) do
++  if Survival.publicHearthComponent(p,c) then
++   count=count+1;if (c.position-pos).Magnitude<48 then return false end
++  end
++ end
++ return count<Survival.hearthDistrictLimit
+ end
+ function Survival.hearthVisitOption(p)
+  if p.isChild or not Survival.helpAutonomous(p) or (p.hearthRetry or 0)>simTick or p.needs.hunger<Config.EAT_HUNGER or p.needs.energy<.15 then return nil end
+- local root=p.model.PrimaryPart;local _,center=Survival.settlementSupply(p);if not center then return nil end
+- local best,distance,unfinished,complete
+- for _,c in ipairs(Construction.getNearXZ(center.X,center.Z,55)) do
+-  if c.type=="hearth" and Survival.publicHearthAt(p,c.position) then
+-   if c.progress>=1 and not Survival.facilityDeferred(p,c) then
+-    complete=true
+-    local d=(root.Position-c.position).Magnitude
+-    if d<180 and (Survival.hearthLit(c) or (p.inventory.wood or 0)>0) and (not distance or d<distance) then best,distance=c,d end
+-   elseif c.progress<1 then unfinished=c else complete=true end
++ local root=p.model and p.model.PrimaryPart;local _,center=Survival.settlementSupply(p);if not center or not root then return nil end
++ local best,distance,unfinished,unfinishedDistance,complete,localOccupied,publicCount=nil,nil,nil,nil,false,false,0
++ for _,c in ipairs(Construction.getByType("hearth")) do
++  if Survival.publicHearthComponent(p,c) then
++   publicCount=publicCount+1
++   local d=(root.Position-c.position).Magnitude
++   if d<=Survival.hearthServiceRange then
++    localOccupied=true
++    if c.progress>=1 and not Survival.facilityDeferred(p,c) then
++     complete=true
++     if (Survival.hearthLit(c) or (p.inventory.wood or 0)>0) and (not distance or d<distance) then best,distance=c,d end
++    elseif c.progress<1 and Survival.furnishingWorkAllowed(p,c) and not Survival.facilityDeferred(p,c) and (not unfinishedDistance or d<unfinishedDistance) then unfinished,unfinishedDistance=c,d end
++   end
+   end
+  end
+  if best and (p.needs.warmth<.85 or Survival.socialReady(p)) then
+@@ -19963,14 +20003,18 @@
+   end
+   return nil
+  end
+- if unfinished then
+-  if Survival.furnishingWorkAllowed(p,unfinished) then return {type="furnish",kind="hearth",componentId=unfinished.id,componentIncarnation=unfinished.incarnation,intentKind="hearth",intentReason="Finish the shared warming hearth",communityHearth=true,weight=1.1} end
+-  return nil
+- end
+- if p.needs.warmth>=.70 or not Survival.abilityRetry(p,"hearth") then return nil end
+- -- Only one public hearth undertaking at a time per settlement. A cold resident
+- -- can still choose personal survival, ordinary construction or supply work.
+- for _,a in ipairs(people) do if a~=p and a.alive and a.task and a.task.communityHearth and (a.settlementId or "founding")== (p.settlementId or "founding") then return nil end end
++ if unfinished then return {type="furnish",kind="hearth",componentId=unfinished.id,componentIncarnation=unfinished.incarnation,intentKind="hearth",intentReason="Finish the shared warming hearth",communityHearth=true,weight=1.1} end
++ if localOccupied or publicCount>=Survival.hearthDistrictLimit or p.needs.warmth>=.70 or not Survival.abilityRetry(p,"hearth") then return nil end
++ -- Suppress duplicate local plans, not independent warming needs in distant districts.
++ local planned=0
++ for _,a in ipairs(people) do
++  if a~=p and a.alive and a.task and a.task.communityHearth and (a.settlementId or "founding")== (p.settlementId or "founding") and not a.task.componentId then
++   planned=planned+1
++   local origin=a.task.communityHearthOrigin or (a.model and a.model.PrimaryPart and a.model.PrimaryPart.Position)
++   if origin and (origin-root.Position).Magnitude<=Survival.hearthServiceRange then return nil end
++  end
++ end
++ if publicCount+planned>=Survival.hearthDistrictLimit then return nil end
+  local cost=Construction.getComponentType("hearth").cost
+  if Survival.planFunds(p,"stone")<(cost.stone or 0) then
+   local d=Survival.furnishingSupplyOption(p,cost,"hearth","Obtain stone for shared warmth",1.1);if d then d.communityHearth=true end;return d
+@@ -20027,7 +20071,7 @@
+   Survival.count("gatheringVisit_"..reason); p.gatheringRetry=simTick+120; if p.task==t then p.task=nil; Survival.routeStop(p) end
+  end
+  local c=Construction.getComponent(t.componentId)
+- local hearth=t.hearthVisit and c and c.type=="hearth" and Survival.publicHearthAt(p,c.position)
++ local hearth=t.hearthVisit and c and Survival.publicHearthComponent(p,c)
+  local ready=hearth and Survival.helpAutonomous(p) and p.needs.hunger>=Config.EAT_HUNGER and p.needs.energy>=.15 or not t.hearthVisit and Survival.socialReady(p)
+  if not ready or (p.controlEpoch or 0)~=t.gatheringEpoch or not c or (c.type~="gathering_table" and c.type~="gathering_hall" and not hearth) or c.progress<1 or not Construction.validIncarnation(t.componentIncarnation) or c.incarnation~=t.componentIncarnation or (not t.arrived and simTick-(p.taskStart or simTick)>260) then stop("invalid"); return end
+  if not Survival.stationContact(p,c,c.type,7) then
+@@ -22342,7 +22386,7 @@
+   if not t.site or not Survival.gatheringSiteValid(person,t.site,t.kind) then Survival.abilityBlocked(person,t.kind,"No suitable furniture site"); person.task=nil; Survival.routeStop(person); return end
+  end
+  if not t.site and t.communityHearth then
+-  t.site=Survival.publicHearthSite(person);t.rotation=0
++  t.site=Survival.publicHearthSite(person,t.communityHearthOrigin);t.rotation=0
+   if not t.site then Survival.abilityBlocked(person,"hearth","No suitable shared hearth site");person.task=nil;person.lastFurnish=simTick;return end
+  end
+  if not t.site then
+@@ -22412,7 +22456,7 @@
+  if t.kind=="garden_bed" then reached=moveTo(person,t.site,4) else reached,blocked=Survival.furnishingApproach(person,t,t.kind,t.site,t.rotation or 0) end
+  if blocked then Survival.deferFurnishingSite(person,t,blocked); Survival.abilityBlocked(person,t.kind,blocked); person.task=nil; person.lastFurnish=simTick; Survival.count("furnitureWorkApproachFailures"); return end
+  if reached then
+-  if t.communityHearth and (not Survival.publicHearthAt(person,t.site) or not Survival.siteAvailable(person,t.site.X,t.site.Z,5,5)) then Survival.abilityBlocked(person,"hearth","Shared hearth plot changed");person.task=nil;Survival.routeStop(person);return end
++  if t.communityHearth and (not Survival.publicHearthCommitAllowed(person,t.site) or not Survival.siteAvailable(person,t.site.X,t.site.Z,5,5)) then Survival.abilityBlocked(person,"hearth","Shared hearth plot changed");person.task=nil;Survival.routeStop(person);return end
+   if not Survival.domesticFurnishingFits(person,t,t.site,t.rotation or 0) then
+    Survival.deferFurnishingSite(person,t,"Residential footprint or cover changed"); Survival.abilityBlocked(person,t.kind,"Clearance changed"); person.task=nil; person.lastFurnish=simTick; Survival.routeStop(person); Survival.count("domesticFootprintRefusals"); return
+   end
+@@ -22422,6 +22466,7 @@
+    local placed=Construction.getComponent(r.id)
+    if not placed or not Survival.paidWorkActor(person,placed) then person.task=nil; return end
+    t.componentId=r.id; t.componentIncarnation=placed.incarnation
++   if t.kind=="hearth" and t.communityHearth then Survival.sharedHearths[r.id]={incarnation=placed.incarnation,settlement=person.settlementId or "founding"} end
+    if t.kind=="chest" then local state=person:sparkState(); state.storageId=r.id; state.storageIncarnation=placed.incarnation end
+    if t.kind=="chest" and t.cwGroup then local g,m=Survival.cwMember(person); if g and g.id==t.cwGroup and m.identityKey==person.identityKey then g.storageId=r.id; g.storageIncarnation=placed.incarnation; Survival.cwEvent(person,g,"storageStarted",{componentId=r.id,incarnation=placed.incarnation}) end end
+    local q=person:sparkProject(simTick,t.kind,t.accessTargetId and "Improve observed facility access" or (person.furnishGoal and person.furnishGoal.kind==t.kind and person.furnishGoal.reason) or "local need")
+--- HK267/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
++++ HK268/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
+@@ -245,6 +245,8 @@
+   -- All original preconditions remain frozen, even if display text is bounded.
+   for i=#q,1,-1 do table.insert(parts,1,q[i]) end
+  end
++ if d.communityHearth then parts[#parts+1]='shared local warming point' end
++ if d.hearthVisit then parts[#parts+1]='visit warming hearth for warmth/rest and possible voluntary discussion' end
+  if d.domesticSupply or d.domesticFacility then parts[#parts+1]='residential=true' end
+  return {action=d.type,target=(label~='' and label or table.concat(parts,', ')):sub(1,180),incarnation=tostring(d.componentIncarnation or (target and ((typeof and typeof(target)=='Instance') or type(target)=='table') and objectId(target)) or 'none'),preconditions=frozen,detail=table.concat(parts,', '):sub(1,360),choice=d}
+ end
+--- HK267/model_bridge.py
++++ HK268/model_bridge.py
+@@ -34,7 +34,7 @@
+ 
+ MODEL='qwen3.5:9b'
+ PROTOCOL=242  # wire-compatible so a running 242 world can reconnect
+-BUILD=267
++BUILD=268
+ INFERENCE_TIMEOUT=240
+ PIN_PATH=Path(os.environ.get('LOCALAPPDATA',str(ROOT)))/'HeelKawn'/'GenesisBridge'/'model_identity.json'
+ DATA=ROOT/'Resident_Minds'
+--- HK267/launch_heelkawn.py
++++ HK268/launch_heelkawn.py
+@@ -4,7 +4,7 @@
+ import model_bridge as b
+ from verify_release import verify
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_267_Grounded_Settlements.rbxlx'
++WORLD=ROOT/'HeelKawn_268_Local_Hearths.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+@@ -48,7 +48,7 @@
+     for old,new in [('local relayUrl = ""','local relayUrl = '+json.dumps(url)),('local relayToken = ""','local relayToken = '+json.dumps(token))]:
+         if text.count(old)!=1:raise ValueError('Unexpected place template')
+         text=text.replace(old,new,1)
+-    target=source.with_name('HeelKawn_267_HTTPS_PRIVATE.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
++    target=source.with_name('HeelKawn_268_HTTPS_PRIVATE.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
+ 
+ def start_relay(fp):
+     print('OPTIONAL INTERNET MODE: world observations and model replies travel through Cloudflare HTTPS. Qwen and its weights remain local. Never share or publish the generated private place.',flush=True)
+--- HK267/verify_release.py
++++ HK268/verify_release.py
+@@ -4,7 +4,7 @@
+ ROOT=Path(__file__).resolve().parent
+ 
+ def verify(root=ROOT):
+-    root=Path(root);manifest=json.loads((root/'MANIFEST_267.json').read_text(encoding='utf-8'))
++    root=Path(root);manifest=json.loads((root/'MANIFEST_268.json').read_text(encoding='utf-8'))
+     failures=[]
+     for name,expected in manifest['launch_sha256'].items():
+         path=root/name
+--- /dev/null
++++ HK268/test268.py
+@@ -0,0 +1,24 @@
++import unittest
++from pathlib import Path
++from lua_test_harness import run,extract
++from test253 import trans
++from test265 import PRE,Q
++P=Path(__file__).parent
++W=(P/'Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau').read_text()
++H=PRE+'''Config={EAT_HUNGER=.3};p.alive=true;p.needs.hunger=.8;p.needs.warmth=.4;p.inventory.stone=6;local rows={};people={p};Survival.commonwealth={groups={}};Survival.settlementSupply=function()return {},v(0,13,0)end;Survival.helpAutonomous=function()return true end;Survival.facilityDeferred=function(p,c)return c.deferred end;Survival.hearthLit=function(c)return c.lit end;Survival.furnishingWorkAllowed=function(p,c)return c.mine end;Survival.socialReady=function()return true end;Survival.abilityRetry=function()return true end;Survival.planFunds=function(p,k)return p.inventory[k]or 0 end;Survival.furnishingSupplyOption=function()return {type='excavateVoxel'}end;Survival.siteAvailable=function()return true end;Survival.furnishingSiteDeferred=function()return false end;LandWorks.furnishingClear=function()return true end;Construction.getByType=function()return rows end;Construction.getComponentType=function()return {cost={stone=6},size=v(4,2,4)}end;Construction.validatePlacement=function()return true end;Construction.facilityPoints=function()return {1,2}end;local function hearth(id,x,progress) return {type='hearth',id=id,incarnation='i'..id,position=v(x,13,0),progress=progress or 1,lit=true}end;'''+extract(W,'function Survival.plotOverlap','-- 113: rotate')+trans(extract(W,'function Survival.publicHearthAt','function Survival.gatheringKnown'))
++class District(unittest.TestCase):
++ def test_nearby_visit_and_distant_new_plan(self):run(H+'''rows[1]=hearth(1,10);assert(Survival.hearthVisitOption(p).componentId==1);root.Position=v(100,13,0);local d=Survival.hearthVisitOption(p);assert(d.type=='furnish' and d.communityHearth);assert(Survival.publicHearthCommitAllowed(p,v(110,13,0)));assert(not Survival.publicHearthCommitAllowed(p,v(25,13,0)))''')
++ def test_far_private_not_reclassified(self):run(H+'''rows[1]=hearth(1,100);assert(not Survival.publicHearthComponent(p,rows[1]));Survival.sharedHearths[1]={incarnation='i1',settlement='founding'};assert(Survival.publicHearthComponent(p,rows[1]));rows[1].incarnation='new';assert(not Survival.publicHearthComponent(p,rows[1]));rows[1].incarnation='i1';p.settlementId='other';assert(not Survival.publicHearthComponent(p,rows[1]))''')
++ def test_paid_unfinished_only_authorized_local_resume(self):run(H+'''rows[1]=hearth(1,15,.5);assert(not Survival.hearthVisitOption(p));rows[1].mine=true;assert(Survival.hearthVisitOption(p).componentId==1);root.Position=v(110,13,0);assert(Survival.hearthVisitOption(p).type=='furnish')''')
++ def test_local_plan_deduplication_and_distance(self):run(H+'''people[2]={alive=true,task={communityHearth=true,communityHearthOrigin=v(12,13,0)}};assert(not Survival.hearthVisitOption(p));root.Position=v(110,13,0);assert(Survival.hearthVisitOption(p).communityHearth);p.inventory.stone=0;assert(Survival.hearthVisitOption(p).type=='excavateVoxel')''')
++ def test_district_cap_rechecked_at_payment(self):run(H+'''for i,x in ipairs({-150,-80,0,80})do rows[i]=hearth(i,x);Survival.sharedHearths[i]={incarnation='i'..i,settlement='founding'}end;root.Position=v(160,13,0);assert(not Survival.hearthVisitOption(p));assert(not Survival.publicHearthCommitAllowed(p,v(160,13,0)))''')
++ def test_site_near_district_and_not_private(self):run(H+'''root.Position=v(100,13,0);people[2]={alive=true,homeSite={x=118,z=0,hx=8,hz=8,yardMargin=8}};local site=Survival.publicHearthSite(p);assert(site and site.X>60 and Survival.publicHearthAt(p,site,180) and not Survival.plotOverlap({x=site.X,z=site.Z,hx=5,hz=5},people[2].homeSite,10));assert(not Survival.publicHearthCommitAllowed(p,v(118,13,0)))''')
++ def test_claim_written_only_after_authoritative_payment(self):
++  f=extract(W,'function Survival.executeFurnishing','function Survival.toolCareStep');self.assertLess(f.index('if r.success then'),f.index('Survival.sharedHearths[r.id]'));self.assertIn('not Survival.paidWorkActor(person,placed)',f);self.assertIn('Survival.publicHearthCommitAllowed(person,t.site)',f);self.assertIn('Survival.publicHearthComponent(p,c)',extract(W,'function Survival.gatheringVisitStep','function Survival.gatheringConversation'))
++ def test_shared_warming_offer_description(self):
++  b=(P/'Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau').read_text();f=extract(b,'local exactSerial,objectSerial','local function queueExact')
++  run("local function finite(n)return type(n)=='number' end;local B={session=function()return 'run'end};"+f+"local d={type='furnish',kind='hearth',weight=1,communityHearth=true};local x=describe(d);assert(x.detail:find('shared local warming point'));d.communityHearth=nil;assert(describe(d).preconditions~=x.preconditions);assert(describe({type='gatheringVisit',weight=1,hearthVisit=true}).detail:find('warming hearth'))")
++class Quarry(unittest.TestCase):
++ def test_exposed_stone_preferred_to_higher_soil(self):run(PRE+Q+'''local site=Survival.quarrySite(p);local old=LandWorks.digCell;LandWorks.digCell=function(h)local c=old(h);if c.x==site.x and c.z==site.z then c.resource='stone';c.center=v(h.Position.X,5,h.Position.Z)end;return c end;local face=Survival.quarryFace(p,site);assert(face.cell.resource=='stone' and face.cell.center.Y==5)''')
++ def test_new_reservation_revalidated_before_cut(self):run(PRE+Q+'''local t=Survival.quarryOption(p);p.task=t;LandWorks.residentialConflict=function()return true end;Survival.quarryStep(p,t);assert(calls==0 and not p.task and not p.quarrySite and events[1].reason:find('residential reservation'))''')
++if __name__=='__main__':unittest.main()
+--- /dev/null
++++ HK268/build268.py
+@@ -0,0 +1,46 @@
++from pathlib import Path
++from lxml import etree as E
++import hashlib,json,zipfile,difflib,sys
++P=Path(__file__).resolve().parent
++base=Path(sys.argv[1]);oldname='HeelKawn_267_Grounded_Settlements.rbxlx';newname='HeelKawn_268_Local_Hearths.rbxlx'
++sha=lambda b:hashlib.sha256(b).hexdigest()
++expected={'ServerScriptService/HeelKawnWorld','ServerStorage/HeelKawn/GenesisBrain'}
++def scripts(t):
++ d={}
++ for s in t.xpath('//Item/Properties/ProtectedString[@name="Source"]'):
++  x=s.getparent().getparent();n=[]
++  while x is not None and x.tag=='Item':
++   n.append(x.findtext('Properties/string[@name="Name"]') or x.get('class'));x=x.getparent()
++  k='/'.join(reversed(n));assert k not in d;d[k]=s
++ return d
++with zipfile.ZipFile(base) as z:
++ assert z.testzip() is None
++ for row in z.read('SHA256SUMS.txt').decode().splitlines():
++  h,n=row.split('  ',1);assert sha(z.read(n))==h,n
++ manifest=json.loads(z.read('MANIFEST_267.json'));raw=z.read(oldname);assert sha(raw)==manifest['candidate_sha256']
++ t=E.fromstring(raw);m=scripts(t);old={k:v.text or '' for k,v in m.items()};assert len(old)==46
++ assert all(z.read('Complete_Embedded_Source/'+k+'.luau').decode()==s and sha(s.encode())==manifest['source_sha256'][k] for k,s in old.items())
++ new={k:(P/'Complete_Embedded_Source'/(k+'.luau')).read_text() for k in m};assert {k for k in m if new[k]!=old[k]}==expected
++ for k in expected:m[k].text=E.CDATA(new[k])
++ E.ElementTree(t).write(str(P/newname),encoding='utf-8',xml_declaration=False)
++ v=E.parse(str(P/newname));assert {k:s.text or '' for k,s in scripts(v).items()}==new
++ a=E.fromstring(raw)
++ for q in (a,v):
++  for item in scripts(q).values():item.text='SOURCE'
++ assert E.tostring(a,method='c14n')==E.tostring(v,method='c14n')
++ g=json.loads(z.read('GENESIS_SOURCE_MANIFEST.json'))['source_sha256'];assert len(g)==161 and all(sha((P/'Genesis_Source'/k).read_bytes())==h for k,h in g.items())
++ ref=[k for k in z.namelist() if k.startswith('Review/') and not k.endswith('/')];assert all((P/k).read_bytes()==z.read(k) for k in ref)
++ for k in ('project_reasoning.py','studio_transport.py','host_provenance.py','experience_context.py','GenesisBrain.luau'):
++  assert (P/k).read_bytes()==z.read(k)
++ files=['Complete_Embedded_Source/'+k+'.luau' for k in sorted(expected)]+['model_bridge.py','launch_heelkawn.py','verify_release.py','test268.py','build268.py','package268.py']
++ patch=[]
++ for f in files:
++  prior=z.read(f).decode().splitlines(True) if f in z.namelist() else []
++  patch.extend(difflib.unified_diff(prior,(P/f).read_text().splitlines(True),fromfile='HK267/'+f if prior else '/dev/null',tofile='HK268/'+f))
++ (P/'CHANGES_268.patch').write_text(''.join(patch))
++ launch={k:sha((P/k).read_bytes()) for k in manifest['launch_sha256'] if k!=oldname};launch[newname]=sha((P/newname).read_bytes())
++ assert {k for k,h in manifest['launch_sha256'].items() if k!=oldname and launch[k]!=h}=={'launch_heelkawn.py','verify_release.py','model_bridge.py'}
++ info={**manifest,'destination':'Creator: install and play candidate; no further routine relay','correspondence':'268','input_archive_sha256':sha(base.read_bytes()),'base_sha256':sha(raw),'candidate_sha256':sha((P/newname).read_bytes()),'changed_scripts':sorted(expected),'unchanged_scripts':46-len(expected),'source_sha256':{k:sha(s.encode()) for k,s in new.items()},'bridge_build':268,'native_verified':False,'selected_integration_tests':343,'inherited_integration_tests':333,'new_tests':10,'reference_ledger_tests':31,'reference_durable_tests':25,'launch_sha256':launch,'active_features':manifest['active_features']+['local shared hearth districts with explicit outlying runtime claims, placement recheck and paid ownership retained','prioritize exposed rock before further soil removal and recheck residential conflict before every cut','visible shared warming offers and visit purpose']}
++ for f in ('MANIFEST_268.json','MANIFEST.json'):(P/f).write_text(json.dumps(info,indent=2)+'\n')
++ print(f'PASS: 46 embedded scripts; {len(expected)} changed, {46-len(expected)} unchanged; equivalent non-source XML; 161 Genesis files and {len(ref)} reference files preserved. Transport and legacy test alias unchanged.')
++ print('Input archive SHA256:',sha(base.read_bytes()));print('World SHA256:',info['candidate_sha256'])
+--- /dev/null
++++ HK268/package268.py
+@@ -0,0 +1,22 @@
++from pathlib import Path
++import hashlib,zipfile,json,sys
++from verify_release import verify
++P=Path(__file__).resolve().parent;base=Path(sys.argv[1]);out=Path(sys.argv[2]);old='HeelKawn_267_Grounded_Settlements.rbxlx'
++sha=lambda b:hashlib.sha256(b).hexdigest()
++with zipfile.ZipFile(base) as z:
++ names={n for n in z.namelist() if not n.endswith('/') and n!=old}
++ assert z.testzip() is None
++ names.update(['HeelKawn_268_Local_Hearths.rbxlx','CHANGES_268.patch','MANIFEST_268.json','BUILD_268_RESULTS.txt','START_HERE_268.md','FAMILY_HANDOFF_268.md','OFFICIAL_CORRESPONDENCE_268.md','VERIFICATION_268.md','NATIVE_268_CHECK.md','TEST_268_NEW.txt','TEST_268_FINAL.txt','TEST_268_REFERENCE.txt','test268.py','build268.py','package268.py'])
++ assert verify(P)==230
++ names.add('SHA256SUMS.txt')
++ (P/'SHA256SUMS.txt').write_text(''.join(f'{sha((P/n).read_bytes())}  {n}\n' for n in sorted(names-{'SHA256SUMS.txt'})))
++ with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as o:
++  for n in sorted(names):o.write(P/n,n)
++with zipfile.ZipFile(out) as z:
++ assert z.testzip() is None and set(z.namelist())==names
++ checks=z.read('SHA256SUMS.txt').decode().splitlines()
++ for row in checks:
++  h,n=row.split('  ',1);assert sha(z.read(n))==h,n
++ m=json.loads(z.read('MANIFEST_268.json'));assert all(sha(z.read(n))==h for n,h in m['launch_sha256'].items())
++ assert len([n for n in z.namelist() if n.endswith('.rbxlx')])==1
++print(f'PASS: {out.name}; {len(names)} entries; {len(checks)} SHA-256 checks; CRC verified; {out.stat().st_size:,} bytes')

@@ -1,0 +1,4 @@
+PASS direct place file aa1237215c5ad2b6f87f62aa504d2966fcced51f0363022e1ef6251d3eddec4a 2516 unique instance references {'ModuleScript': 34, 'LocalScript': 13, 'Script': 5}
+PASS Studio flags, streaming, seven remote events, UI and storage configuration
+PASS embedded server cache 151 pages 1845 strips
+PASS 161 original Genesis files, bridge reference, creator handoff and contract

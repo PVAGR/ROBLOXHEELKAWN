@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/workspace/scratch/bb9e52948ae8/hk/verify_release.py", line 19, in <module>
+    if __name__=='__main__':print(f'Integrity verified: {verify()} immutable files')
+                                                         ^^^^^^^^
+  File "/workspace/scratch/bb9e52948ae8/hk/verify_release.py", line 16, in verify
+    if failures:raise RuntimeError('Release integrity check failed: '+ '; '.join(failures[:5]))
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: Release integrity check failed: FAMILY_HANDOFF.md: content differs from release; START_HERE.md: content differs from release

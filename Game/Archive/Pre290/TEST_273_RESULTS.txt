@@ -1,0 +1,50 @@
+test_actual_fault_protection_kept (test273.Continuous.test_actual_fault_protection_kept) ... ok
+test_actual_scheduler_prefix_crosses_old_limit (test273.Continuous.test_actual_scheduler_prefix_crosses_old_limit) ... ok
+test_failed_cpu_still_ends_owned_session (test273.Continuous.test_failed_cpu_still_ends_owned_session) ... CPU inference isolation lost. Stop Play and close Studio.
+ok
+test_no_fixed_session_cap_in_current_sources (test273.Continuous.test_no_fixed_session_cap_in_current_sources) ... ok
+test_one_click_launch_with_player_and_cleanup (test273.Continuous.test_one_click_launch_with_player_and_cleanup) ... HK273: continuous local play, CPU-only Qwen, reduced rendering. No session timer. Save other work; native graphics stability is not guaranteed.
+Roblox Player is open. Continuing; simultaneous graphics workload may increase crash risk.
+Starting dedicated CPU-only Ollama with your existing qwen3.5:9b. No model download.
+Model identity and reported zero VRAM verified. Opening the reduced world.
+Press Play in Studio as usual. Simulation has no fixed time limit. Keep this window open; stop if display problems occur.
+Owned intelligence session ended.
+ok
+test_player_allowed_at_both_preflights (test273.Continuous.test_player_allowed_at_both_preflights) ... ok
+test_player_opened_mid_session_never_ends_bridge (test273.Continuous.test_player_opened_mid_session_never_ends_bridge) ... ok
+test_preflight_failure_never_launches (test273.Continuous.test_preflight_failure_never_launches) ... HK273: continuous local play, CPU-only Qwen, reduced rendering. No session timer. Save other work; native graphics stability is not guaranteed.
+Roblox Player is open. Continuing; simultaneous graphics workload may increase crash risk.
+Starting dedicated CPU-only Ollama with your existing qwen3.5:9b. No model download.
+ok
+test_exact_packaged_revision_and_no_migration (test272.Recovery.test_exact_packaged_revision_and_no_migration) ... ok
+test_controlled_guard_requires_studio_and_same_seed (test272.Recovery.test_controlled_guard_requires_studio_and_same_seed) ... ok
+test_model_gate_remains_studio_solo_and_explicit (test272.Recovery.test_model_gate_remains_studio_solo_and_explicit) ... ok
+test_no_save_or_terrain_reactivation (test272.Recovery.test_no_save_or_terrain_reactivation) ... ok
+test_cpu_reply_and_guard (test271.Isolation.test_cpu_reply_and_guard) ... ok
+test_existing_port_refused (test271.Isolation.test_existing_port_refused) ... ok
+test_gpu_residency_refuses_reply_and_stops (test271.Isolation.test_gpu_residency_refuses_reply_and_stops) ... ok
+test_inference_timeout_latches_and_stops (test271.Isolation.test_inference_timeout_latches_and_stops) ... ok
+test_listener_parser (test271.Isolation.test_listener_parser) ... ok
+test_owned_process_cpu_flags (test271.Isolation.test_owned_process_cpu_flags) ... ok
+test_qualification_context_cleanup (test271.Isolation.test_qualification_context_cleanup) ... ok
+test_replaced_listener_refused_before_inference (test271.Isolation.test_replaced_listener_refused_before_inference) ... ok
+test_wrong_listener_cleanup (test271.Isolation.test_wrong_listener_cleanup) ... ok
+test_environment_overrides_gpu_and_concurrency (test270.Recovery.test_environment_overrides_gpu_and_concurrency) ... ok
+test_payload_preserves_prompt_and_overrides_gpu (test270.Recovery.test_payload_preserves_prompt_and_overrides_gpu) ... ok
+test_real_bridge_http_fixture_cpu_options (test270.Recovery.test_real_bridge_http_fixture_cpu_options) ... ok
+test_no_default_server_or_autostart (test270.Recovery.test_no_default_server_or_autostart) ... ok
+test_unknown_gpu_residency_fails_closed (test270.Recovery.test_unknown_gpu_residency_fails_closed) ... ok
+test_snapshot_commands_read_only (test270.Recovery.test_snapshot_commands_read_only) ... ok
+test_hold_precedes_runtime_modules_and_terrain (test269.Stability.test_hold_precedes_runtime_modules_and_terrain) ... ok
+test_authority_write_refused (test269.Stability.test_authority_write_refused) ... ok
+test_quarry_cut_fill_till_no_side_effects (test269.Stability.test_quarry_cut_fill_till_no_side_effects) ... ok
+test_no_automatic_floor_and_path_writes (test269.Stability.test_no_automatic_floor_and_path_writes) ... ok
+test_global_weather_not_duplicated_and_lights (test269.Stability.test_global_weather_not_duplicated_and_lights) ... ok
+test_diagnostic_client_and_model_guards (test269.Stability.test_diagnostic_client_and_model_guards) ... ok
+test_collector_filters_and_redacts (test269.Stability.test_collector_filters_and_redacts) ... ok
+test_collector_read_only_command (test269.Stability.test_collector_read_only_command) ... ok
+
+----------------------------------------------------------------------
+Ran 35 tests in 0.549s
+
+OK

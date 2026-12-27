@@ -1,0 +1,16 @@
+PASS new child identity, youth-only exact choice, recorded goal and result, isolated board delivery via mock Ollama
+Tick	800	people	6	lots	6	pantry	17	expecting	0
+Tick	1600	people	9	lots	11	pantry	28	expecting	0
+Tick	2400	people	13	lots	16	pantry	37	expecting	0
+Tick	3200	people	16	lots	20	pantry	32	expecting	0
+Tick	4000	people	19	lots	24	pantry	57	expecting	1
+Tick	4800	people	23	lots	30	pantry	63	expecting	1
+Tick	5600	people	26	lots	34	pantry	78	expecting	1
+Census	28	36	82
+PASS physical family visits, inherited door seals and stories marked as hearsay	15
+PASS staged construction, reserved food, two generations, lineage exclusions, dynamic identities, school, terraces and crosscuts
+PASS four distinct traditions through real work, shared adoption, bounded journal and physical reconstruction
+Audit total, actions, entered, outcomes, letters	29	29	29	29	29
+PASS separate mock Ollama inference, entry and successful outcome for every resident	29
+PASS individual learning, different tree, funded cost, hunger guard, expiry and successful retry
+PASS per-resident model ledger count 29

@@ -1,0 +1,36 @@
+test_bed_costs (__main__.T.test_bed_costs) ... ok
+test_body_change (__main__.T.test_body_change) ... ok
+test_conflict (__main__.T.test_conflict) ... ok
+test_duplicate_register (__main__.T.test_duplicate_register) ... ok
+test_exact_option (__main__.T.test_exact_option) ... ok
+test_failure_supported_prediction (__main__.T.test_failure_supported_prediction) ... ok
+test_false_ack (__main__.T.test_false_ack) ... ok
+test_fullness (__main__.T.test_fullness) ... ok
+test_historical_not_inventory (__main__.T.test_historical_not_inventory) ... ok
+test_hypothesis (__main__.T.test_hypothesis) ... ok
+test_invalid_proposal (__main__.T.test_invalid_proposal) ... ok
+test_measurement_mismatch (__main__.T.test_measurement_mismatch) ... ok
+test_measurement_window (__main__.T.test_measurement_window) ... ok
+test_missing_inventory (__main__.T.test_missing_inventory) ... ok
+test_no_entry (__main__.T.test_no_entry) ... ok
+test_no_new (__main__.T.test_no_new) ... ok
+test_peer (__main__.T.test_peer) ... ok
+test_plant_vs_harvest (__main__.T.test_plant_vs_harvest) ... ok
+test_reorder (__main__.T.test_reorder) ... ok
+test_restart_lost_ack (__main__.T.test_restart_lost_ack) ... ok
+test_rollback_before_ack (__main__.T.test_rollback_before_ack) ... ok
+test_routine (__main__.T.test_routine) ... ok
+test_scope (__main__.T.test_scope) ... ok
+test_stale (__main__.T.test_stale) ... ok
+test_stale_entry (__main__.T.test_stale_entry) ... ok
+test_success_prediction (__main__.T.test_success_prediction) ... ok
+test_sufficient_not_permission (__main__.T.test_sufficient_not_permission) ... ok
+test_terminal_retry (__main__.T.test_terminal_retry) ... ok
+test_tick_regression (__main__.T.test_tick_regression) ... ok
+test_unchanged_evidence (__main__.T.test_unchanged_evidence) ... ok
+test_unknown_terminal (__main__.T.test_unknown_terminal) ... ok
+
+----------------------------------------------------------------------
+Ran 31 tests in 0.303s
+
+OK

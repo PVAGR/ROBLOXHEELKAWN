@@ -1,0 +1,24 @@
+test_board_retains_opposite_sample (test259.Host.test_board_retains_opposite_sample) ... ok
+test_cook_bad_delta_abstains (test259.Host.test_cook_bad_delta_abstains) ... ok
+test_cook_commit_and_refusal (test259.Host.test_cook_commit_and_refusal) ... ok
+test_hand_and_tool_actual_commits (test259.Host.test_hand_and_tool_actual_commits) ... ok
+test_paid_output_provenance (test259.Host.test_paid_output_provenance) ... ok
+test_rejected_commit_and_partial_capacity (test259.Host.test_rejected_commit_and_partial_capacity) ... ok
+test_same_name_different_node (test259.Host.test_same_name_different_node) ... ok
+test_scope_stamps_new_kinds (test259.Host.test_scope_stamps_new_kinds) ... ok
+test_tool_drop_pickup_actual_functions (test259.Host.test_tool_drop_pickup_actual_functions) ... ok
+test_tool_pickup_refusal_and_scope (test259.Host.test_tool_pickup_refusal_and_scope) ... ok
+test_bench_provenance_fences (test259.Projection.test_bench_provenance_fences) ... ok
+test_bridge_live_model_context (test259.Projection.test_bridge_live_model_context) ... ok
+test_capacity_and_stock_and_energy_not_comparable (test259.Projection.test_capacity_and_stock_and_energy_not_comparable) ... ok
+test_comparable_yield_separate_energy (test259.Projection.test_comparable_yield_separate_energy) ... ok
+test_conflict_and_dedup (test259.Projection.test_conflict_and_dedup) ... ok
+test_cook_arithmetic_and_not_nutrition (test259.Projection.test_cook_arithmetic_and_not_nutrition) ... ok
+test_invalid_hand_and_yield (test259.Projection.test_invalid_hand_and_yield) ... ok
+test_pile_arithmetic_and_conflict (test259.Projection.test_pile_arithmetic_and_conflict) ... ok
+test_reject_different_node_pack_epoch_or_run (test259.Projection.test_reject_different_node_pack_epoch_or_run) ... ok
+
+----------------------------------------------------------------------
+Ran 19 tests in 0.152s
+
+OK

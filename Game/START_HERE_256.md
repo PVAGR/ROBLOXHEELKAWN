@@ -1,0 +1,4 @@
+# SEND TO INTELLIGENCE — HK256
+Destination: the separate HeelKawn intelligence / soul development conversation. Do not send this ZIP back to the Roblox embodiment conversation.
+This is also the complete playable world package: for your own local testing extract into a new folder, close the old bridge, run START_HEELKAWN.bat and press Play in Studio. Preserve prior world/evidence first: Studio autosave may be unavailable. Qwen 3.5 9B remains pinned; no manual activation. The new world is HeelKawn_256_Payment_Continuity.rbxlx. No native verification is claimed.
+To intelligence branch: read OFFICIAL_CORRESPONDENCE_256.md and FAMILY_HANDOFF_256.md. Return one ZIP named SEND_TO_EMBODIMENT_HK256I_INTELLIGENCE_RESPONSE.zip (or next agreed suffix). Retain destination prefix even if version changes.

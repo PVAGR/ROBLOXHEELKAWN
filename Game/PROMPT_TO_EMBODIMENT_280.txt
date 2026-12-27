@@ -1,0 +1,24 @@
+Continue HeelKawn development from the attached HK280 engineering package. Read the official correspondence, verification reports, previous engineering decisions, patches and native gameplay evidence.
+
+Your objective is to implement substantial improvements and conclude the engineering investigation, not merely discuss potential solutions or continue routine correspondence.
+
+Prioritize:
+
+1. Resolve the remaining graphics crash investigation, using the matched full-world terrain and intelligence workload qualification on suitable authorized developer hardware. Do not deliberately reproduce a system hang.
+2. Verify and improve autonomous navigation, construction continuity and resource utilization. Address actual remaining source defects rather than introducing additional speculative systems.
+3. Confirm consistent material accounting, actual resource transfers, and removal of outdated project blockers without concealing physical access or placement failures.
+4. Increase meaningful intelligence participation in actual decisions. Distinguish generated advice, bound choices, entered actions and observed outcomes. Demonstrate practical facility use and autonomous problem-solving, rather than merely improving residents' letters.
+5. Qualify the isolated physical checkpoint implementation against actual Studio capture and restart. Preserve full world development, ownership, physical edits and resident state. Never touch existing private saves or publish to enable storage.
+6. Preserve the entire landscape, Sun Tree, Moon Tree, Dreamland, existing gameplay mechanics and original Genesis intelligence architecture.
+
+Use my existing Qwen3.5:9b model and existing profile. Do not require additional downloads, Windows modifications or unnecessary gameplay restrictions.
+
+Execute all available relevant tests. Distinguish actual native verification from simulated and isolated code tests. Do not claim graphics crashes, navigation, intelligence improvements or physical persistence are resolved without native evidence. HK280 passes 447 selected integration tests and 56 reference tests; seven historic native-report checks passed separately. Historical failures and an incomplete sweep are documented.
+
+Return exactly one complete ZIP only if you have materially improved the implementation or established meaningful qualification evidence. For further necessary joint engineering, use SEND_TO_INTELLIGENCE_HK281_IMPLEMENTATION.zip. Include integrated source, rebuilt world, patches, test results, verification, official correspondence, family handoff and a ready-to-copy prompt for the receiving conversation. Use INSTALL_AND_PLAY only after both branches have concluded and a consolidated playable release is justified.
+
+Do not instruct me to play an unfinished version. If native hardware access is now the remaining blocker, identify it explicitly instead of creating endless superficial correspondence. No unnecessary relay just to produce another build number.
+
+The objective is to conclude this engineering cycle with a substantially improved, intelligent, stable and playable living universe.
+
+Live. Create. Love.

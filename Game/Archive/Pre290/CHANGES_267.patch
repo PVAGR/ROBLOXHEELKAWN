@@ -1,0 +1,480 @@
+--- HK266/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
++++ HK267/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+@@ -5146,11 +5146,12 @@
+ function Survival.hearthFuel(p,c)
+  if not c or c.type~="hearth" or c.progress<1 or Survival.hearthLit(c) or (p.inventory.wood or 0)<1 or not Survival.stationContact(p,c,"hearth",7) then return false end
+  -- A voluntary fuel contribution consumes exactly one carried wood.
++ local woodBefore=p.inventory.wood
+  p.inventory.wood-=1
+  local old=Survival.hearthBurns[c.id];if old and old.light then old.light:Destroy() end
+  Survival.hearthBurns[c.id]={incarnation=c.incarnation,untilTick=simTick+240}
+  Survival.count("hearthFuelContributions")
+- pcall(function()p:sparkEvent(simTick,"hearthFuelObserved",{componentId=c.id,incarnation=c.incarnation,woodConsumed=1,burnUntil=simTick+240})end)
++ pcall(function()p:sparkEvent(simTick,"hearthFuelObserved",{componentId=c.id,incarnation=c.incarnation,woodConsumed=1,woodBefore=woodBefore,woodAfter=p.inventory.wood,burnUntil=simTick+240})end)
+  return true
+ end
+ function Survival.hearthVisuals()
+@@ -14553,7 +14554,9 @@
+   end
+   return nil
+  end
+- return {type="excavateVoxel",target=site.stand,quarry=true,quarrySite=site}
++ return {type="excavateVoxel",target=site.stand,quarry=true,quarrySite=site,
++  quarryResource=face and resource or "unobserved",quarryToolType=tool.type,quarryToolId=type(tool.id)=="string" and tool.id or nil,
++  quarryCell=face and face.cell.key or nil}
+ end
+ function Survival.quarryStep(p,t)
+  local site=t.quarrySite
+@@ -14567,17 +14570,27 @@
+  end
+  if not site or p.needs.energy<.25 or p:freeFor("stone")<1 then stop(30,"Not ready for quarry work");return end
+  p.quarrySite=site
+- if simTick-(p.taskStart or simTick)>180 then stop(100,"Could not reach quarry rim",true);return end
++ if not t.quarryArrivedTick and simTick-(p.taskStart or simTick)>180 then stop(100,"Quarry travel deadline; physical obstruction unconfirmed",true);return end
++ if t.quarryArrivedTick and simTick-t.quarryArrivedTick>90 then stop(60,"Quarry work deadline after arrival",false);return end
+  local root=p.model and p.model.PrimaryPart
+  if not root then stop(60,"No body");return end
+  if (root.Position-site.stand).Magnitude>2 then moveTo(p,site.stand,1.4,"walk");return end
+  local ground=groundPos(site.stand.X,site.stand.Z)
+  if not ground or math.abs(ground.Y+3-site.stand.Y)>1 or not Construction.facilityStanding(site.stand,ground.Y,Survival.bodyRadius(p)) then stop(100,"Quarry rim no longer supported",true);return end
+  Survival.routeStop(p)
++ t.quarryArrivedTick=t.quarryArrivedTick or simTick
+  local face=Survival.quarryFace(p,site)
+  if not face then stop(180,"No safe visible face within shallow quarry limit",true);return end
+  local resource=face.cell.resource;local tool=Survival.quarryTool(p,resource)
+- if not tool or p:freeFor(resource)<1 then stop(1);return end
++ if not tool then stop(1,"Required tool for exposed "..resource.." unavailable",false);return end
++ if p:freeFor(resource)<1 then stop(1,"Carried capacity unavailable for "..resource,false);return end
++ -- The first observed face/tool is a concrete offer, not permission to switch it silently.
++ -- A remote, unobserved face is a survey-and-work option, with actual tool checks on arrival.
++ if (t.quarryCuts or 0)==0 and t.quarryResource and t.quarryResource~="unobserved" then
++  if resource~=t.quarryResource or (t.quarryCell and face.cell.key~=t.quarryCell) or tool.type~=t.quarryToolType or (t.quarryToolId and tool.id~=t.quarryToolId) then
++   stop(1,"Observed quarry face or selected tool changed; reconsider",false);return
++  end
++ end
+  local before=p.inventory[resource] or 0
+  local selected=type(tool.id)=="string" and (tool.type.."|"..tool.id) or tool.type
+  local ok,why=LandWorks.excavate(p,face.hit,selected)
+@@ -14588,7 +14601,7 @@
+  local got=(p.inventory[resource] or 0)-before
+  if got~=1 then stop(120,"Excavation returned no measured output");return end
+  Survival.count(resource=="stone" and "quarryStoneRecovered" or "quarryEarthRecovered",got)
+- p:sparkEvent(simTick,"quarryObservation",{resource=resource,amount=got,material=face.cell.material.Name,tool=tool.type,cell=face.cell.key})
++ p:sparkEvent(simTick,"quarryObservation",{resource=resource,amount=got,material=face.cell.material.Name,tool=tool.type,artifact=type(tool.id)=="string" and tool.id or nil,cell=face.cell.key,carriedBefore=before,carriedAfter=p.inventory[resource],bodyEpoch=p.bodyEpoch or 0,controlEpoch=p.controlEpoch or 0})
+  if resource=="stone" then Survival.supplyHarvested(p,"stone",got);Survival.livelihoodResult(p,"mine",got) end
+  p.lastLandWork=simTick
+  if t.quarryBatch then
+@@ -23017,7 +23030,9 @@
+  elseif (kind=="prefabFurniture" or kind=="dressedStoneWork") and age<=100 then return false
+  elseif kind=="prefabSupply" and age<=45 then return false
+  elseif kind=="gatheringVisit" and (t.arrived or age<=260) then return false
+- elseif kind=="excavateVoxel" and t.quarry and age<=180 then return false
++ elseif kind=="excavateVoxel" and t.quarry then
++  -- Quarry executor owns separate bounded travel/work deadlines and records the reason.
++  if age<=270 then return false end
+  elseif kind=="marketVisit" and age<=110 then return false
+  elseif (kind=="supplyShed" or kind=="workshopBuild") and age<=180 then return false
+  elseif kind=="custodyJourney" or kind=="caravan" or kind=="cargoReturn" or kind=="seekShelter" or kind=="homeRest" or kind=="founderTravel" then return false
+--- HK266/Complete_Embedded_Source/ServerStorage/HeelKawn/CreatorBoard.luau
++++ HK267/Complete_Embedded_Source/ServerStorage/HeelKawn/CreatorBoard.luau
+@@ -39,7 +39,7 @@
+ -- Typed evidence needs intact scalar fields and dense artifact arrays. Do not
+ -- truncate a measurement to an arbitrary subset of twelve hash keys.
+ local function evidenceData(r)
+- if r.kind=="physicalBenchOutputObserved" or r.kind=="physicalBedRestObserved" or r.kind=="physicalMiningObserved" or r.kind=="physicalChestTransferObserved" or r.kind=="physicalCookingObserved" or r.kind=="physicalPileToolObserved" or r.kind=="physicalPersonToolObserved" or r.kind=="physicalPersonStackObserved" or r.kind=="physicalRepairObserved" or r.kind=="physicalEatingObserved" or r.kind=="physicalToolExhaustedObserved" then
++ if r.kind=="quarryObservation" or r.kind=="physicalBenchOutputObserved" or r.kind=="physicalBedRestObserved" or r.kind=="physicalMiningObserved" or r.kind=="physicalChestTransferObserved" or r.kind=="physicalCookingObserved" or r.kind=="physicalPileToolObserved" or r.kind=="physicalPersonToolObserved" or r.kind=="physicalPersonStackObserved" or r.kind=="physicalRepairObserved" or r.kind=="physicalEatingObserved" or r.kind=="physicalToolExhaustedObserved" then
+   if type(r.data)~="table" then return nil end
+   local out={}; local n=0
+   for k,v in pairs(r.data) do
+--- HK266/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
++++ HK267/Complete_Embedded_Source/ServerStorage/HeelKawn/GenesisBrain.luau
+@@ -237,9 +237,16 @@
+   local v=d[k];if type(v)=='string' or type(v)=='number' then parts[#parts+1]=k..'='..tostring(v) end
+  end
+  if d.commissionFiber then parts[#parts+1]='gather=fiber' end
+- if d.quarry then parts[#parts+1]='shallow quarry: exposed soil or stone from supported rim' end
++ if d.quarry then
++  local q={'shallow quarry: exposed soil or stone from supported rim','face='..tostring(d.quarryResource or 'unobserved'),'tool='..tostring(d.quarryToolType or 'unknown')}
++  if d.quarryToolId then q[#q+1]='artifact='..tostring(d.quarryToolId) end
++  if d.quarryCell then q[#q+1]='cell='..tostring(d.quarryCell) end
++  if d.quarryBatch then q[#q+1]='stoneTarget='..tostring(d.quarryTarget or 6) end
++  -- All original preconditions remain frozen, even if display text is bounded.
++  for i=#q,1,-1 do table.insert(parts,1,q[i]) end
++ end
+  if d.domesticSupply or d.domesticFacility then parts[#parts+1]='residential=true' end
+- return {action=d.type,target=(label~='' and label or table.concat(parts,', ')):sub(1,180),incarnation=tostring(d.componentIncarnation or (target and ((typeof and typeof(target)=='Instance') or type(target)=='table') and objectId(target)) or 'none'),preconditions=frozen,detail=table.concat(parts,', '):sub(1,180),choice=d}
++ return {action=d.type,target=(label~='' and label or table.concat(parts,', ')):sub(1,180),incarnation=tostring(d.componentIncarnation or (target and ((typeof and typeof(target)=='Instance') or type(target)=='table') and objectId(target)) or 'none'),preconditions=frozen,detail=table.concat(parts,', '):sub(1,360),choice=d}
+ end
+ local function exactEligible(options)
+  local rows={};for _,d in ipairs(options) do if type(d.type)=='string' and finite(d.weight) and d.weight>0 then local r=describe(d);if r then rows[#rows+1]=r end end end
+@@ -289,8 +296,8 @@
+  d.observedTick=tick;emit(valid and 'generated' or 'response_unavailable',S.lastTick or tick,row.shadowScope,d)
+ end
+ function S.attachRejected(p,tick,proposal) local row=advisory[p];if row and row.binding and row.binding.proposal==proposal then queueExact(row.binding,'rejected',tick,'task binding declined');row.binding=nil end;emit('not_applied',tick,scope(p),{proposal=proposal,reason='legacy attachDecision declined'}) end
+-function S.rejected(row,tick,proposal)
+- if row.shadowId then emit('not_applied',tick,row.shadowScope,{observation=row.shadowId,proposal=proposal,reason='legacy freshness or category feasibility check failed'}) end
++function S.rejected(row,tick,proposal,reason)
++ if row.shadowId then emit('not_applied',tick,row.shadowScope,{observation=row.shadowId,proposal=proposal,reason=reason or 'exact feasibility or freshness check failed'}) end
+ end
+ local function closeTask(p,a,tick,reason,explicit)
+  if not a then return end
+@@ -352,8 +359,9 @@
+  S.lastTick=tick
+  for p,row in pairs(advisory) do
+   if row.focus and (not p.alive or p.isPlayer or p.model~=row.body or (p.bodyEpoch or 0)~=row.bodyEpoch or (p.controlEpoch or 0)~=row.epoch or tick>row.registry.expires or os.clock()-row.started>120) then
+-   queueExact({proposal=row.proposal,token=row.token,scope=row.registry.scope,seq=0},'rejected',tick,'resident or offer expired before binding');row.focus=nil;B.stats.discarded=B.stats.discarded+1
+-   if B.proposalStatus then pcall(B.proposalStatus,row.proposal,'Not applied: resident or offer expired') end
++   local reason=not p.alive and 'resident no longer alive' or p.isPlayer and 'resident now player-controlled' or p.model~=row.body and 'body changed' or (p.bodyEpoch or 0)~=row.bodyEpoch and 'body epoch changed' or (p.controlEpoch or 0)~=row.epoch and 'control epoch changed' or tick>row.registry.expires and 'offer expired before binding' or 'request exceeded 120-second selection freshness'
++   queueExact({proposal=row.proposal,token=row.token,scope=row.registry.scope,seq=0},'rejected',tick,reason);row.focus=nil;B.stats.discarded=B.stats.discarded+1
++   if B.proposalStatus then pcall(B.proposalStatus,row.proposal,'Not applied: '..reason) end
+   end
+  end
+  if not S.lastFlush or os.clock()-S.lastFlush>=5 then S.lastFlush=os.clock();B.flushExact() end
+@@ -596,18 +604,26 @@
+ end
+ function B.pendingReview(p,tick,weather)
+  local row=advisory[p];local now=os.clock()
+- return row and row.focus~=nil and row.identity==p.identityKey and row.epoch==(p.controlEpoch or 0) and row.bodyEpoch==(p.bodyEpoch or 0) and row.body==p.model and row.signature==signature(p) and row.weather==weather and tick>=row.tick and tick-row.tick<=2400 and now-row.started<=120 and now-row.completed<=60 or false
++ if not row or row.focus==nil then return false,'no pending response' end
++ if row.identity~=p.identityKey or row.epoch~=(p.controlEpoch or 0) or row.bodyEpoch~=(p.bodyEpoch or 0) or row.body~=p.model then return false,'resident identity or control changed' end
++ if tick<row.tick or tick-row.tick>2400 then return false,'observation tick expired' end
++ if now-row.started>120 then return false,'request exceeded 120-second selection freshness' end
++ if now-row.completed>60 then return false,'response not selected within 60 seconds' end
++ if row.signature~=signature(p) then return false,'needs band changed' end
++ if row.weather~=weather then return false,'weather changed' end
++ return true
+ end
+ function B.advice(p,options,tick,board,weather)
+  if not B.enabled() or type(p.identityKey)~='string' or p.alive~=true or p.isPlayer or not p.model then return nil end
+  local row=advisory[p];local now=os.clock();local sig=signature(p);local epoch=p.controlEpoch or 0;local bodyEpoch=p.bodyEpoch or 0
+  if row and row.focus then
+-  local fresh=B.pendingReview(p,tick,weather);local proposal=row.proposal;row.focus=nil
+-  local match,reason=Exact.resolve(row.registry,row.token,exactScope(p),tick,exactEligible(options))
++  local fresh,freshReason=B.pendingReview(p,tick,weather);local proposal=row.proposal;row.focus=nil
++  local match,reason
++  if fresh then match,reason=Exact.resolve(row.registry,row.token,exactScope(p),tick,exactEligible(options)) end
+   local meta={proposal=proposal,token=row.token,scope=row.registry.scope,expires=row.registry.expires,body=p.model,seq=0}
+   if fresh and match and #exactQueue<980 then row.binding=meta;return match.choice,proposal end
+-  queueExact(meta,'rejected',tick,not fresh and 'freshness changed' or reason or 'receipt queue pressure');B.shadowCall('rejected',row,tick,proposal);B.stats.discarded=B.stats.discarded+1
+-  if B.proposalStatus then pcall(B.proposalStatus,proposal,'Not applied: '..(not fresh and 'freshness changed' or reason or 'receipt queue pressure')) end
++  queueExact(meta,'rejected',tick,not fresh and freshReason or reason or 'receipt queue pressure');B.shadowCall('rejected',row,tick,proposal,not fresh and freshReason or reason or 'receipt queue pressure');B.stats.discarded=B.stats.discarded+1
++  if B.proposalStatus then pcall(B.proposalStatus,proposal,'Not applied: '..(not fresh and freshReason or reason or 'receipt queue pressure')) end
+  end
+  if row and now-row.started<45 then return nil end
+  if not B.fairTurn(p,now) or not B.available('action') or now<nextRequest or #exactQueue>=980 then return nil end
+--- HK266/Complete_Embedded_Source/ServerStorage/HeelKawn/Person.luau
++++ HK267/Complete_Embedded_Source/ServerStorage/HeelKawn/Person.luau
+@@ -499,7 +499,7 @@
+ function Person:sparkEvent(tick,kind,data)
+     local s=self:sparkState()
+     local event={tick=tick,kind=kind,data=data}
+-    if Person.hostObservationScope and (kind=='projectMaterialReceipt' or kind=='physicalPaymentObserved' or kind=='physicalGeometryObserved' or kind=='physicalAccessObserved' or kind=='physicalBenchOutputObserved' or kind=='purposeFulfilled' or kind=='physicalBedRestObserved' or kind=='physicalMiningObserved' or kind=='physicalChestTransferObserved' or kind=='physicalCookingObserved' or kind=='physicalPileToolObserved' or kind=='physicalPersonToolObserved' or kind=='physicalPersonStackObserved' or kind=='physicalRepairObserved' or kind=='physicalEatingObserved' or kind=='physicalToolExhaustedObserved') then
++    if Person.hostObservationScope and (kind=='projectMaterialReceipt' or kind=='physicalPaymentObserved' or kind=='physicalGeometryObserved' or kind=='physicalAccessObserved' or kind=='physicalBenchOutputObserved' or kind=='purposeFulfilled' or kind=='physicalBedRestObserved' or kind=='physicalMiningObserved' or kind=='physicalChestTransferObserved' or kind=='physicalCookingObserved' or kind=='physicalPileToolObserved' or kind=='physicalPersonToolObserved' or kind=='physicalPersonStackObserved' or kind=='physicalRepairObserved' or kind=='physicalEatingObserved' or kind=='physicalToolExhaustedObserved' or kind=='quarryObservation' or kind=='hearthFuelObserved' or kind=='hearthWarmthObserved' or kind=='hearthRestObserved' or kind=='buildDeadlineObserved') then
+         local scope=Person.hostObservationScope()
+         if scope then event.hostRun=scope.run;event.hostBranch=scope.branch end
+     end
+--- HK266/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/CreatorBoardUI.luau
++++ HK267/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/CreatorBoardUI.luau
+@@ -193,11 +193,11 @@
+  local function pct(v) return type(v)=='number' and tostring(math.floor(v*100+.5))..'%' or 'not recorded' end
+  lines[#lines+1]='Food fullness '..pct(needs.hunger)..' | Energy '..pct(needs.energy)..' | Warmth '..pct(needs.warmth)
+  lines[#lines+1]='Carried: Wood '..qty(inv.wood)..' | Stone '..qty(inv.stone)..' | Fiber '..qty(inv.fiber)..' | Food '..qty(inv.food)..' | Berries '..qty(inv.berries)
+- lines[#lines+1]='Remembered own chest: Wood '..qty(stored.wood or 0)..' | Stone '..qty(stored.stone or 0)..' | Fiber '..qty(stored.fiber or 0)..' (not verified live)'
++ lines[#lines+1]='Remembered own chest: Wood '..qty(stored.wood)..' | Stone '..qty(stored.stone)..' | Fiber '..qty(stored.fiber)..' (not verified live)'
+  local costs=e.materialCosts or {};local kinds={};for k in pairs(costs) do kinds[#kinds+1]=k end;table.sort(kinds)
+  for _,k in ipairs(kinds) do
+   local cost=costs[k];local parts={};local keys={};for resource in pairs(cost) do keys[#keys+1]=resource end;table.sort(keys)
+-  for _,resource in ipairs(keys) do parts[#parts+1]=resource..' '..qty(inv[resource])..' carried + '..qty(stored[resource] or 0)..' stored / '..qty(cost[resource])..' required' end
++  for _,resource in ipairs(keys) do parts[#parts+1]=resource..' '..qty(inv[resource])..' carried + '..qty(stored[resource])..' stored / '..qty(cost[resource])..' required' end
+   if #parts>0 then lines[#lines+1]=k..': '..table.concat(parts,', ') end
+  end
+  lines[#lines+1]='Remembered storage must be reached and retrieved. Shared supplies, kits, site and access are separate.'
+@@ -212,7 +212,9 @@
+  if r.actionProposal then body.Text='ACTION PROPOSAL (not a command)\n'..tostring(r.proposalStatus)..'\n\n'..body.Text end
+  if r.repeated then body.Text=body.Text..'\n\nRepeated advice; retained as a separate observation.' end
+  if meeting then body.Text=body.Text..'\n\nContributors: '..tostring(#(meeting.turns or {})) end
+- if showEvidence then local ok,evidence=pcall(function() return game:GetService('HttpService'):JSONEncode(r.evidence) end);body.Text=body.Text..'\n\n'..evidenceSummary(r.evidence)..'\n\n--- Recorded input (not part of the letter) ---\nModel: '..r.model..' | Trace: '..tostring(r.traceId or 'legacy')..' | Context SHA-256: '..tostring(r.contextDigest or 'legacy')..'\n'..(ok and evidence or 'Unavailable') end
++ -- Separate recorded quantities from authored prose, even with detailed evidence closed.
++ body.Text=body.Text..'\n\n'..evidenceSummary(r.evidence)
++ if showEvidence then local ok,evidence=pcall(function() return game:GetService('HttpService'):JSONEncode(r.evidence) end);body.Text=body.Text..'\n\n--- Recorded input (not part of the letter) ---\nModel: '..r.model..' | Trace: '..tostring(r.traceId or 'legacy')..' | Context SHA-256: '..tostring(r.contextDigest or 'legacy')..'\n'..(ok and evidence or 'Unavailable') end
+  measureReader();scroll.CanvasPosition=Vector2.new(0,0);markSelection()
+ end
+ evidenceButton.Activated:Connect(function()showEvidence=not showEvidence;evidenceButton.Text=showEvidence and 'Hide evidence' or 'Show evidence';if selectedRow then local y=scroll.CanvasPosition.Y;show(selectedRow);scroll.CanvasPosition=Vector2.new(0,clampScroll(y,scroll.CanvasSize.Y.Offset,scroll.AbsoluteWindowSize.Y)) end end)
+--- HK266/model_bridge.py
++++ HK267/model_bridge.py
+@@ -12,7 +12,7 @@
+ from Review.HK250E.stage2_ledger import Ledger, Outbox, SCHEMA
+ from Review.HK250E.report_evidence import affordability, need_evidence
+ from host_provenance import validate_host, bind_run
+-from experience_context import recall, pack
++from experience_context import recall, pack, settlement_experiences
+ from project_reasoning import legacy_projection, validate_project, typed_projection, recent_exact, measured_project_transfers, project_tradeoffs, physical_observations, physical_stage_comparison, measured_use, measured_storage, comparable_mining, measured_pile_tools, measured_life_events, current_tool_context
+ 
+ def exact_ledger(root):
+@@ -34,7 +34,7 @@
+ 
+ MODEL='qwen3.5:9b'
+ PROTOCOL=242  # wire-compatible so a running 242 world can reconnect
+-BUILD=266
++BUILD=267
+ INFERENCE_TIMEOUT=240
+ PIN_PATH=Path(os.environ.get('LOCALAPPDATA',str(ROOT)))/'HeelKawn'/'GenesisBridge'/'model_identity.json'
+ DATA=ROOT/'Resident_Minds'
+@@ -332,6 +332,8 @@
+             row['storageNote']='Remembered personal chest and communal observations are not payment or verified current access. A zero stockpile observation does not establish a world-wide scarcity.'
+         ctx['derivedEvidence']['competingBudgets']=legacy_projection(p)
+         if 'hostContext' in p:ctx['derivedEvidence']['hostContinuityNote']='Host-reported lineage, not authenticated ownership. Physical mutation persistence unavailable. A fork has independent live receipt scope. Older personal events are historical; do not combine physical stages from different run groups or treat unknown legacy scope as current.'
++        settlement=settlement_experiences(evidence_input)
++        if settlement:ctx['derivedEvidence']['settlementExperiences']=settlement
+         life=measured_life_events(evidence_input)
+         if life:ctx['derivedEvidence']['measuredLifeEvents']=life
+         use=measured_use(evidence_input)
+@@ -385,6 +387,8 @@
+             prompt=pack(ctx,p,kind)
+             if kind=='action' and any(k in prompt['derivedEvidence'] for k in ('comparableMining','measuredLifeEvents','currentToolContext')):
+                 system+=' When relevant to an offered action, weigh observed yield per commit, energy, wear, measured repair inputs and present affordability separately. Do not assume custody from past transfers, compare per-time efficiency without timing, or claim a repair/meal occurred from crafting alone. A measured stack gift is a historical transfer, not a price, current peer stock, or future consent. Choose freely; survival needs may take precedence.'
++            if 'settlementExperiences' in prompt['derivedEvidence']:
++                system+=' SettlementExperiences are earlier observations. A quarry gain is a measured carried change, never present inventory or proof of a remaining deposit. A deferral is not world-wide scarcity. Hearth fuel, sampled warmth and arrival do not establish a meeting or durable heat. A construction deadline and its wait counts are not a causal diagnosis. Do not substitute earlier amounts for current ownInventory.'
+             messages=[{'role':'system','content':system},{'role':'user','content':dump(prompt)}]
+             if hasattr(backend,'resident_response'):
+                 count=0
+--- HK266/experience_context.py
++++ HK267/experience_context.py
+@@ -11,7 +11,7 @@
+ HISTORY_FIELDS=('pastRecordedObservations','pastIntentionsAndLetters','recordedOutcomes')
+ EVENT_FAMILY={
+  'physicalPaymentObserved':'construction','physicalGeometryObserved':'construction','physicalAccessObserved':'construction','physicalBenchOutputObserved':'tools',
+- 'physicalBedRestObserved':'rest','hearthWarmthObserved':'rest','hearthRestObserved':'rest','hearthFuelObserved':'rest','quarryObservation':'mining','physicalMiningObserved':'mining','physicalChestTransferObserved':'storage','projectMaterialReceipt':'storage',
++ 'physicalBedRestObserved':'rest','hearthWarmthObserved':'rest','hearthRestObserved':'rest','hearthFuelObserved':'rest','buildDeadlineObserved':'construction','quarryObservation':'mining','physicalMiningObserved':'mining','physicalChestTransferObserved':'storage','projectMaterialReceipt':'storage',
+  'physicalCookingObserved':'food','physicalEatingObserved':'food','physicalPileToolObserved':'tools','physicalPersonToolObserved':'tools','physicalRepairObserved':'tools','physicalToolExhaustedObserved':'tools','physicalPersonStackObserved':'economy'}
+ FIELD_FAMILY={'physicalStageComparison':'construction','physicalConstruction':'construction','activeProject':'construction','projectTransfers':'storage','measuredStorage':'storage','measuredUse':'mining','comparableMining':'mining','measuredPileTools':'tools','measuredLifeEvents':'economy','currentToolContext':'tools','competingBudgets':'construction'}
+ WORDS={'construction':('construct','build','furnish','workbench','bed','chest','garden','roof','wall','floor','project','supply'), 'storage':('storage','chest','withdraw','deposit','retrieve','supply','material'), 'mining':('mine','mining','stone','ore','pickaxe','quarry','excavate','shovel'), 'tools':('tool','repair','pickaxe','axe','bench','commission','craft'), 'rest':('rest','sleep','bed','energy','warmth','hearth'), 'food':('eat','food','cook','meal','forage','hunger','berry'), 'economy':('give','trade','deliver','gift','exchange','commission','material','supply')}
+@@ -99,6 +99,7 @@
+     def score(k):
+         if k=='physicalStageComparison':return 100
+         if k=='exactHistory':return 25
++        if k=='settlementExperiences':return 30+max(scores['mining'],scores['rest'],scores['construction'])
+         if k=='measuredLifeEvents':return 12+max(scores['economy'],scores['food'],scores['tools'])
+         if k=='measuredUse':return 12+max(scores['rest'],scores['food'],scores['mining'])
+         return 10+scores.get(FIELD_FAMILY.get(k,''),0)
+@@ -111,3 +112,55 @@
+     prompt['contextSelection']={'omittedCount':len(omitted),'omitted':omitted,'note':'Bounded context; omitted evidence is unknown, not absent in the world. Full current observation is retained in the local trace.'}
+     if size(prompt)>budget:raise ValueError('Mandatory current facts/exact offers exceed model input budget; no option removed or altered')
+     return prompt
++
++
++def settlement_experiences(p, limit=6):
++    """Compact typed evidence for quarry, hearth and construction deadlines.
++
++    A current-run historical measurement is not a live inventory reading, and a
++    deadline is not a diagnosis. Refuse malformed and conflicting event identities.
++    """
++    import math
++    from project_reasoning import quantity, name
++    def fraction(v):return type(v) in (int,float) and math.isfinite(v) and 0<=v<=1
++    out={}; conflicts=set(); scores=relevance(p)
++    events=p.get('personalEvents') or []
++    if not isinstance(events,list):return []
++    for e in events:
++        if not isinstance(e,dict) or not isinstance(e.get('data'),dict):continue
++        at=e.get('tick');kind=e.get('kind');d=e['data'];scope=observation_scope(p,e)
++        if not isinstance(kind,str) or not scope or scope[2]!='current_run' or type(at) is not int or not 0<=at<=p['tick']:continue
++        row={'kind':kind,'tick':at,'scope':'same-run historical observation, not current state'}
++        family='rest';target=None
++        if kind=='quarryObservation':
++            family='mining';target=d.get('cell','deferred')
++            if 'reason' in d and isinstance(d['reason'],str) and 0<len(d['reason'])<=240 and not any(k in d for k in ('amount','carriedAfter','carriedBefore')):
++                row.update(status='deferred',reason=d['reason'])
++            elif (d.get('resource') in ('stone','earth') and type(d.get('amount')) is int and d['amount']==1 and name(d.get('cell')) and name(d.get('tool')) and quantity(d.get('carriedBefore')) and quantity(d.get('carriedAfter')) and d['carriedAfter']-d['carriedBefore']==1):
++                if 'artifact' in d and not name(d['artifact']):continue
++                if not all(quantity(d.get(k)) for k in ('bodyEpoch','controlEpoch')):continue
++                s=p.get('exactScope') or {}
++                if s and (d['bodyEpoch']!=s.get('body') or d['controlEpoch']!=s.get('control')):continue
++                row.update(status='measured_gain',**{k:d[k] for k in ('resource','amount','cell','tool','carriedBefore','carriedAfter','artifact') if k in d})
++            else:continue
++        elif kind in ('hearthFuelObserved','hearthWarmthObserved','hearthRestObserved'):
++            if not quantity(d.get('componentId')) or d['componentId']==0 or not name(d.get('incarnation')):continue
++            target=(d['componentId'],d['incarnation']);row.update(componentId=target[0],incarnation=target[1])
++            if kind=='hearthFuelObserved' and type(d.get('woodConsumed')) is int and d['woodConsumed']==1 and type(d.get('burnUntil')) is int and d['burnUntil']==at+240:
++                if 'woodBefore' in d or 'woodAfter' in d:
++                    if not quantity(d.get('woodBefore')) or not quantity(d.get('woodAfter')) or d['woodBefore']-d['woodAfter']!=1:continue
++                    row.update(woodBefore=d['woodBefore'],woodAfter=d['woodAfter'],woodConsumed=1,burnUntil=d['burnUntil'],status='measured_fuel_debit')
++                else:row.update(woodConsumed=1,burnUntil=d['burnUntil'],status='reported_paid_fuel')
++            elif kind=='hearthWarmthObserved' and fraction(d.get('warmthBefore')) and fraction(d.get('warmthAfter')) and d['warmthAfter']>d['warmthBefore'] and abs(d['warmthAfter']-min(1,d['warmthBefore']+.07))<1e-6:
++                row.update(warmthBefore=d['warmthBefore'],warmthAfter=d['warmthAfter'],status='measured_warmth_sample')
++            elif kind=='hearthRestObserved' and fraction(d.get('warmth')):row.update(warmth=d['warmth'],status='reported_arrival')
++            else:continue
++        elif kind=='buildDeadlineObserved':
++            family='construction';target=d.get('project')
++            if not name(target) or d.get('action') not in ('construct','furnish') or not all(quantity(d.get(k)) for k in ('age','phaseAge','routeWait','stationary')) or not name(d.get('reason')):continue
++            row.update(status='deadline_only',**{k:d[k] for k in ('action','project','age','phaseAge','routeWait','stationary','reason')})
++        else:continue
++        key=(kind,at,str(target));old=out.get(key)
++        if old and old[1]!=row:conflicts.add(key)
++        else:out[key]=(scores.get(family,0),row)
++    return [row for _,row in sorted((v for k,v in out.items() if k not in conflicts),key=lambda r:(r[0],r[1]['tick']),reverse=True)[:limit]]
+--- HK266/launch_heelkawn.py
++++ HK267/launch_heelkawn.py
+@@ -4,7 +4,7 @@
+ import model_bridge as b
+ from verify_release import verify
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_266_Settlement_Hearths.rbxlx'
++WORLD=ROOT/'HeelKawn_267_Grounded_Settlements.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+@@ -48,7 +48,7 @@
+     for old,new in [('local relayUrl = ""','local relayUrl = '+json.dumps(url)),('local relayToken = ""','local relayToken = '+json.dumps(token))]:
+         if text.count(old)!=1:raise ValueError('Unexpected place template')
+         text=text.replace(old,new,1)
+-    target=source.with_name('HeelKawn_266_HTTPS_PRIVATE.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
++    target=source.with_name('HeelKawn_267_HTTPS_PRIVATE.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
+ 
+ def start_relay(fp):
+     print('OPTIONAL INTERNET MODE: world observations and model replies travel through Cloudflare HTTPS. Qwen and its weights remain local. Never share or publish the generated private place.',flush=True)
+--- HK266/verify_release.py
++++ HK267/verify_release.py
+@@ -4,7 +4,7 @@
+ ROOT=Path(__file__).resolve().parent
+ 
+ def verify(root=ROOT):
+-    root=Path(root);manifest=json.loads((root/'MANIFEST_266.json').read_text(encoding='utf-8'))
++    root=Path(root);manifest=json.loads((root/'MANIFEST_267.json').read_text(encoding='utf-8'))
+     failures=[]
+     for name,expected in manifest['launch_sha256'].items():
+         path=root/name
+--- /dev/null
++++ HK267/test267.py
+@@ -0,0 +1,56 @@
++import copy,json,tempfile,unittest
++from pathlib import Path
++from lua_test_harness import run,extract
++from test253 import trans
++from test265 import PRE,Q
++from test252 import Fake
++from test258 import obs,ev
++from test261 import context
++from experience_context import settlement_experiences,pack,recall
++import model_bridge as bridge
++P=Path(__file__).parent;S=P/'Complete_Embedded_Source'
++W=(S/'ServerScriptService/HeelKawnWorld.luau').read_text();B=(S/'ServerStorage/HeelKawn/GenesisBrain.luau').read_text();PERSON=(S/'ServerStorage/HeelKawn/Person.luau').read_text();BOARD=(S/'ServerStorage/HeelKawn/CreatorBoard.luau').read_text();UI=(S/'StarterPlayer/StarterPlayerScripts/CreatorBoardUI.luau').read_text()
++def quarry():return ev('quarryObservation',dict(resource='stone',amount=1,cell='1:2:3',tool='woodPickaxe',artifact='p1',carriedBefore=2,carriedAfter=3))
++def warmth():return ev('hearthWarmthObserved',dict(componentId=1,incarnation='x',warmthBefore=.9,warmthAfter=.97))
++def deadline():return ev('buildDeadlineObserved',dict(action='furnish',project='bed',age=100,phaseAge=70,routeWait=40,stationary=20,reason='Route calculation deadline'))
++class Quarry(unittest.TestCase):
++ def test_visible_face_and_artifact_bound(self):run(PRE+Q+'''resource='stone';local t=Survival.quarryOption(p);assert(t.quarryResource=='stone' and t.quarryToolId=='p1' and t.quarryCell=='cell');p.task=t;pick.id='replacement';Survival.quarryStep(p,t);assert(calls==0 and p.task==nil and events[1].reason:find('changed'))''')
++ def test_changed_face_no_first_commit(self):run(PRE+Q+'''local t=Survival.quarryOption(p);resource='stone';p.task=t;Survival.quarryStep(p,t);assert(calls==0 and p.inventory.stone==0 and p.task==nil)''')
++ def test_remote_survey_may_observe_different_material(self):run(PRE+Q+'''local site=Survival.quarrySite(p);p.quarrySite=site;root.Position=v(5,13,0);local t=Survival.quarryOption(p);assert(t.quarryResource=='unobserved');root.Position=site.stand;resource='stone';p.task=t;Survival.quarryStep(p,t);assert(calls==1 and p.inventory.stone==1 and events[1].artifact=='p1' and events[1].carriedAfter-events[1].carriedBefore==1)''')
++ def test_travel_and_work_distinguished(self):run(PRE+Q+'''resource='stone';local t=Survival.quarryOption(p);t.quarryBatch=true;p.task=t;simTick=279;Survival.quarryStep(p,t);assert(t.quarryArrivedTick==279 and calls==1);simTick=281;Survival.quarryStep(p,t);assert(calls==2 and p.task==t);simTick=370;Survival.quarryStep(p,t);assert(calls==2 and not p.task and events[#events].reason=='Quarry work deadline after arrival')''')
++ def test_no_tool_or_capacity_is_reported(self):run(PRE+Q+'''local t=Survival.quarryOption(p);p.task=t;tools.Shovel=nil;Survival.quarryStep(p,t);assert(calls==0 and events[1].reason:find('Required tool'))''')
++ def test_expiry_and_project_mapping(self):self.assertIn('if age<=270 then return false end',W);self.assertIn('t.intentProjectId=q.id;t.intentProjectKind=d.intentKind',W);self.assertIn('for k,v in pairs(d) do',extract(W,'function Survival.taskFromDesire','-- Plan a backpack'))
++class Offers(unittest.TestCase):
++ def test_actual_description_and_stale_tool(self):
++  f=extract(B,'local exactSerial,objectSerial','local function queueExact')
++  run('''local B={session=function()return 'run' end};local function finite(n)return type(n)=='number' end;local Exact={freeze=function(scope,selected) return {},{{token='o1',action=selected[1].action,target=selected[1].target,incarnation=selected[1].incarnation}} end};'''+f+'''local d={type='excavateVoxel',weight=1,quarry=true,quarryResource='stone',quarryToolType='woodPickaxe',quarryToolId='p1',quarryCell='cell',quarryBatch=true,quarryTarget=8,intentKind='hearth',prerequisiteItem='stone'};local a=describe(d);assert(a.detail:find('artifact=p1') and a.detail:find('stoneTarget=8') and a.detail:find('intentKind=hearth') and a.detail:find('face=stone'));d.quarryToolId='p2';assert(describe(d).preconditions~=a.preconditions)''')
++ def test_stale_response_skips_offer_encoding(self):
++  from test252 import PRE as E, B as OLD_B
++  E=E.replace(OLD_B,B,1)
++  run(E+"begin();now=121;B.fairTurn=function()return false end;opts[1]=setmetatable({type='construct',weight=1},{__pairs=function()error('should not inspect stale offer')end});assert(not B.advice(p,opts,11,C,'clear'))")
++ def test_selection_deadline_reason(self):
++  from test252 import PRE as E, B as OLD_B
++  E=E.replace(OLD_B,B,1)
++  run(E+'''begin();now=121;local ok,reason=B.pendingReview(p,11,'clear');assert(not ok and reason:find('120%-second'));assert(not B.advice(p,opts,11,C,'clear'));B.flushExact();cb();assert(events[1].reason:find('120%-second'))''')
++class Evidence(unittest.TestCase):
++ def test_fuel_paired_wood_debit(self):
++  e=ev('hearthFuelObserved',dict(componentId=1,incarnation='x',woodConsumed=1,burnUntil=250,woodBefore=2,woodAfter=1));self.assertEqual(settlement_experiences(obs(e))[0]['status'],'measured_fuel_debit');e['data']['woodAfter']=2;self.assertEqual(settlement_experiences(obs(e)),[])
++ def test_quarry_requires_delta_not_just_claim(self):
++  q=quarry();self.assertEqual(settlement_experiences(obs(q))[0]['status'],'measured_gain');q['data']['carriedAfter']=2;self.assertEqual(settlement_experiences(obs(q)),[])
++ def test_no_unstamped_or_wrong_run(self):
++  q=quarry();q.pop('hostRun');q.pop('hostBranch');self.assertEqual(settlement_experiences(obs(q)),[]);q=quarry();q['hostRun']='e'*32;self.assertEqual(settlement_experiences(obs(q)),[])
++ def test_reject_epoch_and_conflicting_cell(self):
++  q=quarry();r=copy.deepcopy(q);r['data'].update(carriedBefore=8,carriedAfter=9);self.assertEqual(settlement_experiences(obs(q,r)),[]);q['data']['bodyEpoch']=99;self.assertEqual(settlement_experiences(obs(q)),[])
++ def test_heat_is_sample_not_meeting(self):
++  p=obs(warmth(),ev('hearthFuelObserved',dict(componentId=1,incarnation='x',woodConsumed=1,burnUntil=250)),ev('hearthRestObserved',dict(componentId=1,incarnation='x',warmth=.8)));self.assertEqual({r['status'] for r in settlement_experiences(p)},{'reported_arrival','reported_paid_fuel','measured_warmth_sample'});p['personalEvents'][0]['data']['warmthAfter']=1;self.assertEqual(len(settlement_experiences(p)),2)
++ def test_deadline_is_not_physical_cause(self):self.assertEqual(settlement_experiences(obs(deadline()))[0]['status'],'deadline_only')
++ def test_run_stamp_for_real_event_and_board(self):
++  f=extract(PERSON,'function Person:sparkState()','function Person:sparkObserve');run('local Person={hostObservationScope=function()return {run="R",branch="B"}end};'+f+'''local p=setmetatable({identityKey='A',fullName=function()return 'A'end},{__index=Person});for _,k in ipairs({'quarryObservation','hearthWarmthObserved','hearthFuelObserved','hearthRestObserved','buildDeadlineObserved'}) do p:sparkEvent(1,k,{carriedBefore=0,carriedAfter=1}) end;p:sparkEvent(1,'ordinary',{});local B=(function()\n'''+trans(BOARD)+'''\nend)();local r=B.snapshot(p,1,{});for i=1,5 do assert(r.personalEvents[i].hostRun=='R' and r.personalEvents[i].hostBranch=='B')end;assert(not r.personalEvents[6].hostRun)''')
++ def test_integrated_projection_keeps_inventory_distinct(self):
++  p=obs(quarry(),warmth(),deadline());p['ownInventory']['stone']=0;f=Fake()
++  with tempfile.TemporaryDirectory() as d:bridge.ResidentMind(d,p).infer('action',p,f)
++  ctx=json.loads(f.calls[0][0][-1]['content']);self.assertEqual(ctx['observation']['ownInventory']['stone'],0);self.assertEqual(len(ctx['derivedEvidence']['settlementExperiences']),3)
++ def test_crowded_prompt_preserves_compact_evidence(self):
++  p=obs(quarry(),warmth(),deadline());p['personalEvents'] += [{'kind':'ordinary','data':{'text':'x'*2000}}]*10;d={'settlementExperiences':settlement_experiences(p)};r=pack(context(p,d),p,'action');self.assertEqual(r['derivedEvidence']['settlementExperiences'],d['settlementExperiences']);self.assertEqual(r['observation']['exactOptions'],p['exactOptions'])
++ def test_unknown_storage_not_displayed_as_zero(self):self.assertNotIn('qty(stored.wood or 0)',UI);self.assertIn("body.Text=body.Text..'\\n\\n'..evidenceSummary(r.evidence)",UI)
++if __name__=='__main__':unittest.main()
+--- /dev/null
++++ HK267/build267.py
+@@ -0,0 +1,47 @@
++"""Rebuild candidate from exact HK266 ZIP and edited source; verify world data and inherited files."""
++from pathlib import Path
++from lxml import etree as E
++import hashlib,json,zipfile,difflib,sys
++P=Path(__file__).resolve().parent
++base=Path(sys.argv[1]);oldname='HeelKawn_266_Settlement_Hearths.rbxlx';newname='HeelKawn_267_Grounded_Settlements.rbxlx'
++sha=lambda b:hashlib.sha256(b).hexdigest()
++expected={'ServerScriptService/HeelKawnWorld','ServerStorage/HeelKawn/GenesisBrain','ServerStorage/HeelKawn/Person','ServerStorage/HeelKawn/CreatorBoard','StarterPlayer/StarterPlayerScripts/CreatorBoardUI'}
++def scripts(t):
++ d={}
++ for s in t.xpath('//Item/Properties/ProtectedString[@name="Source"]'):
++  x=s.getparent().getparent();n=[]
++  while x is not None and x.tag=='Item':
++   n.append(x.findtext('Properties/string[@name="Name"]') or x.get('class'));x=x.getparent()
++  k='/'.join(reversed(n));assert k not in d;d[k]=s
++ return d
++with zipfile.ZipFile(base) as z:
++ assert z.testzip() is None
++ for row in z.read('SHA256SUMS.txt').decode().splitlines():
++  h,n=row.split('  ',1);assert sha(z.read(n))==h,n
++ manifest=json.loads(z.read('MANIFEST_266.json'));raw=z.read(oldname);assert sha(raw)==manifest['candidate_sha256']
++ t=E.fromstring(raw);m=scripts(t);old={k:v.text or '' for k,v in m.items()};assert len(old)==46
++ assert all(z.read('Complete_Embedded_Source/'+k+'.luau').decode()==s and sha(s.encode())==manifest['source_sha256'][k] for k,s in old.items())
++ new={k:(P/'Complete_Embedded_Source'/(k+'.luau')).read_text() for k in m};assert {k for k in m if new[k]!=old[k]}==expected
++ for k in expected:m[k].text=E.CDATA(new[k])
++ E.ElementTree(t).write(str(P/newname),encoding='utf-8',xml_declaration=False)
++ v=E.parse(str(P/newname));assert {k:s.text or '' for k,s in scripts(v).items()}==new
++ a=E.fromstring(raw)
++ for q in (a,v):
++  for item in scripts(q).values():item.text='SOURCE'
++ assert E.tostring(a,method='c14n')==E.tostring(v,method='c14n')
++ g=json.loads(z.read('GENESIS_SOURCE_MANIFEST.json'))['source_sha256'];assert len(g)==161 and all(sha((P/'Genesis_Source'/k).read_bytes())==h for k,h in g.items())
++ ref=[k for k in z.namelist() if k.startswith('Review/') and not k.endswith('/')];assert all((P/k).read_bytes()==z.read(k) for k in ref)
++ for k in ('project_reasoning.py','studio_transport.py','host_provenance.py','GenesisBrain.luau'):
++  assert (P/k).read_bytes()==z.read(k)
++ files=['Complete_Embedded_Source/'+k+'.luau' for k in sorted(expected)]+['model_bridge.py','experience_context.py','launch_heelkawn.py','verify_release.py','test267.py','build267.py','package267.py']
++ patch=[]
++ for f in files:
++  prior=z.read(f).decode().splitlines(True) if f in z.namelist() else []
++  patch.extend(difflib.unified_diff(prior,(P/f).read_text().splitlines(True),fromfile='HK266/'+f if prior else '/dev/null',tofile='HK267/'+f))
++ (P/'CHANGES_267.patch').write_text(''.join(patch))
++ launch={k:sha((P/k).read_bytes()) for k in manifest['launch_sha256'] if k!=oldname};launch[newname]=sha((P/newname).read_bytes())
++ assert {k for k,h in manifest['launch_sha256'].items() if k!=oldname and launch[k]!=h}=={'launch_heelkawn.py','verify_release.py','model_bridge.py','experience_context.py'}
++ info={**manifest,'destination':'Embodiment conversation: final integration review, no routine correspondence or user test assignment','correspondence':'267','input_archive_sha256':sha(base.read_bytes()),'base_sha256':sha(raw),'candidate_sha256':sha((P/newname).read_bytes()),'changed_scripts':sorted(expected),'unchanged_scripts':46-len(expected),'source_sha256':{k:sha(s.encode()) for k,s in new.items()},'bridge_build':267,'native_verified':False,'selected_integration_tests':333,'inherited_integration_tests':314,'new_tests':19,'reference_ledger_tests':31,'reference_durable_tests':25,'launch_sha256':launch,'active_features':manifest['active_features']+['quarry observed first face and tool identity, bounded separate travel and work deadline','run-stamped paired quarry gain and hearth fuel debit, compact historical evidence and construction deadline projection','exact freshness rejection reason and skip stale offer re-encoding','recorded inventory facts always separate from authored letters']}
++ for f in ('MANIFEST_267.json','MANIFEST.json'):(P/f).write_text(json.dumps(info,indent=2)+'\n')
++ print(f'PASS: 46 embedded scripts; {len(expected)} changed, {46-len(expected)} unchanged; equivalent non-source XML; 161 Genesis files and {len(ref)} reference files preserved. Transport and legacy test alias unchanged.')
++ print('Input archive SHA256:',sha(base.read_bytes()));print('World SHA256:',info['candidate_sha256'])
+--- /dev/null
++++ HK267/package267.py
+@@ -0,0 +1,22 @@
++from pathlib import Path
++import hashlib,zipfile,json,sys
++from verify_release import verify
++P=Path(__file__).resolve().parent;base=Path(sys.argv[1]);out=Path(sys.argv[2]);old='HeelKawn_266_Settlement_Hearths.rbxlx'
++sha=lambda b:hashlib.sha256(b).hexdigest()
++with zipfile.ZipFile(base) as z:
++ names={n for n in z.namelist() if not n.endswith('/') and n!=old}
++ assert z.testzip() is None
++ names.update(['HeelKawn_267_Grounded_Settlements.rbxlx','CHANGES_267.patch','MANIFEST_267.json','BUILD_267_RESULTS.txt','START_HERE_267.md','FAMILY_HANDOFF_267.md','OFFICIAL_CORRESPONDENCE_267.md','VERIFICATION_267.md','NATIVE_267_CHECK.md','TEST_267_INITIAL.txt','TEST_267_RECHECK.txt','TEST_267_NEW.txt','TEST_267_FINAL.txt','TEST_267_REFERENCE.txt','test267.py','build267.py','package267.py','PIPELINE_AUDIT_267.md'])
++ assert verify(P)==230
++ names.add('SHA256SUMS.txt')
++ (P/'SHA256SUMS.txt').write_text(''.join(f'{sha((P/n).read_bytes())}  {n}\n' for n in sorted(names-{'SHA256SUMS.txt'})))
++ with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED,compresslevel=6) as o:
++  for n in sorted(names):o.write(P/n,n)
++with zipfile.ZipFile(out) as z:
++ assert z.testzip() is None and set(z.namelist())==names
++ checks=z.read('SHA256SUMS.txt').decode().splitlines()
++ for row in checks:
++  h,n=row.split('  ',1);assert sha(z.read(n))==h,n
++ m=json.loads(z.read('MANIFEST_267.json'));assert all(sha(z.read(n))==h for n,h in m['launch_sha256'].items())
++ assert len([n for n in z.namelist() if n.endswith('.rbxlx')])==1
++print(f'PASS: {out.name}; {len(names)} entries; {len(checks)} SHA-256 checks; CRC verified; {out.stat().st_size:,} bytes')

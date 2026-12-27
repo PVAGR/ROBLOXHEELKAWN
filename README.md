@@ -1,0 +1,30 @@
+# HeelKawn — All Existence
+
+**Permanent Roblox development repository | HK364 gameplay candidate | Richard Torres**
+
+This repository is private development material, not a published Roblox experience or an open-source license. The goal is a persistent living universe driven by independent inhabitants, physical consequences, knowledge and history. They are all Truman.
+
+## Start here
+
+- Play: run `START_HEELKAWN.bat` once, keep the launcher open, and press Play in the Studio window it opens. Existing saves remain outside this repository.
+- Git: run `SETUP_REPOSITORY.bat` once. It checks the release, initializes local Git if necessary, prepares the first commit and configures the GitHub remote. It never pushes. Make the GitHub repository private before publishing any files.
+- Develop: use this same root for every update. Read `AGENTS.md`, `00_READ_FIRST.md`, `BUILD_VERSION.txt` and `DEVELOPMENT_STATUS.md`. Do not clone/copy a different working folder each revision.
+
+## Authoritative layout
+
+| Path | Purpose |
+|---|---|
+| `Game/HeelKawn_315_BeyondTheVeil.rbxlx` | Current canonical place. Legacy filename is intentional. |
+| `Game/Complete_Embedded_Source/` | Editable Luau source mirror (80 scripts). |
+| `Game/Genesis_Source/` | Resident intelligence source. |
+| `Game/MANIFEST_UNIFIED.json` | Byte-level runtime integrity authority. |
+| `Game/WideTerrain/` | Existing terrain data. |
+| `Art/` | Editable Blender masters, exports, review records and original art briefs. |
+| `docs/Creator_Notes/` | Creative history and original project manuscripts. |
+| `Studio/Archive/` | Historical place only; never launch it as current. |
+| `docs/FINAL_REPOSITORY_VERIFICATION.md` | Latest gameplay candidate evidence and limitations. |
+| `docs/REPOSITORY_SETUP.md` | Local Git setup, backups, and safe update procedure. |
+
+Current gameplay candidate is HK364, with internal compatibility correspondence 347. Autonomous housing and ordinary furnishings now use modular planning and paid local work. Autonomous workshops also use modular planning and paid local work. Explicit player blueprints and legacy saved structures remain. Native Roblox Studio acceptance remains outstanding. The source includes earlier prototypes and historical tests; their existence is not proof of active functionality.
+
+**Live. Create. Love.**

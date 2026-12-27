@@ -1,0 +1,4 @@
+# HK309 verification
+Six focused actual-source Lua 5.4 adapter tests fail against HK308 and pass against HK309. The 25 inherited HK305–308 focused tests pass; all 64 script chunks parse after adaptation. See Results_309. No native Studio, GPU, Qwen inference or physical save/restore run. Historical native evidence is retained, not represented as HK309 results. The complete historical test collection was not rerun. The portable launcher and rebuild results are recorded separately in Results_309.
+
+Rebuild verified 64 embedded scripts, unchanged non-source XML, all 229 terrain pages, 161 original Genesis hashes and one canonical place. The portable named-world test printed both PASS assertions (local HTTP and two WebSockets connected; checkpoint retained after launcher returned), but the outer Python process did not terminate within 200 seconds. This is an incomplete process-level result, not a fully passing launcher suite. No native restoration was tested.

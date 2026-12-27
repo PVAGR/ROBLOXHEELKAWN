@@ -1,0 +1,3 @@
+# HK306 family handoff
+
+Canonical engineering candidate: HeelKawn_306_CommonGround.rbxlx; primary launcher START_HEELKAWN.bat. Active changes in HeelKawnWorld, ResidentMind, GenesisBrain, Stewardship, Township, FirstLight, model_bridge.py, named_worlds.py, launch_unified.py, launch_heelkawn.py. Existing world serializer and checkpoint Store retained. Source and rebuilt world synchronized. Use named world slots for persistent qualification; direct place is disposable. Previous HK305 reports and evidence retained. See official correspondence for precise scope and unresolved defects, native checks for the release gate, and receiving prompt. Do not merge older HK289 into HK306. Do not treat historical test counts as newly executed. No actual native execution here.

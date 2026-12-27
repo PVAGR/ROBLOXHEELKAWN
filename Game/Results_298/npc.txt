@@ -1,0 +1,38 @@
+[HeelKawnDuplication] host ready (EntityDuplication + EntityCombat frameworks armed)
+[HeelKawnWorld] Kernel.init done, tick=0
+[EnvironmentAlignment] Grid initialized: 25x25 cells, cellSize=50
+[HeelKawn] Founding biomes: 12 cacti, 12 jungle berries, 10 greatwood, 10 frost berries
+[HeelKawn] Sunlight island: 24 berry bushes, 24 stone nodes
+[HeelKawn] Lunar island: 24 berry bushes, 24 stone nodes
+[HeelKawnWorld] Restoring world from save...
+[EnvironmentAlignment] Imported grid: 0 cells, global alignment=0.0
+[WorldPersistence] Imported state: tick=658, Frashokereti achieved=false
+[WorldMemory] Imported 78 chronicle lines, 40 memory units
+[HeelKawnWorld] World restored: 10 people, Year 1, Tick 658
+[Hearth] Shared world and player autosave active
+PASS server startup	10	69	80	174
+[HeelKawnWorld] Restored player TestPlayer from save (alignment=36.7, profession=Miner)
+PASS player registered
+PASS heartbeat	Starting simulation	0
+UI	FirstLight
+UI	HeelKawnPlayerUI
+UI	HeelKawnInterface
+UI	HeelKawnOnboarding
+UI	FieldBook
+UI	Origins
+UI	RiverHall
+UI	Peoples
+UI	Chronicle
+UI	CreatorBoardUI
+UI	HeelKawnAmbience
+UI	HeelKawnChatUI
+UI	HeelKawnDreamVeil
+[HeelKawnDuplicateUI] test panel active (Studio only)
+UI	HeelKawnDuplicateUI
+UI	HeelKawnLabels
+UI	HeelKawnObserver
+PASS NPC replaced stalled survey, chose clear ground, paid for whole house
+PASS blocked pack releases surplus fiber, hearth seeks real stone	mine
+PASS NPC built a complete workshop with restored component references
+World committed | generation 14 | bytes 312006
+PASS npc generation 14 tick 662 bytes 312006 socket requests 30

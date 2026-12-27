@@ -1,0 +1,38 @@
+[HeelKawnDuplication] host ready (EntityDuplication + EntityCombat frameworks armed)
+[HeelKawnWorld] Kernel.init done, tick=0
+[EnvironmentAlignment] Grid initialized: 25x25 cells, cellSize=50
+[HeelKawn] Founding biomes: 12 cacti, 12 jungle berries, 10 greatwood, 10 frost berries
+[HeelKawn] Sunlight island: 24 berry bushes, 24 stone nodes
+[HeelKawn] Lunar island: 24 berry bushes, 24 stone nodes
+[HeelKawnWorld] Restoring world from save...
+[EnvironmentAlignment] Imported grid: 0 cells, global alignment=0.0
+[WorldPersistence] Imported state: tick=211, Frashokereti achieved=false
+[WorldMemory] Imported 33 chronicle lines, 24 memory units
+[HeelKawnWorld] World restored: 10 people, Year 1, Tick 211
+[Hearth] Shared world and player autosave active
+PASS server startup	10	69	80	174
+[HeelKawnWorld] Restored player TestPlayer from save (alignment=7, profession=Miner)
+PASS player registered
+PASS HK295 founders, supplies, memories, trips, player and village councils
+PASS verified restart before advancing time	211	10	1
+World committed | generation 7 | bytes 221826
+[HeelKawnDuplication] host ready (EntityDuplication + EntityCombat frameworks armed)
+[HeelKawnWorld] Kernel.init done, tick=0
+[EnvironmentAlignment] Grid initialized: 25x25 cells, cellSize=50
+[HeelKawn] Founding biomes: 12 cacti, 12 jungle berries, 10 greatwood, 10 frost berries
+[HeelKawn] Sunlight island: 24 berry bushes, 24 stone nodes
+[HeelKawn] Lunar island: 24 berry bushes, 24 stone nodes
+[HeelKawnWorld] Restoring world from save...
+[EnvironmentAlignment] Imported grid: 0 cells, global alignment=0.0
+[WorldPersistence] Imported state: tick=211, Frashokereti achieved=false
+[WorldMemory] Imported 33 chronicle lines, 24 memory units
+[HeelKawnWorld] World restored: 10 people, Year 1, Tick 211
+[Hearth] Shared world and player autosave active
+PASS server startup	10	69	80	174
+[HeelKawnWorld] Restored player TestPlayer from save (alignment=7, profession=Miner)
+PASS player registered
+PASS verified restart before advancing time	211	10	1
+PASS original location on second read
+PASS widen generation 7 tick 211 bytes 221826 socket requests 23
+PASS reopen generation 7 tick 211 bytes 221826 socket requests 11
+PASS HK295 copy, upgrade and second read. Source unchanged.

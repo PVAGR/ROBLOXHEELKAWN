@@ -1,0 +1,37 @@
+test_bound_far_chest_memory_only_not_unrelated (test264.Supplies.test_bound_far_chest_memory_only_not_unrelated) ... ok
+test_direct_shared_material_option_and_physical_commit (test264.Supplies.test_direct_shared_material_option_and_physical_commit) ... ok
+test_fresh_empty_supply_not_repeated_or_remote (test264.Supplies.test_fresh_empty_supply_not_repeated_or_remote) ... ok
+test_mature_planted_memory_no_remote_yield_or_random_sapling (test264.Supplies.test_mature_planted_memory_no_remote_yield_or_random_sapling) ... ok
+test_owned_chest_survey_bound_identity_stale_and_retry (test264.Supplies.test_owned_chest_survey_bound_identity_stale_and_retry) ... ok
+test_partial_slice_invalid_does_not_mutate (test264.Supplies.test_partial_slice_invalid_does_not_mutate) ... ok
+test_partial_stock_commit_conserves_and_does_not_claim_build_ready (test264.Supplies.test_partial_stock_commit_conserves_and_does_not_claim_build_ready) ... ok
+test_roof_reserve_not_stored_as_surplus (test264.Supplies.test_roof_reserve_not_stored_as_surplus) ... ok
+test_active_wiring (test264.Letters.test_active_wiring) ... ok
+test_invalid_or_future_supply_rejected (test264.Letters.test_invalid_or_future_supply_rejected) ... ok
+test_shelter_next_step_cost_and_remembered_storage_in_board (test264.Letters.test_shelter_next_step_cost_and_remembered_storage_in_board) ... ok
+test_validated_actual_observation_and_prompt (test264.Letters.test_validated_actual_observation_and_prompt) ... ok
+test_existing_meeting_wiring (test266.Hearth.test_existing_meeting_wiring) ... ok
+test_heat_range_occlusion_height_identity (test266.Hearth.test_heat_range_occlusion_height_identity) ... ok
+test_no_remote_or_unfinished_fuel (test266.Hearth.test_no_remote_or_unfinished_fuel) ... ok
+test_observed_warmth_and_cap (test266.Hearth.test_observed_warmth_and_cap) ... ok
+test_paid_fuel_once_and_expiry (test266.Hearth.test_paid_fuel_once_and_expiry) ... ok
+test_hud_preview_and_restore (test266.Zones.test_hud_preview_and_restore) ... ok
+test_new_plot_public_center_and_spacing (test266.Zones.test_new_plot_public_center_and_spacing) ... ok
+test_public_hearth_outside_private_yard (test266.Zones.test_public_hearth_outside_private_yard) ... ok
+test_surplus_keeps_personal_and_project_reserves (test266.Zones.test_surplus_keeps_personal_and_project_reserves) ... ok
+test_claim_written_only_after_authoritative_payment (test268.District.test_claim_written_only_after_authoritative_payment) ... ok
+test_district_cap_rechecked_at_payment (test268.District.test_district_cap_rechecked_at_payment) ... ok
+test_far_private_not_reclassified (test268.District.test_far_private_not_reclassified) ... ok
+test_local_plan_deduplication_and_distance (test268.District.test_local_plan_deduplication_and_distance) ... ok
+test_nearby_visit_and_distant_new_plan (test268.District.test_nearby_visit_and_distant_new_plan) ... ok
+test_paid_unfinished_only_authorized_local_resume (test268.District.test_paid_unfinished_only_authorized_local_resume) ... ok
+test_shared_warming_offer_description (test268.District.test_shared_warming_offer_description) ... ok
+test_site_near_district_and_not_private (test268.District.test_site_near_district_and_not_private) ... ok
+test_disabled_screen_gui_no_invalid_visible_lookup (test265.Controls.test_disabled_screen_gui_no_invalid_visible_lookup) ... ok
+test_graphics_load_bounds (test265.Controls.test_graphics_load_bounds) ... ok
+test_keyboard_uses_same_dispatch_as_buttons (test265.Controls.test_keyboard_uses_same_dispatch_as_buttons) ... ok
+
+----------------------------------------------------------------------
+Ran 32 tests in 0.084s
+
+OK

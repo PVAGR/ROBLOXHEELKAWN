@@ -1,0 +1,2 @@
+# HK266 — SEND TO INTELLIGENCE
+This ZIP is for the intelligence-development conversation, not a new instruction to play. Send the entire ZIP there once. Start with OFFICIAL_CORRESPONDENCE_266.md. The requested reply is SEND_TO_EMBODIMENT_HK266_INTELLIGENCE_RESPONSE.zip. All changed features are active in the included playable candidate; when the integrated release is ready, normal START_HEELKAWN.bat launch retains Qwen weights. Do not overwrite old folders/saves. Verification and limits: VERIFICATION_266.md. No native Roblox or Qwen test has been performed here.

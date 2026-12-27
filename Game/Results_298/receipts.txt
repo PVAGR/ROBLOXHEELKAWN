@@ -1,0 +1,33 @@
+127.0.0.1 - - [22/Dec/2026 05:08:53] "GET /health HTTP/1.1" 200 -
+127.0.0.1 - - [22/Dec/2026 05:08:53] "GET /health HTTP/1.1" 200 -
+127.0.0.1 - - [22/Dec/2026 05:08:53] "GET /health HTTP/1.1" 200 -
+127.0.0.1 - - [22/Dec/2026 05:08:53] "GET /health HTTP/1.1" 200 -
+QWEN   confirmed response for this saved run
+SAVED   generation 1 | tick 100 | run aaaaaaaaaa | accounts 1 | residents 3 | pieces 0
+        SQLite, checkpoint digest, typed checksum and retained history verified.
+COUNCIL  The Fork + Village 1 trade | tick 80
+COUNCIL  Village 1 + Village 2 trade | tick 80
+COUNCIL  Village 2 + The Fork trade | tick 80
+PERSONAL 3 / 3 living residents have a recorded model reply in this save
+PROVEN   The Fork | residents=1 votes=2 qBallots=1 proposals=1 applied=1 letters=1 delivered=1 advice=0 errors=0
+PROVEN   Village 1 | residents=1 votes=2 qBallots=1 proposals=1 applied=1 letters=1 delivered=1 advice=0 errors=0
+PENDING  Village 2 | residents=1 votes=2 qBallots=1 proposals=1 applied=0 letters=1 delivered=1 advice=0 errors=0
+Missing evidence. Let play continue, save again and recheck. Silence or proposals alone do not prove delivery.
+Counts cover the latest saved run through its saved tick. Bridge health is live. A saved run can precede the current session.
+PENDING   live Qwen and all communities have not yet been verified together.
+QWEN   confirmed response for this saved run
+SAVED   generation 1 | tick 100 | run aaaaaaaaaa | accounts 1 | residents 3 | pieces 0
+        SQLite, checkpoint digest, typed checksum and retained history verified.
+COUNCIL  The Fork + Village 1 trade | tick 80
+COUNCIL  Village 1 + Village 2 trade | tick 80
+COUNCIL  Village 2 + The Fork trade | tick 80
+PERSONAL 3 / 3 living residents have a recorded model reply in this save
+PROVEN   The Fork | residents=1 votes=2 qBallots=1 proposals=1 applied=1 letters=1 delivered=1 advice=0 errors=0
+PROVEN   Village 1 | residents=1 votes=2 qBallots=1 proposals=1 applied=1 letters=1 delivered=1 advice=0 errors=0
+PROVEN   Village 2 | residents=1 votes=2 qBallots=1 proposals=1 applied=1 letters=1 delivered=1 advice=0 errors=0
+All monitored communities have saved evidence.
+Counts cover the latest saved run through its saved tick. Bridge health is live. A saved run can precede the current session.
+VERIFIED  live Qwen session matches all saved community checks. Check qBallots for model-backed votes.
+PASS in-game verifier distinguishes proposed from entered for all three towns
+PASS loopback HTTP health, matching installation, failed request and session checks.
+PASS simulated responses through production ResidentMind, exact entry receipts, delivered letters and verifier. No live model used.

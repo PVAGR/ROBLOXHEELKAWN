@@ -1,0 +1,2 @@
+# HK311 startup hotfix handoff
+Use this package instead of the original HK311. Do not overwrite existing saves or alter Qwen settings. Default launcher still creates a new world. Beasts.luau line 109 now uses Vector2 for ProximityPrompt.UIOffset. Keep the typed property regression fixture and rebuilt place in sync. Native play and persistence qualification remain outstanding. See VERIFICATION_311_HOTFIX.md and CHANGES_311_HOTFIX.patch.

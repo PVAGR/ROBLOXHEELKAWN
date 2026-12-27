@@ -1,0 +1,21 @@
+{
+  "destination": "embodiment",
+  "correspondence": "255-H",
+  "base": 255,
+  "input_archive_sha256": "32f9451a0b0b0e05a2b716dae517885dcf6aa7c77f92d00155c1699033cdba72",
+  "modified_and_added_sha256": {
+    "model_bridge.py": "bf00e4f7aa90a8074df170e1928a6a44fd0bd980c5afaee82cb49c49fd36f597",
+    "project_reasoning.py": "6b41a3a4be53fe3fef5f0a7ac652bbc68cb31b2ab5743d35d48aa51f7e173fe9",
+    "Review/HK255H/DebitGuard.luau": "eae7599eead0ad43b04e3db3812836103ebd201e501e030f8d014c2f55b8f82f",
+    "test255h.py": "b3481ccf24eb0b9bec10049c97223b52ddcf4a23f621289f2b735c66fd280960",
+    "test_debit255h.py": "d2b9a2ba7b218d47e12025560e1616d51b9365acb4731fdd77709c57bfdb25a1",
+    "OFFICIAL_CORRESPONDENCE_255H.md": "f37742db9d9a59924ece9b111f1cda225a45f102a170fd30ab5a87710d1971e7",
+    "CHANGES_255H.patch": "f6b76630a347c6c80d3ddc65c47d306a351a92f500156d062672cf2144275bcb",
+    "INVENTORY_MUTATION_CANDIDATES_255H.md": "c34272c8c679f4012105382d0783f725b548fdafe493f40fa1e59a31658f8f9a"
+  },
+  "world_sha256": "02f7b621e25b29f11f724a2a13a3173477bcc8c5c10b1d8544cac406b79df762",
+  "tests": {
+    "selected": 108,
+    "reference": 31
+  }
+}

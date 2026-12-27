@@ -1,0 +1,17 @@
+# HeelKawn HK265 — quarry work, controls and terrain stability
+
+Extract this ZIP to a new folder (retain previous folders and saves), close older Studio/bridge windows, run START_HEELKAWN.bat, and press Play. The installed Qwen weights are retained. This is a local play package; no AI correspondence is required.
+
+## What is live
+- Residents with stone needs can choose a shallow quarry when they have no known reachable loose stone node. Their tool acquisition can use owned chests, observed communal supplies, harvesting and ordinary crafting. Miners and communal replenishment options also consider this path.
+- A 3-by-3 voxel open-cut prospect is chosen on locally observed, relatively level, clear terrain. A supported rim is separate from the cut. Work rechecks current exposed material, ray contact, safe cell, inventory capacity, tool identity, energy, ownership/construction protections and time. The resident does not descend into the hole. Soil requires a real shovel; rock requires a pickaxe or existing valid stone mining tool. Existing terrain yields and rollback rules are reused. Only a successful measured stone acquisition counts as supply/livelihood production.
+- The quarry is bounded: the surface check admits a face no more than 12 studs below its original sampled surface, and the actual cell center no more than 14 studs below it. Voxel depth and visible opening depend on terrain. It is not a complete underground cave system, staircase, ladder, or deep-shaft navigation feature. If no safe visible face exists, it backs off; no teleportation or invented ore. Quarry intention is runtime-local, and existing terrain edit persistence limitations apply.
+- I/U inventory requests use the same event as the toolbar button; opening explicitly enables the UI and closes the competing build/craft/trade panels first. C/B/K/M share navigation dispatch. Existing F, H, V, O, E, X, Z, number slots, journal shortcuts and movement are retained. Text entry remains protected. The original inventory failure was not reproduced here; native keyboard focus behavior still needs confirmation.
+- Successful excavation commits are separated by at least 0.35 seconds of wall time globally and from recent automatic footpath paint/erase. Automatic paths get at most one paint attempt per sample slice and at most one cleanup per cleanup slice, with a wall-time interval; each path may still write two voxels. Held terrain input repeats at 1 second rather than 0.48 seconds, and excavation preview requests are limited to at least 0.8 seconds. These reduce avoidable work, not all terrain remeshing or all GPU load.
+
+## If Studio reports Device removed (0x887a0006)
+This is a Direct3D graphics-device-hung condition, not proof that HeelKawn caused it. If it persists, in Roblox Studio open File > Studio Settings > Rendering > Graphics Mode, try Vulkan if available, and restart Studio. Try lower editor quality and a current stable graphics driver if necessary. Do not change registry timeout settings. Use Roblox's usual save workflow. The simulation does not yet supply complete crash-safe physical world persistence. No guarantee against engine or driver crashes is possible.
+
+References: https://learn.microsoft.com/windows/win32/direct3ddxgi/dxgi-error ; https://create.roblox.com/docs/reference/engine/enums/GraphicsMode ; https://en.help.roblox.com/hc/en-us/articles/203312790-Graphics-Problems-on-Computers
+
+See VERIFICATION_265.md and NATIVE_265_CHECK.md for tests and limitations.

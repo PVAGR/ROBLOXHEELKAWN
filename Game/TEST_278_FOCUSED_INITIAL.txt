@@ -1,0 +1,17 @@
+......action unavailable: audit write failed | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.021,"job":"c79182a63d4d472d84dd3baeaace0c8b","kind":"action","tick":10,"traceId":null,"unavailable":true,"uncertain":true},"residency":null}
+....action | actor | tick 10 | proposal generated | fixture | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.015,"job":"71900b4f764c40df81c29a2426dab295","kind":"action","tick":10,"traceId":"fixture","unavailable":false,"uncertain":false},"residency":null}
+.......action unavailable: invalid completed JSON | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.022,"job":"e6880c4875ab4ce29ae77cfbca390e4b","kind":"action","tick":10,"traceId":null,"unavailable":true,"uncertain":false},"residency":null}
+action | actor | tick 10 | proposal generated | x | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.001,"job":"b37912d14316467dbc96bbe9d4ac7e42","kind":"action","tick":10,"traceId":"x","unavailable":false,"uncertain":false},"residency":null}
+...action unavailable: socket timed out | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.044,"job":"2962c19dc32a4af188ec3d23baa4d44b","kind":"action","tick":10,"traceId":null,"unavailable":true,"uncertain":true},"residency":null}
+..action | actor | tick 10 | proposal generated | x | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.017,"job":"d5baab6e820e45c6808e62f0c4cf55e2","kind":"action","tick":10,"traceId":"x","unavailable":false,"uncertain":false},"residency":null}
+.....
+----------------------------------------------------------------------
+Ran 27 tests in 1.746s
+
+OK

@@ -1,0 +1,7 @@
+Release integrity verified: 1 files
+HK277 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.
+Installed models: 
+----------------------------------------------------------------------
+Ran 7 tests in 5.467s
+
+OK

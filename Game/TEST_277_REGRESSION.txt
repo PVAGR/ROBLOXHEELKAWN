@@ -1,0 +1,26 @@
+action | actor | tick 10 | proposal generated | 12c62cb79def4cd99b9355d1a9dff62e | 0.1s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.074,"job":"6a089f0ef08043309c4822cccd04137e","kind":"action","tick":10,"traceId":"12c62cb79def4cd99b9355d1a9dff62e","unavailable":false,"uncertain":false},"residency":null}
+Release integrity verified: 1 files
+HK277 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.
+Installed models: qwen3.5:9b
+Checking real Qwen structured inference (no letter will be created)...
+Qwen verified: qwen3.5:9b digest
+Live exact decisions and receipt ledger enabled by default.
+action unavailable: invalid completed JSON | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.046,"job":"8a6f5811f4ea42238db37f379d36ec88","kind":"action","tick":10,"traceId":null,"unavailable":true,"uncertain":false},"residency":null}
+action | actor | tick 10 | proposal generated | x | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.001,"job":"c771186ea6c347c184240f3a7da88664","kind":"action","tick":10,"traceId":"x","unavailable":false,"uncertain":false},"residency":null}
+action unavailable: socket timed out | 0.1s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.001,"durationSeconds":0.094,"job":"2f33d98a2e624dcf92c3d4ac2c590990","kind":"action","tick":10,"traceId":null,"unavailable":true,"uncertain":true},"residency":null}
+/usr/lib/python3.13/unittest/mock.py:2247: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fab73125120>
+  def __init__(self, name, parent):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+action | actor | tick 10 | proposal generated | x | 0.1s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.001,"durationSeconds":0.075,"job":"da4022a292ab4e55ab7c09f22b366a4b","kind":"action","tick":10,"traceId":"x","unavailable":false,"uncertain":false},"residency":null}
+Release integrity verified: 1 files
+HK277 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.
+Installed models: 
+----------------------------------------------------------------------
+Ran 391 tests in 9.940s
+
+OK

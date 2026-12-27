@@ -1,0 +1,128 @@
+test_data_root_identity (test_unified.Unified.test_data_root_identity) ... ok
+test_default_qwen_and_single_world (test_unified.Unified.test_default_qwen_and_single_world) ... HK298 unified world | Qwen3.5:9b | 12 GPU layers | Studio development preview
+Keep this folder and console for resident evidence. Use Origins to save before stopping Studio.
+ok
+test_existing_bridge_scope_and_gpu (test_unified.Unified.test_existing_bridge_scope_and_gpu) ... Release integrity verified: 1 files
+HK298 experimental mixed-inference preview: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.
+Installed models: 
+Release integrity verified: 1 files
+HK298 experimental mixed-inference preview: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.
+Installed models: 
+Release integrity verified: 1 files
+HK298 experimental mixed-inference preview: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.
+Installed models: 
+ok
+test_feedback_read_only (test_unified.Unified.test_feedback_read_only) ... Evidence saved: /tmp/tmpp4fd2syo/HK298_NATIVE_EVIDENCE.json
+Review before sharing: includes resident observations and model replies; not a physical save.
+ok
+test_hold_and_cpu_override (test_unified.Unified.test_hold_and_cpu_override) ... STARTUP FAILED: Prior inference marker present. Preserve the existing ledger and marker; no model or Studio started.
+Keep this folder. See STARTUP_ERROR.txt for details.
+STARTUP FAILED: CPU-only diagnostic flag is active. This launcher requires the existing 12-layer configuration; no settings were changed.
+Keep this folder. See STARTUP_ERROR.txt for details.
+ok
+test_https_and_reconnect_same_entry (test_unified.Unified.test_https_and_reconnect_same_entry) ... HK298 unified world | Qwen3.5:9b | 12 GPU layers | Studio development preview
+Keep this folder and console for resident evidence. Use Origins to save before stopping Studio.
+HK298 unified world | Qwen3.5:9b | 12 GPU layers | Studio development preview
+Keep this folder and console for resident evidence. Use Origins to save before stopping Studio.
+ok
+test_optional_https_no_download (test_unified.Unified.test_optional_https_no_download) ... STARTUP FAILED: Optional HTTPS requires an existing cloudflared executable. No download started. Ordinary START_HEELKAWN.bat uses local Qwen.
+Keep this folder. See STARTUP_ERROR.txt for details.
+ok
+test_category_not_accepted_as_token (test252.Bridge.test_category_not_accepted_as_token) ... ok
+test_exact_token_enum_and_registration (test252.Bridge.test_exact_token_enum_and_registration) ... ok
+test_packet_validation (test252.Bridge.test_packet_validation) ... ok
+test_receipt_commit_and_replay (test252.Bridge.test_receipt_commit_and_replay) ... ok
+test_reject_wrong_exact_token (test252.Bridge.test_reject_wrong_exact_token) ... ok
+test_websocket_live_exact_and_receipts (test252.Bridge.test_websocket_live_exact_and_receipts) ... action | actor | tick 10 | proposal generated | eecb17fe82534465969352c83da70881 | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.001,"durationSeconds":0.013,"endedUtcEpoch":1797945053.869,"job":"04bcf60998214ef88b93b11f8de4aaa4","kind":"action","startedUtcEpoch":1797945053.856,"tick":10,"traceId":"eecb17fe82534465969352c83da70881","unavailable":false,"uncertain":false},"residency":null}
+ok
+test_actual_entry_and_terminal (test252.LiveLua.test_actual_entry_and_terminal) ... ok
+test_ambiguous_reject (test252.LiveLua.test_ambiguous_reject) ... ok
+test_changed_target_reject (test252.LiveLua.test_changed_target_reject) ... ok
+test_entry_expiry (test252.LiveLua.test_entry_expiry) ... ok
+test_lost_ack_retries_same_events (test252.LiveLua.test_lost_ack_retries_same_events) ... ok
+test_same_category_exact_lower_weight (test252.LiveLua.test_same_category_exact_lower_weight) ... ok
+test_scope_change_after_binding (test252.LiveLua.test_scope_change_after_binding) ... ok
+test_scope_changed_reject (test252.LiveLua.test_scope_changed_reject) ... ok
+test_source_wiring (test252.LiveLua.test_source_wiring) ... ok
+test_stale_async_offer_swept (test252.LiveLua.test_stale_async_offer_swept) ... ok
+test_empty_roblox_table_storage_normalized (test254.Bridge.test_empty_roblox_table_storage_normalized) ... ok
+test_partial_row_not_false_completion (test254.Bridge.test_partial_row_not_false_completion) ... ok
+test_arithmetic_stage_projection (test255.Bridge.test_arithmetic_stage_projection) ... ok
+test_geometry_and_access_not_use (test255.Bridge.test_geometry_and_access_not_use) ... ok
+test_live_inference_has_physical_and_tradeoff_evidence (test255.Bridge.test_live_inference_has_physical_and_tradeoff_evidence) ... ok
+test_accept_and_reject_forged_durability (test257j.Bridge.test_accept_and_reject_forged_durability) ... ok
+test_current_and_ancestor_artifact_never_joined (test257j.Bridge.test_current_and_ancestor_artifact_never_joined) ... ok
+test_fork_and_tick_bounds (test257j.Bridge.test_fork_and_tick_bounds) ... ok
+test_invalid_or_inconsistent_event_scope_withheld (test257j.Bridge.test_invalid_or_inconsistent_event_scope_withheld) ... ok
+test_legacy_then_modern_scope_not_silently_rebound (test257j.Bridge.test_legacy_then_modern_scope_not_silently_rebound) ... ok
+test_new_run_is_independent (test257j.Bridge.test_new_run_is_independent) ... ok
+test_registry_fence_across_actors_and_restart (test257j.Bridge.test_registry_fence_across_actors_and_restart) ... ok
+test_capacity_collision_and_access_not_erased (test276.Material.test_capacity_collision_and_access_not_erased) ... ok
+test_change_recipe_position_or_scope_invalidates (test276.Material.test_change_recipe_position_or_scope_invalidates) ... ok
+test_exact_equality_and_later_debit (test276.Material.test_exact_equality_and_later_debit) ... ok
+test_group_incompatible (test276.Material.test_group_incompatible) ... ok
+test_host_wiring (test276.Material.test_host_wiring) ... ok
+test_interrupted_work_and_future_tick (test276.Material.test_interrupted_work_and_future_tick) ... ok
+test_one_short_and_storage_not_carried (test276.Material.test_one_short_and_storage_not_carried) ... ok
+test_paid_finish_zero_new_cost_and_replaced_component (test276.Material.test_paid_finish_zero_new_cost_and_replaced_component) ... ok
+test_real_fetch_then_actual_place_no_duplicate_debit (test276.Material.test_real_fetch_then_actual_place_no_duplicate_debit) ... ok
+test_three_native_funded_examples (test276.Material.test_three_native_funded_examples) ... ok
+test_ambiguous_only_offers_do_not_request (test280.Reasoning.test_ambiguous_only_offers_do_not_request) ... ok
+test_crowded_inventory_and_historical_blocker (test280.Reasoning.test_crowded_inventory_and_historical_blocker) ... ok
+test_missing_stack_measured_zero (test280.Reasoning.test_missing_stack_measured_zero) ... ok
+test_reservation_refusal_not_request (test280.Reasoning.test_reservation_refusal_not_request) ... ok
+test_sparse_known_stack_actual_communal_debit (test280.Reasoning.test_sparse_known_stack_actual_communal_debit) ... ok
+test_contact_remains_required (test285.Approach.test_contact_remains_required) ... ok
+test_paid_contact (test285.Approach.test_paid_contact) ... ok
+test_paid_near_not_arrived (test285.Approach.test_paid_near_not_arrived) ... ok
+test_placement_near_not_arrived (test285.Approach.test_placement_near_not_arrived) ... ok
+test_recycled_id_replans (test285.Approach.test_recycled_id_replans) ... ok
+test_deadline_progress_and_hard_bound (test285.Workshop.test_deadline_progress_and_hard_bound) ... ok
+test_material_options (test285.Workshop.test_material_options) ... ok
+test_phase_resets_present_at_real_transitions (test285.Workshop.test_phase_resets_present_at_real_transitions) ... ok
+test_changed_target_still_rejected (test286.Offers.test_changed_target_still_rejected) ... ok
+test_conflicting_reason_on_review_rejected (test286.Offers.test_conflicting_reason_on_review_rejected) ... ok
+test_conflicting_reasons_still_ambiguous (test286.Offers.test_conflicting_reasons_still_ambiguous) ... ok
+test_distinct_target_identities_still_ambiguous (test286.Offers.test_distinct_target_identities_still_ambiguous) ... ok
+test_duplicates_emerging_during_review (test286.Offers.test_duplicates_emerging_during_review) ... ok
+test_equal_planner_duplicates_one_live_token (test286.Offers.test_equal_planner_duplicates_one_live_token) ... ok
+test_live_opt_in (test286.Offers.test_live_opt_in) ... ok
+test_structurally_equal_distinct_nested_tables_not_merged (test286.Offers.test_structurally_equal_distinct_nested_tables_not_merged) ... ok
+test_workshop_stage_in_model_context (test286.Offers.test_workshop_stage_in_model_context) ... ok
+test_all_unavailable_no_unfunded_build (test286.Workshop.test_all_unavailable_no_unfunded_build) ... ok
+test_before_survey_can_gather (test286.Workshop.test_before_survey_can_gather) ... ok
+test_before_survey_can_search (test286.Workshop.test_before_survey_can_search) ... ok
+test_matching_chest_progress_not_timeout (test286.Workshop.test_matching_chest_progress_not_timeout) ... ok
+test_other_shortage_still_actionable (test286.Workshop.test_other_shortage_still_actionable) ... ok
+test_body_needs_and_stalls (test287.Renewal.test_body_needs_and_stalls) ... ok
+test_fresh_model_review_recomputes (test287.Renewal.test_fresh_model_review_recomputes) ... ok
+test_options_not_assignments (test287.Renewal.test_options_not_assignments) ... ok
+test_selected_only_counts_and_reservation (test287.Renewal.test_selected_only_counts_and_reservation) ... ok
+test_wiring (test287.Renewal.test_wiring) ... ok
+test_existing_paused_project_only_resumes_on_selection (test288.RenewalCommit.test_existing_paused_project_only_resumes_on_selection) ... ok
+test_fresh_review_no_false_resumption (test288.RenewalCommit.test_fresh_review_no_false_resumption) ... ok
+test_mature_harvest_is_proposal (test288.RenewalCommit.test_mature_harvest_is_proposal) ... ok
+test_no_seed_no_invented_failed_project (test288.RenewalCommit.test_no_seed_no_invented_failed_project) ... ok
+test_proposal_no_project_or_event (test288.RenewalCommit.test_proposal_no_project_or_event) ... ok
+test_real_existing_project_blocked (test288.RenewalCommit.test_real_existing_project_blocked) ... ok
+test_rejected_option_does_not_pause_phantom_project (test288.RenewalCommit.test_rejected_option_does_not_pause_phantom_project) ... ok
+test_selected_starts_project_and_cooldown (test288.RenewalCommit.test_selected_starts_project_and_cooldown) ... ok
+test_stale_barrier_clears_when_mature (test288.RenewalCommit.test_stale_barrier_clears_when_mature) ... ok
+test_pack_guards_and_emergency (test288.ReviewPriority.test_pack_guards_and_emergency) ... ok
+test_compact_alternative_retains_original_goal (test289.Recovery.test_compact_alternative_retains_original_goal) ... ok
+test_current_pause_not_stale_blocker (test289.Recovery.test_current_pause_not_stale_blocker) ... ok
+test_funded_builder_not_sent_to_surplus_storage (test289.Recovery.test_funded_builder_not_sent_to_surplus_storage) ... ok
+test_pending_recipe_snapshot_not_full_house (test289.Recovery.test_pending_recipe_snapshot_not_full_house) ... ok
+test_prompt_preserves_real_deficit_and_original_trace (test289.Recovery.test_prompt_preserves_real_deficit_and_original_trace) ... ok
+test_resumption_clears_old_failure_not_history (test289.Recovery.test_resumption_clears_old_failure_not_history) ... ok
+test_route_admission_older_waiter_wins_without_exceeding_budget (test289.Recovery.test_route_admission_older_waiter_wins_without_exceeding_budget) ... ok
+test_storage_uses_own_facility_deadline_only (test289.Recovery.test_storage_uses_own_facility_deadline_only) ... ok
+test_survey_rotates_bounded_ring_window (test289.Recovery.test_survey_rotates_bounded_ring_window) ... ok
+test_wait_credit_is_phase_scoped_and_bounded (test289.Recovery.test_wait_credit_is_phase_scoped_and_bounded) ... ok
+test_workshop_participant_can_consider_own_known_station (test289.Recovery.test_workshop_participant_can_consider_own_known_station) ... ok
+
+----------------------------------------------------------------------
+Ran 98 tests in 1.110s
+
+OK

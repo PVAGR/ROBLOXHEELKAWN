@@ -1,0 +1,1 @@
+Preserve the direct startup path, the bounded local lookup, explicit fresh-start choice and source protection. Record the last visible launcher line and any STARTUP_ERROR.txt if native launch fails.

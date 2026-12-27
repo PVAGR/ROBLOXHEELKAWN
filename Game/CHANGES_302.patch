@@ -1,0 +1,587 @@
+--- a/READ_ME.txt
++++ b/READ_ME.txt
+@@ -1,29 +1,30 @@
+-HEELKAWN    /    COVENANT                                       HK301
++HEELKAWN   /   HK302 LAUNCHER HOTFIX FOR HK301 COVENANT
+ 
+-Start and return
++1. Close the earlier launcher and Studio test. Keep the old folders.
++2. Extract the entire ZIP into a NEW folder alongside the old HK300
++   and HK301 installations. Double-click START_HEELKAWN.bat.
++3. The launcher checks only standard nearby folder names. One saved
++   world copies automatically. If you see a list, enter its number.
++   You can also drag the old folder into the console and press Enter.
++   F explicitly starts fresh. Q exits. No PowerShell is required.
++4. To bypass detection entirely, drag the closed old installation
++   folder onto the NEW START_HEELKAWN.bat in a clean extraction.
++   It will copy and open in one step. On later launches, double-click.
++5. Wait for My_World ready, then press Play in Studio. The title should
++   show your saved tick. The game still says HK301 by design.
+ 
+-1. Stop your previous Studio test and its launcher. Keep the original
+-   folder. Extract this ZIP into a different folder. Keep the extracted
+-   folder for future sessions.
++This hotfix retains the exact Covenant place and Qwen bridge. Keep the
++launcher open. You need installed Studio, Python 3, Ollama and qwen3.5:9b.
++If import is blocked, keep the old folder intact and read the message.
++Do not start fresh unless you intend to create a separate world.
+ 
+-2. Double-click START_HEELKAWN.bat. Leave the console open. This private
+-   build uses your installed Roblox Studio, Python 3, Ollama and
+-   qwen3.5:9b. If Studio asks, enable HTTP requests for the private
+-   place. Press Play in Studio. No PowerShell or manual assembly is needed.
+-
+-3. On the first launch the launcher looks for previous installations.
+-   A single recognized HK300 save is copied with its resident ledgers.
+-   If a chooser appears, choose the right world or Browse folders.
+-   A clean game uses Start fresh. The chooser requires Python with Tk.
+-   Subsequent launches use the world in this HK301 folder.
+-
+-4. Choose Load & observe or Observe new world. Use Councils, then
++6. Choose Load & observe or Observe new world. Use Councils, then
+    Hall beside a town to look inside its hall. Before construction
+    this points at the planned site. WASD flies, Q and E change height,
+    right mouse looks around and Shift moves faster. F returns to play.
+    The avatar can act independently while you observe.
+ 
+-5. Choose Save & title. Wait until the title says Saved and Qwen idle.
++7. Choose Save & title. Wait until the title says Saved and Qwen idle.
+    Note the save number and tick. Stop Studio, then close the launcher. Next time compare
+    the title tick before entering. Use Audit to see the loaded tick
+    and the advancing live tick.
+--- a/START_HEELKAWN.bat
++++ b/START_HEELKAWN.bat
+@@ -1,6 +1,6 @@
+ @echo off
+ setlocal
+-title HeelKawn Covenant - keep open while playing
++title HeelKawn HK302 Covenant - keep open while playing
+ set "PYTHONUTF8=1"
+ set "PYTHONDONTWRITEBYTECODE=1"
+ cd /d "%~dp0"
+@@ -10,6 +10,7 @@
+  pause
+  exit /b 1
+ )
++if not "%~1"=="" if exist "%~1\." goto openworld
+ if /I "%~1"=="--verify" goto monitor
+ if /I "%~1"=="--from-300" goto findworld
+ if not "%~1"=="" if exist "%~1\Game\HeelKawn_300_OathRoads.rbxlx" goto migrate
+@@ -68,6 +69,15 @@
+ )
+ set "HK_EXIT=%ERRORLEVEL%"
+ goto finish
++:openworld
++where py >nul 2>&1
++if errorlevel 1 (
++  python -B -u launch_unified.py --use-world "%~f1"
++) else (
++  py -3 -B -u launch_unified.py --use-world "%~f1"
++)
++set "HK_EXIT=%ERRORLEVEL%"
++goto finish
+ :migrate
+ echo Importing a private copy of the previous world.
+ where py >nul 2>&1
+--- a/Game/FAMILY_HANDOFF.md
++++ b/Game/FAMILY_HANDOFF.md
+@@ -1,25 +1,5 @@
+-# HeelKawn 301 · Covenant
++# HK302 family handoff
+ 
+-Base release GPT_HEELKAWN_300_IMPLEMENTATION.zip has SHA-256 783ae7804318146b101e8c2e25876d3ba885ae1d3170916c8aff8d477f08938d. This distribution includes all code, the updated place and a text delta in CHANGES_301.patch. Keep the old folder as the rollback copy.
++Base HK301 ZIP SHA-256 a141b2c020469a8f3a5fa498e338a2271f378256adf6c4ad32318419b6d0d0aa. Apply no manual patches. Use the root launcher and the contained Game directory together. CHANGES_302.patch records the text delta. Use REBUILD_302.py to synchronize the manifest after a development edit.
+ 
+-## Runtime
+-
+-START_HEELKAWN.bat invokes launch_unified.py. On first start, first_run_301.py looks for earlier installations. A sole recognized HK300 source is copied automatically. The choice window handles multiple or missing matches. hearth.py stages a validated world and its resident history in a clean folder and creates a new local key. Do not combine ledgers from different installations. My_World and Resident_Minds are private runtime data and are absent from the release.
+-
+-The launcher stages a private Studio place from HeelKawn_301_Covenant.rbxlx. Changes go into Complete_Embedded_Source. Run REBUILD_301.py with Python and lxml to synchronize source, place and runtime manifest. Verify with launch_unified.py --check. Historical numbered documents, test tools, alternative launchers and manifests describe earlier releases. Use the root launcher for play.
+-
+-## Physical meeting and save boundaries
+-
+-Township and Conclave bind existing bodies and retain the road, seat, writing and return stages. The assembly's transient seat animation may be reasserted. The rooted occupant, actual chair, attendance, distances, role, board and quorum still matter. Only the attending chair writes. One model worker serves the actors. A blocked job can delay everyone.
+-
+-CreatorBoard passes the roster and ordered testimony to model_bridge. Each prior turn must match that resident's completed local ledger. The bridge constrains the development priority and a short phrase from the previous reply. This is a reference aid. The free text is the argument. No program can establish comprehension from a quoted phrase. The terminal model error path differs from a lost or indeterminate connection. No automatic override of outstanding inference ownership is included.
+-
+-Minutes and project state live in riverCouncil.districts. Saved world data includes travel, latest assembly, mandate, production counts, component durability and civic damage. The most recent signed record per forum is protected within the bounded board archive. Routine letters can still inform civic choices. The visibility filter uses the meeting flag or an evidence, proposal and test structure. A person may misclassify an idea, so raw observations and action logs remain available.
+-
+-Stewardship adjusts weights without inventing feasible actions. It credits completed tracked milestones and stores the last contributor. Data reports are scoped to the speaker's own settlement. The surface register counts roofed structures and nearby completed beds for growing food. The ward uses completed underground lots. Community labor pays wood or ward salt for restoration. Successful undefended raids can damage the target hall. Physical component damage uses the existing support and removal guards. Cosmetic livery and day lighting rebuild from the resident, map and clock.
+-
+-## Independent checks
+-
+-WorldSave.councilProof uses the authenticated local checkpoint connection. council_proof_301.py checks retained checkpoint generations and the latest saved dispatch, then reads each original inference attempt in the dispatch session. The UI distinguishes this dispatch from a previous saved one. Verify save in Audit still checks the current session's action evidence. A reboot creates a fresh run ID. Unfinished talks reopen from the same roll with fresh model jobs.
+-
+-For the next native run use the guide in READ_ME.txt. Keep a copy of the first error, hall, phase, tick and generation if anything fails. Native physics, real inference timings and rendering require Windows Studio and the installed model. Avoid shipping user ledgers or private keys.
++The normal adoption logic lives in first_run_301.py. It probes fixed paths beside the extraction. Manual choices stay visible in the console. Dragging the previous folder onto the launcher takes the direct route through launch_unified.py and launch_heelkawn.py. The copy uses the existing staging checks in hearth.py. The HK301 model pin is rechecked after adoption. Keep the resident ledgers and old source intact. See FAMILY_HANDOFF_301.md for the game implementation.
+--- /dev/null
++++ b/Game/FAMILY_HANDOFF_302.md
+@@ -0,0 +1,5 @@
++# HK302 family handoff
++
++Base HK301 ZIP SHA-256 a141b2c020469a8f3a5fa498e338a2271f378256adf6c4ad32318419b6d0d0aa. Apply no manual patches. Use the root launcher and the contained Game directory together. CHANGES_302.patch records the text delta. Use REBUILD_302.py to synchronize the manifest after a development edit.
++
++The normal adoption logic lives in first_run_301.py. It probes fixed paths beside the extraction. Manual choices stay visible in the console. Dragging the previous folder onto the launcher takes the direct route through launch_unified.py and launch_heelkawn.py. The copy uses the existing staging checks in hearth.py. The HK301 model pin is rechecked after adoption. Keep the resident ledgers and old source intact. See FAMILY_HANDOFF_301.md for the game implementation.
+--- /dev/null
++++ b/Game/OFFICIAL_CORRESPONDENCE_302.md
+@@ -0,0 +1,3 @@
++# THQ correspondence 302
++
++Richard, the screenshot ends during old-world discovery after the installed Qwen check succeeded. The slow recursive search has been removed from normal launch. Keep the old world and open the new launcher beside it. The in-game version remains Covenant 301.
+--- /dev/null
++++ b/Game/PROMPT_TO_DEVELOPER_302.txt
+@@ -0,0 +1 @@
++Preserve the direct startup path, the bounded local lookup, explicit fresh-start choice and source protection. Record the last visible launcher line and any STARTUP_ERROR.txt if native launch fails.
+--- /dev/null
++++ b/Game/REBUILD_302.py
+@@ -0,0 +1,72 @@
++"""Run on an extracted HK302 release to synchronize its only place with source."""
++from pathlib import Path
++from lxml import etree as E
++import hashlib,uuid,shutil,json
++root=Path(__file__).resolve().parent
++source=root/'Complete_Embedded_Source'
++place=root/'HeelKawn_301_Covenant.rbxlx'
++prior=root/'HeelKawn_300_OathRoads.rbxlx'
++if not place.exists():prior.rename(place)
++def index(t):
++ d={}
++ for e in t.iter('Item'):
++  names=[];v=e
++  while v is not None and v.tag=='Item':
++   names.append(v.findtext('Properties/string[@name="Name"]') or v.get('class'));v=v.getparent()
++  d['/'.join(names[::-1])]=e
++ return d
++t=E.parse(str(place),E.XMLParser(huge_tree=True));items=index(t)
++# Replace the legacy terrain cache. All pages are referenced locally.
++for tag in ('ServerStorage/HK286Terrain','ServerStorage/HK294Terrain'):
++ if tag in items:items[tag].getparent().remove(items[tag])
++def holder(parent,kind,name):
++ e=E.SubElement(parent,'Item',{'class':kind,'referent':'RBX'+uuid.uuid5(uuid.NAMESPACE_URL,'urn:heelkawn:294:'+name).hex.upper()})
++ props=E.SubElement(e,'Properties');E.SubElement(props,'string',{'name':'Name'}).text=name
++ return e
++wide=holder(items['ServerStorage'],'Folder','HK294Terrain')
++terrain=json.loads((root/'WideTerrain/index.json').read_text())
++for name,length,n,digest in terrain['pages']:
++ body=(root/'WideTerrain'/(name+'.txt')).read_bytes()
++ assert len(body)==n and hashlib.sha256(body).hexdigest()==digest
++ e=holder(wide,'StringValue',name)
++ E.SubElement(e.find('Properties'),'string',{'name':'Value'}).text=body.decode('ascii')
++sources={}
++for f in sorted(source.rglob('*.luau')):
++ k=f.relative_to(source).with_suffix('').as_posix()
++ if k not in items:
++  assert k.endswith(('/Inheritance','/Origins','/Homecoming','/RiverHall','/RiverCouncil','/DeepRoad','/Peoples','/Township','/Conclave','/OathRoads','/Stewardship','/CouncilLedger'))
++  kind='LocalScript' if k.endswith(('/Origins','/RiverHall','/Peoples')) else 'ModuleScript'
++  guid=uuid.uuid5(uuid.NAMESPACE_URL,'urn:heelkawn:294:'+k)
++  obj=E.SubElement(items[k.rsplit('/',1)[0]],'Item',{'class':kind,'referent':'RBX'+guid.hex.upper()})
++  props=E.SubElement(obj,'Properties')
++  for tag,name,value in [('string','Name',f.stem),('string','ScriptGuid','{'+str(guid).upper()+'}'),('ProtectedString','Source','')]:
++   E.SubElement(props,tag,{'name':name}).text=value
++  if kind=='LocalScript':E.SubElement(props,'bool',{'name':'Disabled'}).text='false'
++  items[k]=obj
++ body=f.read_text(encoding='utf-8')
++ items[k].find('Properties/ProtectedString[@name="Source"]').text=E.CDATA(body)
++ sources[k]=hashlib.sha256(body.encode()).hexdigest()
++ if (root/'host_candidate'/f.name).is_file():shutil.copyfile(f,root/'host_candidate'/f.name)
++ if (root/f.name).is_file():shutil.copyfile(f,root/f.name)
++t.write(str(place),encoding='utf-8',xml_declaration=False)
++check=index(E.parse(str(place),E.XMLParser(huge_tree=True)))
++assert all(hashlib.sha256(check[k].findtext('Properties/ProtectedString[@name="Source"]').encode()).hexdigest()==v for k,v in sources.items())
++assert len(list(place.parent.glob('*.rbxlx')))==1
++assert len([x for x in check.values() if x.get('class') in ['LocalScript','ModuleScript','Script']])==len(sources)
++for name,_,_,digest in terrain['pages']:
++ assert hashlib.sha256(check['ServerStorage/HK294Terrain/'+name].findtext('Properties/string[@name="Value"]').encode()).hexdigest()==digest
++manifest=root/'MANIFEST_UNIFIED.json'
++old=json.loads(manifest.read_text())
++paths={k for k in old['launch_sha256'] if not k.endswith('.rbxlx')}|{place.name,'hearth.py','TEST_HEARTH.py','TEST_LOCAL_294.py','TEST_RETURN_294.py','REBUILD_294.py','RETURN_WORLD.py','creator_digest.py','TEST_REACHES_293.py','TEST_COUNCIL_293.py','local_checkpoint.py'}
++paths.update(f.relative_to(root).as_posix() for f in source.rglob('*.luau'))
++paths.update({'VERIFY_WORLD.py','TEST_VERIFY_294.py','TEST_RECEIPTS_294.py','BAKE_294.py','TEST_CHART_294.py','TEST_DEEP_294.py'})
++paths.update(p.relative_to(root).as_posix() for p in (root/'WideTerrain').glob('*'))
++paths.add('WATCH_QWEN.bat')
++paths.update(p.name for p in root.glob('*301.py'))
++paths.update(p.name for p in root.glob('*302.py'))
++def sha(path):
++ if path.name=='START_HEELKAWN.bat' and not path.exists() and root.name=='Game':path=root.parent/path.name
++ return hashlib.sha256(path.read_bytes()).hexdigest()
++info=dict(correspondence=302,canonical_place=place.name,normal_launcher='START_HEELKAWN.bat',native_verified=False,source_sha256=sources,launch_sha256={k:sha(root/k) for k in sorted(paths)},candidate_sha256=sha(place),bridge_disabled=False,prior_manifest='MANIFEST_301.json')
++manifest.write_text(json.dumps(info,indent=2))
++print('PASS',len(sources),'embedded scripts identical, one place, source and runtime hashes')
+--- a/Game/RETURN_WORLD.py
++++ b/Game/RETURN_WORLD.py
+@@ -4,7 +4,7 @@
+ import hearth,verify_release
+ GAME=Path(__file__).resolve().parent
+ ZIP292='558c7216e5650c8623751119d3edb87689fe18538a8ffaab6c1a28297aa0892d'
+-PLACES={291:'HeelKawn_291_Hearth.rbxlx',292:'HeelKawn_292_Homecoming.rbxlx',293:'HeelKawn_293_ThreeFires.rbxlx',294:'HeelKawn_294_DeepRoad.rbxlx',295:'HeelKawn_295_SaltRoads.rbxlx',296:'HeelKawn_296_LanternWard.rbxlx',297:'HeelKawn_297_Witness.rbxlx',298:'HeelKawn_298_Homesteads.rbxlx',299:'HeelKawn_299_HighCouncil.rbxlx',300:'HeelKawn_300_OathRoads.rbxlx'}
++PLACES={291:'HeelKawn_291_Hearth.rbxlx',292:'HeelKawn_292_Homecoming.rbxlx',293:'HeelKawn_293_ThreeFires.rbxlx',294:'HeelKawn_294_DeepRoad.rbxlx',295:'HeelKawn_295_SaltRoads.rbxlx',296:'HeelKawn_296_LanternWard.rbxlx',297:'HeelKawn_297_Witness.rbxlx',298:'HeelKawn_298_Homesteads.rbxlx',299:'HeelKawn_299_HighCouncil.rbxlx',300:'HeelKawn_300_OathRoads.rbxlx',301:'HeelKawn_301_Covenant.rbxlx'}
+ def roots():
+     home=Path.home()
+     yield home
+--- a/Game/START_HERE.md
++++ b/Game/START_HERE.md
+@@ -1,29 +1,30 @@
+-HEELKAWN    /    COVENANT                                       HK301
++HEELKAWN   /   HK302 LAUNCHER HOTFIX FOR HK301 COVENANT
+ 
+-Start and return
++1. Close the earlier launcher and Studio test. Keep the old folders.
++2. Extract the entire ZIP into a NEW folder alongside the old HK300
++   and HK301 installations. Double-click START_HEELKAWN.bat.
++3. The launcher checks only standard nearby folder names. One saved
++   world copies automatically. If you see a list, enter its number.
++   You can also drag the old folder into the console and press Enter.
++   F explicitly starts fresh. Q exits. No PowerShell is required.
++4. To bypass detection entirely, drag the closed old installation
++   folder onto the NEW START_HEELKAWN.bat in a clean extraction.
++   It will copy and open in one step. On later launches, double-click.
++5. Wait for My_World ready, then press Play in Studio. The title should
++   show your saved tick. The game still says HK301 by design.
+ 
+-1. Stop your previous Studio test and its launcher. Keep the original
+-   folder. Extract this ZIP into a different folder. Keep the extracted
+-   folder for future sessions.
++This hotfix retains the exact Covenant place and Qwen bridge. Keep the
++launcher open. You need installed Studio, Python 3, Ollama and qwen3.5:9b.
++If import is blocked, keep the old folder intact and read the message.
++Do not start fresh unless you intend to create a separate world.
+ 
+-2. Double-click START_HEELKAWN.bat. Leave the console open. This private
+-   build uses your installed Roblox Studio, Python 3, Ollama and
+-   qwen3.5:9b. If Studio asks, enable HTTP requests for the private
+-   place. Press Play in Studio. No PowerShell or manual assembly is needed.
+-
+-3. On the first launch the launcher looks for previous installations.
+-   A single recognized HK300 save is copied with its resident ledgers.
+-   If a chooser appears, choose the right world or Browse folders.
+-   A clean game uses Start fresh. The chooser requires Python with Tk.
+-   Subsequent launches use the world in this HK301 folder.
+-
+-4. Choose Load & observe or Observe new world. Use Councils, then
++6. Choose Load & observe or Observe new world. Use Councils, then
+    Hall beside a town to look inside its hall. Before construction
+    this points at the planned site. WASD flies, Q and E change height,
+    right mouse looks around and Shift moves faster. F returns to play.
+    The avatar can act independently while you observe.
+ 
+-5. Choose Save & title. Wait until the title says Saved and Qwen idle.
++7. Choose Save & title. Wait until the title says Saved and Qwen idle.
+    Note the save number and tick. Stop Studio, then close the launcher. Next time compare
+    the title tick before entering. Use Audit to see the loaded tick
+    and the advancing live tick.
+--- /dev/null
++++ b/Game/TEST_START_302.py
+@@ -0,0 +1,51 @@
++"""Test normal startup with recursive scanning and user profile lookup forbidden."""
++from pathlib import Path
++from unittest.mock import patch
++from tempfile import TemporaryDirectory
++import json, hashlib
++import first_run_301 as start
++import launch_unified as unified
++import launch_heelkawn as launcher
++import hearth,local_checkpoint as cp
++
++def make(folder,n,tick):
++ g=folder/'Game'
++ (g/'My_World').mkdir(parents=True)
++ (g/start.versions.PLACES[n]).touch()
++ db=cp.Store(g/'My_World/world.sqlite3',create=True)
++ if tick:
++  def wire(v):
++   return {'rows':[[k,wire(a)] for k,a in sorted(v.items())]} if isinstance(v,dict) else v
++  world={k:{} for k in cp.PHYSICAL}
++  world.update(construction={'components':{}},simTick=tick,time={'tick':tick},hostLineage={'schema':'heelkawn.host-context/1','world':'a'*32,'branch':'b'*32,'run':'c'*32,'checkpointTick':tick,'snapshotStorage':'available_not_verified','mutationJournal':'unavailable','origin':'fresh'})
++  r=dict(version=2,checksumFormat='typed-wire-v1',revision=1,writer='test',savedAt=100,wire=wire(world))
++  r['checksum']=cp.checksum(r)
++  db.commit(0,json.dumps(r,separators=(',',':')).encode())
++  (g/'Resident_Minds').mkdir()
++  (g/'Resident_Minds/fixture.txt').write_text('resident')
++ return g
++def digest(g):return hashlib.sha256((g/'My_World/world.sqlite3').read_bytes()).hexdigest()
++def fail(*a):raise AssertionError('unexpected scan or prompt')
++with TemporaryDirectory() as tmp:
++ folder=Path(tmp)
++ old=make(folder/'GPT_HEELKAWN_300_IMPLEMENTATION',300,9856)
++ empty=make(folder/'GPT_HEELKAWN_301_IMPLEMENTATION',301,0)
++ original=digest(old)
++ dest=folder/'GPT_HEELKAWN_302_IMPLEMENTATION'/'Game';dest.mkdir(parents=True)
++ with patch('os.walk',fail),patch.object(Path,'home',fail):
++  assert start.adopt(dest,choose=fail)==old
++  assert start.adopt(dest,choose=fail) is None
++ assert digest(old)==digest(dest)==original
++ assert (dest/'Resident_Minds/fixture.txt').read_text()=='resident'
++ print('PASS same-drive HK300 pickup with empty HK301, no profile lookup, no walk, no repeat import')
++ next_dest=folder/'New world'/'Game';next_dest.mkdir(parents=True)
++ renamed=make(folder/'Name with spaces',301,9971)
++ with patch('builtins.input',return_value='"'+str(renamed.parent)+'"'):
++  assert start.pick([])==renamed.parent
++ with patch('builtins.input',return_value='F'):assert start.pick([]) is None
++ with patch.object(launcher,'ROOT',next_dest),patch.object(launcher,'bridge_status',return_value=None),patch.object(launcher,'ensure_ollama',return_value={'models':[{'name':'qwen3.5:9b'}]}),patch.object(launcher.b,'installed_digest',return_value='test'),patch.object(launcher.b,'check_pin'),patch.object(launcher.b,'hold_path',return_value=next_dest/'mark'),patch.object(launcher.b,'serve',side_effect=lambda fp,on_ready:on_ready()),patch.object(launcher,'open_world') as opened,patch.object(hearth,'boot',side_effect=lambda r,s:hearth.prepare(r,s)[2]),patch.object(start,'adopt',fail):
++  assert unified.main(['--use-world',str(renamed.parent)])==0
++  opened.assert_called_once()
++ assert digest(next_dest)==digest(renamed)
++ assert (next_dest/'My_World/HeelKawn_PRIVATE.rbxlx').is_file()
++ print('PASS direct folder import and simulated Studio opening in one launcher call')
+--- /dev/null
++++ b/Game/VERIFICATION_302.md
+@@ -0,0 +1,5 @@
++# HK302 launch checks
++
++TEST_START_302.py exercised the default sibling search with user-profile access and recursive traversal forbidden. It skipped an uncommitted HK301 database, copied HK300 with a resident ledger, and skipped a second import. It exercised direct import of an HK301 path containing spaces and the launch callback with simulated Studio and installed-model checks. A second test copied an HK300 controller fixture with matching checkpoint bytes. TEST_LOCAL_301.py passed checkpoint readback, duplicate prevention, compatibility and loopback checks. Logs are in Results_302.
++
++The place file and all 63 embedded sources match the HK301 manifest. No changes were made to the simulation, world schema or inference engine. Windows batch drag-and-drop, Roblox Studio and live Qwen were not run here. Use the root launch steps for native verification. A healthy launch reaches My_World ready with the expected generation and tick. Do not select F to recover an earlier save.
+--- a/Game/first_run_301.py
++++ b/Game/first_run_301.py
+@@ -1,85 +1,98 @@
+-"""Windows startup. Only a clean extraction may adopt a prior installation."""
++"""HK302 startup fix for the Covenant world. Never crawl the Windows user profile."""
+ from pathlib import Path
+-import os
++from datetime import datetime
++from itertools import islice
++import os, sqlite3
++from contextlib import closing
+ import RETURN_WORLD as versions
+ import hearth
+ 
+-def find_saves(roots):
++def safe(p):
++    try:
++        return not p.is_symlink() and not (getattr(p.lstat(),'st_file_attributes',0)&1024)
++    except OSError:
++        return False
++
++def nearby(game):
++    base=game.parent.parent
++    places=[base]
++    if base.name.upper().startswith(('GPT_HEELKAWN','HK302','HEELKAWN')):
++        places.append(base.parent)
++    # Exact sibling paths only. No directory enumeration, cloud drives, or GUI startup.
++    for parent in places:
++        for n in (301,300):
++            for name in (f'GPT_HEELKAWN_{n}_IMPLEMENTATION',f'HK{n}'):
++                p=parent/name
++                yield p
++                yield p/name
++
++def find_saves(roots,explicit=True):
+     seen=set()
++    def candidates(base):
++        yield base
++        if explicit and safe(base):
++            try:
++                with os.scandir(base) as entries:
++                    for entry in islice(entries,128):
++                        if entry.is_dir(follow_symlinks=False):yield Path(entry.path)
++            except OSError:pass
+     for base in roots:
+-        if not base.is_dir():continue
+-        for folder,dirs,files in os.walk(base,followlinks=False):
+-            current=Path(folder)
+-            for name in dirs[:]:
+-                p=current/name
+-                try:
+-                    if name.lower() in {'.git','node_modules','resident_minds','complete_embedded_source','vendor','my_world','$recycle.bin'} or p.is_symlink() or getattr(p.lstat(),'st_file_attributes',0)&1024:dirs.remove(name)
+-                except OSError:dirs.remove(name)
+-            if not any(n.endswith('.rbxlx') for n in files):continue
+-            db=current/'My_World'/'world.sqlite3'
+-            if not db.is_file() or db.is_symlink() or db.parent.is_symlink():continue
+-            for build,place in reversed(list(versions.PLACES.items())):
+-                if place in files and current.resolve() not in seen:
+-                    seen.add(current.resolve())
+-                    yield db.stat().st_mtime,build,current
+-                    break
++        for p in candidates(Path(base)):
++            if not safe(p):continue
++            for game in (p/'Game',p):
++                if game in seen or not safe(game):continue
++                seen.add(game)
++                db=game/'My_World'/'world.sqlite3'
++                if not safe(db.parent) or not safe(db) or not db.is_file():continue
++                for build,place in reversed(list(versions.PLACES.items())):
++                    if (game/place).is_file():
++                        yield db.stat().st_mtime,build,game
++                        break
+ 
+ def pick(rows):
+-    # No special GUI package needed for the usual single HK300 migration.
+-    import tkinter as tk
+-    from tkinter import filedialog
+-    win=tk.Tk();win.title('HeelKawn   /   Choose a world');win.geometry('735x365')
+-    win.configure(bg='#14292b');win.resizable(True,False)
+-    def label(text,size=11):
+-        tk.Label(win,text=text,font=('Segoe UI',size),bg='#14292b',fg='#f7e8c8',anchor='w').pack(fill='x',padx=20,pady=6)
+-    label('Choose a local world',19)
+-    label('Your original stays in its folder. The copy will open in the game menu.')
+-    box=tk.Listbox(win,height=6,bg='#203d3f',fg='#f7e8c8',font=('Segoe UI',10),selectbackground='#427466',borderwidth=0,exportselection=False)
+-    import datetime
+-    for m,b,p in rows:box.insert('end',f"  HK{b}     {datetime.datetime.fromtimestamp(m):%d %b %Y  %H:%M}     {p}")
+-    box.pack(fill='x',padx=20,pady=6)
+-    if rows:box.selection_set(0)
+-    else:box.insert('end','  No earlier worlds found here. Browse to a game folder or start fresh.')
+-    bar=tk.Frame(win,bg='#14292b');bar.pack(fill='x',padx=20,pady=20)
+-    choice=[]
+-    def use(folder):
+-        choice.append(folder)
+-        win.destroy()
+-    def browse():
+-        folder=filedialog.askdirectory(parent=win,title='Select the previous HeelKawn folder')
+-        if folder:use(Path(folder))
+-    def accept():
+-        if rows and box.curselection():use(rows[box.curselection()[0]][2])
+-    def button(text,command):
+-        tk.Button(bar,text=text,command=command,padx=14,pady=9,font=('Segoe UI',10,'bold'),bg='#edc27c',fg='#13252b').pack(side='left',padx=5)
+-    if rows:button('Continue selected',accept)
+-    button('Browse folders',browse)
+-    button('Start fresh',lambda:use(None))
+-    win.mainloop()
+-    if not choice:raise SystemExit(0)
+-    return choice[0]
++    print('\nChoose a world in this window. The old folder stays intact.',flush=True)
++    for j,(mtime,build,folder) in enumerate(rows,1):
++        print(f'  {j}   HK{build}   {datetime.fromtimestamp(mtime):%Y-%m-%d %H:%M}   {folder}',flush=True)
++    if not rows:print('No nearby saved world selected. You can drag your old folder here and press Enter.')
++    while True:
++        try:answer=input('Type a number or paste the old folder path. F = fresh world, Q = exit > ').strip().strip('"')
++        except EOFError:raise SystemExit(0)
++        if answer.lower()=='q':raise SystemExit(0)
++        if answer.lower()=='f':return None
++        if answer.isdecimal() and len(answer)<5 and 1<=int(answer)<=len(rows):return rows[int(answer)-1][2]
++        if answer and Path(answer).is_dir():return Path(answer)
++        print('Select an existing folder, or use F or Q.',flush=True)
+ 
+ def adopt(game,roots=None,choose=pick):
+     game=Path(game).resolve()
+-    if (game/'My_World').exists() or (game/'Resident_Minds').exists():return
+-    print('First start  /  Looking for your earlier worlds...',flush=True)
+-    if roots is None:
+-        home=Path.home()
+-        roots=[home]
+-        sibling=game.parent.parent
+-        if sibling==sibling.parent:
+-            # Common D: drive layout. Check only adjacent game folders on this drive.
+-            try:
+-                roots.extend(p for p in sibling.iterdir() if p.name.upper().startswith(('GPT_HEELKAWN_', 'HK29', 'HEELKAWN')) and not p.is_symlink() and p!=game.parent)
+-            except OSError:pass
+-        elif home not in sibling.parents and sibling!=home:roots.append(sibling)
+-    rows=sorted(find_saves(roots),reverse=True)
+-    previous=[r for r in rows if r[1]==300]
+-    if len(previous)==1:
+-        source=previous[0][2]
+-    else:
+-        source=choose(rows)
+-    if source is None:return
+-    print('Opening a private copy of',source,flush=True)
+-    hearth.import291(game,source)
+-    return source
++    if (game/'My_World').exists():return
++    if (game/'Resident_Minds').exists():raise ValueError('Resident history exists without its world. Preserve this folder and use a clean extraction.')
++    print('First start  /  Checking nearby HK301 and HK300 folders only...',flush=True)
++    rows=sorted(find_saves(nearby(game) if roots is None else roots,explicit=roots is not None),reverse=True)
++    candidates=[]
++    for row in rows:
++        db=row[2]/'My_World'/'world.sqlite3'
++        try:
++            if any(db.parent.glob('world.sqlite3-*')):raise ValueError('Close the previous Studio and launcher.')
++            with closing(sqlite3.connect(db.resolve().as_uri()+'?mode=ro',uri=True,timeout=.2)) as c:
++                info=c.execute('SELECT generation,tick FROM checkpoints ORDER BY generation DESC LIMIT 1').fetchone()
++            if not info:
++                print('No committed save in',row[2],flush=True)
++                continue
++            print(f'Found HK{row[1]}   /   save {info[0]}   /   tick {info[1]}   /   {row[2]}',flush=True)
++            candidates.append(row)
++        except (OSError,sqlite3.Error,ValueError) as exc:
++            print('Cannot inspect',db,'-',exc,flush=True)
++            candidates.append(row)
++    source=candidates[0][2] if len(candidates)==1 and candidates[0][1] in (300,301) else choose(candidates)
++    while source is not None:
++        print('Copying closed world and resident records from',source,flush=True)
++        try:hearth.import291(game,source)
++        except (ValueError,sqlite3.Error,OSError) as exc:
++            if choose is not pick or (game/'My_World').exists() or (game/'Resident_Minds').exists():raise
++            print('Import stopped.',exc,flush=True)
++            source=choose(candidates)
++            continue
++        print('World copied. Opening Studio...',flush=True)
++        return source
++    print('Starting fresh by explicit selection.',flush=True)
+--- a/Game/hearth.py
++++ b/Game/hearth.py
+@@ -37,8 +37,8 @@
+     root=Path(root).resolve()
+     source=Path(source).resolve()
+     if source.name=='My_World':source=source.parent
+-    if any((source/'Game'/n).is_file() for n in ('HeelKawn_292_Homecoming.rbxlx','HeelKawn_293_ThreeFires.rbxlx','HeelKawn_294_DeepRoad.rbxlx','HeelKawn_295_SaltRoads.rbxlx','HeelKawn_296_LanternWard.rbxlx','HeelKawn_297_Witness.rbxlx','HeelKawn_298_Homesteads.rbxlx','HeelKawn_299_HighCouncil.rbxlx','HeelKawn_300_OathRoads.rbxlx')):source=source/'Game'
+-    if source==root or not any((source/n).is_file() for n in ('HeelKawn_291_Hearth.rbxlx','HeelKawn_292_Homecoming.rbxlx','HeelKawn_293_ThreeFires.rbxlx','HeelKawn_294_DeepRoad.rbxlx','HeelKawn_295_SaltRoads.rbxlx','HeelKawn_296_LanternWard.rbxlx','HeelKawn_297_Witness.rbxlx','HeelKawn_298_Homesteads.rbxlx','HeelKawn_299_HighCouncil.rbxlx','HeelKawn_300_OathRoads.rbxlx')):raise ValueError('Select a closed HK291 through HK300 installation.')
++    if any((source/'Game'/n).is_file() for n in ('HeelKawn_292_Homecoming.rbxlx','HeelKawn_293_ThreeFires.rbxlx','HeelKawn_294_DeepRoad.rbxlx','HeelKawn_295_SaltRoads.rbxlx','HeelKawn_296_LanternWard.rbxlx','HeelKawn_297_Witness.rbxlx','HeelKawn_298_Homesteads.rbxlx','HeelKawn_299_HighCouncil.rbxlx','HeelKawn_300_OathRoads.rbxlx','HeelKawn_301_Covenant.rbxlx')):source=source/'Game'
++    if source==root or not any((source/n).is_file() for n in ('HeelKawn_291_Hearth.rbxlx','HeelKawn_292_Homecoming.rbxlx','HeelKawn_293_ThreeFires.rbxlx','HeelKawn_294_DeepRoad.rbxlx','HeelKawn_295_SaltRoads.rbxlx','HeelKawn_296_LanternWard.rbxlx','HeelKawn_297_Witness.rbxlx','HeelKawn_298_Homesteads.rbxlx','HeelKawn_299_HighCouncil.rbxlx','HeelKawn_300_OathRoads.rbxlx','HeelKawn_301_Covenant.rbxlx')):raise ValueError('Select a closed HK291 through HK301 installation.')
+     if any((root/n).exists() for n in ('My_World','Resident_Minds')):raise FileExistsError('Import requires a clean new installation. No overwrite allowed.')
+     old=source/'My_World'/'world.sqlite3'
+     if not old.is_file() or old.is_symlink():raise ValueError('No prior checkpoint found.')
+@@ -54,6 +54,7 @@
+         if minds.is_dir():
+             if any(f.is_symlink() for f in minds.rglob('*')):raise ValueError('Unsupported links in Resident_Minds')
+             if any(f.name.endswith(('-wal','-journal')) and f.stat().st_size for f in minds.rglob('*')):raise ValueError('Resident ledger still in use. Close previous game.')
++            print("Copying resident history...",flush=True)
+             shutil.copytree(minds,Path(tmp)/'Resident_Minds')
+             (Path(tmp)/'Resident_Minds').rename(root/'Resident_Minds')
+         staged.rename(root/'My_World')
+--- a/Game/launch_heelkawn.py
++++ b/Game/launch_heelkawn.py
+@@ -100,11 +100,11 @@
+             try:target.unlink()
+             except OSError:pass
+ 
+-def main():
++def main(source=None):
+     global WORLD
+     import hearth
+     print(f"Release integrity verified: {verify()} files",flush=True)
+-    print("HK301 experimental mixed-inference preview: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.",flush=True)
++    print("HK302 launcher / HK301 experimental mixed-inference preview: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.",flush=True)
+     if b.hold_path(b.DATA).exists():raise RuntimeError('Prior inference marker present; development review required before starting Ollama or probing')
+     import local_checkpoint
+     if (ROOT/"My_World").exists():local_checkpoint.Store(ROOT/"My_World"/"world.sqlite3")
+@@ -125,9 +125,13 @@
+     print('Installed model verified:',b.MODEL,'| 12 GPU layers',flush=True)
+     print('Qwen will start on the first resident request after the world opens.',flush=True)
+     # Do not open the place before the listening socket has been bound.
+-    if os.name=='nt' and '--bridge-only' not in sys.argv:
++    if source is not None:
++        print('Opening a copy of',source,flush=True)
++        hearth.import291(ROOT,source)
++        b.check_pin(fp)
++    elif os.name=='nt' and '--bridge-only' not in sys.argv:
+         from first_run_301 import adopt
+-        adopt(ROOT)
++        if adopt(ROOT):b.check_pin(fp)
+     WORLD=hearth.boot(ROOT,WORLD)
+     if '--https' in sys.argv:start_relay(verified)
+     else:b.serve(verified,on_ready=None if '--bridge-only' in sys.argv else open_world)
+--- a/Game/launch_unified.py
++++ b/Game/launch_unified.py
+@@ -17,6 +17,7 @@
+     modes.add_argument('--https',action='store_true',help='Optional authenticated Studio relay; requires existing cloudflared and explicit consent')
+     modes.add_argument('--bridge-only',action='store_true',help='Reconnect the existing Qwen bridge without opening another Studio window')
+     modes.add_argument('--feedback',action='store_true',help='Read-only resident evidence export; no model or Studio startup')
++    modes.add_argument('--use-world',metavar='FOLDER',help='Copy this closed world and launch in a fresh folder')
+     options=parser.parse_args(args)
+     try:
+         if options.check or options.import_291:
+@@ -50,12 +51,13 @@
+                 raise RuntimeError('Optional HTTPS requires an existing cloudflared executable. No download started. Ordinary START_HEELKAWN.bat uses local Qwen.')
+         if launch.b.hold_path(launch.b.DATA).exists():
+             raise RuntimeError('Prior inference marker present. Preserve the existing ledger and marker; no model or Studio started.')
+-        print('HK301 unified world | Qwen3.5:9b | 12 GPU layers | Studio development preview',flush=True)
++        print('HK302 hotfix for HK301 | Qwen3.5:9b | 12 GPU layers | Studio development preview',flush=True)
+         print('Keep this folder and console for resident evidence. Choose Save & title before stopping Studio.',flush=True)
+         previous=sys.argv
+         try:
+             sys.argv=[previous[0]]+(['--https'] if options.https else ['--bridge-only'] if options.bridge_only else [])
+-            launch.main()
++            if options.use_world:launch.main(source=Path(options.use_world))
++            else:launch.main()
+         finally:
+             sys.argv=previous
+         return 0

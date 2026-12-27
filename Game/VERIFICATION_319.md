@@ -1,0 +1,6 @@
+# HK319 verification
+- Four new focused tests pass: optional model proposal and ledger, invalid proposals, automatic report binding, and adapted Lua lifecycle including actual flight stepping, arrival, two timed samples, report acceptance, cancellation and timeout.
+- Six HK318 communion, five HK317 Amarith and ten HK316 Qwen tests passed. Mock inference only.
+- Legacy launcher fixture hard-coded build 316 and failed on the new build number; preserved failure log. Version-aware copy TEST_LAUNCH_319 passed with real local HTTP and two WebSocket services and mocked model verification; named checkpoint file retained. No actual Studio or Qwen execution.
+- 77 embedded scripts and four probes parsed through Lua adaptation. 229 terrain pages and 161 Genesis source hashes match. Non-script XML equality checked. 825 immutable runtime hashes verified.
+- No native rendering, flight, world save/restore, Qwen generation, or autonomous investigation quality certified. Current investigations read live aggregate records after arrival, not direct sensory perception or arbitrary intervention. A bounded plan must be explicitly confirmed. Four historical tasks retained; automatic report failures require manual interpretation request, not automatic replay. Timings and topics chosen by engineering.

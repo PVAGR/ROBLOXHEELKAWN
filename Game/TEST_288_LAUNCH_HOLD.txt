@@ -1,0 +1,3 @@
+Integrity verified: 303 immutable files
+HK288 engineering launcher is held for development qualification. Gameplay is not cleared; no model or Studio was started.
+Engineering launcher exit: 2 (expected 2)

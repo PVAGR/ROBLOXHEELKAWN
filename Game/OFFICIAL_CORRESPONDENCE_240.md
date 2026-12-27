@@ -1,0 +1,3 @@
+# Official THQ correspondence 240
+
+The Creator rejected 239's native UI behavior and requested physical village-specific boards. 240 is a conservative six-source repair, not a rewrite. Inventory supports read-only observation; direct play remains required for material mutations. A board is created only from a real completed building, not time, and the original model chooses whether to write. The first detected qualifying host is mounted automatically without claiming NPC construction work. One per settlement, no replacement while host remains valid. 18 focused + 21 selected regression tests executed successfully; native Studio and live inference unavailable. No private database accessed. Use the single packaged candidate. Live. Create. Love.

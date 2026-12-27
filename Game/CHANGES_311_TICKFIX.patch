@@ -1,0 +1,20 @@
+--- a/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/Person.luau
++++ b/Game/Complete_Embedded_Source/ServerStorage/HeelKawn/Person.luau
+@@ -132,8 +132,6 @@
+  local count=0; for _ in pairs(self.stressCauses) do count+=1 end
+  if not self.stressCauses[key] and count>=32 then key="other" end
+  self.stressCauses[key]=(self.stressCauses[key] or 0)+(self.stress-prev)
+-	-- Preserve the latest witnessed reason, even within the same trust band.
+-    if rel.trust~=prev then rel.lastTrustTick=tick;rel.lastTrustReason=tostring(reason or "interaction"):sub(1,160);rel.lastTrustDelta=rel.trust-prev end
+ 	-- Log only when crossing a 10-point boundary to avoid memory spam
+ 	if self.stress ~= prev and math.floor(self.stress / 10) ~= math.floor(prev / 10) then
+ 		local sign = amount > 0 and "+" or ""
+@@ -178,6 +176,8 @@
+ 	otherName=otherName.displayName or otherName.name or otherName.identityKey
+ 	local prev = rel.trust or Config.TRUST_START
+ 	rel.trust = math.clamp((rel.trust or Config.TRUST_START) + amount, Config.TRUST_MIN, Config.TRUST_MAX)
++	-- Preserve the latest witnessed reason, even within the same trust band.
++    if rel.trust~=prev then rel.lastTrustTick=tick;rel.lastTrustReason=tostring(reason or "interaction"):sub(1,160);rel.lastTrustDelta=rel.trust-prev end
+ 	-- Log only when crossing a 10-point boundary to avoid memory spam
+ 	if math.floor(rel.trust / 10) ~= math.floor(prev / 10) then
+ 		local sign = amount > 0 and "+" or ""

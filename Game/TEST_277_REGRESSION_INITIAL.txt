@@ -1,0 +1,33 @@
+action | actor | tick 10 | proposal generated | 9f7a977a2b8b438d9c47c544a6c56673 | 0.2s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.153,"job":"4172c05c32ac4e03904ccd55f7b77517","kind":"action","tick":10,"traceId":"9f7a977a2b8b438d9c47c544a6c56673","unavailable":false,"uncertain":false},"residency":null}
+Release integrity verified: 1 files
+HK277 developer qualification: full world, mixed CPU/GPU inference (12 GPU layers). Native graphics stability is NOT qualified.
+Installed models: qwen3.5:9b
+Checking real Qwen structured inference (no letter will be created)...
+Qwen verified: qwen3.5:9b digest
+Live exact decisions and receipt ledger enabled by default.
+action unavailable: invalid completed JSON | 0.1s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.001,"durationSeconds":0.058,"job":"a01d39f5a2de422f8fa9eff6e439c2ad","kind":"action","tick":10,"traceId":null,"unavailable":true,"uncertain":false},"residency":null}
+action | actor | tick 10 | proposal generated | x | 0.0s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.003,"job":"e8ce4ae6a59241dc9b98cc66ff78e8e1","kind":"action","tick":10,"traceId":"x","unavailable":false,"uncertain":false},"residency":null}
+action unavailable: socket timed out | 0.1s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.002,"durationSeconds":0.1,"job":"c8ac268fe61248a7a7119260c249d212","kind":"action","tick":10,"traceId":null,"unavailable":true,"uncertain":true},"residency":null}
+/usr/lib/python3.13/unittest/mock.py:2247: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fde32f994e0>
+  def __init__(self, name, parent):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+action | actor | tick 10 | proposal generated | x | 0.1s
+HK276 inference telemetry {"job":{"actor":"actor","dispatchDelaySeconds":0.0,"durationSeconds":0.073,"job":"2335863dd7274ef1ba4108bd5def60b6","kind":"action","tick":10,"traceId":"x","unavailable":false,"uncertain":false},"residency":null}
+======================================================================
+FAIL: test_domestic_native_path_and_storage_link (test254.Host.test_domestic_native_path_and_storage_link)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/mnt/data/hk277/test254.py", line 51, in test_domestic_native_path_and_storage_link
+    self.assertIn('version = "HK262-domestic-continuity"',W)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: obsolete HK262 build-label assertion (full 1.8 MB source dump omitted; HK275 also has a different build label). All other selected cases passed.
+
+
+----------------------------------------------------------------------
+Ran 384 tests in 5.260s
+
+FAILED (failures=1)

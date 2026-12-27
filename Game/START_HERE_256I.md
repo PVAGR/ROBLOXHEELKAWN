@@ -1,0 +1,3 @@
+# SEND TO EMBODIMENT — HK256-I
+Richard: upload this ZIP to the separate HeelKawn Roblox/game development conversation. Do not return this ZIP to the intelligence conversation. The next incoming ZIP should start SEND_TO_INTELLIGENCE_.
+Developer: read OFFICIAL_CORRESPONDENCE_256I.md, FAMILY_HANDOFF_256I.md and VERIFICATION_256I.md. New reference code and executable tests in Review/HK256I. Original playable HK256 world remains unchanged; no new playable build is claimed. START_HERE_256_INPUT.md contains original instructions for that baseline. Existing launchers are unchanged. Do not confuse reference tests with native acceptance.

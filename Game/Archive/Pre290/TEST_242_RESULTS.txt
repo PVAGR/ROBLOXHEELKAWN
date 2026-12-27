@@ -1,0 +1,47 @@
+test_build_integrity (test242.LuaTransport.test_build_integrity) ... ok
+test_mock_ws_success_and_cleanup (test242.LuaTransport.test_mock_ws_success_and_cleanup) ... ok
+test_no_resubmit_after_websocket_submit_error (test242.LuaTransport.test_no_resubmit_after_websocket_submit_error) ... ok
+test_original_http_path_when_ws_unavailable (test242.LuaTransport.test_original_http_path_when_ws_unavailable) ... ok
+test_private_rejection_visible (test242.LuaTransport.test_private_rejection_visible) ... ok
+test_http_auth_all_routes (test242.NativeTransport.test_http_auth_all_routes) ... 127.0.0.1 - - [18/Dec/2026 18:22:06] "GET /health HTTP/1.1" 401 -
+127.0.0.1 - - [18/Dec/2026 18:22:06] "GET /health HTTP/1.1" 401 -
+127.0.0.1 - - [18/Dec/2026 18:22:06] "POST /submit HTTP/1.1" 401 -
+127.0.0.1 - - [18/Dec/2026 18:22:06] "POST /submit HTTP/1.1" 401 -
+127.0.0.1 - - [18/Dec/2026 18:22:06] "POST /poll HTTP/1.1" 401 -
+127.0.0.1 - - [18/Dec/2026 18:22:06] "POST /poll HTTP/1.1" 401 -
+127.0.0.1 - - [18/Dec/2026 18:22:06] "GET /health HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 18:22:06] "POST /submit HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 18:22:06] "POST /poll HTTP/1.1" 200 -
+127.0.0.1 - - [18/Dec/2026 18:22:06] "POST /poll HTTP/1.1" 200 -
+ok
+test_relay_place_generated_only_and_validation (test242.NativeTransport.test_relay_place_generated_only_and_validation) ... ok
+test_ws_rejects_browser_origin (test242.NativeTransport.test_ws_rejects_browser_origin) ... ok
+test_ws_roundtrip_real_socket_and_exact_model_text (test242.NativeTransport.test_ws_roundtrip_real_socket_and_exact_model_text) ... opening handshake failed
+Traceback (most recent call last):
+  File "/mnt/data/hk242work/vendor/websockets/sync/server.py", line 592, in conn_handler
+    connection.handshake(
+    ~~~~~~~~~~~~~~~~~~~~^
+        process_request,
+        ^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+        deadline.timeout(),
+        ^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/mnt/data/hk242work/vendor/websockets/sync/server.py", line 189, in handshake
+    raise self.protocol.handshake_exc
+  File "/mnt/data/hk242work/vendor/websockets/server.py", line 140, in accept
+    ) = self.process_request(request)
+        ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/mnt/data/hk242work/vendor/websockets/server.py", line 271, in process_request
+    self.origin = self.process_origin(headers)
+                  ~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/mnt/data/hk242work/vendor/websockets/server.py", line 309, in process_origin
+    raise InvalidOrigin(origin)
+websockets.exceptions.InvalidOrigin: invalid Origin header: https://example.com
+ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.636s
+
+OK

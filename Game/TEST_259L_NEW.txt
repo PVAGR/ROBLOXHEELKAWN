@@ -1,0 +1,30 @@
+test_artisan_payment_refusal (test259l.Host.test_artisan_payment_refusal) ... ok
+test_berry_meal_actual_commit (test259l.Host.test_berry_meal_actual_commit) ... ok
+test_board_and_scope (test259l.Host.test_board_and_scope) ... ok
+test_carried_meal_actual_commit_and_saturation (test259l.Host.test_carried_meal_actual_commit_and_saturation) ... ok
+test_gift_actual_commit (test259l.Host.test_gift_actual_commit) ... ok
+test_gift_one_callback_failure_other_still_records (test259l.Host.test_gift_one_callback_failure_other_still_records) ... ok
+test_gift_refused_no_evidence (test259l.Host.test_gift_refused_no_evidence) ... ok
+test_gift_scope_or_duplicate_abstains (test259l.Host.test_gift_scope_or_duplicate_abstains) ... ok
+test_measurement_failure_preserves_eating (test259l.Host.test_measurement_failure_preserves_eating) ... ok
+test_paid_artisan_actual_commit (test259l.Host.test_paid_artisan_actual_commit) ... ok
+test_repair_actual_commit_and_no_second_full_repair (test259l.Host.test_repair_actual_commit_and_no_second_full_repair) ... ok
+test_repair_no_material (test259l.Host.test_repair_no_material) ... ok
+test_shared_food_commit_and_contact_refusal (test259l.Host.test_shared_food_commit_and_contact_refusal) ... ok
+test_duplicate_and_conflicting_event (test259l.Projection.test_duplicate_and_conflicting_event) ... ok
+test_fake_backend_context_and_guidance (test259l.Projection.test_fake_backend_context_and_guidance) ... ok
+test_historical_scope (test259l.Projection.test_historical_scope) ... ok
+test_invalid_eating_and_shared_formula (test259l.Projection.test_invalid_eating_and_shared_formula) ... ok
+test_invalid_gift (test259l.Projection.test_invalid_gift) ... ok
+test_invalid_repair (test259l.Projection.test_invalid_repair) ... ok
+test_three_stages (test259l.Projection.test_three_stages) ... ok
+test_board_includes_own_exact_tool_identity (test259l_extra.More.test_board_includes_own_exact_tool_identity) ... ok
+test_current_tool_context (test259l_extra.More.test_current_tool_context) ... ok
+test_exhaustion_commit_once (test259l_extra.More.test_exhaustion_commit_once) ... ok
+test_exhaustion_reject_wrong_artifact (test259l_extra.More.test_exhaustion_reject_wrong_artifact) ... ok
+test_projection_exhaustion (test259l_extra.More.test_projection_exhaustion) ... ok
+
+----------------------------------------------------------------------
+Ran 25 tests in 0.165s
+
+OK

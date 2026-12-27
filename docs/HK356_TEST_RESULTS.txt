@@ -1,0 +1,45 @@
+test_corrupt_save_removable_and_archived_exactly (TEST_HK356.WorldSlots.test_corrupt_save_removable_and_archived_exactly) ... ok
+test_linked_archive_and_save_refused (TEST_HK356.WorldSlots.test_linked_archive_and_save_refused) ... ok
+test_missing_database_or_key_can_be_removed (TEST_HK356.WorldSlots.test_missing_database_or_key_can_be_removed) ... ok
+test_pending_hold_never_moved (TEST_HK356.WorldSlots.test_pending_hold_never_moved) ... ok
+test_rename_permission_failure_preserves_slot (TEST_HK356.WorldSlots.test_rename_permission_failure_preserves_slot) ... ok
+test_retired_bridge_cannot_refresh (TEST_HK356.WorldSlots.test_retired_bridge_cannot_refresh) ... ok
+test_socket_reload_and_delete_preserves_checkpoint (TEST_HK356.WorldSlots.test_socket_reload_and_delete_preserves_checkpoint) ... ok
+test_stale_unselected_play_cannot_reclaim_menu (TEST_HK356.WorldSlots.test_stale_unselected_play_cannot_reclaim_menu) ... ok
+test_title_recovery_hook_must_preserve_evidence (TEST_HK356.WorldSlots.test_title_recovery_hook_must_preserve_evidence) ... ok
+test_developed_central_area_searches_beyond_old_candidates (TEST_HK356.WorldTree.test_developed_central_area_searches_beyond_old_candidates) ... ok
+test_flat_site_uses_real_radius (TEST_HK356.WorldTree.test_flat_site_uses_real_radius) ... ok
+test_full_and_scenic_wiring (TEST_HK356.WorldTree.test_full_and_scenic_wiring) ... ok
+test_no_safe_approach_has_nonphysical_fallback (TEST_HK356.WorldTree.test_no_safe_approach_has_nonphysical_fallback) ... ok
+test_no_safe_center_does_not_force_landmark (TEST_HK356.WorldTree.test_no_safe_center_does_not_force_landmark) ... ok
+test_refuse (TEST_HK341.Sessions.test_refuse) ... ok
+test_restore_manage (TEST_HK341.Sessions.test_restore_manage) ... ok
+test_socket_switch (TEST_HK341.Sessions.test_socket_switch) ... /usr/lib/python3.13/threading.py:291: ResourceWarning: unclosed database in <sqlite3.Connection object at 0x7fced1abed40>
+  if hasattr(lock, '_release_save'):
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+ok
+test_corrupt_save_refused (TEST_WORLD_MENU_324.MenuTests.test_corrupt_save_refused) ... ok
+test_default_launcher_no_console_prompt (TEST_WORLD_MENU_324.MenuTests.test_default_launcher_no_console_prompt) ... ok
+test_launch_neutral_then_bind (TEST_WORLD_MENU_324.MenuTests.test_launch_neutral_then_bind) ... HK356 | Opening HeelKawn_HK347_PRIVATE.rbxlx. Press Play and choose a world. Keep this window open.
+Qwen startup pending: Ollama is not running and its executable was not found. Open your installed Ollama app, then rerun this launcher.
+World selected: OldWorld
+ok
+test_list_read_only (TEST_WORLD_MENU_324.MenuTests.test_list_read_only) ... ok
+test_new_never_overwrites_and_retries_idempotent (TEST_WORLD_MENU_324.MenuTests.test_new_never_overwrites_and_retries_idempotent) ... ok
+test_real_socket_load_and_auth (TEST_WORLD_MENU_324.MenuTests.test_real_socket_load_and_auth) ... ok
+test_unnamed_new (TEST_WORLD_MENU_324.MenuTests.test_unnamed_new) ... ok
+test_cross_world_hold_then_recovery (TEST_RECOVERY_325.Recovery.test_cross_world_hold_then_recovery) ... Qwen connection restored; model identity verified. No failed turn replayed.
+ok
+test_own_uncertain_requires_archive (TEST_RECOVERY_325.Recovery.test_own_uncertain_requires_archive) ... Qwen connection restored; model identity verified. No failed turn replayed.
+ok
+test_idle_model_disconnect_and_reconnect (TEST_RECOVERY_325.Recovery.test_idle_model_disconnect_and_reconnect) ... Qwen connection restored; model identity verified. No failed turn replayed.
+ok
+test_real_socket_deferred_and_selected (TEST_RECOVERY_325.Recovery.test_real_socket_deferred_and_selected) ... 127.0.0.1 - - [27/Dec/2026 11:14:53] "GET /health HTTP/1.1" 200 -
+ok
+
+----------------------------------------------------------------------
+Ran 28 tests in 2.348s
+
+OK
+Verified 896 runtime files
+80/80 embedded scripts and source hashes match. Art, Studio assets and terrain pages preserved byte-for-byte.

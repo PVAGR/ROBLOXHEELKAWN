@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/mnt/data/hk311_hotfix_work/Game/TEST_BEASTS_310.py", line 104, in <module>
+    run(mock+'\nlocal B=(function()\n'+src+'\nend)()\n'+test)
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/mnt/data/hk311_hotfix_work/Game/Merge_FirstLight/Tests/lua_test_harness.py", line 13, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "..."]:14: ProximityPrompt.UIOffset: Vector2 expected, got Vector3

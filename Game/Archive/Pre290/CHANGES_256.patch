@@ -1,0 +1,185 @@
+--- HK255H/ServerScriptService/HeelKawnWorld
++++ HK256/ServerScriptService/HeelKawnWorld
+@@ -70,7 +70,7 @@
+ local simTick = 0  -- declared early so all closures capture the right binding
+ -- Creator telemetry is Studio-only, observational, bounded, and never saved as world truth.
+ -- One script-global table avoids consuming another main-chunk local register.
+-HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK255-measured-development", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
++HKDiag = { enabled = game:GetService("RunService"):IsStudio(), version = "HK256-payment-continuity", decisions = {}, construction = {}, plans = {}, errors = {}, samples = {}, latest = {}, status = {}, tickTimes = {}, totalTicks = 0, lastCompleted = nil, maxMs = 0, dropped = {} }
+ HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
+ Construction.revisionEvidenceEnabled=HKDiag.routeEvidenceEnabled
+ HKDiag.wildlifeState = require(ServerStorage.HeelKawn.WildlifeState)
+@@ -3503,6 +3503,12 @@
+ 
+ function Survival.craftStack(person,item,cost)
+  local inv=person.inventory; local before={}
++ -- Limit the new guard to competing portable construction pieces; survival tools,
++ -- packs, food and other prerequisites retain their existing authority.
++ local kind=Survival.portableKind(item)
++ if kind and not Survival.furnitureSpendAllowed(person,cost,kind,"kit",simTick) then
++  Survival.count("furniturePaymentProtected"); return false,"Materials committed to selected furniture project"
++ end
+  for k,n in pairs(cost) do if (inv[k] or 0)<n then return false,"Need "..n.." "..k end; before[k]=inv[k] or 0 end
+  before[item]=inv[item] or 0
+  for k,n in pairs(cost) do inv[k]-=n end
+@@ -7638,6 +7644,23 @@
+  if need<=0 then return true end
+  local have=p.inventory[item] or 0
+  return Survival.stockQuantity(have) and Survival.stockQuantity(amount) and amount<=math.max(0,have-need)
++end
++-- Scoped live debit guard: derive the selected obligation from authoritative
++-- carried inventory at commit. No shadow inventory or independent second debit.
++function Survival.furnitureSpendAllowed(p,cost,kind,mode,tick)
++ if not p or not p.inventory then return true end
++ if p.isPlayer and not p.observerMode then return true end
++ if not p.needs or p.needs.hunger<.2 or p.needs.energy<.08 or p.needs.warmth<.12 then return true end
++ local reserved=Survival.unpaidFurnitureCost(p,tick)
++ if not reserved or not next(reserved) then return true end
++ local g,t=p.furnishGoal,p.task
++ -- A matching selected task may consume its own recipe or convert it into its kit.
++ if g and t and kind==g.kind and t.kind==kind and t.intentProjectId==g.projectId and t.intentProjectKind==kind and ((mode=="place" and t.type=="furnish") or (mode=="kit" and t.type=="prefabFurniture")) then return true end
++ for k,n in pairs(cost) do
++  if not Survival.stockQuantity(n) then return false end
++  if n>0 and (reserved[k] or 0)>0 and not Survival.furnitureDepositAllowed(p,k,n,tick) then return false end
++ end
++ return true
+ end
+ function Survival.deliveryReserve(p)
+  local r={wood=0,stone=0}
+@@ -24111,6 +24134,11 @@
+  return true
+ end
+ Construction.onPaidPlacement=Survival.placementObservation
++Construction.onAuthorizePlacementDebit=function(actor,cost,kind)
++ if Survival.furnitureSpendAllowed(actor,cost,kind,"place",simTick) then return true end
++ Survival.count("furniturePaymentProtected")
++ return false,"Materials committed to selected furniture project"
++end
+ Construction.onWorkCompleted=Survival.geometryObservation
+ Construction.onCompleted=function(rec)
+  if not Construction.isFloor(rec.type) then return end
+--- HK255H/ServerStorage/HeelKawn/Construction
++++ HK256/ServerStorage/HeelKawn/Construction
+@@ -1863,6 +1863,13 @@
+ 	-- Prepare a real physical result before spending. Never charge for a missing visual.
+     local visualOk,visual=pcall(buildVisual,record)
+     if not visualOk or not visual or not visual.Parent then destroyVisual(record.id); return {success=false,reason="Construction rendering failed; materials retained"} end
++    -- Guard the original debit immediately before mutation, including prepared kits.
++    -- The caller still owns validation, rendering, payment and registration.
++    if Construction.onAuthorizePlacementDebit then
++     local debitCost=prepared and {["kit_"..typeName]=1} or def.cost
++     local checked,allowed,why=pcall(Construction.onAuthorizePlacementDebit,actor,debitCost,typeName)
++     if not checked or allowed~=true then destroyVisual(record.id); return {success=false,reason=checked and (why or "Material payment not authorized") or "Material payment guard failed; materials retained"} end
++    end
+     local before,cost
+     if Construction.onPaidPlacement and actor and actor.inventory then
+      cost=prepared and {["kit_"..typeName]=1} or def.cost
+--- HK255H/model_bridge.py
++++ HK256/model_bridge.py
+@@ -32,7 +32,7 @@
+ 
+ MODEL='qwen3.5:9b'
+ PROTOCOL=242  # wire-compatible so a running 242 world can reconnect
+-BUILD=255
++BUILD=256
+ INFERENCE_TIMEOUT=240
+ PIN_PATH=Path(os.environ.get('LOCALAPPDATA',str(ROOT)))/'HeelKawn'/'GenesisBridge'/'model_identity.json'
+ DATA=ROOT/'Resident_Minds'
+--- HK255H/launch_heelkawn.py
++++ HK256/launch_heelkawn.py
+@@ -3,7 +3,7 @@
+ from pathlib import Path
+ import model_bridge as b
+ ROOT=Path(__file__).resolve().parent
+-WORLD=ROOT/'HeelKawn_255_Measured_Development.rbxlx'
++WORLD=ROOT/'HeelKawn_256_Payment_Continuity.rbxlx'
+ 
+ def get(url,timeout=3):
+     with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(url,timeout=timeout) as response:return json.load(response)
+@@ -47,7 +47,7 @@
+     for old,new in [('local relayUrl = ""','local relayUrl = '+json.dumps(url)),('local relayToken = ""','local relayToken = '+json.dumps(token))]:
+         if text.count(old)!=1:raise ValueError('Unexpected place template')
+         text=text.replace(old,new,1)
+-    target=source.with_name('HeelKawn_255_HTTPS_PRIVATE.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
++    target=source.with_name('HeelKawn_256_HTTPS_PRIVATE.rbxlx');tmp=target.with_suffix('.tmp');tmp.write_text(text,encoding='utf-8');tmp.replace(target);return target
+ 
+ def start_relay(fp):
+     print('OPTIONAL INTERNET MODE: world observations and model replies travel through Cloudflare HTTPS. Qwen and its weights remain local. Never share or publish the generated private place.',flush=True)
+--- HK255H/test254.py
++++ HK256/test254.py
+@@ -48,7 +48,7 @@
+   self.assertIn('and Survival.domesticFurnishingFits(person,t,pos,rot) then',W)
+   self.assertIn('if not Survival.domesticFurnishingFits(person,t,t.site,t.rotation or 0) then',W)
+   self.assertIn('person.task=storageTask.intentKind and Survival.taskFromDesire(person,storageTask) or storageTask',W)
+-  self.assertIn('version = "HK255-measured-development"',W)
++  self.assertIn('version = "HK256-payment-continuity"',W)
+  def test_snapshot_keeps_two_older_receipts_and_recent_order(self):
+   run('local B=(function()\n'+trans(B)+'\nend)();local events={};for i=1,12 do events[i]={tick=i,kind=(i<=4 or i==10) and "projectMaterialReceipt" or "ordinary",data={n=i}} end;local p={identityKey="A",fullName=function()return "A" end,spark={events=events}};local r=B.snapshot(p,12,{}).personalEvents;assert(#r==8 and r[1].tick==3 and r[2].tick==4 and r[3].tick==7 and r[6].tick==10 and r[8].tick==12)')
+ class Bridge(unittest.TestCase):
+--- /dev/null
++++ HK256/test256.py
+@@ -0,0 +1,20 @@
++"""Live host excerpts with controlled dependencies; not native physics."""
++import unittest
++from test255 import HOLD_STUB,HOLD,Physical
++from test253 import trans,part
++from lua_test_harness import run
++class Debit(unittest.TestCase):
++ def test_competing_and_surplus(self):
++  run(HOLD_STUB+HOLD+'''assert(not Survival.furnitureSpendAllowed(p,{wood=2},'bed','place',100));p.inventory.wood=6;assert(Survival.furnitureSpendAllowed(p,{wood=2},'bed','place',100));assert(p.inventory.wood==6)''')
++ def test_exact_selected_payment(self):
++  run(HOLD_STUB+HOLD+'''p.inventory.wood=4;p.task={type='furnish',kind='workbench',intentProjectId=7,intentProjectKind='workbench'};assert(Survival.furnitureSpendAllowed(p,{wood=4},'workbench','place',100));p.task.type='roam';assert(not Survival.furnitureSpendAllowed(p,{wood=4},'workbench','place',100));p.task.type='prefabFurniture';assert(Survival.furnitureSpendAllowed(p,{wood=4},'workbench','kit',100))''')
++ def test_release_and_critical_needs(self):
++  run(HOLD_STUB+HOLD+'''p.needs.hunger=.1;assert(Survival.furnitureSpendAllowed(p,{wood=2},'bed','place',100));p.needs.hunger=.8;p.isPlayer=true;assert(Survival.furnitureSpendAllowed(p,{wood=2},'bed','place',100));p.observerMode=true;assert(not Survival.furnitureSpendAllowed(p,{wood=2},'bed','place',100));q.status='completed';assert(Survival.furnitureSpendAllowed(p,{wood=2},'bed','place',100))''')
++ def test_actual_placement_debit_guard(self):
++  run(Physical().core()+'''Construction.onAuthorizePlacementDebit=function()return false,'hold' end;local r=Construction.placeComponent(p,'workbench',{},0,{});assert(not r.success and r.reason=='hold' and p.inventory.wood==4 and payments==0 and #events==0 and componentCount==0);p.inventory.kit_workbench=1;r=Construction.placeComponent(p,'workbench',{},0,{prepared=true});assert(not r.success and p.inventory.kit_workbench==1 and #events==0);Construction.onAuthorizePlacementDebit=function()return true end;r=Construction.placeComponent(p,'workbench',{},0,{});assert(r.success and p.inventory.wood==0 and payments==1 and #events==1)''')
++ def test_guard_exception_retains_materials(self):
++  run(Physical().core()+'''Construction.onAuthorizePlacementDebit=function()error('failure')end;local r=Construction.placeComponent(p,'workbench',{},0,{});assert(not r.success and p.inventory.wood==4 and payments==0 and #events==0 and componentCount==0)''')
++ def test_real_kit_craft_guard_and_rollback(self):
++  f=trans(part('function Survival.craftStack','Survival.fieldRecipes='))
++  run(HOLD_STUB+HOLD+f+'''Survival.portableKind=function(item)return item:sub(5)end;p.addItem=function(self,k,n)self.inventory[k]=(self.inventory[k] or 0)+n;return n end;Survival.count=function()end;assert(not Survival.craftStack(p,'kit_bed',{wood=2}));assert(p.inventory.wood==3);p.inventory.wood=4;p.task={type='prefabFurniture',kind='workbench',intentProjectId=7,intentProjectKind='workbench'};assert(Survival.craftStack(p,'kit_workbench',{wood=4}));assert(p.inventory.wood==0 and p.inventory.kit_workbench==1)''')
++if __name__=='__main__':unittest.main()
+--- /dev/null
++++ HK256/build256.py
+@@ -0,0 +1,41 @@
++"""Rebuild HK256 using the final source files and original 255-H archive."""
++from pathlib import Path
++from lxml import etree as E
++import zipfile,hashlib,json,difflib,sys
++P=Path(__file__).resolve().parent
++base=Path(sys.argv[1])
++sha=lambda b:hashlib.sha256(b).hexdigest()
++oldname='HeelKawn_255_Measured_Development.rbxlx';newname='HeelKawn_256_Payment_Continuity.rbxlx'
++expected={'ServerScriptService/HeelKawnWorld','ServerStorage/HeelKawn/Construction'}
++def scripts(t):
++ d={}
++ for s in t.xpath('//Item/Properties/ProtectedString[@name="Source"]'):
++  x=s.getparent().getparent();n=[]
++  while x is not None and x.tag=='Item':
++   n.append(x.findtext('Properties/string[@name="Name"]') or x.get('class'));x=x.getparent()
++  k='/'.join(reversed(n));assert k not in d;d[k]=s
++ return d
++with zipfile.ZipFile(base) as z:
++ assert z.testzip() is None
++ raw=z.read(oldname);assert sha(raw)=='02f7b621e25b29f11f724a2a13a3173477bcc8c5c10b1d8544cac406b79df762'
++ t=E.fromstring(raw);m=scripts(t);old={k:v.text or '' for k,v in m.items()};assert len(old)==46
++ assert all(z.read('Complete_Embedded_Source/'+k+'.luau').decode()==s for k,s in old.items())
++ new={k:(P/'Complete_Embedded_Source'/(k+'.luau')).read_text() for k in m};assert {k for k in m if new[k]!=old[k]}==expected
++ for k in expected:m[k].text=E.CDATA(new[k])
++ E.ElementTree(t).write(str(P/newname),encoding='utf-8',xml_declaration=False)
++ v=E.parse(str(P/newname));assert {k:s.text or '' for k,s in scripts(v).items()}==new
++ a=E.fromstring(raw)
++ for q in (a,v):
++  for item in scripts(q).values():item.text='SOURCE'
++ assert E.tostring(a,method='c14n')==E.tostring(v,method='c14n')
++ g=json.loads(z.read('GENESIS_SOURCE_MANIFEST.json'))['source_sha256'];assert len(g)==161 and all(sha((P/'Genesis_Source'/k).read_bytes())==h for k,h in g.items())
++ patch=[]
++ for k in sorted(expected):patch.extend(difflib.unified_diff(old[k].splitlines(True),new[k].splitlines(True),fromfile='HK255H/'+k,tofile='HK256/'+k))
++ for f in ('model_bridge.py','launch_heelkawn.py','test254.py'):
++  patch.extend(difflib.unified_diff(z.read(f).decode().splitlines(True),(P/f).read_text().splitlines(True),fromfile='HK255H/'+f,tofile='HK256/'+f))
++ for f in ('test256.py','build256.py'):
++  patch.extend(difflib.unified_diff([], (P/f).read_text().splitlines(True),fromfile='/dev/null',tofile='HK256/'+f))
++ (P/'CHANGES_256.patch').write_text(''.join(patch))
++ info={'destination':'intelligence development conversation','correspondence':256,'input_archive_sha256':sha(base.read_bytes()),'base_sha256':sha(raw),'candidate_sha256':sha((P/newname).read_bytes()),'changed_scripts':sorted(expected),'unchanged_scripts':44,'source_sha256':{k:sha(s.encode()) for k,s in new.items()},'wire_protocol':242,'bridge_build':256,'exact_decision_default':True,'native_verified':False,'genesis_files_verified':len(g),'selected_integration_tests':114,'reference_ledger_tests':31,'active_features':['255H physical stage comparison','scoped live competing placement debit guard','scoped live competing portable construction kit debit guard'],'not_integrated':['global exclusive material holds','durable exact evidence outbox'],'reference_only':['Review/HK255H/DebitGuard.luau','Review/HK254G/allocation.py','Review/HK254G/lifecycle.py']}
++ for f in ('MANIFEST_256.json','MANIFEST.json'):(P/f).write_text(json.dumps(info,indent=2))
++print('PASS: 46 scripts, 2 changed, 44 unchanged; non-source XML equivalent; 161 Genesis hashes match.')

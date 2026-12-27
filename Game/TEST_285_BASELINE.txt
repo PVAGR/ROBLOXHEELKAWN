@@ -1,0 +1,91 @@
+test_contact_remains_required (__main__.Approach.test_contact_remains_required) ... ok
+test_paid_contact (__main__.Approach.test_paid_contact) ... ok
+test_paid_near_not_arrived (__main__.Approach.test_paid_near_not_arrived) ... FAIL
+test_placement_near_not_arrived (__main__.Approach.test_placement_near_not_arrived) ... FAIL
+test_recycled_id_replans (__main__.Approach.test_recycled_id_replans) ... FAIL
+test_deadline_progress_and_hard_bound (__main__.Workshop.test_deadline_progress_and_hard_bound) ... FAIL
+test_material_options (__main__.Workshop.test_material_options) ... FAIL
+test_phase_resets_present_at_real_transitions (__main__.Workshop.test_phase_resets_present_at_real_transitions) ... FAIL
+
+======================================================================
+FAIL: test_paid_near_not_arrived (__main__.Approach.test_paid_near_not_arrived)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/hk285/test285.py", line 22, in test_paid_near_not_arrived
+    def test_paid_near_not_arrived(self):self.check('paid','assert(not reached and not why and moved==1 and t.structuralApproach.index==1)')
+                                         ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/hk285/test285.py", line 21, in check
+    run(PRE+self.f(kind)+extra+'\nlocal reached,why='+call+';'+after)
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/hk285/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "..."]:27: assertion failed!
+
+======================================================================
+FAIL: test_placement_near_not_arrived (__main__.Approach.test_placement_near_not_arrived)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/hk285/test285.py", line 23, in test_placement_near_not_arrived
+    def test_placement_near_not_arrived(self):self.check('placement','assert(not reached and not why and moved==1 and t.placementApproach.index==1)')
+                                              ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/hk285/test285.py", line 21, in check
+    run(PRE+self.f(kind)+extra+'\nlocal reached,why='+call+';'+after)
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/hk285/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "..."]:32: assertion failed!
+
+======================================================================
+FAIL: test_recycled_id_replans (__main__.Approach.test_recycled_id_replans)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/hk285/test285.py", line 26, in test_recycled_id_replans
+    def test_recycled_id_replans(self):self.check('paid','assert(t.structuralApproach.incarnation=="new" and moved==1)','t.structuralApproach={id=1,incarnation="old",revision=1,geometry="local",points={},index=1};')
+                                       ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/hk285/test285.py", line 21, in check
+    run(PRE+self.f(kind)+extra+'\nlocal reached,why='+call+';'+after)
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/hk285/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "..."]:27: assertion failed!
+
+======================================================================
+FAIL: test_deadline_progress_and_hard_bound (__main__.Workshop.test_deadline_progress_and_hard_bound)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/hk285/test285.py", line 30, in test_deadline_progress_and_hard_bound
+    run(PRE+'''local progress=false;local waiting=false;Survival.recentTravelProgress=function(_,pt) return progress and pt==point end;Survival.standingDeferred=function()return waiting end;'''+f+'''p.taskStart=0;assert(not Survival.workshopTimeExpired(p,t,180));assert(Survival.workshopTimeExpired(p,t,181));t.structuralApproach={points={point},index=1,deadline=260};progress=true;assert(not Survival.workshopTimeExpired(p,t,200));assert(Survival.workshopTimeExpired(p,t,261));progress=false;waiting=true;p.navigation={awaitingStanding=190,target=point};assert(not Survival.workshopTimeExpired(p,t,200));t.buildWaitAllowance=32;assert(Survival.workshopTimeExpired(p,t,200));t.workshopLastLaborTick=199;assert(not Survival.workshopTimeExpired(p,t,200));assert(Survival.workshopTimeExpired(p,t,202));t.workshopLastLaborTick=281;assert(Survival.workshopTimeExpired(p,t,281));''')
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/hk285/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "..."]:6: assertion failed!
+
+======================================================================
+FAIL: test_material_options (__main__.Workshop.test_material_options)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/hk285/test285.py", line 33, in test_material_options
+    run(PRE+'''simTick=400;people={p};local q={x=0,y=3,z=0};Survival.workshop=q;local cost={wood=5};local funds={wood=2,stone=0};local available=true;local canSearch=true;local paid=nil;local searched=0;local gathers=0;local function nearestTree()return nil end;Survival.cwReady=function()return true end;Survival.cwSettlement=function()return 'founding' end;Survival.workshopState=function()return 1,paid end;Survival.paidWorkActor=function()return true end;Survival.workshopSteps=function()return {{kind='floor'}}end;Construction.getComponentType=function()return {cost=cost}end;Survival.planFunds=function(_,item)return funds[item] end;Survival.planFundsSnapshot=function()return funds end;Survival.snapshotFunds=function(f,item)return f[item] or 0 end;Person={Reason={sortedKeys=function(t)local r={};for k in pairs(t)do r[#r+1]=k end;table.sort(r);return r end}};Survival.prerequisiteGather=function(_,item)gathers=gathers+1;if available then return {type=item=='wood' and 'chop' or 'mine',item=item},true end;return nil,canSearch end;Survival.prerequisiteSearchOption=function(_,item)searched=searched+1;return {type='roam',seekResource=item,prerequisiteSearch=true}end;'''+f+'''local traits={community=.6};local a=Survival.workshopOption(p,traits);assert(a and a.type=='chop' and a.weight>1);available=false;a=Survival.workshopOption(p,traits);assert(a.type=='roam' and a.seekResource=='wood' and searched==1);canSearch=false;assert(not Survival.workshopOption(p,traits));funds.wood=5;assert(Survival.workshopOption(p,traits).type=='workshopBuild');cost.stone=2;available=true;assert(Survival.workshopOption(p,traits).type=='mine');paid={};assert(Survival.workshopOption(p,traits).type=='workshopBuild');''')
+    ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/hk285/lua_test_harness.py", line 16, in run
+    if status:raise AssertionError(lib.lua_tolstring(L,-1,None).decode(errors='replace'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: [string "..."]:29: assertion failed!
+
+======================================================================
+FAIL: test_phase_resets_present_at_real_transitions (__main__.Workshop.test_phase_resets_present_at_real_transitions)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/hk285/test285.py", line 35, in test_phase_resets_present_at_real_transitions
+    f=extract(W,'function Survival.workshopBuildStep','function Survival.workshopWorkPoint');self.assertIn('p.taskStart=simTick; t.buildWaitAt=nil; t.buildWaitAllowance=nil',f);self.assertIn('p.taskStart=simTick; t.structuralApproach=nil;',f);self.assertIn('if r.progress>before then t.workshopLastLaborTick=simTick end',f)
+                                                                                             ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: 'p.taskStart=simTick; t.buildWaitAt=nil; t.buildWaitAllowance=nil' not found in 'function Survival.workshopBuildStep(p,t)\n local function stop(reason)\n  if t.workshopAdaptive then Survival.workshopAdaptiveSurveyFinish(p,t,"interrupted") end\n  HKDiag.workshopBlocker=reason; p.workshopRetry=simTick+80\n  -- A reservation with no paid seventh component can be reconsidered. Never erase paid work.\n  local planned=Survival.workshop\n  if t.workshopIndex==7 and planned and planned.expansion and not planned.rows[7] then planned.expansion=false end\n  if p.task==t then p.task=nil; Survival.routeStop(p) end\n end\n if p.task~=t then return end\n if not Survival.helpAutonomous(p) or p.isChild or Survival.cwSettlement(p)~="founding" or not Survival.cwKey(p) or p.needs.hunger<Config.EAT_HUNGER or p.needs.energy<.12 then stop("Interrupted workshop work"); return end\n local q=Survival.workshop\n if q and t.workshopSurveyGround then stop("Another workshop was planned"); return end\n if not q then\n  if not t.workshopLocalSurveyed then\n   t.workshopLocalSurveyed=true; q=Survival.workshopSurvey(p)\n   if not q then Survival.workshopAdaptiveSurveyStart(p,t,"local",p.workshopSurveyRotation) end\n  end\n  if not q and t.workshopAdaptive then\n   local stage=t.workshopAdaptive.stage; local why; q,why=Survival.workshopAdaptiveSurveyStep(p,t)\n   if why=="surveying" then return end\n   Survival.workshopAdaptiveSurveyFinish(p,t,why)\n   if stage=="expedition" then\n    if q then Survival.count("workshopExpeditionPlots") else Survival.count("workshopExpedition_"..why); stop("Workshop alternative survey: "..why); return end\n   elseif not q and why~="no_clear_plot" then stop("Workshop alternative survey: "..why); return end\n  end\n  if not q then\n   local why; q,why=Survival.workshopExpeditionStep(p,t)\n   if not q then\n    if why=="no_clear_plot" and Survival.workshopAdaptiveSurveyStart(p,t,"expedition",t.workshopSurveyOrientation) then return end\n    if why~="travelling" then Survival.count("workshopExpedition_"..why); stop("Workshop survey: "..why) end\n    return\n   end\n  end\n  Survival.workshop=q; Survival.count("workshopPlotsSurveyed"); if q.layout=="grand" then Survival.count("grandWorkshopPlans") end\n  t.workshopSurveyGround=nil; t.workshopSurveyDeadline=nil; t.workshopSurveyOrientation=nil\n end\n if t.workshopExpansion and not q.expansion then\n  if not Survival.workshopExpansionReady(p,q) then stop("Workshop expansion no longer justified");return end\n  q.expansion=true;Survival.count("workshopExpansionPlans")\n end\n local i,c,status=Survival.workshopState(q)\n if not i then stop(status); return end\n if t.workshopIndex and t.workshopIndex~=i then stop("Workshop stage changed"); return end\n t.workshopIndex=i\n local step=Survival.workshopSteps(q)[i]\n if c then\n  if not Survival.paidWorkActor(p,c) then stop("Workshop stage belongs to another worker"); return end\n  local reached,why=Survival.individualWorkApproach(p,t,c,q.y)\n  if not reached then if why then stop(why) end; return end\n  local r=Construction.advanceProgress(c.id,Config.CONSTRUCT_PROGRESS_PER_TICK,p,simTick)\n  if not r.success then stop(r.reason or "Workshop work rejected"); return end\n  p.needs.energy=math.max(0,p.needs.energy-.008); p:gainSkill("building",1)\n  if r.progress>=1 then\n   Survival.count("workshopComponentsCompleted"); if i==6 then Survival.count("workshopsCompleted") elseif i==7 then Survival.count("workshopExtraBenchesCompleted") end\n   pcall(LandWorks.record,p,"constructFinish",{category="construct",action="finish",componentType=c.type,componentId=c.id,npc=true},p:fullName().." finished workshop "..c.type)\n   HKDiag.workshopBlocker=nil\n   if not Survival.continueWorkshopSession(p,t,q,i) then p.task=nil; Survival.routeStop(p) end\n  end\n  return\n end\n local def=Construction.getComponentType(step.kind)\n -- Optional expansion consumes only carried surplus, never communal withdrawals.\n if i==7 and not Survival.workshopExpansionFunds(p) then stop("Workshop expansion surplus changed");return end\n local funds=i==7 and "ready" or Survival.fetchConstructionBundle(p,t,def.cost)\n if funds~="ready" then if funds=="blocked" then stop("Workshop materials unavailable") end; return end\n local pos=Vector3.new(step.x,step.y,step.z)\n if not t.action then t.action={kind="place",type=step.kind,position=pos,rotationY=step.rotation} end\n local reached,why=Survival.placementApproach(p,t,t.action,q.y)\n if not reached then if why then if #q.rows==0 then Survival.workshop=nil end; stop(why) end; return end\n if not Survival.workshopPlacementAllowed(p,step.kind,pos,step.rotation) then stop("Workshop permission changed"); return end\n local r=Construction.placeComponent(p,step.kind,pos,step.rotation,{tick=simTick})\n if not r.success then if #q.rows==0 then Survival.workshop=nil end; stop(r.reason or "Workshop placement rejected"); return end\n local placed=Construction.getComponent(r.id); if not placed then stop("Workshop component missing"); return end\n q.rows[i]={id=placed.id,incarnation=placed.incarnation,worker=Survival.cwKey(p)}; t.action=nil; t.placementApproach=nil\n Survival.count("workshopComponentsPlaced")\n pcall(LandWorks.record,p,"constructPlace",{category="construct",action="place",componentType=placed.type,componentId=placed.id,materials=r.materials,npc=true},p:fullName().." began workshop "..placed.type)\nend\n'
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.011s
+
+FAILED (failures=6)

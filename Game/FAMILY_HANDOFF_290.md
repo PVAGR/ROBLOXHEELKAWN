@@ -1,0 +1,7 @@
+# Family handoff — HK290 unified First Light + Qwen
+
+Canonical place: HeelKawn_290_Unified_FirstLight.rbxlx. START_HEELKAWN.bat is the single normal launcher. Active source: Complete_Embedded_Source (52 scripts), mirrored host_candidate/HeelKawnWorld.luau. Existing Genesis_Source (161 original hashes), model_bridge.py, experience_context.py, local_checkpoint.py and previous integration architecture retained. Historical HK285/288/289 correspondence stays in archive. First Light donor implementation evidence and tests are under Merge_FirstLight. New founder manuscript is Canon/CHANCE_INHERITANCE_DESTINY_PERSISTENT_EXISTENCE.md. The original Torres Principle master handoff and integration contract remain authoritative for the intellectual foundations.
+
+Six host merge conflicts: retain Studio gate, set build label and default model true only if unset; retain HK289 modelReview signature while adding First Light timber option helper; keep accurate forestry blocker logic with seed tag; omit First Light early automatic planting branch; combine existing renewal desire selection with remembered bench follow-up. Preserve HK289 exact model gates and material/terrain corrections, original WorldSave and CreatorBoardUI. No forced action or free materials.
+
+Full next developer instructions in PROMPT_TO_DEVELOPER_290.txt. Native evidence is in Evidence/HK288_4623 and Evidence/HK286_FirstLight_3443. Keep original data, no production publication, no additional downloads; qualify on authorized real Studio hardware. No routine version advancement for paperwork.

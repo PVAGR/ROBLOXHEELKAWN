@@ -1,0 +1,11 @@
+test_delivery_full_store_and_reserves (__main__.Tests.test_delivery_full_store_and_reserves) ... ok
+test_existing_residents_before_new_births (__main__.Tests.test_existing_residents_before_new_births) ... ok
+test_field_reinspection_and_local_shortfall (__main__.Tests.test_field_reinspection_and_local_shortfall) ... ok
+test_no_lodges_counted_as_houses (__main__.Tests.test_no_lodges_counted_as_houses) ... ok
+test_production_checks_local_supply_before_gathering (__main__.Tests.test_production_checks_local_supply_before_gathering) ... ok
+test_workshop_followthrough_for_existing_tools (__main__.Tests.test_workshop_followthrough_for_existing_tools) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.076s
+
+OK

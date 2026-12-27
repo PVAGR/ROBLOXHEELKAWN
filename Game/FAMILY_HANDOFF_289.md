@@ -1,0 +1,3 @@
+# Family handoff HK289
+
+Current single integrated candidate: HEELKAWN_HK289_UNIFIED_QWEN.zip. One normal launcher START_HEELKAWN.bat. Read START_HERE.md, OFFICIAL_CORRESPONDENCE_289.md, VERIFICATION_289.md and PROMPT_TO_INTELLIGENCE_289.txt. Historical handoffs remain in the archive. Original Torres Principle master handoff is in Canon. Raw native HK288 feedback is in Evidence/HK288_4623. Keep prior user ledgers and checkpoints; no automatic migration or deletion. Preserve the original world and original Genesis architecture. The decisive open work is native graphics, actual physical productivity, Qwen request/receipt diagnosis and checkpoint restoration. Do not manufacture additional versions or claim native results without evidence.

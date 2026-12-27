@@ -1,0 +1,15 @@
+patching file Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau
+patching file Complete_Embedded_Source/ServerStorage/HeelKawn/CloseApproach.luau
+patching file Complete_Embedded_Source/ServerStorage/HeelKawn/TerrainStrips.luau
+patching file Complete_Embedded_Source/ServerStorage/HeelKawn/VillageBook.luau
+patching file Complete_Embedded_Source/ServerStorage/HeelKawn/WorkshopMemory.luau
+patching file Complete_Embedded_Source/ServerStorage/HeelKawn/WorldSave.luau
+patching file Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/CreatorBoardUI.luau
+patching file Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/FieldBook.luau
+patching file Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/FirstLight.luau
+patching file Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/HeelKawnInterface.luau
+patching file Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/HeelKawnObserver.luau
+patching file Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/HeelKawnOnboarding.luau
+patching file Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/HeelKawnPlayerUI.luau
+patching file Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/InterfacePolicy.luau
+PASS 52 of 52 scripts reproduced exactly from HK285 by patch
