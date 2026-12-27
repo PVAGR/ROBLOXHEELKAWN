@@ -26858,7 +26858,13 @@ do
    landmark:SetAttribute("SovereigntyImplemented",false);landmark:SetAttribute("CouncilIntegrationImplemented",false)
    local tree=template:Clone();tree.Name="AncientWorldTree";tree:ScaleTo(scale)
 	   local rootGarden=Instance.new('Model');rootGarden.Name='OrganicRootGarden';rootGarden.Parent=landmark
-	   for i=1,12 do local ang=i*math.pi/6;local len=110+(i%4)*35;local start=V(center.X+math.cos(ang)*18,center.Y+4,center.Z+math.sin(ang)*18);local finish=V(center.X+math.cos(ang)*len,center.Y-4-(i%3)*3,center.Z+math.sin(ang)*len);local delta=finish-start;local r=Instance.new('Part');r.Name='RootBranch'..i;r.Size=V(8-(i%3),5,delta.Magnitude);r.CFrame=CFrame.lookAt((start+finish)/2,finish);r.Color=Color3.fromRGB(82,54,34);r.Material=Enum.Material.Wood;r.Anchored=true;r.CanCollide=false;r.CanTouch=false;r.CanQuery=false;r:SetAttribute('HKOrganicRoot',true);r.Parent=rootGarden end
+	   local rootRng=Random.new(713+math.floor(center.X*3+center.Z))
+	   for i=1,8 do
+	    local ang=(i*math.pi/4)+rootRng:NextNumber(-.28,.28);local len=rootRng:NextNumber(95,190);local prev=V(center.X+math.cos(ang)*14,center.Y+3,center.Z+math.sin(ang)*14)
+	    for seg=1,5 do
+	     local t=seg/5;local bend=math.sin(t*math.pi)*rootRng:NextNumber(-22,22);local x=center.X+math.cos(ang)*len*t-math.sin(ang)*bend;local z=center.Z+math.sin(ang)*len*t+math.cos(ang)*bend;local g=groundPos(x,z);local finish=V(x,(g and g.Y or center.Y-5)+1.2,z);local delta=finish-prev;local r=Instance.new('Part');r.Name='RootBranch'..i..'_'..seg;r.Size=V(math.max(2.2,8-t*5),math.max(1.5,5-t*3),delta.Magnitude+2);r.CFrame=CFrame.lookAt((prev+finish)/2,finish);r.Color=Color3.fromRGB(82,54,34);r.Material=Enum.Material.Wood;r.Anchored=true;r.CanCollide=false;r.CanTouch=false;r.CanQuery=false;r:SetAttribute('HKOrganicRoot',true);r.Parent=rootGarden;prev=finish
+	    end
+	   end
    local box,size=tree:GetBoundingBox()
    tree:PivotTo(tree:GetPivot()+V(center.X-box.Position.X,center.Y-2-(box.Position.Y-size.Y/2),center.Z-box.Position.Z))
    for _,p in ipairs(tree:GetDescendants()) do
