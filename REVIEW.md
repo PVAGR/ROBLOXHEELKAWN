@@ -255,6 +255,14 @@ Earlier managed-world verification established:
 - Candidate integrity passed 897 files; promoted integrity passed 896 runtime files; launcher check passed.
 - Native visual inspection of the next deployed world is still required for before/after screenshots; World Tree root transition, complete celestial flight and High Council lifecycle remain outstanding.
 
+## World Tree terrain integration progress
+
+- Replaced the symmetric straight-line OrganicRootGarden branches with eight asymmetric, seeded root paths.
+- Each primary root now bends laterally, samples current terrain height at five segments, tapers progressively, follows ground contact and terminates at actual terrain-relative points.
+- Existing trunk, ascent, terraces, summit and collision authority remain unchanged.
+- Candidate integrity passed 897 files; promoted integrity passed 896 runtime files; launcher check passed.
+- Native visual before/after screenshots for the new roots remain required; the artificial platform/base and full terrain composition still require native inspection and further correction.
+
 ## Verification status
 
 This report distinguishes:
