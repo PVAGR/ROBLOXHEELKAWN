@@ -218,7 +218,8 @@ local function verifySave(data)
 end
 
 function WorldSave.saveData(key, data)
- storageAudit.legacyCalls=storageAudit.legacyCalls+1
+	storageAudit.legacyCalls=storageAudit.legacyCalls+1
+	if WorldSave.localEnabled and WorldSave.localEnabled() then return false,"Canonical local checkpoint provider active; legacy DataStore writer refused" end
 	if not storeAvailable then
 		return false, "DataStore not available"
 	end

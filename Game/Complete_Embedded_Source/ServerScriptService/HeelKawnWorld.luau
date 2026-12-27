@@ -12397,8 +12397,8 @@ function Survival.interruptedSnapshot(row,now)
  local clean={type=row.type,tick=tick,reason=row.reason}
  if row.kind~=nil then if type(row.kind)~="string" or #row.kind==0 or #row.kind>64 or row.kind:find("[%c]") then return nil end; clean.kind=row.kind end
  local workId=interruptedToken(row.workId); local projectId=interruptedToken(row.projectId)
- if row.workId~=nil and workId==nil or row.projectId~=nil and projectId==nil then return nil end
- clean.workId=workId; clean.projectId=projectId
+ if row.workId~=nil and workId==nil or row.projectId~=nil and projectId==nil or row.ambitionId~=nil and interruptedToken(row.ambitionId)==nil then return nil end
+ clean.workId=workId; clean.projectId=projectId;clean.ambitionId=interruptedToken(row.ambitionId)
  return clean
 end
 function Survival.currentInterruptedWork(p)
@@ -12415,7 +12415,8 @@ function Survival.rememberInterruptedWork(p,t,reason)
  if Survival.currentInterruptedWork(p) then return false end
  local state=p:sparkState(); local projectKey=t.type=="construct" and "shelter" or t.type=="furnish" and t.kind or nil
  local project=projectKey and state.projects and state.projects[projectKey]
- local record=Survival.interruptedSnapshot({type=t.type,kind=t.kind,workId=t.workId or p.constructWorkId,projectId=project and project.id,tick=simTick,reason=reason},simTick)
+ local ambition=projectKey and p:ambition(projectKey,simTick,project and project.reason or projectKey)
+ local record=Survival.interruptedSnapshot({type=t.type,kind=t.kind,workId=t.workId or p.constructWorkId,projectId=project and project.id,ambitionId=ambition and ambition.id,tick=simTick,reason=reason},simTick)
  if not record then return false end
  state.interruptedWork=record
  Person.Reason.experienceCount(p,"workInterruptions")
