@@ -1374,7 +1374,7 @@ local function architecturalSkin(record,part,def)
  local function detail(name,size,offset,color,material,angle)
   local d=furnitureDetail(part,name,size,offset,color,material)
   d:SetAttribute("HKArchitecturalDetail",true)
-  if angle then d.CFrame=d.CFrame*CFrame.Angles(0,angle,0) end
+  if angle then d.CFrame=d.CFrame*CFrame.Angles(0,0,angle) end
   return d
  end
 if kind=="wide_roof" or kind=="grand_roof" or kind=="tall_roof" or kind=="roof_section" or kind=="roof_tile" or kind=="roof_half_left" or kind=="roof_half_right" or kind=="roof_ridge" then
