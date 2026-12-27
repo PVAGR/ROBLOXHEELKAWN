@@ -337,6 +337,16 @@ function WorldMemory.authorReport(person,tick,subject,text,audience,evidence)
  WorldMemory.storeMemoryUnit({tick=tick,type="authored_report",category="writing",actor=person:fullName(),actorIdentity=person.identityKey,description=row.subject..": "..text,metadata={reportId=row.id,audience=row.audience,evidence=evidence,uncertainty=row.uncertainty}})
  return row
 end
+function WorldMemory.deliverReport(report,recipient,tick)
+ if type(report)~="table" or type(recipient)~="table" or type(recipient.identityKey)~="string" then return false end
+ report.deliveries=report.deliveries or {};for _,d in ipairs(report.deliveries) do if d.recipient==recipient.identityKey then return true end end
+ report.deliveries[#report.deliveries+1]={recipient=recipient.identityKey,tick=tick,status="delivered",understood=false};return true
+end
+function WorldMemory.acknowledgeReport(report,recipient,tick)
+ if type(report)~="table" or type(recipient)~="table" then return false end
+ for _,d in ipairs(report.deliveries or {}) do if d.recipient==recipient.identityKey then d.understood=true;d.understoodTick=tick;return true end end
+ return false
+end
 function WorldMemory.authoredReports(limit)
  local out={};for i=math.max(1,#authoredReports-(limit or 20)+1),#authoredReports do out[#out+1]=authoredReports[i] end;return out
 end

@@ -586,6 +586,16 @@ function Person:beginUndertaking(kind,tick,objective,stages)
  local a=self:ambition(kind,tick,objective);a.undertaking=a.undertaking or {id=a.id..":undertaking",state="conceived",objective=objective,stages=stages or {},stage=0,progress=0,prerequisites={},evidence={},participants={}}
  a.undertaking.state="selected";a.undertaking.selectedTick=tick;return a.undertaking
 end
+function Person:inviteUndertaking(kind,tick,recipient,role)
+ local a=self:ambition(kind,tick);local u=a.undertaking or self:beginUndertaking(kind,tick,a.reason);u.participants=u.participants or {};local key=type(recipient)=="table" and recipient.identityKey or tostring(recipient);if type(key)~="string" or #key==0 then return nil end
+ for _,p in ipairs(u.participants) do if p.identity==key then return p end end
+ local row={identity=key,role=role or "contributor",status="invited",invitedTick=tick};u.participants[#u.participants+1]=row;return row
+end
+function Person:respondUndertaking(kind,tick,identity,accepted)
+ local a=self:ambition(kind,tick);local u=a.undertaking;if not u then return false end
+ for _,p in ipairs(u.participants or {}) do if p.identity==identity then p.status=accepted and "accepted" or "declined";p.respondedTick=tick;return true end end
+ return false
+end
 function Person:advanceUndertaking(kind,tick,state,evidence)
  local a=self:ambition(kind,tick);local u=a.undertaking;if not u then return nil end
  local order={conceived=1,selected=2,validated=3,acquiring=4,working=5,verified=6,completed=7,failed=8,abandoned=8,deferred=8,modified=2};local prior=order[u.state] or 1;local next=order[state] or prior
