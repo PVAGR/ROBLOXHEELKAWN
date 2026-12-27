@@ -496,7 +496,8 @@ end
 -- First Spark: compact experience, learned preferences and project provenance.
 -- Only JSON-compatible records are stored; never store Roblox instances or other people.
 function Person:sparkState()
-    if not self.spark then self.spark={places={},events={},projects={},experiments={},outcomes={},nextProject=1,leisure=0} end
+    if not self.spark then self.spark={places={},events={},projects={},ambitions={},experiments={},outcomes={},nextProject=1,leisure=0} end
+    self.spark.ambitions=self.spark.ambitions or {}
     return self.spark
 end
 function Person:sparkEvent(tick,kind,data)
@@ -567,6 +568,16 @@ function Person:sparkOutcome(tick,kind,success,detail)
     if success then r.successes=r.successes+1 else r.failures=r.failures+1 end
     r.lastTick=tick; s.outcomes[kind]=r
     self:sparkEvent(tick,"outcome",{action=kind,success=success,detail=detail})
+end
+function Person:ambition(kind,tick,reason,priority)
+ local s=self:sparkState();local a=s.ambitions[kind]
+ if not a then a={id=tostring(self.identityKey or self.name)..":"..kind..":"..tostring(s.nextProject),kind=kind,reason=reason or kind,priority=priority or .5,status="active",created=tick or 0,progress=0,interruptions=0,history={}};s.ambitions[kind]=a end
+ if priority then a.priority=math.clamp(priority,0,1) end
+ if reason then a.reason=reason end
+ return a
+end
+function Person:reconsiderAmbition(kind,tick,status,reason)
+ local a=self:ambition(kind,tick); if status then a.status=status end; a.lastTick=tick;a.history[#a.history+1]={tick=tick,status=a.status,reason=reason};while #a.history>12 do table.remove(a.history,1) end;return a
 end
 function Person:architectureAmbition()
  local q=self:sparkState().projects.shelter
