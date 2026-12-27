@@ -174,6 +174,15 @@ Earlier managed-world verification established:
 - Candidate integrity passed 897 files; promoted integrity passed 896 runtime files; launcher check passed.
 - Full spontaneous civilizational outcomes, ambition save/restore behavioral fixtures and native observation of a newly completed autonomous building remain outstanding.
 
+## Age of Living Civilization milestone progress
+
+- Added a staged personal undertaking lifecycle to `Person`: `conceived/selected/validated/acquiring/working/verified/completed/failed/abandoned/deferred/modified`, with objective, stages, progress, prerequisites, evidence and participant identity.
+- Live resident decision selection now creates/retains an undertaking for the mapped ambition without granting accomplishment progress merely for selecting a desire.
+- `WorldMemory.recordUndertaking` records staged undertaking state as observable persistent memory units, including undertaking ID, objective, stage, progress, participants and evidence.
+- Existing ambition persistence, decision provenance, environmental executor integration, construction completion guards and native startup/Observe gates remain active.
+- Candidate integrity passed 897 files; promoted integrity passed 896 runtime files; launcher check passed.
+- Full physical outcome progression, collective undertakings, authored reports, council follow-up and celestial journeys remain incomplete and are not claimed.
+
 ## Verification status
 
 This report distinguishes:
