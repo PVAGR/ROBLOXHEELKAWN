@@ -252,7 +252,7 @@ local function viewRecords(box,pad,view)
 end
 local function architecturalClearance(record,box,view)
  if not record.architecturalRole then return true end
- for id,other in pairs(viewRecords(box,0.05,view)) do if id~=record.id and other.progress>=1 then local o=aabb(other); if o and boxesOverlap(box,o,0.05) then return false,"architectural component clips existing geometry" end end end end
+ for id,other in pairs(viewRecords(box,0.05,view)) do if id~=record.id and other.progress>=1 then local o=aabb(other); if o and boxesOverlap(box,o,0.05) then return false,"architectural component clips existing geometry" end end end
  return true
 end
 Construction.architecturalClearance=architecturalClearance
