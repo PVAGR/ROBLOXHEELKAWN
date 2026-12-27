@@ -2,4 +2,4 @@ HeelKawn development revision: HK364
 Base: HK363 consolidated ROBLOXHEELKAWN repository.
 Focus: modular housing and workplaces, paid local construction, real material prerequisites, and retained initial possessions.
 Legacy compatibility correspondence: 347 (unchanged).
-Native Windows Roblox Studio verification: outstanding.
+Native Windows Roblox Studio fresh-world smoke verification: passed in the single launcher-managed instance. Persistent save/restore/deletion verification: blocked because Studio DataStore access was unavailable.
