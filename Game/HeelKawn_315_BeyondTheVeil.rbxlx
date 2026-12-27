@@ -424928,6 +424928,9 @@ end
 function WorldMemory.authoredReports(limit)
  local out={};for i=math.max(1,#authoredReports-(limit or 20)+1),#authoredReports do out[#out+1]=authoredReports[i] end;return out
 end
+function WorldMemory.councilAgendaFromReports(limit)
+ local out={};for _,r in ipairs(WorldMemory.authoredReports(limit or 20)) do if r.audience=="council" or r.audience=="public" then out[#out+1]={reportId=r.id,author=r.author,subject=r.subject,text=r.text,evidence=r.evidence,uncertainty=r.uncertainty,status="received"} end end;return out
+end
 function WorldMemory.recordNarrativeBeat(tick, text, metadata)
 	local id = WorldMemory.storeMemoryUnit({
 		tick = tick,
@@ -425915,6 +425918,10 @@ function Person:inviteUndertaking(kind,tick,recipient,role)
  local a=self:ambition(kind,tick);local u=a.undertaking or self:beginUndertaking(kind,tick,a.reason);u.participants=u.participants or {};local key=type(recipient)=="table" and recipient.identityKey or tostring(recipient);if type(key)~="string" or #key==0 then return nil end
  for _,p in ipairs(u.participants) do if p.identity==key then return p end end
  local row={identity=key,role=role or "contributor",status="invited",invitedTick=tick};u.participants[#u.participants+1]=row;return row
+end
+function Person:contributeUndertaking(kind,tick,amount,evidence)
+ local a=self:ambition(kind,tick);local u=a.undertaking;if not u then return false end
+ u.contributions=u.contributions or {};local row=u.contributions[self.identityKey] or {identity=self.identityKey,amount=0};row.amount=(row.amount or 0)+(tonumber(amount) or 0);row.lastTick=tick;row.evidence=evidence;u.contributions[self.identityKey]=row;return row
 end
 function Person:respondUndertaking(kind,tick,identity,accepted)
  local a=self:ambition(kind,tick);local u=a.undertaking;if not u then return false end

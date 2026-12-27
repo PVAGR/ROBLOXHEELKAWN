@@ -350,6 +350,9 @@ end
 function WorldMemory.authoredReports(limit)
  local out={};for i=math.max(1,#authoredReports-(limit or 20)+1),#authoredReports do out[#out+1]=authoredReports[i] end;return out
 end
+function WorldMemory.councilAgendaFromReports(limit)
+ local out={};for _,r in ipairs(WorldMemory.authoredReports(limit or 20)) do if r.audience=="council" or r.audience=="public" then out[#out+1]={reportId=r.id,author=r.author,subject=r.subject,text=r.text,evidence=r.evidence,uncertainty=r.uncertainty,status="received"} end end;return out
+end
 function WorldMemory.recordNarrativeBeat(tick, text, metadata)
 	local id = WorldMemory.storeMemoryUnit({
 		tick = tick,

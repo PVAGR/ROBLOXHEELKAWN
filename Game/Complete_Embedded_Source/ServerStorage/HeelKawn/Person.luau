@@ -591,6 +591,10 @@ function Person:inviteUndertaking(kind,tick,recipient,role)
  for _,p in ipairs(u.participants) do if p.identity==key then return p end end
  local row={identity=key,role=role or "contributor",status="invited",invitedTick=tick};u.participants[#u.participants+1]=row;return row
 end
+function Person:contributeUndertaking(kind,tick,amount,evidence)
+ local a=self:ambition(kind,tick);local u=a.undertaking;if not u then return false end
+ u.contributions=u.contributions or {};local row=u.contributions[self.identityKey] or {identity=self.identityKey,amount=0};row.amount=(row.amount or 0)+(tonumber(amount) or 0);row.lastTick=tick;row.evidence=evidence;u.contributions[self.identityKey]=row;return row
+end
 function Person:respondUndertaking(kind,tick,identity,accepted)
  local a=self:ambition(kind,tick);local u=a.undertaking;if not u then return false end
  for _,p in ipairs(u.participants or {}) do if p.identity==identity then p.status=accepted and "accepted" or "declined";p.respondedTick=tick;return true end end
