@@ -367,10 +367,11 @@ local function upgradeNode(node)
 			elseif not isGreat and style == 2 then tint = Color3.fromRGB(218, 240, 206) end
 				local upgraded=attachMeshSet(tplName, node, basePos, yaw, sc, tint, true)
 				if not upgraded then scheduleRetry(node,"tree mesh unavailable") end
-				if upgraded then
-					cover(node)
-					hideOldParts(node, nil)
-				end
+if upgraded then
+						cover(node)
+						hideOldParts(node, nil)
+						for _,c in ipairs(node:GetChildren()) do if c:IsA('BasePart') and c:GetAttribute('HKMeshVisual')~=true and c.Name:match('^Foliage') then c.Transparency=1 end end
+					end
 				finishUpgrade(node,upgraded~=nil)
 		end)
 	elseif isCactusNode(node) then
