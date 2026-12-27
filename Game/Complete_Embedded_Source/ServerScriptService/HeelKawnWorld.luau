@@ -20682,6 +20682,12 @@ local function pickTask(person)
  local rootPos=person.model and person.model.PrimaryPart and person.model.PrimaryPart.Position
  local foodSeeking={forage=true,cookMeal=true,harvest=true,plant=true,sowBerry=true}
  local heavyLabor={construct=true,furnish=true,digTrench=true,excavateVoxel=true}
+ local ambitionTypes={construct="shelter",furnish="shelter",plant="agriculture",gardenTend="agriculture",craft="craftsmanship",trade="commerce",knowledgeLearn="education",experiment="experimentation",roam="exploration",social="relationships",gathering="community"}
+ local ambs=person.spark and person.spark.ambitions or {}
+ for _,d in ipairs(desires) do
+  local kind=ambitionTypes[d.type];local a=kind and ambs[kind]
+  if a and a.status=="active" then d.weight=d.weight*(1+math.clamp((a.priority or .5)*.5,0,.5));d.ambitionId=a.id;d.ambitionKind=kind end
+ end
  local leisure={roam=true,sparkLeisure=true,guard=true,restore=true}
  local learnedActions={chop=true,mine=true,forage=true,harvest=true,plant=true,digTrench=true,excavateVoxel=true,craft=true,cookMeal=true,sowBerry=true,deliver=true}
  for _,d in ipairs(desires) do
