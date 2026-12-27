@@ -148,6 +148,13 @@ Earlier managed-world verification established:
 - Candidate integrity passed 897 files; promoted release integrity passed 896 runtime files; `launch_unified.py --check` passed.
 - The current native gate remains the startup/First Light/Observe/resident gate; a newly completed building was not observed in this bounded fresh-world run and is not claimed.
 
+## Whole-universe integration slice: environmental consequences
+
+- Activated bounded EnvironmentAlignment effects that were previously compatibility stubs: regrowth, disease, social multiplier, social-bond delta, generosity, crime and teaching now derive from local Asha/Druj alignment and remain clamped to safe bounds.
+- Native Edit compilation passed for `EnvironmentAlignment`; candidate integrity passed 897 files; promoted release integrity passed 896 runtime files; `launch_unified.py --check` passed.
+- Existing terrain generation, observer budgets and route scheduler were intentionally left unchanged because their bounded implementations were already active.
+- Native gameplay consequence observation for alignment-driven ecology/social behavior remains outstanding; this release is not claimed as a full-universe completion.
+
 ## Verification status
 
 This report distinguishes:
