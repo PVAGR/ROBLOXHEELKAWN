@@ -437419,19 +437419,20 @@ local function artKit(root,geo)
   part(p,'ColumnCapital',cf*CFrame.new(x,h-.45,z),V(d*1.65,.9,d*1.65),stone,M.Marble,true)
  end
  local function platform(p,x,z,w,l)
+  -- Terrain-conforming civic foundations: keep the walkable floor, but replace
+  -- the old monolithic raised slab with a stepped perimeter and visible geology.
   local hi,lo=high(x,z,w,l);local y=hi+3.8
-  block(p,'Foundation',V(x,(lo-2+y-.55)/2,z),V(w,y-.55-(lo-2),l),warm,M.Limestone,true)
-  block(p,'PavedFloor',V(x,y-.275,z),V(w,.55,l),stone,M.Marble,true)
-  -- Visible masonry courses and buttresses break up high retaining foundations.
-  if y-lo>5 then
-   for _,d in ipairs({-1,1})do
-    block(p,'TerraceCornice',V(x+d*w/2,y-1.05,z),V(1.05,.85,l+.6),stone,M.Marble,false)
-    block(p,'TerraceCornice',V(x,y-1.05,z+d*l/2),V(w+.6,.85,1.05),stone,M.Marble,false)
-    for j=-1,1 do
-     local px,pz=x+d*w/2,z+j*l*.30;local gy=ground(px,pz)-1
-     if y-gy>2 then block(p,'RetainingButtress',V(px,(y-1+gy)/2,pz),V(3,y-1-gy,3.5),warm,M.Limestone,true)end
-     px,pz=x+j*w*.30,z+d*l/2;gy=ground(px,pz)-1
-     if y-gy>2 then block(p,'RetainingButtress',V(px,(y-1+gy)/2,pz),V(3.5,y-1-gy,3),warm,M.Limestone,true)end
+  local floor=block(p,'PavedFloor',V(x,y-.275,z),V(w,.55,l),stone,M.Marble,true)
+  floor:SetAttribute('TerrainConforming',true)
+  local sides={{x=x-w/2,z=z,wx=1.05,wz=l+.6},{x=x+w/2,z=z,wx=1.05,wz=l+.6},{x=x,z=z-l/2,wx=w+.6,wz=1.05},{x=x,z=z+l/2,wx=w+.6,wz=1.05}}
+  for _,s in ipairs(sides) do
+   local gy=ground(s.x,s.z)-1;local h=math.max(1.2,y-gy)
+   block(p,'SteppedFoundation',V(s.x,(y-1+gy)/2,s.z),V(s.wx,h,s.wz),warm,M.Limestone,true)
+   if h>10 then
+    local tiers=math.min(4,math.ceil(h/10))
+    for tier=1,tiers-1 do
+     local ty=gy+1+tier*10
+     block(p,'GeologyCourse',V(s.x,ty,s.z),V(s.wx+1.5,.7,s.wz+1.5),stone,M.Slate,false)
     end
    end
   end
