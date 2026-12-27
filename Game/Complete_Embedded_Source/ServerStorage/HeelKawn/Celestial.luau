@@ -924,7 +924,9 @@ local function artKit(root,geo)
  function K.hall(site,center,w,l,h,style)
   local p=group(site.name);local front=V(center.x-site.x,0,center.z-site.z).Unit
   -- Rotate within a square foundation so all corners remain supported.
-  local span=math.sqrt(w*w+l*l)+8;local y=platform(p,site.x,site.z,span,span);K.hallFloors[site.name]={y=y,span=span}
+  local span=math.sqrt(w*w+l*l)+8;local y=platform(p,site.x,site.z,span,span)
+  -- Use warm mineral/ivory architectural palette; reserve purple/violet for rare botanical accents.
+  K.hallFloors[site.name]={y=y,span=span}
   local cf=frame(site.x,y,site.z,front);local r=(w-12)/4;local spring=h*.52
   local xs={-w/2+3,0,w/2-3}
   for _,z in ipairs({-l/2+3,l/2-3}) do
