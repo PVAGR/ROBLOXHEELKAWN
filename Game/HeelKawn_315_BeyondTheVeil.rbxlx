@@ -450615,7 +450615,7 @@ function Art.person(root,i,name,num,watch,genes)
  local function p(n,x,y,z,w,h,d,c,mtr,a,b,curl,shape,opacity)
   return part(m,n,cf(x,y,z)*rot(a or 0,b or 0,curl or 0),v(w,h,d),c,mtr,shape,opacity or (i==8 and not watch and .17 or 0))
  end
- local tall=watch and 1.39 or i==5 and 1.19 or i==6 and .98 or 1.05
+ local tall=watch and 1.39 or i==5 and 2.25 or i==6 and .98 or 1.05
  if not watch and genes then tall=tall*(.90+genes.stature/500) end
  local torso=p("Tunic",0,0,0,1.66,1.84,.94,coat,M.Fabric)
  m.PrimaryPart=torso
