@@ -148,6 +148,8 @@ local HOME_TEMPERATE = 170  -- the homeland plain stays temperate
 -- function of (x, z, seed), so the dreaming shore rises in the
 -- same place every session.
 
+-- Dreamland and Amarith are one realm. Dreamland is the legacy geographic alias.
+local REALM_NAME = "Amarith"
 local DREAM_CENTER = { x = 0, z = -4310 }  -- far across the northern ocean
 local DREAM_RADIUS = 920                  -- island radius (studs); over four times the former land area
 local DREAM_WRITE_MARGIN = 430             -- extra ocean written around it
@@ -174,6 +176,8 @@ local DREAM_SITES = {
  {name="Calanthera",x=15,z=480,y=52,r=76},
  {name="Vetharûn",x=-95,z=-420,y=102,r=76},
 }
+function WorldGeo.getRealmIdentity() return {canonical=REALM_NAME,aliases={"Dreamland","Dream Land","Amarith"}} end
+function WorldGeo.getAmarithLandmarks() return WorldGeo.getDreamLandmarks() end
 function WorldGeo.getDreamLandmarks()
  local out={}
  for i,site in ipairs(DREAM_SITES) do

@@ -1534,6 +1534,8 @@ local function buildDreamSanctuary()
 	model.Name = "HeelKawnDreamland"
     model.ModelStreamingMode=Enum.ModelStreamingMode.Persistent
  model:SetAttribute("RealmName","Amarith — The Land Beyond the Veil")
+ model:SetAttribute("RealmCanonicalName","Amarith")
+ model:SetAttribute("RealmAliases","Dreamland,Dream Land,Amarith")
 	local pearl = Color3.fromRGB(231, 226, 211)
 	local gold = Color3.fromRGB(214, 174, 91)
 	local azure = Color3.fromRGB(147, 220, 235)
