@@ -451785,9 +451785,9 @@ local function set(k,b,mode)
  point(k,b);k.anchor=pack(b);k.mode=mode;k.trip=nil
 end
 local function fly(i,k)
- local b=ward(i);local h=math.max(500,b.Y+85,k.y+20)
+ local b=ward(i);local h=math.max(i==5 and 900 or 500,b.Y+85,k.y+20)
  k.trip={pack(v(k.x,h,k.z)),pack(v(b.X,h,b.Z)),pack(b)}
- k.mode="Rising through the shroud"
+ k.mode="Rising through the shroud";k.flightVelocity=0;k.flightTarget=pack(b)
 end
 local function draw(i,k)
  local at=pos(k);local a=models[i]
@@ -452145,8 +452145,10 @@ function V.move(dt)
     if #k.trip==0 then set(k,goal,"On watch")
     else k.mode=#k.trip==1 and "Descending" or "Crossing the Veil" end
    else
-    local speed=#k.trip==2 and 172 or 59
-    point(k,pos(k)+delta.Unit*math.min(dist,dt*speed))
+local cruise=i==5 and 260 or 120
+			k.flightVelocity=math.min(cruise,(k.flightVelocity or 0)+dt*180)
+			local speed=math.max(32,k.flightVelocity)
+			point(k,pos(k)+delta.Unit*math.min(dist,dt*speed))
     if delta.X^2+delta.Z^2>1 then k.heading=math.atan2(-delta.X,-delta.Z) end
    end
   else
