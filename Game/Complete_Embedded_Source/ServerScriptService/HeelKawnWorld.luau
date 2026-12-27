@@ -182,7 +182,10 @@ function HKDiag.push(key, value, limit)
 	table.insert(list, value)
 end
 function HKDiag.decision(person, reason, desires, roll, total)
- person.observedDecision={tick=simTick,selected=person.task and person.task.type or "none",reason=reason}
+ local source=(person.task and person.task.genesisExact and "model_exact") or (person.task and person.task.survivalOverride and "survival_override") or (person.task and person.task.socialCommitment and "social_commitment") or (person.task and person.task.genesisConsulted and "resident_memory") or "resident_weighted"
+ local influences={reason=reason,needs=person.needs and {hunger=person.needs.hunger,energy=person.needs.energy,warmth=person.needs.warmth} or nil,knowledge=person.craftKnowledge and true or false}
+ person.observedDecision={tick=simTick,selected=person.task and person.task.type or "none",reason=reason,provenance={source=source,influences=influences,selectedAction=person.task and person.task.type or "none",consequence=nil}}
+ person.decisionProvenance=person.observedDecision.provenance
  WorldMemory.recordDecision(person,person.observedDecision)
  if not HKDiag.enabled then return end
 	local candidates = {}

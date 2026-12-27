@@ -123,6 +123,14 @@ Earlier managed-world verification established:
 - Offline Luau autonomy tests remain unavailable on this machine because `liblua5.4.so.0` is not installed.
 - Roblox Studio DataStore access is unavailable in ordinary Studio Play; launcher-managed local checkpoint persistence is the authoritative development path.
 
+## Subsequent verified integration slice
+
+- **Candidate changes:** `Construction.luau` now exposes a finite progress validator and guards completion-oriented collision/support/navigation queries against invalid records; `HeelKawnWorld.luau` now stores layered decision provenance with source, needs/knowledge influences and selected action instead of only a flat reason label.
+- **Release verification:** candidate integrity passed 897 files; promoted release integrity passed 896 runtime files; `launch_unified.py --check` passed.
+- **Native result:** launcher-managed private place opened; Play initialized; `Kernel.init done` appeared; First Light/world menu completed; Observe was entered; native inspection found 10 residents and no startup error. This fresh world had 0 construction components during the bounded check, so no construction consequence was claimed.
+- **Conservative behavior:** malformed progress is no longer treated as complete in the guarded construction paths. Physical overlap rejection remains strict for valid completed geometry.
+- **Remaining slice gates:** decision provenance is now attached to the in-memory observed decision but full save/restore round-trip evidence is still outstanding; voluntary multi-ambition suspension/resume is not yet implemented; the obsolete persistence seam and broader universe integration remain pending.
+
 ## Verification status
 
 This report distinguishes:

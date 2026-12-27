@@ -76,8 +76,13 @@ end
 
 -- Axis-aligned bounding box for a record. Rotation is snapped to right
 -- angles, so the AABB is exact after swapping X/Z for 90/270 degree turns.
+local function validProgress(record)
+ local p=record and record.progress
+ return type(p)=="number" and p==p and p<math.huge and p>=0 and p<=1,p
+end
+Construction.validProgress=validProgress
 local function aabb(record)
-	local def = componentTypes[record.type]
+		local def = componentTypes[record.type]
 	if not def then return nil end
 	local sx, sz = def.size.X, def.size.Z
 	local rot = record.rotationY % 360
@@ -252,7 +257,7 @@ local function viewRecords(box,pad,view)
 end
 local function architecturalClearance(record,box,view)
  if not record.architecturalRole then return true end
- for id,other in pairs(viewRecords(box,0.05,view)) do if id~=record.id and other.progress>=1 then local o=aabb(other); if o and boxesOverlap(box,o,0.05) then return false,"architectural component clips existing geometry" end end end
+ for id,other in pairs(viewRecords(box,0.05,view)) do if id~=record.id and validProgress(other) and other.progress>=1 then local o=aabb(other); if o and boxesOverlap(box,o,0.05) then return false,"architectural component clips existing geometry" end end end
  return true
 end
 Construction.architecturalClearance=architecturalClearance
@@ -364,7 +369,7 @@ function Construction.navigationBoxes(a,b,radius,doorsOpen,memo)
  local rows={}
  for _,r in pairs(localRecords(query,NAV_QUERY_PAD)) do
   local box=aabb(r)
-  if r.progress>=1 and r.type~="rope_binding" and box.minY<a.Y+2 and box.maxY>a.Y-2.8 and not (isWalkSurface(r.type) and box.maxY<=a.Y-1.25) then
+  if validProgress(r) and r.progress>=1 and r.type~="rope_binding" and box.minY<a.Y+2 and box.maxY>a.Y-2.8 and not (isWalkSurface(r.type) and box.maxY<=a.Y-1.25) then
    if isDoor(r.type) and (doorsOpen or r.doorOpen) and a.Y+2<=box.minY+5.5+0.15 and a.Y-2.8>=box.minY-1.1 then
     local left,right={},{}; for k,v in pairs(box) do left[k]=v; right[k]=v end
     if r.rotationY%180==0 then left.maxX=r.position.X-2.25; right.minX=r.position.X+2.25 else left.maxZ=r.position.Z-2.25; right.minZ=r.position.Z+2.25 end
@@ -518,7 +523,7 @@ function Construction.navigationRoute(a,target,range,radius)
  -- represent a narrow doorway, especially beside adjoining wall panels.
  local portals={}
  for _,r in pairs(localRecords({minX=math.min(a.X,b.X),maxX=math.max(a.X,b.X),minZ=math.min(a.Z,b.Z),maxZ=math.max(a.Z,b.Z)},12)) do
-  if isDoor(r.type) and r.progress>=1 then portals[#portals+1]=r end
+  if isDoor(r.type) and validProgress(r) and r.progress>=1 then portals[#portals+1]=r end
  end
  table.sort(portals,function(x,y) local dx,dy=navDist(a,x.position),navDist(a,y.position); if dx==dy then return x.id<y.id end; return dx<dy end)
  for i=1,math.min(8,#portals) do
@@ -562,7 +567,7 @@ end
 function Construction.doorGuide(a,b,radius)
  local nearest,guide,axis
  for _,r in pairs(localRecords(pointBox(a.X,a.Z),10)) do
-  if r.progress>=1 and isDoor(r.type) and doorwayNear(r,a,9) and navDoorCross(r,a,b,radius) then
+  if validProgress(r) and r.progress>=1 and isDoor(r.type) and doorwayNear(r,a,9) and navDoorCross(r,a,b,radius) then
    local horizontal=r.rotationY%180==0
    local normal=horizontal and Vector3.new(0,0,1) or Vector3.new(1,0,0)
    local c=navPoint(a,r.position.X,r.position.Z)
@@ -586,7 +591,7 @@ end
 function Construction.navigationOpen(a,b,tick,radius)
  local n=0
  for _,r in pairs(localRecords(pointBox(a.X,a.Z),10)) do
-  if isDoor(r.type) and r.progress>=1 and doorwayNear(r,a,9) and navDoorCross(r,a,b,radius) then
+  if isDoor(r.type) and validProgress(r) and r.progress>=1 and doorwayNear(r,a,9) and navDoorCross(r,a,b,radius) then
    if not r.doorOpen then local ok=Construction.setDoor(r.id,true,{},true); if ok then r.autoDoorTick=tick; n=n+1 end
    elseif r.autoDoorTick then r.autoDoorTick=tick end
   end
@@ -673,7 +678,7 @@ function Construction.navigationDoorApproachCap(a,b,radius,command,velocity)
  local endPos=Vector3.new(a.X+dx*math.min(1,distance/length),a.Y,a.Z+dz*math.min(1,distance/length))
  local q={minX=math.min(a.X,endPos.X),maxX=math.max(a.X,endPos.X),minZ=math.min(a.Z,endPos.Z),maxZ=math.max(a.Z,endPos.Z)}
  for _,r in pairs(localRecords(q,4)) do
-  if r.progress>=1 and isDoor(r.type) then
+  if validProgress(r) and r.progress>=1 and isDoor(r.type) then
    local box=aabb(r)
    if box.minY<a.Y+2 and box.maxY>a.Y-2.8 and navInterval(a,endPos,navExpand(box,radius+.45,r)) then
     if doorwayNear(r,a,6.8) then return 7 end
@@ -720,7 +725,7 @@ function Construction.navigationObstacleApproachCap(a,b,radius,command,velocity,
 end
 function Construction.navigationDoorSnapshot(p)
  local doors={}
- for _,r in pairs(localRecords(pointBox(p.X,p.Z),14)) do if isDoor(r.type) and r.progress>=1 and r.doorOpen then doors[r.id]=true end end
+ for _,r in pairs(localRecords(pointBox(p.X,p.Z),14)) do if isDoor(r.type) and validProgress(r) and r.progress>=1 and r.doorOpen then doors[r.id]=true end end
  return doors
 end
 function Construction.navigationRootWallContacts(a,b,frames)
@@ -728,7 +733,7 @@ function Construction.navigationRootWallContacts(a,b,frames)
  for _,f in ipairs(frames or {}) do local p=f.pos; q.minX=math.min(q.minX,p.X); q.maxX=math.max(q.maxX,p.X); q.minZ=math.min(q.minZ,p.Z); q.maxZ=math.max(q.maxZ,p.Z) end
  local rows={}
  for _,r in pairs(localRecords(q,0)) do
-  if r.progress>=1 and isWall(r.type) and not isDoor(r.type) then
+  if validProgress(r) and r.progress>=1 and isWall(r.type) and not isDoor(r.type) then
    local part=visuals and visuals[r.id]
    if part and part.Parent and part.CanCollide then
     local function inside(p) local v=part.CFrame:PointToObjectSpace(p); local s=part.Size; return math.abs(v.X)<s.X/2 and math.abs(v.Y)<s.Y/2 and math.abs(v.Z)<s.Z/2 end
@@ -744,7 +749,7 @@ function Construction.navigationTrace(a,b,previousOpen,radius,includeOpeningCand
  local doors,walls={},{}
  local query={minX=math.min(a.X,b.X),maxX=math.max(a.X,b.X),minZ=math.min(a.Z,b.Z),maxZ=math.max(a.Z,b.Z)}
  for _,r in pairs(localRecords(query,0)) do
-  if r.progress>=1 and isWall(r.type) then
+  if validProgress(r) and r.progress>=1 and isWall(r.type) then
    local box=aabb(r); local axis=r.rotationY%180==0 and "Z" or "X"
    local x,y=a[axis]-r.position[axis],b[axis]-r.position[axis]
    local enter,exit=navInterval(a,b,box)
@@ -762,7 +767,7 @@ function Construction.localGeometryKey(x,z,hx,hz)
  for id,r in pairs(localRecords(query,0)) do
   local b=aabb(r)
   if b.maxX>=query.minX and b.minX<=query.maxX and b.maxZ>=query.minZ and b.minZ<=query.maxZ then
-   rows[#rows+1]=tostring(id)..":"..r.type..":"..tostring(r.progress>=1)..":"..r.rotationY..":"..string.format("%.2f,%.2f,%.2f",r.position.X,r.position.Y,r.position.Z)
+   rows[#rows+1]=tostring(id)..":"..r.type..":"..tostring(validProgress(r) and r.progress>=1)..":"..r.rotationY..":"..string.format("%.2f,%.2f,%.2f",r.position.X,r.position.Y,r.position.Z)
   end
  end
  table.sort(rows)
@@ -776,7 +781,7 @@ function Construction.facilityStanding(pos,footY,radius)
  local ground=groundHeightAt(pos.X,pos.Z,footY)
  if ground and math.abs(ground-footY)<=1.2 then return true end
  for _,r in pairs(localRecords(pointBox(pos.X,pos.Z),0)) do
-  if r.progress>=1 and isWalkSurface(r.type) then local b=aabb(r); if onFloor(b,pos) and math.abs(b.maxY-footY)<=1.2 then return true end end
+  if validProgress(r) and r.progress>=1 and isWalkSurface(r.type) then local b=aabb(r); if onFloor(b,pos) and math.abs(b.maxY-footY)<=1.2 then return true end end
  end
  return false
 end
@@ -805,7 +810,7 @@ local function standSurface(x,z,foot,highest,memo)
  if best and math.abs(best-foot)>STAND_STEP then best=nil end
  local p=Vector3.new(x,foot,z)
  for _,r in pairs(localRecords(pointBox(x,z),0)) do
-  if r.progress>=1 and isWalkSurface(r.type) then local b=aabb(r); if onFloor(b,p) then consider(b.maxY) end end
+  if validProgress(r) and r.progress>=1 and isWalkSurface(r.type) then local b=aabb(r); if onFloor(b,p) then consider(b.maxY) end end
  end
  if cache then cache[key]=best or false end
  return best
@@ -840,7 +845,7 @@ function Construction.navigationFurnitureDeparture(a,radius,preferred,excluded)
  local candidates={}
  for _,r in pairs(localRecords(pointBox(a.X,a.Z),5)) do
   local part=visuals and visuals[r.id]
-  if (r.type=="bed" or r.type=="stockpile_shed" or r.type=="workbench" or r.type=="chest" or r.type=="hearth" or r.type=="gathering_table" or r.type=="gathering_hall") and r.progress>=1 and part and part.Parent and part.CanCollide then
+  if (r.type=="bed" or r.type=="stockpile_shed" or r.type=="workbench" or r.type=="chest" or r.type=="hearth" or r.type=="gathering_table" or r.type=="gathering_hall") and validProgress(r) and r.progress>=1 and part and part.Parent and part.CanCollide then
    local b=aabb(r)
    -- Bed top, not its expanded planning volume, must actually support the origin.
    local supported=false
@@ -1099,7 +1104,7 @@ end
 function Construction.doorCorridorClear(kind,pos,rotation)
  local door={type=kind,position=pos,rotationY=rotation or 0}
  for _,c in pairs(localRecords(pointBox(pos.X,pos.Z),12)) do
-  if c.progress>=1 and not isDoor(c.type) and Construction.furnitureBlocksDoor(c.type,c.position,c.rotationY,door) then return false end
+  if validProgress(c) and c.progress>=1 and not isDoor(c.type) and Construction.furnitureBlocksDoor(c.type,c.position,c.rotationY,door) then return false end
  end
  return true
 end
@@ -1213,7 +1218,7 @@ end
 function Construction.floorAt(pos,footY)
  local best,top=nil,-math.huge
  for id,r in pairs(localRecords(pointBox(pos.X,pos.Z),0)) do
-  if r.progress>=1 and isFloor(r.type) then
+  if validProgress(r) and r.progress>=1 and isFloor(r.type) then
    local b=aabb(r)
    if onFloor(b,pos) and b.maxY<=footY+0.8 and b.maxY>=footY-1.5 and (b.maxY>top or b.maxY==top and (not best or id<best)) then best,top=id,b.maxY end
   end
@@ -1548,7 +1553,7 @@ function Construction.serviceDoors(actors,tick)
  local opened,closed=0,0
  for _,kind in ipairs({"door_wall","grand_door","tall_door"}) do
  for id,r in pairs(typeIds[kind] or {}) do
-  if isDoor(r.type) and r.progress>=1 then
+  if isDoor(r.type) and validProgress(r) and r.progress>=1 then
    local approaching=false
    for _,a in ipairs(actors) do if a.autonomous and a.moving and (doorwayNear(r,a.position,3.4) or a.target and doorwayNear(r,a.position,9) and navDoorCross(r,a.position,a.target,.85)) then approaching=true; break end end
    if approaching then
@@ -1746,7 +1751,7 @@ function Construction.previewAccessSequence(steps)
   local id=step.completeId
   if id then
    local rec=components[id]
-   if seen[id] or not rec or rec.type~=step.type or rec.progress>=1 or (rec.position-step.position).Magnitude>0.01 or rec.rotationY~=step.rotationY then return false,"changed unfinished step" end
+   if seen[id] or not rec or rec.type~=step.type or validProgress(rec) and rec.progress>=1 or (rec.position-step.position).Magnitude>0.01 or rec.rotationY~=step.rotationY then return false,"changed unfinished step" end
    seen[id]=true
   end
   local ok,why=validatePlacementInView(step.type,step.position,step.rotationY,id and {ignoreId=id} or nil,view)
@@ -2497,7 +2502,7 @@ end
 
 function Construction.creatorBoardHost(id)
  local r,p=components[id],visuals[id]
- return r and r.progress>=1 and p and p.Parent and p or nil
+ return r and validProgress(r) and r.progress>=1 and p and p.Parent and p or nil
 end
 
 function Construction.getComponent(id)
@@ -2578,13 +2583,13 @@ function Construction.weatherWearStep(weather,tick)
  local changed=0
  for id,r in pairs(components) do
   local d=componentTypes[r.type]
-  if id%25==tick%25 and r.progress>=1 and r.materialTier~="stone" and d and (d.material==Enum.Material.Wood or d.material==Enum.Material.WoodPlanks) and (d.supportsOthers or isRoof(r.type)) and r.durability>d.durability*.25 and (not r.lastWeatherWear or r.lastWeatherWear.tick<tick) then
+  if id%25==tick%25 and validProgress(r) and r.progress>=1 and r.materialTier~="stone" and d and (d.material==Enum.Material.Wood or d.material==Enum.Material.WoodPlanks) and (d.supportsOthers or isRoof(r.type)) and r.durability>d.durability*.25 and (not r.lastWeatherWear or r.lastWeatherWear.tick<tick) then
    local b=aabb(r); local candidates=localRecords(b,0); local exposed=0
    for _,sample in ipairs({{.5,.5},{.15,.15},{.15,.85},{.85,.15},{.85,.85}}) do
     local x=b.minX+(b.maxX-b.minX)*sample[1]; local z=b.minZ+(b.maxZ-b.minZ)*sample[2]
     local covered=false
     for otherId,other in pairs(candidates) do
-     if otherId~=id and other.progress>=1 and (isFloor(other.type) or isRoof(other.type)) then
+     if otherId~=id and validProgress(other) and other.progress>=1 and (isFloor(other.type) or isRoof(other.type)) then
       local roof=aabb(other)
       if roof.minY>=b.maxY-.02 and roof.maxY>b.maxY+.02 and x>=roof.minX and x<=roof.maxX and z>=roof.minZ and z<=roof.maxZ then covered=true; break end
      end
@@ -2671,7 +2676,7 @@ end
 -- dependent is NOT certified safe to dismantle; the graph is checked on removal.
 function Construction.supportAudit()
  local out={posts=0,soleDirectSupportPosts=0,dependentComponents=0,otherPosts=0,note="Direct validator evidence, not engineering load analysis or permission to remove"}
- local sole={}; for _,rec in pairs(components) do if rec.progress>=1 then
+ local sole={}; for _,rec in pairs(components) do if validProgress(rec) and rec.progress>=1 then
   if isPost(rec.type) then out.posts+=1 end
   local def=componentTypes[rec.type]; local box=aabb(rec); local id=findSupport(def,rec,box,rec.id)
   if type(id)=="number" and components[id] and isPost(components[id].type) and not findSupport(def,rec,box,{[rec.id]=true,[id]=true}) then sole[id]=true; out.dependentComponents+=1 end
