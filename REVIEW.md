@@ -263,6 +263,16 @@ Earlier managed-world verification established:
 - Candidate integrity passed 897 files; promoted integrity passed 896 runtime files; launcher check passed.
 - Native visual before/after screenshots for the new roots remain required; the artificial platform/base and full terrain composition still require native inspection and further correction.
 
+## Final pre-playtest celestial/artistic progress
+
+- Unified Amarith/Dreamland remains canonical with compatibility aliases.
+- Amarith civic foundations now sample terrain and use stepped perimeter/geology courses rather than a dominant monolithic retaining slab.
+- World Tree roots now use seeded asymmetric curvature, terrain samples, taper and ground-relative endpoints; existing ascent/terraces/summit remain.
+- Vegetation replacement hides legacy foliage after successful mesh replacement while preserving resource nodes.
+- Celestial keeper/god presentation now includes a substantially larger god-scale silhouette and higher god flight cruise/acceleration, reusing the existing Amarith investigation/report system.
+- Collective undertaking participation/contributions, authored report delivery/acknowledgement, council agenda projection and undertaking physical evidence are active.
+- Candidate/promoted integrity and launcher checks passed across this line. Native final visual/celestial/council acceptance remains outstanding; no claim of complete deliverable acceptance is made.
+
 ## Verification status
 
 This report distinguishes:
