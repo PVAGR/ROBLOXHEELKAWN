@@ -232,7 +232,7 @@ end
 local function isDoor(kind) return kind=="door_wall" or kind=="grand_door" or kind=="tall_door" end
 local function isWall(kind) return kind=="wooden_wall" or kind=="wooden_wall_upper" or kind=="full_wall" or kind=="grand_wall" or kind=="tall_wall" or isDoor(kind) end
 local function isPost(kind) return kind=="wooden_post" or kind=="grand_post" or kind=="tall_post" end
-local function isRoof(kind) return kind=="roof_section" or kind=="roof_tile" or kind=="wide_roof" or kind=="grand_roof" or kind=="tall_roof" end
+local function isRoof(kind) return kind=="roof_section" or kind=="roof_tile" or kind=="wide_roof" or kind=="grand_roof" or kind=="tall_roof" or kind=="roof_half_left" or kind=="roof_half_right" or kind=="roof_ridge" end
 local function isFloor(kind) return kind=="wooden_floor" or kind=="wide_floor" or kind=="wide_foundation" or kind=="wide_stone_foundation" or kind=="stone_foundation" or kind=="wooden_foundation" or kind=="grand_floor" or kind=="grand_foundation" or kind=="grand_stone_foundation" end
 local function isWalkSurface(kind) return isFloor(kind) or kind=="wooden_step" end
 -- A step cannot stand on a wall edge or levitate over a terrain gap. Keep
@@ -1377,7 +1377,7 @@ local function architecturalSkin(record,part,def)
   if angle then d.CFrame=d.CFrame*CFrame.Angles(0,angle,0) end
   return d
  end
- if kind=="wide_roof" or kind=="grand_roof" or kind=="tall_roof" or kind=="roof_section" or kind=="roof_tile" then
+ if kind=="wide_roof" or kind=="grand_roof" or kind=="tall_roof" or kind=="roof_section" or kind=="roof_tile" or kind=="roof_half_left" or kind=="roof_half_right" or kind=="roof_ridge" then
   detail("Eave left",Vector3.new(.22,.28,z+.45),Vector3.new(-x/2-.05,0,0),trim,Enum.Material.WoodPlanks)
   detail("Eave right",Vector3.new(.22,.28,z+.45),Vector3.new(x/2+.05,0,0),trim,Enum.Material.WoodPlanks)
   detail("Ridge beam",Vector3.new(.32,.32,z+.5),Vector3.new(0,.22,0),wood,Enum.Material.WoodPlanks)

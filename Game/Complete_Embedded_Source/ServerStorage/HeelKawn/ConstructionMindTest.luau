@@ -216,4 +216,10 @@ function ConstructionMindTest.run()
 	return report
 end
 
+local function architectureChoiceTest()
+ local p={identityKey="TestArchitect",architectureAmbition=function() return {roofStyle="pitched",wallStyle="oak_frame",windowStyle="mullioned",foundationStyle="stone_plinth"} end}
+ local a=ConstructionMind.chooseArchitecture(p,{materialTier="stone"},{})
+ assert(a.roofStyle=="pitched" and a.foundationStyle=="stone_plinth","architecture ambition should influence choice")
+end
+architectureChoiceTest()
 return ConstructionMindTest

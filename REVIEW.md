@@ -141,6 +141,13 @@ Earlier managed-world verification established:
 - A launcher-managed native gate was run on the candidate: private place opened, Play initialized, Kernel initialized, First Light/world menu completed, Observe entered and 10 residents were present without startup errors. This bounded fresh world had no construction components, so no construction consequence was claimed.
 - Remaining: full provenance save/restore proof, voluntary multi-ambition interruption/resume, obsolete persistence seam correction and broad universe slices.
 
+## Additional integration progress
+
+- Activated the existing physical pitched roof family in `Construction.isRoof` and architectural skin handling for `roof_half_left`, `roof_half_right` and `roof_ridge` without changing legacy IDs.
+- Added a ConstructionMind fixture assertion that a resident architecture ambition influences a composable choice and preserves the stone foundation context.
+- Candidate integrity passed 897 files; promoted release integrity passed 896 runtime files; `launch_unified.py --check` passed.
+- The current native gate remains the startup/First Light/Observe/resident gate; a newly completed building was not observed in this bounded fresh-world run and is not claimed.
+
 ## Verification status
 
 This report distinguishes:
