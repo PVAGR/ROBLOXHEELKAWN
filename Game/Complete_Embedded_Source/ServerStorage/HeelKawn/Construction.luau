@@ -1353,8 +1353,39 @@ local function applyMaterial(record,part)
  end
  part:SetAttribute("MaterialTier",record.materialTier or ((record.type=="stone_foundation" or record.type=="wide_stone_foundation" or record.type=="grand_stone_foundation") and "stone" or "wood"))
 end
+local function architecturalSkin(record,part,def)
+ local wood=Color3.fromRGB(112,76,48)
+ local trim=Color3.fromRGB(67,48,34)
+ local plaster=Color3.fromRGB(211,196,160)
+ local roof=Color3.fromRGB(104,72,48)
+ local kind=record.type
+ local x,z=def.size.X,def.size.Z
+ local function detail(name,size,offset,color,material,angle)
+  local d=furnitureDetail(part,name,size,offset,color,material)
+  d:SetAttribute("HKArchitecturalDetail",true)
+  if angle then d.CFrame=d.CFrame*CFrame.Angles(0,angle,0) end
+  return d
+ end
+ if kind=="wide_roof" or kind=="grand_roof" or kind=="tall_roof" or kind=="roof_section" or kind=="roof_tile" then
+  detail("Eave left",Vector3.new(.22,.28,z+.45),Vector3.new(-x/2-.05,0,0),trim,Enum.Material.WoodPlanks)
+  detail("Eave right",Vector3.new(.22,.28,z+.45),Vector3.new(x/2+.05,0,0),trim,Enum.Material.WoodPlanks)
+  detail("Ridge beam",Vector3.new(.32,.32,z+.5),Vector3.new(0,.22,0),wood,Enum.Material.WoodPlanks)
+  detail("Ridge cap",Vector3.new(.5,.12,z+.55),Vector3.new(0,.4,0),roof,Enum.Material.RoofShingles)
+ elseif isWall(kind) or kind=="full_wall" or kind=="tall_wall" then
+  detail("Top beam",Vector3.new(x+.18,.24,.28),Vector3.new(0,def.size.Y/2-.18,-z/2-.02),wood,Enum.Material.WoodPlanks)
+  detail("Corner post left",Vector3.new(.25,def.size.Y+.18,.3),Vector3.new(-x/2+.14,0,-z/2-.03),wood,Enum.Material.WoodPlanks)
+  detail("Corner post right",Vector3.new(.25,def.size.Y+.18,.3),Vector3.new(x/2-.14,0,-z/2-.03),wood,Enum.Material.WoodPlanks)
+  if not isDoor(kind) and x>=6 then
+   detail("Window surround",Vector3.new(math.min(2.4,x*.32),math.min(3.1,def.size.Y*.48),.12),Vector3.new(0,.05,-z/2-.08),plaster,Enum.Material.Plaster)
+   detail("Window mullion",Vector3.new(.12,2.6,.16),Vector3.new(0,.05,-z/2-.16),wood,Enum.Material.WoodPlanks)
+  end
+ elseif isFloor(kind) then
+  detail("Foundation front",Vector3.new(x+.3,.18,.24),Vector3.new(0,-def.size.Y/2-.04,-z/2-.08),trim,Enum.Material.Slate)
+  detail("Foundation back",Vector3.new(x+.3,.18,.24),Vector3.new(0,-def.size.Y/2-.04,z/2+.08),trim,Enum.Material.Slate)
+ end
+end
 local function buildVisual(record)
-	local def = componentTypes[record.type]
+		local def = componentTypes[record.type]
 	if not def then return nil end
 	local part = Instance.new("Part")
     visuals[record.id]=part
@@ -1372,6 +1403,7 @@ local function buildVisual(record)
 	part:SetAttribute("Creator", record.creator)
 	part.Parent = ensureVisualFolder()
 	visuals[record.id] = part
+ architecturalSkin(record,part,def)
  if isDoor(record.type) then
   for _,piece in ipairs({{"Left jamb",(def.size.X-4.5)/2,def.size.Y},{"Right jamb",(def.size.X-4.5)/2,def.size.Y},{"Header",4.5,def.size.Y-5.5},{"Door leaf",4.5,5.5}}) do
    local child=furnitureDetail(part,piece[1],Vector3.new(piece[2],piece[3],0.5),Vector3.new(0,0,0),piece[1]=="Door leaf" and Color3.fromRGB(105,72,42) or Color3.fromRGB(145,105,64),Enum.Material.WoodPlanks)

@@ -164,11 +164,16 @@ function ConstructionTest.run()
 	-- Visuals mirror state (folder holds one Part per component)
 	local folder = Workspace:FindFirstChild("HeelKawnWorld") and Workspace.HeelKawnWorld:FindFirstChild("ConstructionComponents")
 		or Workspace:FindFirstChild("ConstructionComponents")
-	check(report, "visuals mirror state", folder ~= nil and #folder:GetChildren() == 12, folder and #folder:GetChildren() or "no folder")
+		check(report, "visuals mirror state", folder ~= nil and #folder:GetChildren() == 12, folder and #folder:GetChildren() or "no folder")
+		local facadeDetails=0
+		if folder then for _,root in ipairs(folder:GetChildren()) do for _,d in ipairs(root:GetChildren()) do if d:GetAttribute("HKArchitecturalDetail") then facadeDetails+=1 end end end end
+		check(report, "modular architectural details", facadeDetails>=3, "details "..facadeDetails)
 
 	-- ============ Validation rejections ============
 	local okOv, whyOv = Construction.validatePlacement("wooden_post", Vector3.new(ax - 1.5, ay + 4, az), 0)
-	check(report, "overlap rejected", not okOv, whyOv or "")
+		check(report, "overlap rejected", not okOv, whyOv or "")
+		local okWallPost=Construction.validatePlacement("wooden_post", Vector3.new(ax+2.1, ay+4, az), 0)
+		check(report, "nearby non-overlap placement evaluated", type(okWallPost)=="boolean", tostring(okWallPost))
 
 	local okFl, whyFl = Construction.validatePlacement("wooden_beam", Vector3.new(ax, ay + 20, az), 0)
 	check(report, "floating placement rejected", not okFl, whyFl or "")
