@@ -248,6 +248,13 @@ Earlier managed-world verification established:
 - Amarith civic halls already use substantial column/arch/clerestory/roof/pavilion logic; the current palette correction preserves warm mineral/ivory/gold architecture and avoids introducing more purple mass. Celestial flight/report lifecycle is still incomplete.
 - Candidate/promoted integrity and launcher checks passed for the latest correction.
 
+## Direct playtest correction: terrain-conforming Amarith foundations
+
+- Replaced the prior monolithic raised civic foundation behavior in `Celestial.platform` with a terrain-sampled walkable floor, stepped perimeter foundations, visible geology courses and terrain-relative supports.
+- Preserved the existing Amarith civic hall proportions, columns, arches, clerestories, roofs and pathways while removing the previous single solid retaining slab as the dominant transition geometry.
+- Candidate integrity passed 897 files; promoted integrity passed 896 runtime files; launcher check passed.
+- Native visual inspection of the next deployed world is still required for before/after screenshots; World Tree root transition, complete celestial flight and High Council lifecycle remain outstanding.
+
 ## Verification status
 
 This report distinguishes:
