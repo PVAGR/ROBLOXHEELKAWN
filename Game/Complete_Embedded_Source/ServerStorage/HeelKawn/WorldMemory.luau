@@ -289,7 +289,7 @@ end
 function WorldMemory.recordDecision(person,decision)
  if not person or person.isPlayer or type(person.identityKey)~="string" or not person.fullName then return end
  local root=person.model and person.model.PrimaryPart;local pos=root and root.Position
- decisionUnits[#decisionUnits+1]={id=nextDecisionId,tick=decision.tick,type="observed_decision",category="decision",actor=person:fullName(),actorIdentity=person.identityKey,description=tostring(decision.selected).." / "..tostring(decision.reason),position=pos and {x=pos.X,y=pos.Y,z=pos.Z} or nil,metadata={outcome="Selected action only; completion not established"}}
+ decisionUnits[#decisionUnits+1]={id=nextDecisionId,tick=decision.tick,type="observed_decision",category="decision",actor=person:fullName(),actorIdentity=person.identityKey,description=tostring(decision.selected).." / "..tostring(decision.reason),position=pos and {x=pos.X,y=pos.Y,z=pos.Z} or nil,metadata={provenance=decision.provenance,outcome="Selected action only; completion not established"}}
  nextDecisionId+=1
  if #decisionUnits>DECISION_MAX then table.remove(decisionUnits,1) end
 end
