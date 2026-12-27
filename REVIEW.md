@@ -209,6 +209,14 @@ Earlier managed-world verification established:
 - Candidate integrity passed 897 files; promoted integrity passed 896 runtime files; launcher check passed.
 - Full High Council lifecycle, celestial flight/report journeys, collective physical work and World Tree terrain integration remain incomplete and are not claimed.
 
+## Civilizational integration milestone progress
+
+- Collective undertakings now track voluntary participant invitations/responses and per-identity material/evidence contributions.
+- Authored reports now expose a bounded council agenda projection; recipients remain explicit and acknowledgement is distinct from delivery.
+- Personal undertakings, physical outcomes, decision provenance, environmental executors and unified Amarith realm identity remain active.
+- Candidate integrity passed 897 files; promoted integrity passed 896 runtime files; launcher check passed.
+- High Council physical proceedings, complete collective execution, celestial flight/report journeys and current native vertical-slice evidence remain incomplete and are not claimed.
+
 ## Verification status
 
 This report distinguishes:
