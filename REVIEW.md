@@ -166,6 +166,14 @@ Earlier managed-world verification established:
 - Latest gameplay commits: `4e81e01` (provenance memory), `6be6db8` (ambition interruption/persistence), `1d2d797` (ambition collection), `e6b88c0` (environment effects).
 - Candidate/promoted integrity and launcher checks passed on these slices. Native startup/Observe gates passed for the current line; full spontaneous civilizational outcomes and full ambition save/restore behavioral fixture remain outstanding.
 
+## Latest gameplay progress: ambition lifecycle activation
+
+- The decision loop now updates the persistent multi-ambition collection when a resident selects an undertaking across shelter, agriculture, craftsmanship, commerce, education, experimentation, exploration, relationships and community work.
+- Each selected undertaking advances the matching voluntary ambition with its action kind, reason and tick, while survival overrides remain independent and no compulsory queue is created.
+- Construction completion guards, layered decision provenance, EnvironmentAlignment executor wiring and legacy local-persistence writer protection remain active.
+- Candidate integrity passed 897 files; promoted integrity passed 896 runtime files; launcher check passed.
+- Full spontaneous civilizational outcomes, ambition save/restore behavioral fixtures and native observation of a newly completed autonomous building remain outstanding.
+
 ## Verification status
 
 This report distinguishes:
