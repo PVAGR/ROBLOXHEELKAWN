@@ -417088,6 +417088,8 @@ function Survival.geometryObservation(actor,rec,tick,previous)
  if not actor or not actor.sparkEvent or type(previous)~="number" or previous>=1 or rec.progress<1 or not Construction.validIncarnation(rec.incarnation) then return false end
  local t=actor.task
  actor:sparkEvent(tick,"physicalGeometryObserved",{component=rec.id,incarnation=rec.incarnation,kind=rec.type,beforeProgress=previous,afterProgress=rec.progress,geometryRevision=Construction.geometryRevision(),proposal=t and t.genesisProposal and t.genesisProposal.id or nil})
+ local kind=(rec.type=="bed" or rec.type=="workbench") and "shelter" or (rec.type:find("floor") and "shelter" or nil)
+ if kind then actor:advanceUndertaking(kind,tick,"verified",{componentId=rec.id,incarnation=rec.incarnation,geometryRevision=Construction.geometryRevision()}) end
  Survival.count("physicalGeometryObserved")
  return true
 end
@@ -425869,6 +425871,9 @@ function Person:sparkOutcome(tick,kind,success,detail)
     local s=self:sparkState(); local r=s.outcomes[kind] or {successes=0,failures=0}
     if success then r.successes=r.successes+1 else r.failures=r.failures+1 end
     r.lastTick=tick; s.outcomes[kind]=r
+    local map={chop="craftsmanship",mine="craftsmanship",forage="agriculture",harvest="agriculture",plant="agriculture",gardenTend="agriculture",experiment="experimentation",knowledgeLearn="education",trade="commerce",social="relationships",gathering="community",construct="shelter",furnish="shelter"}
+    local ambitionKind=map[kind]
+    if ambitionKind then self:advanceUndertaking(ambitionKind,tick,success and "verified" or "deferred",{action=kind,success=success,detail=detail}) end
     self:sparkEvent(tick,"outcome",{action=kind,success=success,detail=detail})
 end
 function Person:ambition(kind,tick,reason,priority)

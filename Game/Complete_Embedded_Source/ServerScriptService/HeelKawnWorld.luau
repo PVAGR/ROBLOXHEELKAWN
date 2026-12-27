@@ -26603,6 +26603,8 @@ function Survival.geometryObservation(actor,rec,tick,previous)
  if not actor or not actor.sparkEvent or type(previous)~="number" or previous>=1 or rec.progress<1 or not Construction.validIncarnation(rec.incarnation) then return false end
  local t=actor.task
  actor:sparkEvent(tick,"physicalGeometryObserved",{component=rec.id,incarnation=rec.incarnation,kind=rec.type,beforeProgress=previous,afterProgress=rec.progress,geometryRevision=Construction.geometryRevision(),proposal=t and t.genesisProposal and t.genesisProposal.id or nil})
+ local kind=(rec.type=="bed" or rec.type=="workbench") and "shelter" or (rec.type:find("floor") and "shelter" or nil)
+ if kind then actor:advanceUndertaking(kind,tick,"verified",{componentId=rec.id,incarnation=rec.incarnation,geometryRevision=Construction.geometryRevision()}) end
  Survival.count("physicalGeometryObserved")
  return true
 end

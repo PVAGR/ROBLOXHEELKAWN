@@ -567,6 +567,9 @@ function Person:sparkOutcome(tick,kind,success,detail)
     local s=self:sparkState(); local r=s.outcomes[kind] or {successes=0,failures=0}
     if success then r.successes=r.successes+1 else r.failures=r.failures+1 end
     r.lastTick=tick; s.outcomes[kind]=r
+    local map={chop="craftsmanship",mine="craftsmanship",forage="agriculture",harvest="agriculture",plant="agriculture",gardenTend="agriculture",experiment="experimentation",knowledgeLearn="education",trade="commerce",social="relationships",gathering="community",construct="shelter",furnish="shelter"}
+    local ambitionKind=map[kind]
+    if ambitionKind then self:advanceUndertaking(ambitionKind,tick,success and "verified" or "deferred",{action=kind,success=success,detail=detail}) end
     self:sparkEvent(tick,"outcome",{action=kind,success=success,detail=detail})
 end
 function Person:ambition(kind,tick,reason,priority)
