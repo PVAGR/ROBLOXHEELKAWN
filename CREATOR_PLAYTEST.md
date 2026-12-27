@@ -1,0 +1,87 @@
+# HeelKawn Creator Playtest Report
+
+## Current release
+
+- Git revision: `b7cc705`
+- Development revision: `HK364`
+- Repository: permanent `ROBLOXHEELKAWN`
+- Working tree: clean at report creation
+- Previous startup recovery checkpoint: `2eb6819`
+
+## Native session executed
+
+The permanent launcher generated a private Studio place and the current release was tested in one native Studio session.
+
+Observed:
+
+- Private place opened.
+- Play initialized.
+- `Kernel.init done` appeared.
+- First Light/world menu completed.
+- Observe World path entered.
+- Terrain generation completed all `3677` calls.
+- Environment grid initialized.
+- Founding biomes/resources initialized.
+- World Tree existed.
+- `OrganicRootGarden` existed with 40 root parts in the current deployed place.
+- `HeelKawnDreamland` exposed `RealmCanonicalName=Amarith`.
+- Known external asset warning persisted: `rbxassetid://203785492` type mismatch.
+
+## Directly observed current limitations
+
+The bounded fresh-world check reported:
+
+```text
+components=0
+people=1
+ tree=true
+roots=40
+realm=Amarith
+```
+
+Therefore this session did **not** demonstrate:
+
+- a newly completed autonomous resident building;
+- a physically used autonomous home/workshop;
+- a complete collective physical undertaking;
+- a High Council report → deliberation → decision → consequence cycle;
+- a complete angel/god flight observation → return to Amarith → report cycle;
+- a post-change visual screenshot proving the World Tree root/platform correction;
+- post-change screenshots proving vegetation/building intersection correction.
+
+These are not claimed complete.
+
+## Existing implemented systems retained
+
+The repository currently contains the following implemented foundations:
+
+- persistent personal ambitions and architecture metadata;
+- staged personal undertakings;
+- physical outcome evidence for multiple action classes;
+- voluntary undertaking participant invitation/response/contribution APIs;
+- authored reports with authorship, audience, evidence, uncertainty, delivery and acknowledgement state;
+- bounded council agenda projection from authored reports;
+- layered decision provenance stored in WorldMemory decision units;
+- conservative construction progress validation and completion-time architectural revalidation;
+- physical pitched roof family definitions and architectural clearance checks;
+- bounded vegetation mesh retry/backoff and successful replacement hiding of legacy foliage;
+- unified Dreamland/Amarith realm identity and aliases;
+- terrain-aware Amarith civic foundations;
+- terrain-sampled, asymmetric World Tree root generation;
+- bounded local environmental consequences for regrowth, disease and social bonds;
+- native startup/First Light/Observe gate history.
+
+## Visual evidence
+
+The native session captured the First Light/world menu showing the current celestial/mountain presentation and the Observe World entry. It did not capture an accepted post-change architectural or World Tree correction screenshot, so no screenshot is presented as proof of those visual acceptance criteria.
+
+## Required next work before personal evaluation
+
+1. Use a controlled disposable native scenario to produce and verify a newly completed resident building.
+2. Demonstrate physical access/usage and no clipping/overlap.
+3. Wire and demonstrate a collective physical project with real contributions.
+4. Demonstrate High Council proceedings with follow-up consequences.
+5. Demonstrate a complete celestial keeper journey and grounded report delivery.
+6. Capture before/after World Tree and vegetation screenshots.
+7. Verify ambition/provenance/report persistence across a managed save/restore round trip.
+8. Continue corrections without treating startup or manifest integrity as gameplay acceptance.
