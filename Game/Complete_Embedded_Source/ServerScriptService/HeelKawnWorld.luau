@@ -26857,6 +26857,8 @@ do
    landmark=Instance.new("Model");landmark.Name="WorldTree";landmark:SetAttribute("HKLandmark",true)
    landmark:SetAttribute("SovereigntyImplemented",false);landmark:SetAttribute("CouncilIntegrationImplemented",false)
    local tree=template:Clone();tree.Name="AncientWorldTree";tree:ScaleTo(scale)
+	   local rootGarden=Instance.new('Model');rootGarden.Name='OrganicRootGarden';rootGarden.Parent=landmark
+	   for i=1,12 do local ang=i*math.pi/6;local len=110+(i%4)*35;local start=V(center.X+math.cos(ang)*18,center.Y+4,center.Z+math.sin(ang)*18);local finish=V(center.X+math.cos(ang)*len,center.Y-4-(i%3)*3,center.Z+math.sin(ang)*len);local delta=finish-start;local r=Instance.new('Part');r.Name='RootBranch'..i;r.Size=V(8-(i%3),5,delta.Magnitude);r.CFrame=CFrame.lookAt((start+finish)/2,finish);r.Color=Color3.fromRGB(82,54,34);r.Material=Enum.Material.Wood;r.Anchored=true;r.CanCollide=false;r.CanTouch=false;r.CanQuery=false;r:SetAttribute('HKOrganicRoot',true);r.Parent=rootGarden end
    local box,size=tree:GetBoundingBox()
    tree:PivotTo(tree:GetPivot()+V(center.X-box.Position.X,center.Y-2-(box.Position.Y-size.Y/2),center.Z-box.Position.Z))
    for _,p in ipairs(tree:GetDescendants()) do
