@@ -200,6 +200,15 @@ Earlier managed-world verification established:
 - Candidate integrity passed 897 files; promoted integrity passed 896 runtime files; launcher check passed.
 - Full collective physical execution, High Council follow-up, celestial observation journeys and native vertical-slice evidence remain outstanding and are not claimed.
 
+## Canon and civilizational continuity
+
+- Unified Dreamland and Amarith as one canonical realm identity in `WorldGeo` with legacy Dreamland aliases preserved.
+- Added canonical realm identity/alias attributes to the existing `HeelKawnDreamland` model so navigation, observer and celestial systems can reconcile names without duplicating territory or populations.
+- Preserved the existing five Amarith regional landmarks and Veil geography.
+- Added staged collective participant/report-delivery lifecycle and personal undertaking progress from physical outcomes in prior slices.
+- Candidate integrity passed 897 files; promoted integrity passed 896 runtime files; launcher check passed.
+- Full High Council lifecycle, celestial flight/report journeys, collective physical work and World Tree terrain integration remain incomplete and are not claimed.
+
 ## Verification status
 
 This report distinguishes:
