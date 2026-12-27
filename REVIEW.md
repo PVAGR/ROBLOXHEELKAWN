@@ -217,6 +217,14 @@ Earlier managed-world verification established:
 - Candidate integrity passed 897 files; promoted integrity passed 896 runtime files; launcher check passed.
 - High Council physical proceedings, complete collective execution, celestial flight/report journeys and current native vertical-slice evidence remain incomplete and are not claimed.
 
+## Final pre-playtest milestone progress
+
+- Dreamland/Amarith is unified as one canonical realm with compatibility aliases and preserved five regional identities.
+- Personal and collective undertaking lifecycle exists with physical outcome evidence, stable participant invitations/responses, contributions and report delivery/acknowledgement.
+- Authored reports now generate bounded council agenda projections and persistent WorldMemory units with authorship, evidence and uncertainty.
+- Existing Amarith keeper investigations already support physical travel, live settlement snapshots, repeated observations, Qwen-grounded reports and report status; this milestone has preserved that path while aligning realm identity.
+- Candidate/promoted integrity and launcher checks passed across the latest slices. Full native demonstrations of collective physical work, High Council follow-up, celestial journey return/report delivery, newly completed architecture and World Tree artistic integration remain outstanding.
+
 ## Verification status
 
 This report distinguishes:
