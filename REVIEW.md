@@ -192,6 +192,14 @@ Earlier managed-world verification established:
 - Candidate integrity passed 897 files; promoted integrity passed 896 runtime files; launcher check passed.
 - Collective participation, council follow-up, diplomatic lifecycle, celestial observation journeys and native newly-built undertaking evidence remain incomplete and are not claimed.
 
+## Collective civilization activation progress
+
+- Undertakings now support voluntary participant invitations and responses with stable identities, roles and accepted/declined status.
+- Authored reports now support explicit recipient delivery and recipient acknowledgement rather than treating existence in WorldMemory as universal understanding.
+- Existing physical outcome, ambition, provenance, environmental and architecture integrations remain active.
+- Candidate integrity passed 897 files; promoted integrity passed 896 runtime files; launcher check passed.
+- Full collective physical execution, High Council follow-up, celestial observation journeys and native vertical-slice evidence remain outstanding and are not claimed.
+
 ## Verification status
 
 This report distinguishes:
