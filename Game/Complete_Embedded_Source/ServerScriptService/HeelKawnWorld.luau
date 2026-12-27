@@ -25301,6 +25301,7 @@ serializePerson = function(person)
 		shelterSite = person.shelterSite,
         homeSite=person.homeSite, furnishGoal=person.furnishGoal, lastHomeRest=person.lastHomeRest,
 		constructWorkId = person.constructWorkId,
+        ambitions=person.spark and person.spark.ambitions or {}, decisionProvenance=person.decisionProvenance,
         constructWorkIncarnation=person.constructWorkIncarnation,
 		lastConstructTick = person.lastConstructTick,
 		shelterOkTick = person.shelterOkTick,
@@ -25325,6 +25326,7 @@ function deserializePerson(data)
  if not HKDiag.canonicalRestore then HKDiag.destiny.ensure(person) end
  person.personId=data.personId; person.lineage=data.lineage; person.parentIds=data.parentIds; person.childIds=data.childIds; person.personality=data.personality
 	person.shelterSite = data.shelterSite; person.homeSite=data.homeSite; person.furnishGoal=data.furnishGoal; person.lastHomeRest=data.lastHomeRest
+ if type(data.ambitions)=="table" then person.sparkState().ambitions=data.ambitions end; person.decisionProvenance=data.decisionProvenance
 	person.constructWorkId = Construction.validIncarnation(data.constructWorkIncarnation) and data.constructWorkId or nil
     person.constructWorkIncarnation=person.constructWorkId and data.constructWorkIncarnation or nil
 	person.lastConstructTick = data.lastConstructTick
