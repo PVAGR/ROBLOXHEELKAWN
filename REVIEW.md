@@ -232,6 +232,14 @@ Earlier managed-world verification established:
 - Candidate integrity passed 897 files; promoted integrity passed 896 runtime files; release check passed.
 - The final Studio instance disconnected before a post-change native screenshot could be captured; this correction is therefore verified by source/release plus pre-change native observation, not claimed as post-change visual acceptance.
 
+## Creator playtest correction progress
+
+- Native inspection confirmed the current world contains overlapping legacy/replacement vegetation and visible modular construction details; the foliage lifecycle was corrected so legacy foliage is hidden after successful mesh replacement while authoritative resources remain.
+- The World Tree currently has a persistent low-part-count model, solid trunk core, ascent, terraces and summit structures. Added a separate non-colliding `OrganicRootGarden` with twelve terrain-directed root branches around the trunk, preserving accessibility and avoiding collision authority changes.
+- The unified Amarith realm model is present with canonical realm attributes and legacy aliases.
+- Candidate/promoted integrity and launcher checks passed for the World Tree update.
+- Remaining visible defects require further native inspection: artificial elevated base/terrain contact, protruding architecture and vegetation/building intersections, Amarith repetitive structures, and celestial flight/report lifecycle.
+
 ## Verification status
 
 This report distinguishes:
