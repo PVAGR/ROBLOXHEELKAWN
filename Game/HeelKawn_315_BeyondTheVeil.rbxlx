@@ -425877,6 +425877,19 @@ end
 function Person:reconsiderAmbition(kind,tick,status,reason)
  local a=self:ambition(kind,tick); if status then a.status=status end; a.lastTick=tick;a.history[#a.history+1]={tick=tick,status=a.status,reason=reason};while #a.history>12 do table.remove(a.history,1) end;return a
 end
+function Person:beginUndertaking(kind,tick,objective,stages)
+ local a=self:ambition(kind,tick,objective);a.undertaking=a.undertaking or {id=a.id..":undertaking",state="conceived",objective=objective,stages=stages or {},stage=0,progress=0,prerequisites={},evidence={},participants={}}
+ a.undertaking.state="selected";a.undertaking.selectedTick=tick;return a.undertaking
+end
+function Person:advanceUndertaking(kind,tick,state,evidence)
+ local a=self:ambition(kind,tick);local u=a.undertaking;if not u then return nil end
+ local order={conceived=1,selected=2,validated=3,acquiring=4,working=5,verified=6,completed=7,failed=8,abandoned=8,deferred=8,modified=2};local prior=order[u.state] or 1;local next=order[state] or prior
+ if next<prior and state~="modified" and state~="deferred" then return u end
+ u.state=state;u.lastTick=tick;if evidence then u.evidence[#u.evidence+1]={tick=tick,state=state,evidence=evidence};while #u.evidence>24 do table.remove(u.evidence,1) end end
+ if state=="verified" then u.progress=math.max(u.progress or 0,math.min(1,(u.progress or 0)+.1)) end
+ if state=="completed" then u.progress=1;a.status="completed" end
+ return u
+end
 function Person:architectureAmbition()
  local q=self:sparkState().projects.shelter
  if not q then q=self:sparkProject(0,"shelter","personal home") end
