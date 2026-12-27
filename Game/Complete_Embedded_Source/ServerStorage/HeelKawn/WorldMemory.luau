@@ -330,6 +330,16 @@ function WorldMemory.recordUndertaking(person,tick,kind,state,undertaking,eviden
  if type(person)~="table" or type(undertaking)~="table" then return nil end
  return WorldMemory.storeMemoryUnit({tick=tick,type="undertaking_"..tostring(state),category=kind or "undertaking",actor=person:fullName(),actorIdentity=person.identityKey,description=tostring(undertaking.objective or kind).." / "..tostring(state),success=state=="completed" or state=="verified",metadata={undertakingId=undertaking.id,evidence=evidence,stage=undertaking.stage,progress=undertaking.progress,participants=undertaking.participants}})
 end
+function WorldMemory.authorReport(person,tick,subject,text,audience,evidence)
+ if type(person)~="table" or type(person.identityKey)~="string" or type(text)~="string" or #text<1 or #text>800 then return nil end
+ local row={id=tostring(person.identityKey)..":"..tostring(tick)..":"..tostring(#authoredReports+1),author=person.identityKey,authorName=person:fullName(),tick=tick,subject=tostring(subject or "report"):sub(1,128),text=text,audience=tostring(audience or "public"):sub(1,64),evidence=evidence,uncertainty="reported"}
+ authoredReports[#authoredReports+1]=row;while #authoredReports>reportLimit do table.remove(authoredReports,1) end
+ WorldMemory.storeMemoryUnit({tick=tick,type="authored_report",category="writing",actor=person:fullName(),actorIdentity=person.identityKey,description=row.subject..": "..text,metadata={reportId=row.id,audience=row.audience,evidence=evidence,uncertainty=row.uncertainty}})
+ return row
+end
+function WorldMemory.authoredReports(limit)
+ local out={};for i=math.max(1,#authoredReports-(limit or 20)+1),#authoredReports do out[#out+1]=authoredReports[i] end;return out
+end
 function WorldMemory.recordNarrativeBeat(tick, text, metadata)
 	local id = WorldMemory.storeMemoryUnit({
 		tick = tick,
@@ -367,6 +377,7 @@ end
 local archiveLimit=768
 local archiveRows,archiveIndex={},{}
 local archiveOmitted=0
+local authoredReports={};local reportLimit=160
 local archiveKinds={techniqueDiscovery=true,techniqueTeaching=true,techniqueObservationLearned=true,techniqueApplication=true,artifactCreation=true,artifactNamed=true,chestOrnamented=true,materialTrial=true,miningComparison=true,cropObservation=true,rainCatchmentBuilt=true,rainWaterApplied=true,rainExperiment=true,rainImprovement=true,rainReportReceived=true,rainHarvest=true,familyRelationship=true,familyBirth=true,familyDeath=true,familyInheritance=true,familyVocation=true,familyMaturation=true}
 local function archiveText(v,max) return type(v)=="string" and #v>0 and #v<=max end
 local function archiveInteger(v) return type(v)=="number" and v>=0 and v<9007199254740991 and v%1==0 end
