@@ -326,6 +326,10 @@ end
 -- generate thematic significance.
 
 -- Record a narrative beat. Stores it as a typed memory unit AND logs to chronicle.
+function WorldMemory.recordUndertaking(person,tick,kind,state,undertaking,evidence)
+ if type(person)~="table" or type(undertaking)~="table" then return nil end
+ return WorldMemory.storeMemoryUnit({tick=tick,type="undertaking_"..tostring(state),category=kind or "undertaking",actor=person:fullName(),actorIdentity=person.identityKey,description=tostring(undertaking.objective or kind).." / "..tostring(state),success=state=="completed" or state=="verified",metadata={undertakingId=undertaking.id,evidence=evidence,stage=undertaking.stage,progress=undertaking.progress,participants=undertaking.participants}})
+end
 function WorldMemory.recordNarrativeBeat(tick, text, metadata)
 	local id = WorldMemory.storeMemoryUnit({
 		tick = tick,
