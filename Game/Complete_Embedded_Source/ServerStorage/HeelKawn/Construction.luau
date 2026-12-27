@@ -2264,6 +2264,10 @@ function Construction.advanceProgress(id, amount, actor, tick)
   pcall(refreshVisual,record)
   return {success=false,reason="Construction presentation failed; work progress retained",detail=tostring(err)}
  end
+ if not wasComplete and record.progress>=1 and record.architecturalRole then
+  local valid,why=validatePlacementInView(record.type,record.position,record.rotationY,{ignoreId=id},nil)
+  if not valid then record.progress=previous;pcall(refreshVisual,record);return {success=false,reason="Architectural completion rejected: "..tostring(why)} end
+ end
  if not wasComplete and record.progress>=1 then revision+=1; if Construction.revisionEvidenceEnabled then Construction.recordRevisionEvidence("construction",revision,"complete",record,aabb(record)) end; if Construction.autoContactJoints then local linked,err=pcall(Construction.linkCompletedContacts,id); if not linked then warn("[Construction] Completed component retained; contact pass failed: "..tostring(err)) end end; if Construction.onCompleted then pcall(Construction.onCompleted,record) end end
  if not wasComplete and record.progress>=1 and actor and Construction.onWorkCompleted then pcall(Construction.onWorkCompleted,actor,record,tick or 0,previous) end
 	return { success = true, id = id, progress = record.progress }

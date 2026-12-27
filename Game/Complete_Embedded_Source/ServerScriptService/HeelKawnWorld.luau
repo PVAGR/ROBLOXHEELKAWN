@@ -15381,8 +15381,8 @@ function Survival.adaptiveContext(person,outcome,fundsSnapshot)
  local t=person.traits or {}; local needs=person.needs
  local ambition=t.ambition or 0.5
  local funds=fundsSnapshot or Survival.planFundsSnapshot(person)
- return {funds={wood=Survival.snapshotFunds(funds,"wood"),stone=Survival.snapshotFunds(funds,"stone")},
-  position=root and root.Position,desiredArea=outcome.desiredArea,
+return {funds={wood=Survival.snapshotFunds(funds,"wood"),stone=Survival.snapshotFunds(funds,"stone")},
+	 person=person,position=root and root.Position,desiredArea=outcome.desiredArea,
   acquisitionBudget=math.max(6,math.min(30,(person:freeFor("wood")+(person.inventory.wood or 0))*0.5))*(0.5+needs.energy*0.5),
   horizon=math.clamp(0.45+ambition*0.35+needs.energy*0.15-(currentWeather=="storm" and 0.12 or 0),0.2,1),
   committed=outcome.adaptive and outcome.adaptive.key,allowPlacement=Survival.placementFilter(person)}

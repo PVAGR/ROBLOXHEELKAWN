@@ -131,6 +131,16 @@ Earlier managed-world verification established:
 - **Conservative behavior:** malformed progress is no longer treated as complete in the guarded construction paths. Physical overlap rejection remains strict for valid completed geometry.
 - **Remaining slice gates:** decision provenance is now attached to the in-memory observed decision but full save/restore round-trip evidence is still outstanding; voluntary multi-ambition suspension/resume is not yet implemented; the obsolete persistence seam and broader universe integration remain pending.
 
+## Substantial integration slice: conservative completion and provenance
+
+- `Construction.validProgress` now provides a finite 0..1 progress contract. Construction queries and completion-oriented paths guard malformed records conservatively instead of treating them as completed geometry.
+- Architectural components are revalidated against current geometry when crossing from incomplete to complete; completion rolls back with a reason if support/overlap validation fails.
+- `Survival.adaptiveContext` now passes the resident object into `ConstructionMind`, allowing persisted architecture preferences to influence live shelter planning rather than remaining dormant metadata.
+- `HKDiag.decision` now records layered decision provenance with source, needs and knowledge influence context, selected action and a consequence slot. It remains additive to existing Genesis/Qwen/local fallback behavior.
+- Candidate integrity passed 897 files; promoted release integrity passed 896 runtime files; `launch_unified.py --check` passed.
+- A launcher-managed native gate was run on the candidate: private place opened, Play initialized, Kernel initialized, First Light/world menu completed, Observe entered and 10 residents were present without startup errors. This bounded fresh world had no construction components, so no construction consequence was claimed.
+- Remaining: full provenance save/restore proof, voluntary multi-ambition interruption/resume, obsolete persistence seam correction and broad universe slices.
+
 ## Verification status
 
 This report distinguishes:

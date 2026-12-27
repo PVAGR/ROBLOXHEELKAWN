@@ -405866,8 +405866,8 @@ function Survival.adaptiveContext(person,outcome,fundsSnapshot)
  local t=person.traits or {}; local needs=person.needs
  local ambition=t.ambition or 0.5
  local funds=fundsSnapshot or Survival.planFundsSnapshot(person)
- return {funds={wood=Survival.snapshotFunds(funds,"wood"),stone=Survival.snapshotFunds(funds,"stone")},
-  position=root and root.Position,desiredArea=outcome.desiredArea,
+return {funds={wood=Survival.snapshotFunds(funds,"wood"),stone=Survival.snapshotFunds(funds,"stone")},
+	 person=person,position=root and root.Position,desiredArea=outcome.desiredArea,
   acquisitionBudget=math.max(6,math.min(30,(person:freeFor("wood")+(person.inventory.wood or 0))*0.5))*(0.5+needs.energy*0.5),
   horizon=math.clamp(0.45+ambition*0.35+needs.energy*0.15-(currentWeather=="storm" and 0.12 or 0),0.2,1),
   committed=outcome.adaptive and outcome.adaptive.key,allowPlacement=Survival.placementFilter(person)}
@@ -434158,6 +434158,10 @@ function Construction.advanceProgress(id, amount, actor, tick)
   record.progress=previous
   pcall(refreshVisual,record)
   return {success=false,reason="Construction presentation failed; work progress retained",detail=tostring(err)}
+ end
+ if not wasComplete and record.progress>=1 and record.architecturalRole then
+  local valid,why=validatePlacementInView(record.type,record.position,record.rotationY,{ignoreId=id},nil)
+  if not valid then record.progress=previous;pcall(refreshVisual,record);return {success=false,reason="Architectural completion rejected: "..tostring(why)} end
  end
  if not wasComplete and record.progress>=1 then revision+=1; if Construction.revisionEvidenceEnabled then Construction.recordRevisionEvidence("construction",revision,"complete",record,aabb(record)) end; if Construction.autoContactJoints then local linked,err=pcall(Construction.linkCompletedContacts,id); if not linked then warn("[Construction] Completed component retained; contact pass failed: "..tostring(err)) end end; if Construction.onCompleted then pcall(Construction.onCompleted,record) end end
  if not wasComplete and record.progress>=1 and actor and Construction.onWorkCompleted then pcall(Construction.onWorkCompleted,actor,record,tick or 0,previous) end
