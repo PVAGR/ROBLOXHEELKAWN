@@ -183,6 +183,15 @@ Earlier managed-world verification established:
 - Candidate integrity passed 897 files; promoted integrity passed 896 runtime files; launcher check passed.
 - Full physical outcome progression, collective undertakings, authored reports, council follow-up and celestial journeys remain incomplete and are not claimed.
 
+## Civilization milestone progress
+
+- Personal undertakings now have explicit staged lifecycle states and physical outcome evidence.
+- WorldMemory now supports bounded authored reports with stable report IDs, authorship, subject, audience, evidence and uncertainty classification; reports become Chronicle memory units.
+- Physical outcomes now advance appropriate undertakings without granting credit from desire selection alone.
+- Pitched architectural capabilities, bounded environmental consequences, layered decision provenance and ambition persistence remain active.
+- Candidate integrity passed 897 files; promoted integrity passed 896 runtime files; launcher check passed.
+- Collective participation, council follow-up, diplomatic lifecycle, celestial observation journeys and native newly-built undertaking evidence remain incomplete and are not claimed.
+
 ## Verification status
 
 This report distinguishes:
