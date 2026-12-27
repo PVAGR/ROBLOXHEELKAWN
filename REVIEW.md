@@ -155,6 +155,17 @@ Earlier managed-world verification established:
 - Existing terrain generation, observer budgets and route scheduler were intentionally left unchanged because their bounded implementations were already active.
 - Native gameplay consequence observation for alignment-driven ecology/social behavior remains outstanding; this release is not claimed as a full-universe completion.
 
+## Age of Living Civilization progress
+
+- Active ambition collection now weights live resident desires across shelter, agriculture, craftsmanship, commerce, education, experimentation, exploration, relationships and community work without forcing a task queue.
+- Ambition identities are persisted in resident rows alongside layered decision provenance and restored into Spark state.
+- Interruption records now carry ambition identity when work is paused for storm or exhaustion.
+- Local alignment consequences are consumed by regrowth, disease and social-bond executors with bounded ecological/social effects; terrain and route budgets remain unchanged.
+- Physical pitched roof capabilities are activated and construction completion revalidates architectural geometry.
+- Decision provenance is now stored in WorldMemory decision units with source/influence/action structure, making it observable rather than a transient diagnostic only.
+- Latest gameplay commits: `4e81e01` (provenance memory), `6be6db8` (ambition interruption/persistence), `1d2d797` (ambition collection), `e6b88c0` (environment effects).
+- Candidate/promoted integrity and launcher checks passed on these slices. Native startup/Observe gates passed for the current line; full spontaneous civilizational outcomes and full ambition save/restore behavioral fixture remain outstanding.
+
 ## Verification status
 
 This report distinguishes:
