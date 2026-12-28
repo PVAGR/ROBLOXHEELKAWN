@@ -95,8 +95,17 @@ local failedPlants=setmetatable({},{__mode="k"})
 local function restorePlantPart(part)
  if part:GetAttribute("HKMeshVisual") then
   part.Transparency=1
+ elseif part:GetAttribute("HKSanctuaryPresentationSuppressed") then
+  part.Transparency=1
  elseif part:GetAttribute("HKBeforeVisual")~=nil then
-  restore(part)
+  local parent=part.Parent
+  local liveReplacement=false
+  if parent then
+   for _,child in ipairs(parent:GetChildren()) do
+    if child:IsA("MeshPart") and (child.Name=="HKCanopyMesh" or child.Name=="HKTrunkMesh") and child.Transparency<1 then liveReplacement=true;break end
+   end
+  end
+  if not liveReplacement then restore(part) else part.Transparency=1 end
   if CollectionService then CollectionService:AddTag(part,"HKFoliage") end
  end
 end

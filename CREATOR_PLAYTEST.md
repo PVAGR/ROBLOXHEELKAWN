@@ -85,3 +85,18 @@ The native session captured the First Light/world menu showing the current celes
 6. Capture before/after World Tree and vegetation screenshots.
 7. Verify ambition/provenance/report persistence across a managed save/restore round trip.
 8. Continue corrections without treating startup or manifest integrity as gameplay acceptance.
+
+
+## HK364 Slice 01 correction session — native evidence
+
+- Corrected the World Tree sanctuary rollback caused by four `Vector3`/`CFrame` placement mismatches.
+- Rebuilt and promoted through the normal pipeline; candidate verification passed 897 files and runtime integrity passed 896 files.
+- Native fresh launcher world reached `Kernel.init done`, completed terrain `3677/3677`, and produced the World Tree without the previous CFrame error.
+- Direct runtime inspection confirmed `WorldTree`, 120 organic root segments, `Root Sanctuary - Level I`, eight public facilities, paths, courtyard, landscaping, lanterns and Level II threshold.
+- Direct runtime values: `VegetationPresentationClearRadius=230`, 11 suppressed resource nodes. Client inspection confirmed every legacy `Foliage*` part under those nodes was fully transparent, while the resource nodes remained present.
+- The final UI-hidden client capture shows the living world and residents, but the camera controller reclaimed the camera before a dependable World Tree close-up. That screenshot is not presented as proof of a tree-framing composition.
+- Remaining known warning: `rbxassetid://203785492` asset type mismatch; not found as a current source reference and not changed.
+
+### Creator evaluation focus
+
+Please evaluate the actual Level I silhouette, root presentation, facility proportions, terrain integration, remaining distant vegetation composition and the concept-image correspondence. This correction does not claim the whole five-level World Tree or the broader civilization acceptance criteria complete.

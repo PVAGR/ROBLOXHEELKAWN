@@ -27163,13 +27163,23 @@ do
     local lx,lz=plaza.X+math.cos(a)*38,plaza.Z+math.sin(a)*38
     local gy=gY(lx,lz,plazaY)
     cylinder(sanct,"LanternPost"..i,V(lx,gy+1.05,lz),2.1,0.26,Color3.fromRGB(80,57,44),Enum.Material.Wood,true)
-    part(sanct,"Lantern"..i,V(0.42,0.42,0.5),V(lx,gy+2.22,lz),gold,Enum.Material.Neon,false)
+    part(sanct,"Lantern"..i,V(0.42,0.42,0.5),CF(lx,gy+2.22,lz),gold,Enum.Material.Neon,false)
    end
-   part(sanct,"NoticeBoard",V(2.4,0.2,1.15),V(plaza.X-8,plazaY+1.45,plaza.Z-3),wood,Enum.Material.WoodPlanks,false)
+   part(sanct,"NoticeBoard",V(2.4,0.2,1.15),CF(plaza.X-8,plazaY+1.45,plaza.Z-3),wood,Enum.Material.WoodPlanks,false)
    for _,sx in ipairs({-7,-5}) do cylinder(sanct,"NoticePost"..sx,V(plaza.X+sx,plazaY+1.05,plaza.Z-3),2.1,0.18,Color3.fromRGB(80,57,44),Enum.Material.Wood,true) end
    local thY=gY(entry.X,entry.Z,center.Y)
-   for _,s in ipairs({-1,1}) do part(sanct,"ThresholdPost"..s,V(0.8,5,0.8),V(entry.X+s*3.4,thY+2.5,entry.Z),stone,Enum.Material.Slate,true) end
-   part(sanct,"ThresholdLintel",V(8.4,0.8,1.2),V(entry.X,thY+5.3,entry.Z),stone,Enum.Material.Slate,false)
+   for _,s in ipairs({-1,1}) do part(sanct,"ThresholdPost"..s,V(0.8,5,0.8),CF(entry.X+s*3.4,thY+2.5,entry.Z),stone,Enum.Material.Slate,true) end
+   part(sanct,"ThresholdLintel",V(8.4,0.8,1.2),CF(entry.X,thY+5.3,entry.Z),stone,Enum.Material.Slate,false)
+   -- Keep the public arrival ring visually open without deleting or moving living resource nodes.
+   -- Presentation clients suppress only foliage inside this marked footprint; harvest values remain authoritative.
+   local clearRadius=230
+   for _,node in ipairs(world:GetChildren()) do
+    if node:IsA("BasePart") and (node:FindFirstChild("Wood") or node:FindFirstChild("Berries") or node.Name:match("^Tree%d+$") or node.Name:match("^BerryBush%d+$")) then
+     local dx,dz=node.Position.X-center.X,node.Position.Z-center.Z
+     if dx*dx+dz*dz<=clearRadius*clearRadius then node:SetAttribute("HKSanctuaryPresentationSuppressed",true) end
+    end
+   end
+   sanct:SetAttribute("VegetationPresentationClearRadius",clearRadius)
    sign(sanct,"Level II - Community Assembly  ·  delegates only",V(entry.X,thY+6.2,entry.Z))
    landmark:SetAttribute("Base",center);landmark:SetAttribute("Entry",entry);landmark:SetAttribute("Summit",c)
    landmark:SetAttribute("AscentSegments",segments);landmark:SetAttribute("CouncilSeats",#roles)

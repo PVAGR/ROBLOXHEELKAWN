@@ -281,3 +281,34 @@ This report distinguishes:
 - **compiled:** native Studio startup dependency path initialized successfully;
 - **native verified:** launcher-generated place, Play, First Light, Observe, terrain/world startup and resident presence;
 - **not claimed:** full universe integration, long-run balance, complete architectural recovery or complete ambition interruption/resume.
+
+
+## HK364 Slice 01 native visual correction (latest)
+
+### Exact files changed
+
+- `Game/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau`
+- `Game/Complete_Embedded_Source/StarterPlayer/StarterPlayerScripts/HeelKawnPresentation.luau`
+- `Game/HeelKawn_315_BeyondTheVeil.rbxlx`
+- `Game/MANIFEST_UNIFIED.json`
+- `Art/WorldTree/Slice01/world-tree-root-sanctuary-slice01-concept.png` (creator-approved reference retained)
+
+### Real source changes
+
+1. Corrected four World Tree Slice 01 sanctuary placements from `Vector3` to `CF(...)` because the native run proved the old calls rolled the whole landmark back.
+2. Added `VegetationPresentationClearRadius=230` to the public Level I sanctuary. This is presentation-only: resource nodes and their authoritative values remain.
+3. Prevented `HeelKawnPresentation` from restoring legacy `Foliage*` geometry after a live `HKCanopyMesh`/`HKTrunkMesh` exists, and kept marked sanctuary foliage hidden.
+
+### Native evidence
+
+- One launcher and one Studio instance.
+- `Kernel.init done`; terrain `3677/3677`; no prior CFrame exception.
+- Runtime hierarchy contains `WorldTree`, `OrganicRootGarden`, `AncientWorldTree`, `The Great Ascent`, four terraces, `Imperial Crown Palace`, and `Root Sanctuary - Level I`.
+- Root garden contains 120 generated segments.
+- Level I contains the arrival courtyard, eight named facilities, eight paths, landscaping, lanterns, notice board and Level II threshold.
+- Runtime attributes/checks: `clearRadius=230`, `suppressedNodes=11`, `roots=120`; client-side legacy foliage transparency under all suppressed nodes is `1.00`.
+- Candidate verifier: 897 files. Promoted runtime integrity: 896 files.
+
+### Honest limitation
+
+The clean native capture after hiding UI shows the live world and residents, but the client camera controller reclaimed the camera before a reliable World Tree close-up. I do not claim that capture as a tree-framing screenshot. The actual geometry and presentation checks above are native, direct and reproducible.
