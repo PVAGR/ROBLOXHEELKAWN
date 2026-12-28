@@ -14,13 +14,23 @@ if not exist ".git\" (
     exit /b 1
 )
 
-for /f "delims=" %%P in ('powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process ^| Where-Object { $_.Name -eq 'python.exe' -and $_.CommandLine -like '*launch_unified.py*' } ^| Select-Object -ExpandProperty ProcessId"') do (
-    echo An existing HeelKawn launcher is already running with PID %%P.
-    echo Stop Play safely and close that launcher before updating this checkout.
+where git >nul 2>&1
+if errorlevel 1 (
+    echo Git was not found. Install Git for Windows before updating.
     pause
-    exit /b 7
+    exit /b 8
 )
 
+powershell.exe -NoProfile -Command "try { $ps=Get-CimInstance Win32_Process -ErrorAction Stop; foreach ($p in $ps) { if ($p.Name -eq 'RobloxStudioBeta.exe' -or (($p.Name -eq 'python.exe' -or $p.Name -eq 'py.exe') -and $p.CommandLine -match 'launch_unified\.py|launch_heelkawn\.py')) { exit 7 } }; exit 0 } catch { exit 9 }"
+if errorlevel 9 goto process_check_failed
+if errorlevel 7 goto running
+
+git status --porcelain >nul
+if errorlevel 1 (
+    echo Git could not inspect this checkout. Nothing was updated.
+    pause
+    exit /b 8
+)
 for /f "delims=" %%S in ('git status --porcelain') do (
     echo.
     echo Local changes or untracked files were found.
@@ -56,6 +66,17 @@ python -B launch_unified.py --check
 if errorlevel 1 goto integrity_failed
 call "%REPO_ROOT%START_HEELKAWN.bat" %*
 exit /b %ERRORLEVEL%
+
+:running
+echo An existing HeelKawn Studio or launcher process is already running.
+echo Stop Play safely and close that launcher before updating this checkout.
+pause
+exit /b 7
+
+:process_check_failed
+echo Could not safely inspect running HeelKawn processes. Nothing was updated.
+pause
+exit /b 9
 
 :integrity_failed
 echo.
