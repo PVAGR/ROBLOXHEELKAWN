@@ -26859,10 +26859,57 @@ do
    local tree=template:Clone();tree.Name="AncientWorldTree";tree:ScaleTo(scale)
 	   local rootGarden=Instance.new('Model');rootGarden.Name='OrganicRootGarden';rootGarden.Parent=landmark
 	   local rootRng=Random.new(713+math.floor(center.X*3+center.Z))
-	   for i=1,8 do
-	    local ang=(i*math.pi/4)+rootRng:NextNumber(-.28,.28);local len=rootRng:NextNumber(95,190);local prev=V(center.X+math.cos(ang)*14,center.Y+3,center.Z+math.sin(ang)*14)
-	    for seg=1,5 do
-	     local t=seg/5;local bend=math.sin(t*math.pi)*rootRng:NextNumber(-22,22);local x=center.X+math.cos(ang)*len*t-math.sin(ang)*bend;local z=center.Z+math.sin(ang)*len*t+math.cos(ang)*bend;local g=groundPos(x,z);local finish=V(x,(g and g.Y or center.Y-5)+1.2,z);local delta=finish-prev;local r=Instance.new('Part');r.Name='RootBranch'..i..'_'..seg;r.Size=V(math.max(2.2,8-t*5),math.max(1.5,5-t*3),delta.Magnitude+2);r.CFrame=CFrame.lookAt((prev+finish)/2,finish);r.Color=Color3.fromRGB(82,54,34);r.Material=Enum.Material.Wood;r.Anchored=true;r.CanCollide=false;r.CanTouch=false;r.CanQuery=false;r:SetAttribute('HKOrganicRoot',true);r.Parent=rootGarden;prev=finish
+	   local barkA=Color3.fromRGB(82,54,34);local barkB=Color3.fromRGB(96,66,42)
+	   local sanctAngle=entryAngle+math.pi
+	   local function rootTube(name,pts,rads,col)
+	    for i=1,#pts-1 do
+	     local a,b=pts[i],pts[i+1];local ra,rb=rads[i],rads[i+1]
+	     local delta=b-a
+	     local p=Instance.new('Part');p.Name=name..'_'..i
+	     p.Size=V(ra+rb,(ra+rb)*0.8,delta.Magnitude+1.4)
+	     p.CFrame=CFrame.lookAt((a+b)/2,b)
+	     p.Color=col;p.Material=Enum.Material.Wood
+	     p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false
+	     p:SetAttribute('HKOrganicRoot',true);p.Parent=rootGarden
+	    end
+	   end
+	   for i=1,10 do
+	    local ang=i*math.pi/5+rootRng:NextNumber(-.18,.18)
+	    local diff=(ang-sanctAngle)%(2*math.pi); if diff>math.pi then diff=diff-2*math.pi end
+	    if math.abs(diff)<0.7 then ang=sanctAngle+(diff>=0 and 0.8 or -0.8) end
+	    local ca,sa=math.cos(ang),math.sin(ang)
+	    local len=rootRng:NextNumber(150,235)
+	    local arch=(math.abs(diff)<1.05) and 15 or 0
+	    local pts,rads={},{}
+	    for s2=0,6 do
+	     local t=s2/6
+	     local rad=52+len*t
+	     local bend=math.sin(t*math.pi*1.25)*rootRng:NextNumber(-24,24)
+	     local x=center.X+ca*rad-sa*bend
+	     local z=center.Z+sa*rad+ca*bend
+	     local g=groundPos(x,z)
+	     local y
+	     if s2==0 then y=center.Y+rootRng:NextNumber(7,13)
+	     elseif s2==6 then y=(g and g.Y or center.Y-4)-1.5
+	     else y=(g and g.Y or center.Y)+1.1+rootRng:NextNumber(0.4,3.2)*(1-t)+math.sin(t*math.pi)*arch end
+	     pts[#pts+1]=V(x,y,z)
+	     rads[#rads+1]=math.max(1.5,9.6-t*7.4)
+	    end
+	    rootTube('PrimaryRoot'..i,pts,rads,i%2==0 and barkA or barkB)
+	    for b2=1,2 do
+	     local base=pts[3+b2]
+	     local bang=ang+rootRng:NextNumber(-1.2,1.2)
+	     local blen=rootRng:NextNumber(26,58)
+	     local bpts={base};local brads={math.max(1.1,rads[3+b2]*0.55)}
+	     for s3=1,3 do
+	      local t3=s3/3
+	      local x=base.X+math.cos(bang)*blen*t3
+	      local z=base.Z+math.sin(bang)*blen*t3
+	      local g=groundPos(x,z)
+	      bpts[#bpts+1]=V(x,(g and g.Y or base.Y-2)+(s3==3 and -1.2 or 0.7),z)
+	      brads[#brads+1]=math.max(0.6,rads[3+b2]*0.55*(1-t3*0.72))
+	     end
+	     rootTube('SecondaryRoot'..i..'_'..b2,bpts,brads,barkB)
 	    end
 	   end
    local box,size=tree:GetBoundingBox()
