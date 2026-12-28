@@ -208,3 +208,13 @@ The launcher-managed disposable world was restored natively through the permanen
 - Route limitation: `character_navigation` could not find a route from the player's actual spawn at `(400,58,1308)` to the World Tree/Level II coordinates. This is not claimed as a Level II route pass; a dedicated native approach scenario from Level I/arrival remains required.
 - Visual limitation: the client camera controller reclaimed the camera before a reliable Level II composition screenshot. The hierarchy, collider, alignment and native runtime checks are valid; no screenshot is claimed as final artistic acceptance.
 - Known external asset warning remains: `rbxassetid://203785492` type mismatch.
+
+
+## HK364 World Tree presentation and Screenshot Mode correction (2026-12-28)
+
+- Corrected the civic presentation overlap without deleting roots, moving resources or changing the gameplay trunk: only noncolliding `HKOrganicRoot`, `HKCanopyMesh` and `HKTrunkMesh` presentation parts whose bounds intersect Level I/II civic bounds are marked `HKCivicPresentationSuppressed`, made transparent and removed from shadowing. Native runtime reported `CivicVisualsSuppressed=116`, while `TrunkCore.CanCollide=true` and all 120 organic root segments remained.
+- Tightened the World Tree observer overview camera in `HeelKawnPlayerUI.luau` from the distant 1100-stud compressed view to a closer civic-focused shot.
+- Added a persistent high-priority `HeelKawnScreenshotMode` ScreenGui and `ScreenshotModeToggle` button in `HeelKawnInterface.luau`. It snapshots every other PlayerGui ScreenGui Enabled state, hides them while leaving the button visible, sets `HUDHidden=true`, and restores the exact prior states on exit.
+- Native verification: Screenshot Mode click disabled 19 other ScreenGuis, changed button text to `Exit Screenshot Mode`, and set `HUDHidden=true`; second click restored the prior states, returned button text to `Screenshot Mode`, and set `HUDHidden=false`.
+- Candidate verification passed 897 files; promoted runtime integrity passed 896 files; rollback backup retained at `.release_backup/20261228-134221`.
+- The known external `rbxassetid://203785492` warning remains unresolved and unchanged.

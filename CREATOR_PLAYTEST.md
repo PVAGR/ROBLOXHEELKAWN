@@ -118,3 +118,10 @@ The approved Community Assembly blockout is now physically generated in the Worl
 Native inspection confirmed 129 descendants, 66 colliders, aligned floors at Y≈217.38, zero Level II parts below Y=200, and 12 seats. The level is explicitly geometry-only: no permissions, leadership, treaty, trade, mediation or war gameplay is claimed complete.
 
 The native route tool could not reach the World Tree from the current remote player spawn, so walkability from Level I remains to be tested in a dedicated arrival scenario. The camera controller also reclaimed the camera before a reliable Level II composition screenshot.
+
+
+## HK364 World Tree presentation and Screenshot Mode correction
+
+The new native release includes a bounded visual correction and a Screenshot Mode control. The visual correction hides only noncolliding tree/root mesh parts that overlap the Level I/II civic bounds; it preserves the invisible collidable trunk, all 120 root segments, resource nodes and civic collision. Native inspection reported 116 suppressed presentation parts.
+
+The Screenshot Mode button leaves itself visible while disabling 19 other ScreenGuis. Clicking it again restored the previous UI state exactly and cleared `HUDHidden`.

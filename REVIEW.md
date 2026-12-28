@@ -345,3 +345,23 @@ The geometry is explicitly provisional. `GeometryOnly=true`, `AdmissionImplement
 - The camera controller reclaimed the client camera before a dependable Level II screenshot; no final artistic acceptance is claimed from screenshots.
 - Admission, leader/delegate authority, revocation, treaty lifecycle, trade escrow, mediation, war declaration and persistence of agreements are not implemented in this slice.
 - DataStore was unavailable in Studio, so this run was a session-only disposable world.
+
+
+## HK364 World Tree presentation and Screenshot Mode correction
+
+### Changes
+
+- `HeelKawnWorld.luau`: bounded civic-overlap suppression for noncolliding tree/root presentation only. Gameplay `TrunkCore`, resource nodes, roots and civic colliders remain.
+- `HeelKawnPlayerUI.luau`: closer World Tree observer overview shot.
+- `HeelKawnInterface.luau`: persistent Screenshot Mode button with full ScreenGui Enabled snapshot/restore.
+
+### Native evidence
+
+- Runtime: `CivicVisualsSuppressed=116`; `TrunkCore.CanCollide=true`; `roots=120`.
+- Screenshot Mode: 19 other ScreenGuis disabled, persistent button remained visible, button changed to `Exit Screenshot Mode`, `HUDHidden=true`.
+- Restore: previous ScreenGui states restored, button returned to `Screenshot Mode`, `HUDHidden=false`.
+- Candidate verification 897; promoted integrity 896.
+
+### Limitation
+
+The native camera controller still needs a dedicated observer-framed composition capture for final artistic acceptance. This pass verifies the presentation suppression and screenshot UI behavior directly, but does not claim the entire World Tree artistic target complete.

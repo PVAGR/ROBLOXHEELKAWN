@@ -1742,7 +1742,10 @@ task.defer(function()
      watchingAssembly=false;veilFollow=nil;selection=nil
      locate(treeBase)
      if free then
-      local shot=CFrame.lookAt(treeBase+Vector3.new(0,440,1100),treeBase:Lerp(treeTop,.45))
+      -- Keep the civic root/assembly district readable; the old 1100-stud shot
+      -- compressed the whole landmark and put the trunk silhouette over the facilities.
+      local civicFocus=treeBase+Vector3.new(0,150,0)
+      local shot=CFrame.lookAt(civicFocus+Vector3.new(0,110,360),civicFocus+Vector3.new(0,35,0))
       pos=shot.Position;pitch,yaw=shot:ToOrientation()
       title.Text="World Tree";body.Text=tostring(treeStatus or "Landmark");stamp.Text="Observer camera"
       playerActionEvent:FireServer("observerStream",pos)

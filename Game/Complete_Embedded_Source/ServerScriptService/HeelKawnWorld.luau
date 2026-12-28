@@ -27254,6 +27254,27 @@ do
    part(l2,"LevelIIIReservedMarker",V(3,.2,3),CF(l3+V(0,.1,0)),gold,Enum.Material.Metal,false)
    sign(l2,"Level III reserved  ·  closed",l3+V(0,1.4,0))
    l2:SetAttribute("ArrivalY",l2Y);l2:SetAttribute("ArrivalPosition",l2Arrival);l2:SetAttribute("AscentSegment",l2Index)
+   -- Keep the civic silhouettes readable without changing gameplay collision or resource nodes.
+   -- Only visible, non-authoritative tree/root presentation parts are suppressed when their
+   -- bounds intersect the Level I/II public rooms; the trunk core and walkable geometry remain.
+   local civicBounds={sanct,l2}
+   local hiddenVisuals=0
+   local function overlapsCivic(part)
+    local p=part.Position
+    for _,model in ipairs(civicBounds) do
+     local cf,size=model:GetBoundingBox();local q=cf:PointToObjectSpace(p);local half=size*.5+V(8,8,8)
+     if math.abs(q.X)<=half.X and math.abs(q.Y)<=half.Y and math.abs(q.Z)<=half.Z then return true end
+    end
+    return false
+   end
+   for _,candidate in ipairs({tree,rootGarden}) do
+    for _,part0 in ipairs(candidate:GetDescendants()) do
+     if part0:IsA("BasePart") and part0.CanCollide==false and (part0:GetAttribute("HKOrganicRoot") or part0.Name=="HKCanopyMesh" or part0.Name=="HKTrunkMesh") and overlapsCivic(part0) then
+      part0:SetAttribute("HKCivicPresentationSuppressed",true);part0.Transparency=1;part0.CastShadow=false;hiddenVisuals+=1
+     end
+    end
+   end
+   l2:SetAttribute("CivicVisualsSuppressed",hiddenVisuals)
    landmark:SetAttribute("Base",center);landmark:SetAttribute("Entry",entry);landmark:SetAttribute("Summit",c)
    landmark:SetAttribute("AscentSegments",segments);landmark:SetAttribute("CouncilSeats",#roles)
    landmark.Parent=world

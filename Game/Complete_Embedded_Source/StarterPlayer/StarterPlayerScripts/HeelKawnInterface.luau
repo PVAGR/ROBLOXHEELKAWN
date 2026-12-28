@@ -31,6 +31,25 @@ local function border(o)
 end
 local gui=Instance.new("ScreenGui");gui.Name="HeelKawnInterface";gui.ResetOnSpawn=false;gui.IgnoreGuiInset=false;gui.DisplayOrder=24;gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling;gui.Parent=pg
 local root=Instance.new("Frame");root.Name="SafeArea";root.Size=UDim2.fromScale(1,1);root.BackgroundTransparency=1;root.Active=false;root.Parent=gui
+local photoGui=Instance.new("ScreenGui");photoGui.Name="HeelKawnScreenshotMode";photoGui.ResetOnSpawn=false;photoGui.IgnoreGuiInset=false;photoGui.DisplayOrder=1000;photoGui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling;photoGui.Parent=pg
+local photoButton=Instance.new("TextButton");photoButton.Name="ScreenshotModeToggle";photoButton.AnchorPoint=Vector2.new(1,0);photoButton.Position=UDim2.new(1,-14,0,14);photoButton.Size=UDim2.fromOffset(170,34);photoButton.BackgroundColor3=dark;photoButton.BackgroundTransparency=.12;photoButton.BorderSizePixel=0;photoButton.TextColor3=ink;photoButton.Font=Enum.Font.GothamMedium;photoButton.TextSize=13;photoButton.Text="Screenshot Mode";photoButton.AutoButtonColor=true;photoButton.Parent=photoGui;round(photoButton,6);border(photoButton)
+local photoMode=false
+local photoSnapshot={}
+local function setScreenshotMode(on)
+ if photoMode==on then return end
+ if on then
+  photoSnapshot={}
+  for _,child in ipairs(pg:GetChildren()) do
+   if child:IsA("ScreenGui") and child~=photoGui then photoSnapshot[child]=child.Enabled;child.Enabled=false end
+  end
+  core:SetAttribute("HUDHidden",true);photoMode=true;photoButton.Text="Exit Screenshot Mode"
+ else
+  for child,enabled in pairs(photoSnapshot) do if child and child.Parent then child.Enabled=enabled end end
+  photoSnapshot={};core:SetAttribute("HUDHidden",false);photoMode=false;photoButton.Text="Screenshot Mode"
+ end
+end
+photoButton.Activated:Connect(function() setScreenshotMode(not photoMode) end)
+player.CharacterAdded:Connect(function() if photoMode then task.defer(function() setScreenshotMode(false) end) end end)
 local function frame(parent,name)
  local o=Instance.new("Frame");o.Name=name;o.BackgroundColor3=dark;o.BorderSizePixel=0;o.Parent=parent;round(o);border(o);return o
 end
