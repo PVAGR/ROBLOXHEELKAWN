@@ -359081,7 +359081,10 @@ task.defer(function()
      watchingAssembly=false;veilFollow=nil;selection=nil
      locate(treeBase)
      if free then
-      local shot=CFrame.lookAt(treeBase+Vector3.new(0,440,1100),treeBase:Lerp(treeTop,.45))
+      -- Keep the civic root/assembly district readable; the old 1100-stud shot
+      -- compressed the whole landmark and put the trunk silhouette over the facilities.
+      local civicFocus=treeBase+Vector3.new(0,150,0)
+      local shot=CFrame.lookAt(civicFocus+Vector3.new(0,110,360),civicFocus+Vector3.new(0,35,0))
       pos=shot.Position;pitch,yaw=shot:ToOrientation()
       title.Text="World Tree";body.Text=tostring(treeStatus or "Landmark");stamp.Text="Observer camera"
       playerActionEvent:FireServer("observerStream",pos)
@@ -362696,6 +362699,25 @@ local function border(o)
 end
 local gui=Instance.new("ScreenGui");gui.Name="HeelKawnInterface";gui.ResetOnSpawn=false;gui.IgnoreGuiInset=false;gui.DisplayOrder=24;gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling;gui.Parent=pg
 local root=Instance.new("Frame");root.Name="SafeArea";root.Size=UDim2.fromScale(1,1);root.BackgroundTransparency=1;root.Active=false;root.Parent=gui
+local photoGui=Instance.new("ScreenGui");photoGui.Name="HeelKawnScreenshotMode";photoGui.ResetOnSpawn=false;photoGui.IgnoreGuiInset=false;photoGui.DisplayOrder=1000;photoGui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling;photoGui.Parent=pg
+local photoButton=Instance.new("TextButton");photoButton.Name="ScreenshotModeToggle";photoButton.AnchorPoint=Vector2.new(1,0);photoButton.Position=UDim2.new(1,-14,0,14);photoButton.Size=UDim2.fromOffset(170,34);photoButton.BackgroundColor3=dark;photoButton.BackgroundTransparency=.12;photoButton.BorderSizePixel=0;photoButton.TextColor3=ink;photoButton.Font=Enum.Font.GothamMedium;photoButton.TextSize=13;photoButton.Text="Screenshot Mode";photoButton.AutoButtonColor=true;photoButton.Parent=photoGui;round(photoButton,6);border(photoButton)
+local photoMode=false
+local photoSnapshot={}
+local function setScreenshotMode(on)
+ if photoMode==on then return end
+ if on then
+  photoSnapshot={}
+  for _,child in ipairs(pg:GetChildren()) do
+   if child:IsA("ScreenGui") and child~=photoGui then photoSnapshot[child]=child.Enabled;child.Enabled=false end
+  end
+  core:SetAttribute("HUDHidden",true);photoMode=true;photoButton.Text="Exit Screenshot Mode"
+ else
+  for child,enabled in pairs(photoSnapshot) do if child and child.Parent then child.Enabled=enabled end end
+  photoSnapshot={};core:SetAttribute("HUDHidden",false);photoMode=false;photoButton.Text="Screenshot Mode"
+ end
+end
+photoButton.Activated:Connect(function() setScreenshotMode(not photoMode) end)
+player.CharacterAdded:Connect(function() if photoMode then task.defer(function() setScreenshotMode(false) end) end end)
 local function frame(parent,name)
  local o=Instance.new("Frame");o.Name=name;o.BackgroundColor3=dark;o.BorderSizePixel=0;o.Parent=parent;round(o);border(o);return o
 end
@@ -417748,6 +417770,27 @@ do
    part(l2,"LevelIIIReservedMarker",V(3,.2,3),CF(l3+V(0,.1,0)),gold,Enum.Material.Metal,false)
    sign(l2,"Level III reserved  ·  closed",l3+V(0,1.4,0))
    l2:SetAttribute("ArrivalY",l2Y);l2:SetAttribute("ArrivalPosition",l2Arrival);l2:SetAttribute("AscentSegment",l2Index)
+   -- Keep the civic silhouettes readable without changing gameplay collision or resource nodes.
+   -- Only visible, non-authoritative tree/root presentation parts are suppressed when their
+   -- bounds intersect the Level I/II public rooms; the trunk core and walkable geometry remain.
+   local civicBounds={sanct,l2}
+   local hiddenVisuals=0
+   local function overlapsCivic(part)
+    local p=part.Position
+    for _,model in ipairs(civicBounds) do
+     local cf,size=model:GetBoundingBox();local q=cf:PointToObjectSpace(p);local half=size*.5+V(8,8,8)
+     if math.abs(q.X)<=half.X and math.abs(q.Y)<=half.Y and math.abs(q.Z)<=half.Z then return true end
+    end
+    return false
+   end
+   for _,candidate in ipairs({tree,rootGarden}) do
+    for _,part0 in ipairs(candidate:GetDescendants()) do
+     if part0:IsA("BasePart") and part0.CanCollide==false and (part0:GetAttribute("HKOrganicRoot") or part0.Name=="HKCanopyMesh" or part0.Name=="HKTrunkMesh") and overlapsCivic(part0) then
+      part0:SetAttribute("HKCivicPresentationSuppressed",true);part0.Transparency=1;part0.CastShadow=false;hiddenVisuals+=1
+     end
+    end
+   end
+   l2:SetAttribute("CivicVisualsSuppressed",hiddenVisuals)
    landmark:SetAttribute("Base",center);landmark:SetAttribute("Entry",entry);landmark:SetAttribute("Summit",c)
    landmark:SetAttribute("AscentSegments",segments);landmark:SetAttribute("CouncilSeats",#roles)
    landmark.Parent=world
