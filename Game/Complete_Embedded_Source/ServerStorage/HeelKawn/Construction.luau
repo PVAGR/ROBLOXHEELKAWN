@@ -1379,8 +1379,9 @@ local function architecturalSkin(record,part,def)
  end
 if kind=="wide_roof" or kind=="grand_roof" or kind=="tall_roof" or kind=="roof_section" or kind=="roof_tile" or kind=="roof_half_left" or kind=="roof_half_right" or kind=="roof_ridge" then
 	  local pitch=(def.pitch or .48);local half=x/2+0.35;local panel=math.sqrt(half*half+(half*.34)^2)+.5
-	  local left=detail("Pitched roof left",Vector3.new(panel,.22,z+.55),Vector3.new(-x/4,.12,0),roof,Enum.Material.RoofShingles,-pitch)
-	  local right=detail("Pitched roof right",Vector3.new(panel,.22,z+.55),Vector3.new(x/4,.12,0),roof,Enum.Material.RoofShingles,pitch)
+  local left=detail("Pitched roof left",Vector3.new(panel,.22,z+.55),Vector3.new(-x/4,.12,0),roof,Enum.Material.RoofShingles,-pitch)
+  local right=detail("Pitched roof right",Vector3.new(panel,.22,z+.55),Vector3.new(x/4,.12,0),roof,Enum.Material.RoofShingles,pitch)
+  left:SetAttribute('FunctionalRoof',true);right:SetAttribute('FunctionalRoof',true)
 	  detail("Eave left",Vector3.new(.22,.28,z+.65),Vector3.new(-x/2-.1,-.04,0),trim,Enum.Material.WoodPlanks)
 	  detail("Eave right",Vector3.new(.22,.28,z+.65),Vector3.new(x/2+.1,-.04,0),trim,Enum.Material.WoodPlanks)
 	  detail("Ridge beam",Vector3.new(.32,.32,z+.7),Vector3.new(0,half*.34+.3,0),wood,Enum.Material.WoodPlanks)
