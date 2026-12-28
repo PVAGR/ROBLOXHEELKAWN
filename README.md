@@ -6,9 +6,15 @@ This repository is private development material, not a published Roblox experien
 
 ## Start here
 
-- Play: run `START_HEELKAWN.bat` once, keep the launcher open, and press Play in the Studio window it opens. Existing saves remain outside this repository.
-- Git: run `SETUP_REPOSITORY.bat` once. It checks the release, initializes local Git if necessary, prepares the first commit and configures the GitHub remote. It never pushes. Make the GitHub repository private before publishing any files.
-- Develop: use this same root for every update. Read `AGENTS.md`, `00_READ_FIRST.md`, `BUILD_VERSION.txt` and `DEVELOPMENT_STATUS.md`. Do not clone/copy a different working folder each revision.
+- **Recommended daily play:** double-click `HEELKAWN_LIVE.bat` on the Desktop. It points to the one permanent checkout, refuses to overwrite local work, runs `git pull --ff-only origin main`, verifies the release, and starts the existing launcher. It does not create a new folder or ZIP.
+- **From the repository:** run `UPDATE_AND_START_HEELKAWN.bat` once per play session. Keep the launcher open, then press Play in the Studio window it opens. Existing saves remain outside this repository.
+- **Manual start without updating:** run `START_HEELKAWN.bat` when you intentionally want the currently checked-out commit only.
+- **Git:** run `SETUP_REPOSITORY.bat` once for an initial checkout. The GitHub repository must remain private.
+- **Develop:** use this same root for every update. Read `AGENTS.md`, `00_READ_FIRST.md`, `BUILD_VERSION.txt` and `DEVELOPMENT_STATUS.md`. Do not clone/copy a different working folder each revision.
+
+### Keeping one installation current
+
+The Desktop `HEELKAWN_LIVE.bat` is the permanent entrypoint. It updates the same folder before every start. A ZIP is only a snapshot and never updates itself. Do not extract future ZIPs over this checkout. If the updater reports local changes, preserve or commit them before pulling; it will not overwrite them.
 
 ## Authoritative layout
 
