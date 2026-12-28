@@ -27070,6 +27070,107 @@ do
     sign(council,role,pos+V(0,-1,0)+V(math.cos(a)*3,0,math.sin(a)*3))
    end
    sign(palace,"World Tree - Seat of the Realms",c+r*62)
+   -- Level I Root Sanctuary: a public settlement grown between the great roots.
+   local sanct=group("Root Sanctuary - Level I")
+   local teal=Color3.fromRGB(55,107,101)
+   local pathc=Color3.fromRGB(182,166,138)
+   local soil=Color3.fromRGB(139,121,91)
+   local function gY(x,z,fb) local g=groundPos(x,z); return g and g.Y or fb end
+   local function atf(cfL,x,y,z) return (cfL*CFrame.new(x,y,z)).Position end
+   local plazaDir=V(math.cos(entryAngle),0,math.sin(entryAngle))
+   local plaza=center+plazaDir*118
+   local plazaY=gY(plaza.X,plaza.Z,center.Y)
+   cylinder(sanct,"ArrivalCourtyard",V(plaza.X,plazaY+0.15,plaza.Z),0.5,86,pathc,Enum.Material.Cobblestone,true)
+   cylinder(sanct,"SpawnMark",V(plaza.X,plazaY+0.44,plaza.Z),0.12,14,gold,Enum.Material.Metal,false)
+   local facilities={
+    {name="Smithy",kind="craft",ang=0.35,dist=196},
+    {name="Woodworking",kind="craft",ang=1.15,dist=204},
+    {name="Cookhouse",kind="cook",ang=1.95,dist=196},
+    {name="Sleeping Lodge",kind="sleep",ang=2.75,dist=204},
+    {name="Merchant Stall",kind="merchant",ang=3.55,dist=196},
+    {name="Auction House",kind="auction",ang=4.35,dist=204},
+    {name="Storage Shelter",kind="storage",ang=5.15,dist=196},
+    {name="Healing Sanctuary",kind="heal",ang=5.95,dist=204},
+   }
+   for _,spec in ipairs(facilities) do
+    local a=entryAngle+spec.ang
+    local px,pz=center.X+math.cos(a)*spec.dist,center.Z+math.sin(a)*spec.dist
+    local gy=gY(px,pz,center.Y)
+    local m=group(spec.name); m.Parent=sanct
+    local cf=CFrame.new(px,gy,pz)*CFrame.Angles(0,a+math.pi/2,0)
+    part(m,"Foundation",V(15,1.2,11),cf*CFrame.new(0,0.5,0),stone,Enum.Material.Slate,true)
+    part(m,"Floor",V(13.6,0.4,9.6),cf*CFrame.new(0,1.25,0),wood,Enum.Material.WoodPlanks,true)
+    for _,sx in ipairs({-6.4,6.4}) do for _,sz in ipairs({-4.4,4.4}) do column(m,atf(cf,sx,1.45,sz),6.2,1.1) end end
+    part(m,"BackWall",V(13.6,4.6,0.5),cf*CFrame.new(0,3.7,4.5),wood,Enum.Material.Wood,true)
+    part(m,"SideWallL",V(0.5,4.6,9.6),cf*CFrame.new(-6.55,3.7,0),wood,Enum.Material.Wood,true)
+    part(m,"SideWallR",V(0.5,4.6,9.6),cf*CFrame.new(6.55,3.7,0),wood,Enum.Material.Wood,true)
+    local rp=math.atan2(2.6,7.4); local half=math.sqrt(7.4*7.4+2.6*2.6)+0.6
+    part(m,"RoofWest",V(half,0.35,11.4),cf*CFrame.new(-3.7,6.6,0)*CFrame.Angles(0,0,rp),teal,Enum.Material.Slate,false)
+    part(m,"RoofEast",V(half,0.35,11.4),cf*CFrame.new(3.7,6.6,0)*CFrame.Angles(0,0,-rp),teal,Enum.Material.Slate,false)
+    part(m,"Ridge",V(0.5,0.5,11.8),cf*CFrame.new(0,7.9,0),gold,Enum.Material.Metal,false)
+    part(m,"FrontBeam",V(13.6,0.5,0.5),cf*CFrame.new(0,6.1,-4.6),wood,Enum.Material.Wood,false)
+    sign(m,spec.name,atf(cf,0,0,-6.4)+V(0,1,0))
+    if spec.kind=="craft" then
+     part(m,"Workbench",V(4,1.6,2),cf*CFrame.new(-2,2.2,1),wood,Enum.Material.WoodPlanks,true)
+     part(m,"Anvil",V(1.2,0.9,1),cf*CFrame.new(2.4,2.0,-1),stone,Enum.Material.Slate,true)
+     part(m,"Forge",V(2.4,1.4,2.4),cf*CFrame.new(4.6,2.1,2.6),stone,Enum.Material.Slate,true)
+     part(m,"ForgeEmber",V(1.1,0.5,1.1),cf*CFrame.new(4.6,3.0,2.6),Color3.fromRGB(237,144,60),Enum.Material.Neon,false)
+    elseif spec.kind=="cook" then
+     part(m,"Hearth",V(3,1.6,3),cf*CFrame.new(0,2.2,2.6),stone,Enum.Material.Slate,true)
+     cylinder(m,"CookPot",atf(cf,0,3.2,2.6),0.9,1.4,Color3.fromRGB(50,44,40),Enum.Material.Metal,false)
+     part(m,"PrepTable",V(4,1.4,2),cf*CFrame.new(-3,2.1,-1),wood,Enum.Material.WoodPlanks,true)
+    elseif spec.kind=="sleep" then
+     for i,bx in ipairs({-4,0,4}) do
+      part(m,"Cot"..i,V(2.6,0.8,4.4),cf*CFrame.new(bx,1.9,1.5),wood,Enum.Material.WoodPlanks,true)
+      part(m,"Blanket"..i,V(2.4,0.3,3.2),cf*CFrame.new(bx,2.45,1.7),Color3.fromRGB(207,189,149),Enum.Material.Fabric,false)
+     end
+    elseif spec.kind=="merchant" then
+     part(m,"Counter",V(6,1.8,1.6),cf*CFrame.new(0,2.3,-2.5),wood,Enum.Material.WoodPlanks,true)
+     for i,cx in ipairs({-4,-2.6,-1.2}) do part(m,"Crate"..i,V(1.4,1.4,1.4),cf*CFrame.new(cx,2.1,2.6),Color3.fromRGB(80,57,44),Enum.Material.WoodPlanks,true) end
+    elseif spec.kind=="auction" then
+     part(m,"Dais",V(6,0.8,4),cf*CFrame.new(0,1.8,1.5),stone,Enum.Material.Slate,true)
+     part(m,"AuctionTable",V(3,1.4,1.6),cf*CFrame.new(0,2.9,1.5),wood,Enum.Material.WoodPlanks,true)
+     for _,sx in ipairs({-6.2,6.2}) do part(m,"BannerPole",V(0.25,6,0.25),cf*CFrame.new(sx,4.4,-4.2),wood,Enum.Material.Wood,false); part(m,"Banner"..sx,V(1.6,3,0.12),cf*CFrame.new(sx,4.6,-4.05),teal,Enum.Material.Fabric,false) end
+    elseif spec.kind=="storage" then
+     for i,cx in ipairs({-4.4,-2.8,-1.2,0.4,2,3.6}) do part(m,"StorageCrate"..i,V(1.5,1.5,1.5),cf*CFrame.new(cx,2.1,(i%2==0) and 2.8 or 1.2),Color3.fromRGB(80,57,44),Enum.Material.WoodPlanks,true) end
+     part(m,"Shelf",V(12,0.35,1.6),cf*CFrame.new(0,3.6,3.6),wood,Enum.Material.WoodPlanks,false)
+    elseif spec.kind=="heal" then
+     part(m,"HealingBench",V(3.4,1.2,1.6),cf*CFrame.new(1,2.0,0.6),wood,Enum.Material.WoodPlanks,true)
+     cylinder(m,"Basin",atf(cf,-2.6,2.4,1.4),0.9,1.5,stone,Enum.Material.Slate,true)
+     cylinder(m,"BasinWater",atf(cf,-2.6,2.9,1.4),0.1,1.2,Color3.fromRGB(112,154,159),Enum.Material.Glass,false)
+     for i,hx in ipairs({-4.6,4.6}) do part(m,"HerbPatch"..i,V(2.2,0.5,2.2),cf*CFrame.new(hx,1.7,-3.4),Color3.fromRGB(83,109,61),Enum.Material.Grass,false) end
+    end
+    local front=atf(cf,0,0,-6)
+    local fy=gY(front.X,front.Z,gy)
+    beam(sanct,"Path_"..spec.name,plaza+plazaDir*38+V(0,0.16,0),V(front.X,fy+0.16,front.Z),3.2,0.28,pathc,Enum.Material.Cobblestone,true)
+   end
+   for i=1,16 do
+    local a=rootRng:NextNumber(0,math.pi*2); local rad=rootRng:NextNumber(64,150)
+    local x,z=center.X+math.cos(a)*rad,center.Z+math.sin(a)*rad
+    local gy=gY(x,z,center.Y)
+    local s=rootRng:NextNumber(3,7.5)
+    part(sanct,"Boulder"..i,V(s,s*0.72,s*0.9),CFrame.new(x,gy+s*0.18,z)*CFrame.Angles(rootRng:NextNumber(-0.3,0.3),a,rootRng:NextNumber(-0.2,0.2)),Color3.fromRGB(140,138,124),Enum.Material.Slate,false)
+   end
+   for i=1,24 do
+    local a=rootRng:NextNumber(0,math.pi*2); local rad=rootRng:NextNumber(56,140)
+    local x,z=center.X+math.cos(a)*rad,center.Z+math.sin(a)*rad
+    local gy=gY(x,z,center.Y)
+    cylinder(sanct,"SoilBerm"..i,V(x,gy-0.6,z),rootRng:NextNumber(1.6,3.2),rootRng:NextNumber(9,16),soil,Enum.Material.Ground,false)
+    if i%2==0 then cylinder(sanct,"GrassPatch"..i,V(x+rootRng:NextNumber(-4,4),gy+0.12,z+rootRng:NextNumber(-4,4)),0.3,rootRng:NextNumber(6,11),Color3.fromRGB(101,123,73),Enum.Material.LeafyGrass,false) end
+   end
+   for i=1,10 do
+    local a=i*math.pi/5+math.pi/10
+    local lx,lz=plaza.X+math.cos(a)*38,plaza.Z+math.sin(a)*38
+    local gy=gY(lx,lz,plazaY)
+    cylinder(sanct,"LanternPost"..i,V(lx,gy+1.05,lz),2.1,0.26,Color3.fromRGB(80,57,44),Enum.Material.Wood,true)
+    part(sanct,"Lantern"..i,V(0.42,0.42,0.5),V(lx,gy+2.22,lz),gold,Enum.Material.Neon,false)
+   end
+   part(sanct,"NoticeBoard",V(2.4,0.2,1.15),V(plaza.X-8,plazaY+1.45,plaza.Z-3),wood,Enum.Material.WoodPlanks,false)
+   for _,sx in ipairs({-7,-5}) do cylinder(sanct,"NoticePost"..sx,V(plaza.X+sx,plazaY+1.05,plaza.Z-3),2.1,0.18,Color3.fromRGB(80,57,44),Enum.Material.Wood,true) end
+   local thY=gY(entry.X,entry.Z,center.Y)
+   for _,s in ipairs({-1,1}) do part(sanct,"ThresholdPost"..s,V(0.8,5,0.8),V(entry.X+s*3.4,thY+2.5,entry.Z),stone,Enum.Material.Slate,true) end
+   part(sanct,"ThresholdLintel",V(8.4,0.8,1.2),V(entry.X,thY+5.3,entry.Z),stone,Enum.Material.Slate,false)
+   sign(sanct,"Level II - Community Assembly  ·  delegates only",V(entry.X,thY+6.2,entry.Z))
    landmark:SetAttribute("Base",center);landmark:SetAttribute("Entry",entry);landmark:SetAttribute("Summit",c)
    landmark:SetAttribute("AscentSegments",segments);landmark:SetAttribute("CouncilSeats",#roles)
    landmark.Parent=world
