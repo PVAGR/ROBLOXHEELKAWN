@@ -100,3 +100,21 @@ The native session captured the First Light/world menu showing the current celes
 ### Creator evaluation focus
 
 Please evaluate the actual Level I silhouette, root presentation, facility proportions, terrain integration, remaining distant vegetation composition and the concept-image correspondence. This correction does not claim the whole five-level World Tree or the broader civilization acceptance criteria complete.
+
+
+## HK364 Slice 02 creator playtest note
+
+The approved Community Assembly blockout is now physically generated in the World Tree as a provisional Level II. The native release contains:
+
+- an arrival landing and bridge from ascent segment 15;
+- Grand Assembly Hall with 12 seats;
+- Treaty Gallery;
+- Mediation Gallery;
+- Accord Archive;
+- three gallery bridges;
+- fitted support branches;
+- closed Level III reservation.
+
+Native inspection confirmed 129 descendants, 66 colliders, aligned floors at Y≈217.38, zero Level II parts below Y=200, and 12 seats. The level is explicitly geometry-only: no permissions, leadership, treaty, trade, mediation or war gameplay is claimed complete.
+
+The native route tool could not reach the World Tree from the current remote player spawn, so walkability from Level I remains to be tested in a dedicated arrival scenario. The camera controller also reclaimed the camera before a reliable Level II composition screenshot.

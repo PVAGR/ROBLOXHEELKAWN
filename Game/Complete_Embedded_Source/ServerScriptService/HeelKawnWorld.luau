@@ -27181,6 +27181,79 @@ do
    end
    sanct:SetAttribute("VegetationPresentationClearRadius",clearRadius)
    sign(sanct,"Level II - Community Assembly  ·  delegates only",V(entry.X,thY+6.2,entry.Z))
+
+   -- Slice 02: provisional Community Assembly fitted to the real ascent, not the
+   -- concept file's absolute datum. This remains a physical review blockout until
+   -- native route/authority acceptance; Level III stays closed.
+   local l2=group("Community Assembly - Level II")
+   l2:SetAttribute("SliceStatus","Approved provisional native integration")
+   l2:SetAttribute("GeometryOnly",true)
+   l2:SetAttribute("AdmissionImplemented",false)
+   l2:SetAttribute("DiplomacyImplemented",false)
+   l2:SetAttribute("LevelIIIClosed",true)
+   l2:SetAttribute("CommunityCapacity",6)
+   local l2Index=15
+   local l2Deck=point(l2Index)
+   local l2Rad=radial(l2Index)
+   local l2Tan=V(-l2Rad.Z,0,l2Rad.X)
+   local l2Arrival=l2Deck-l2Rad*25
+   local l2Y=l2Deck.Y
+   -- Local Level II frame: X follows the branch tangent, Y follows the radial branch,
+   -- and Z is true world-up. All floors/roofs are oriented in this frame.
+   local function l2Pos(x,y,z) return l2Arrival+l2Tan*x+l2Rad*y+V(0,z,0) end
+   local function l2CF(x,y,z) return CFrame.lookAt(l2Pos(x,y,z),l2Pos(x,y+1,z),V(0,1,0)) end
+   local function l2Part(parent,name,size,x,y,z,color,material,solid)
+    return part(parent,name,size,l2CF(x,y,z),color,material,solid)
+   end
+   local function l2Floor(parent,name,x,y,w,d)
+    return l2Part(parent,name,V(w,0.8,d),x,y,-.4,wood,Enum.Material.WoodPlanks,true)
+   end
+   local function l2Roof(parent,name,x,y,w,d)
+    local pitch=math.atan2(3.2,w/2);local half=math.sqrt((w/2)^2+3.2^2)+0.8
+    l2Part(parent,name.."_West",V(half,0.35,d+1.0),x-w/4,y,4.8,teal,Enum.Material.Slate,false).CFrame*=CFrame.Angles(0,0,pitch)
+    l2Part(parent,name.."_East",V(half,0.35,d+1.0),x+w/4,y,4.8,teal,Enum.Material.Slate,false).CFrame*=CFrame.Angles(0,0,-pitch)
+    l2Part(parent,name.."_Ridge",V(0.5,0.5,d+1.2),x,y,6.55,gold,Enum.Material.Metal,false)
+   end
+   local function l2Hall(name,x,y,w,d,role)
+    local m=Instance.new("Model");m.Name=name;m.Parent=l2;m:SetAttribute("LevelIIFacility",true);m:SetAttribute("Role",role)
+    l2Floor(m,"Deck",x,y,w,d)
+    for _,sx in ipairs({-w/2+1,w/2-1}) do for _,sy in ipairs({-d/2+1,d/2-1}) do column(m,l2Pos(x+sx,y+sy,0),4.2,1.2) end end
+    l2Part(m,"BackBeam",V(w,0.5,0.5),x,y+d/2-0.8,4.5,wood,Enum.Material.Wood,false)
+    l2Part(m,"FrontBeam",V(w,0.5,0.5),x,y-d/2+0.8,4.5,wood,Enum.Material.Wood,false)
+    l2Roof(m,name.."_ROOF",x,y,w,d)
+    for _,side in ipairs({-1,1}) do beam(m,"Rail",l2Pos(x+side*w/2,y,0),l2Pos(x+side*w/2,y+d/2,0),.35,.35,wood,Enum.Material.Wood,true) end
+    sign(m,name,l2Pos(x,y-d/2-1.5,1.0))
+    return m
+   end
+   -- Broad, collidable bridges connect the existing ascent to every public room.
+   beam(l2,"LevelIIArrivalBridge",l2Deck+V(0,-.35,0),l2Arrival+V(0,-.35,0),7,1.0,wood,Enum.Material.WoodPlanks,true)
+   for _,side in ipairs({-1,1}) do beam(l2,"ArrivalRail",l2Deck+l2Tan*side*3.2+V(0,2,0),l2Arrival+l2Tan*side*3.2+V(0,2,0),.45,.45,gold,Enum.Material.Wood,true) end
+   part(l2,"AdmissionPostWest",V(.8,5,.8),CF(l2Arrival+l2Tan*3.4+V(0,2.5,0)),stone,Enum.Material.Slate,true)
+   part(l2,"AdmissionPostEast",V(.8,5,.8),CF(l2Arrival-l2Tan*3.4+V(0,2.5,0)),stone,Enum.Material.Slate,true)
+   part(l2,"AdmissionLintel",V(8.4,.8,1.2),CF(l2Arrival+V(0,5.3,0)),stone,Enum.Material.Slate,false)
+   sign(l2,"Community Assembly  ·  admission authority pending",l2Arrival+V(0,6.2,0))
+   local assembly=l2Hall("Grand Assembly Hall",0,10,30,24,"formal_multicommunity_deliberation")
+   local tableCenter=l2Pos(0,10,1.0)
+   cylinder(assembly,"AssemblyTable",tableCenter,1.2,14,wood,Enum.Material.Wood,true)
+   for i=0,5 do
+    local y=-7+i*2.8
+    for _,sx in ipairs({-5,5}) do
+     local seat=Instance.new("Seat");seat.Name="CommunitySeat_"..i.."_"..(sx<0 and "West" or "East");seat.Size=V(3.2,1,3.2);seat.CFrame=CFrame.lookAt(l2Pos(sx,10+y,1.2),tableCenter);seat.Anchored=true;seat.Color=wood;seat.Material=Enum.Material.Wood;seat:SetAttribute("GroupSlot",i);seat:SetAttribute("LevelIISeat",true);seat.Parent=assembly
+    end
+   end
+   local treaty=l2Hall("Treaty Gallery",-24,10,18,18,"trade_and_alliance_negotiation")
+   local mediation=l2Hall("Mediation Gallery",24,10,18,18,"dispute_and_war_negotiation")
+   local archive=l2Hall("Accord Archive",0,-12,16,14,"signed_accords_and_records")
+   for _,target in ipairs({{m=treaty,x=-24,y=10,z=0},{m=mediation,x=24,y=10,z=0},{m=archive,x=0,y=-12,z=0}}) do
+    beam(l2,"GalleryBridge",l2Arrival+l2Tan*target.x+V(0,-.35,0),l2Pos(target.x,target.y,target.z)+V(0,-.35,0),5,0.9,wood,Enum.Material.WoodPlanks,true)
+   end
+   l2Part(archive,"ArchiveDesk",V(6,1.4,2),0,-13,1.4,wood,Enum.Material.WoodPlanks,true)
+   l2Part(archive,"ArchiveLedger",V(3,.12,1.4),0,-13,2.2,Color3.fromRGB(231,213,173),Enum.Material.Fabric,false)
+   for _,side in ipairs({-1,1}) do beam(l2,"SupportBranch",l2Deck+l2Tan*side*36+V(0,8,0),l2Pos(side*24,10,0)-l2Rad*5,3,3,wood,Enum.Material.Wood,false) end
+   local l3=l2Pos(0,22,0)
+   part(l2,"LevelIIIReservedMarker",V(3,.2,3),CF(l3+V(0,.1,0)),gold,Enum.Material.Metal,false)
+   sign(l2,"Level III reserved  ·  closed",l3+V(0,1.4,0))
+   l2:SetAttribute("ArrivalY",l2Y);l2:SetAttribute("ArrivalPosition",l2Arrival);l2:SetAttribute("AscentSegment",l2Index)
    landmark:SetAttribute("Base",center);landmark:SetAttribute("Entry",entry);landmark:SetAttribute("Summit",c)
    landmark:SetAttribute("AscentSegments",segments);landmark:SetAttribute("CouncilSeats",#roles)
    landmark.Parent=world

@@ -312,3 +312,36 @@ This report distinguishes:
 ### Honest limitation
 
 The clean native capture after hiding UI shows the live world and residents, but the client camera controller reclaimed the camera before a reliable World Tree close-up. I do not claim that capture as a tree-framing screenshot. The actual geometry and presentation checks above are native, direct and reproducible.
+
+
+## HK364 Slice 02 — Community Assembly provisional integration
+
+### Files changed
+
+- `Game/Complete_Embedded_Source/ServerScriptService/HeelKawnWorld.luau`
+- `Game/HeelKawn_315_BeyondTheVeil.rbxlx`
+- `Game/MANIFEST_UNIFIED.json`
+- `DEVELOPMENT_STATUS.md`
+- `BUILD_VERSION.txt`
+- `CREATOR_PLAYTEST.md`
+
+### What is actually implemented
+
+The approved visual blockout is now generated in the real World Tree at ascent segment 15, not at a guessed absolute 18-stud height. It contains the arrival landing, Grand Assembly Hall, twelve equal seats for six prototype community pairs, Treaty Gallery, Mediation Gallery, Accord Archive, collidable bridges, fitted visual supports and a closed Level III marker.
+
+The geometry is explicitly provisional. `GeometryOnly=true`, `AdmissionImplemented=false`, `DiplomacyImplemented=false` and `LevelIIIClosed=true`. Existing RiverCouncil/Conclave/WorldMemory/WorldPersistence/WorldSave infrastructure was audited and no unsupported treaty/war/leader authority was fabricated.
+
+### Native evidence
+
+- Candidate verification: 897 files.
+- Promoted runtime integrity: 896 files.
+- Native startup: `Kernel.init done`, terrain `3677/3677`, no World Tree build exception.
+- Level II: 129 descendants, 66 colliders, four aligned collidable floors, 12 seats, four bridge parts, two fitted noncolliding support branches, Level III closed.
+- All Level II parts were Y≈217.38–226.48; zero parts below Y=200 in the promoted runtime.
+
+### Limitations not claimed complete
+
+- The supplied player spawn was remote from the World Tree. Native `character_navigation` could not find a route to the Level II arrival, so route/walkability acceptance remains open.
+- The camera controller reclaimed the client camera before a dependable Level II screenshot; no final artistic acceptance is claimed from screenshots.
+- Admission, leader/delegate authority, revocation, treaty lifecycle, trade escrow, mediation, war declaration and persistence of agreements are not implemented in this slice.
+- DataStore was unavailable in Studio, so this run was a session-only disposable world.
