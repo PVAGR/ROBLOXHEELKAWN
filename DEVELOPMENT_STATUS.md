@@ -269,6 +269,7 @@ The launcher-managed disposable world was restored natively through the permanen
 - Native Play restored managed world `World-20261229-053341-0a83` at generation 78 / tick 5841 with 10 residents, 2,842 memory units and no startup error. Metrics: rods=131, canopy=17, wires=0, oldRails=0, guards=56, ascentColliders=177, ordinaryTrees=35, authoredMeshes=70. Client spot checks showed streamed legacy foliage hidden (`Transparency=1`) where replacement meshes were present; the last late-stream race was fixed at the centralized `check()` path.
 - Candidate verification passed 897 files; promoted runtime integrity passed 896 files; final rollback backup `.release_backup/20261229-093833`.
 - Explicitly not claimed: final creator-approved art beauty, a reliable automated World Tree composition screenshot, World Tree structural damage/repair ledger, or measured startup optimization. Existing saved-world identity, resident autonomy, resources, collision authority and persistence remain preserved.
+- The managed observer panel did not populate the World Tree focus row during the final visual check, so no close-up composition screenshot is claimed. The defects were verified and corrected through source, hierarchy, collision and native metric evidence instead.
 
 ## HK367 approved Greatwood World Tree presentation integration (2026-12-29)
 

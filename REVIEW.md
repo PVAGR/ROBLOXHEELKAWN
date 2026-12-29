@@ -430,7 +430,7 @@ The creator screenshots exposed four concrete source defects. They are corrected
 
 ### Limits
 
-This is a verified structural/presentation correction, not final creator approval of the World Tree artwork. The automated camera still did not provide a dependable Root Sanctuary composition capture. Structural World Tree damage/repair and measured startup optimization remain open.
+This is a verified structural/presentation correction, not final creator approval of the World Tree artwork. The automated camera and managed observer panel did not provide a dependable Root Sanctuary composition capture in the final session, so no close-up screenshot is claimed. Structural World Tree damage/repair and measured startup optimization remain open.
 
 ## HK367 approved Greatwood component presentation pass
 

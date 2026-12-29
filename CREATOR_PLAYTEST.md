@@ -172,7 +172,7 @@ Native evidence from the managed world:
 - Ordinary resource trees: 35, with 70 authored replacement meshes. Late-stream legacy foliage restore was fixed at the centralized presentation `check()` path; client spot checks showed hidden legacy foliage where replacements were present.
 - Release integrity: `Verified 896 runtime files`; rollback backup `.release_backup/20261229-093833`.
 
-The correction preserves saved-world state, residents, resource anchors, harvest behavior, ascent collision, civic floors, bridges, persistence and autonomy. It does not claim final creator-approved beauty, a dependable automated composition screenshot, structural World Tree damage/repair or measured startup optimization.
+The correction preserves saved-world state, residents, resource anchors, harvest behavior, ascent collision, civic floors, bridges, persistence and autonomy. It does not claim final creator-approved beauty, a dependable automated composition screenshot, structural World Tree damage/repair or measured startup optimization. The final observer panel did not populate the World Tree focus row, so the native geometry/hierarchy metrics are the accepted evidence for this pass rather than a close-up screenshot.
 
 ## HK367 approved Greatwood World Tree presentation integration
 

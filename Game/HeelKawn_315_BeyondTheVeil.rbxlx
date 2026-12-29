@@ -417453,15 +417453,24 @@ do
    end
    local leafTemplate=template:FindFirstChild("leaves",true)
    local leafMesh=leafTemplate and leafTemplate:FindFirstChildWhichIsA("MeshPart",true)
-   local function canopy(name,pos,size,tint,rotation)
-    if not leafMesh then return end
-    local m=leafMesh:Clone();m.Name=name
-    local clusterScale=math.clamp(size,3.0,5.2)
-    m.Size=leafMesh.Size*clusterScale
+   local leafSources={}
+   for _,assetName in ipairs({"OakTreeMesh","PineTreeMesh"}) do
+    local asset=vegetationAssets and vegetationAssets:FindFirstChild(assetName)
+    local canopyModel=asset and asset:FindFirstChild("canopy")
+    local mesh=canopyModel and canopyModel:FindFirstChildWhichIsA("MeshPart",true)
+    if mesh then leafSources[#leafSources+1]=mesh end
+   end
+   if #leafSources==0 and leafMesh then leafSources[1]=leafMesh end
+   local function canopy(name,pos,size,tint,rotation,variant)
+    if #leafSources==0 then return end
+    local source=leafSources[((variant or 1)-1)%#leafSources+1]
+    local m=source:Clone();m.Name=name
+    local clusterScale=math.clamp(size*.62,2.2,4.2)
+    m.Size=source.Size*clusterScale
     m.CFrame=CFrame.new(pos)*CFrame.Angles(0,rotation or 0,((size%1)-.5)*.18)
     if tint then m.Color=tint end
     m.Anchored=true;m.CanCollide=false;m.CanTouch=false;m.CanQuery=false;m.CastShadow=true
-    m:SetAttribute("HKWorldTreePresentation",true);m:SetAttribute("HKCanopyCluster",true);m.Parent=tree
+    m:SetAttribute("HKWorldTreePresentation",true);m:SetAttribute("HKCanopyCluster",true);m:SetAttribute("HKCanopySource",source.Name);m.Parent=tree
    end
    local leafA,leafB=Color3.fromRGB(74,111,55),Color3.fromRGB(91,127,63)
    local branchDefs={{.28,-.72,240,36},{.37,.18,285,32},{.47,1.85,245,30},{.56,-2.55,310,28},{.66,-1.08,275,24},{.76,.68,300,21}}
@@ -417477,12 +417486,12 @@ do
     treeTube(tree,"PrimaryBough"..index,pts,rads,index%2==0 and barkB or barkA,true)
     local twigBase=pts[5];local twigTip=pts[6]+V(math.cos(ang+.55)*42,28,math.sin(ang+.55)*42)
     treeTube(tree,"Twig"..index,{twigBase,twigTip},{math.max(3,r*.34),math.max(1.6,r*.15)},barkB,false)
-    canopy("CanopyCluster"..index.."_A",pts[5]+V(0,18,0),4.2+(index%3)*.5,index%2==0 and leafA or leafB,ang+.8)
-    canopy("CanopyCluster"..index.."_B",twigTip+V(0,8,0),3.5+(index%2)*.6,index%2==0 and leafB or leafA,ang-1.1)
+    canopy("CanopyCluster"..index.."_A",pts[5]+V(0,18,0),4.2+(index%3)*.5,index%2==0 and leafA or leafB,ang+.8,index)
+    canopy("CanopyCluster"..index.."_B",twigTip+V(0,8,0),3.5+(index%2)*.6,index%2==0 and leafB or leafA,ang-1.1,index+1)
    end
    local crownPts={V(center.X-70,top-55,center.Z+35),V(center.X+45,top-25,center.Z-50),V(center.X+18,top+28,center.Z+8),V(center.X-36,top+58,center.Z-20),V(center.X+4,top+82,center.Z+22)}
    for i,p in ipairs(crownPts) do
-    canopy("CrownCluster"..i,p,4.2+(i%3)*.5,i%2==0 and leafA or leafB,i*.73)
+    canopy("CrownCluster"..i,p,4.2+(i%3)*.5,i%2==0 and leafA or leafB,i*.73,i+2)
    end
    local rootGarden=Instance.new('Model');rootGarden.Name='OrganicRootGarden';rootGarden.Parent=landmark
    local rootRng=Random.new(713+math.floor(center.X*3+center.Z))
