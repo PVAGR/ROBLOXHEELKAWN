@@ -134,3 +134,16 @@ The oversized 84x Greatwood mesh presentation was replaced with a controlled org
 This update does not claim the whole World Tree is destructible. The supported mutation systems remain terrain excavation/backfill, renewable vegetation removal/regrowth, Construction damage/removal/salvage, and Stewardship repair/strike. A dedicated World Tree structural ledger remains future work.
 
 Please evaluate the controlled silhouette, trunk/bough continuity, root contact, civic clearance and correspondence to the Root Sanctuary reference.
+
+## HK366 native managed-world restore verification
+
+The protected recovery path archived the unresolved Qwen turn after proving the prior owner/model epoch ended; no response was replayed and no save was deleted. The permanent launcher then resumed `World-20261229-053341-0a83` at generation 4 / tick 201. The First Light menu showed `Session snapshot 4 · Tick 201`; `Continue & Observe` entered the saved world.
+
+Native evidence from this continuation:
+
+- `Kernel.init done, tick=0`; terrain completed `3677/3677` calls and `97,864,128` voxels.
+- `HeelKawnStartupError` was empty; Qwen reported `ready` with no connection error.
+- Server inspection found 10 Humanoid resident models.
+- `WorldTree`, `AncientWorldTree`, `OrganicRootGarden` with 120 root parts, collidable `TrunkCore`, Root Sanctuary Level I and Community Assembly Level II were present.
+
+This confirms the HK366 restore fix in the managed native path. It does not claim final World Tree beauty, structural destruction/repair, or a long-run civilization acceptance run.

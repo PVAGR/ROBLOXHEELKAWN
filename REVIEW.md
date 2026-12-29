@@ -120,6 +120,14 @@ Earlier managed-world verification established:
 - Full resident architectural style selection, physical windows/doors/roof functionality, and suspended ambition resume remain incomplete.
 - A newly completed autonomous building with visible pitched roof, windows, door, foundation and verified no-clipping has not yet been accepted as native evidence.
 - The current release gate proves startup, First Light, Observe entry and resident initialization; it is not a long-run civilization acceptance test.
+
+
+## HK366 native managed-world restore verification
+
+- The protected Qwen recovery path archived the unresolved HK276 turn only after proving the owner/model epoch had ended; no response was replayed and no world save was deleted.
+- The permanent launcher resumed `World-20261229-053341-0a83` at generation 4 / tick 201. The native First Light menu displayed `Session snapshot 4 · Tick 201`, and `Continue & Observe` entered the world.
+- The prior restore failure (`Person:499: attempt to index nil with 'spark'`) did not recur. `HeelKawnStartupError` was empty. Server inspection found 10 Humanoid resident models, `WorldTree`, `AncientWorldTree`, `OrganicRootGarden` with 120 root parts, collidable `TrunkCore`, Root Sanctuary Level I and Community Assembly Level II.
+- Console evidence: `Kernel.init done, tick=0`; terrain completed `3677/3677` calls and `97,864,128` voxels; Qwen reached `ready` with no connection error. This is a bounded native restore/startup verification, not a claim of final World Tree artistic acceptance or a long-run simulation pass.
 - Offline Luau autonomy tests remain unavailable on this machine because `liblua5.4.so.0` is not installed.
 - Roblox Studio DataStore access is unavailable in ordinary Studio Play; launcher-managed local checkpoint persistence is the authoritative development path.
 

@@ -41,3 +41,11 @@ The Blender 4.5.3 generator uses Python 3.11, bpy and NumPy. Run build_studies.p
 | Version | Creator comments | Approval | Next action |
 | --- | --- | --- | --- |
 | 01 | Awaiting Richard Torres | Pending | Record feedback and save a new version before any redesign |
+
+
+
+## 2026-12-29 World Tree generated-art experiment — rejected
+
+A provisional segmented tree generation was attempted from the creator-approved `Art/WorldTree/Slice01/world-tree-root-sanctuary-slice01-concept.png` reference. The generator produced external asset `81457338027138` (tag `Assistant-e94fe488-7330-4c10-a2c0-541d59002574`). It was inspected only in the private Studio Edit place and then removed; it was never inserted into the live World Tree, canonical place, source mirror or release manifest.
+
+Inspection found six unanchored, untextured `Plastic` MeshParts with actual bounds approximately `760 x 486 x 756` studs, an arbitrary ocean placement and insufficient vertical silhouette. It is rejected as an unapproved experiment and does not replace `GreatwoodTreeTemplate` or the HK365 controlled presentation. No creator approval or production use is implied; a future authored tree must arrive as a reviewed Blender master/import with verified scale, materials, collision, LOD and terrain contact.
