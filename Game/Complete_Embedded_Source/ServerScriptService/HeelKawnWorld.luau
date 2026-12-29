@@ -26868,7 +26868,8 @@ do
     for i=1,#pts-1 do
      local a,b=pts[i],pts[i+1];local delta=b-a;local mid=(a+b)/2
      local p=Instance.new("Part");p.Name=name.."_"..i;p.Shape=Enum.PartType.Cylinder
-     p.Size=V(delta.Magnitude+1.2,(rads[i]+rads[i+1])*0.95,(rads[i]+rads[i+1])*0.95)
+     -- Overlap successive segments so the trunk/boughs read as one continuous limb, not stacked pipes.
+     p.Size=V(delta.Magnitude*1.35+2,(rads[i]+rads[i+1])*0.95,(rads[i]+rads[i+1])*0.95)
      -- Roblox Cylinder length is local X; align that axis with the segment direction.
      p.CFrame=CFrame.lookAt(mid,b)*CFrame.Angles(0,math.pi/2,0);p.Color=color;p.Material=Enum.Material.Wood
      p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=true
@@ -26881,31 +26882,51 @@ do
    for i=0,30 do
     local t=i/30;local sway=math.sin(t*math.pi*1.35)*18+math.sin(t*math.pi*3.1)*6
     trunkPts[#trunkPts+1]=V(center.X+sway,center.Y+treeHeight*t,center.Z+math.cos(t*math.pi*1.15)*12*t)
-    trunkRads[#trunkRads+1]=math.max(24,46-22*t)
+    -- Buttress flare at the base so the trunk reads as rooted, not a planted pipe.
+    trunkRads[#trunkRads+1]=math.max(24,46-22*t)+(t<.19 and (.19-t)*150 or 0)
    end
    treeTube(tree,"Trunk",trunkPts,trunkRads,barkA,true)
+   -- Bark ridges: overlapping vertical tubes break the smooth cylinder silhouette.
+   for k=1,5 do
+    local a=k*math.pi*2/5;local ridgePts,ridgeRads={},{}
+    for i=0,10 do
+     local ti=i/10*.55;local idx=math.floor(ti*30)+1
+     ridgePts[#ridgePts+1]=trunkPts[idx]+V(math.cos(a)*trunkRads[idx]*.82,0,math.sin(a)*trunkRads[idx]*.82)
+     ridgeRads[#ridgeRads+1]=math.max(4,trunkRads[idx]*.34*(1-ti*.9))
+    end
+    treeTube(tree,"BarkRidge"..k,ridgePts,ridgeRads,k%2==0 and barkB or barkA,false)
+   end
    local leafTemplate=template:FindFirstChild("leaves",true)
    local leafMesh=leafTemplate and leafTemplate:FindFirstChildWhichIsA("MeshPart",true)
    local function canopy(name,pos,size,tint)
     if not leafMesh then return end
-    local m=leafMesh:Clone();m.Name=name;m.Size=leafMesh.Size*size;m.CFrame=CFrame.new(pos)*CFrame.Angles(0,size*.17,size*.11)
+    local m=leafMesh:Clone();m.Name=name;local clusterScale=math.min(size,5.5);m.Size=leafMesh.Size*clusterScale;m.CFrame=CFrame.new(pos)*CFrame.Angles(0,clusterScale*.17,clusterScale*.11)
     if tint then m.Color=tint end
     m.Anchored=true;m.CanCollide=false;m.CanTouch=false;m.CanQuery=false;m.CastShadow=true
     m:SetAttribute("HKWorldTreePresentation",true);m:SetAttribute("HKCanopyCluster",true);m.Parent=tree
    end
-   local branchDefs={{.24,-.65,230,28},{.31,.25,255,26},{.39,2.05,225,24},{.48,-2.7,285,23},{.57,-1.15,255,21},{.66,.75,300,19},{.75,2.55,270,17},{.84,-.1,220,15}}
+   local leafA,leafB=Color3.fromRGB(74,111,55),Color3.fromRGB(91,127,63)
+   local branchDefs={{.24,-.65,230,44},{.31,.25,255,40},{.39,2.05,225,38},{.48,-2.7,285,36},{.57,-1.15,255,32},{.66,.75,300,28},{.75,2.55,270,24},{.84,-.1,220,20}}
    for index,def in ipairs(branchDefs) do
     local t,ang,len,r=def[1],def[2],def[3],def[4];local base=trunkPts[math.floor(t*30)+1];local pts={base};local rads={r}
     for j=1,5 do
      local u=j/5;local reach=len*u;local x=base.X+math.cos(ang)*reach+math.sin(u*math.pi)*18*math.cos(ang+.9);local z=base.Z+math.sin(ang)*reach+math.sin(u*math.pi)*18*math.sin(ang+.9);local y=base.Y+len*.24*u+math.sin(u*math.pi)*18
-     pts[#pts+1]=V(x,y,z);rads[#rads+1]=math.max(3.5,r*(1-u*.72))
+     pts[#pts+1]=V(x,y,z);rads[#rads+1]=math.max(6,r*(1-u*.72))
     end
     treeTube(tree,"PrimaryBough"..index,pts,rads,index%2==0 and barkB or barkA,true)
-    local endp=pts[#pts];canopy("CanopyCluster"..index,endp+V(0,10,0),5.5,index%2==0 and Color3.fromRGB(74,111,55) or Color3.fromRGB(91,127,63))
+    -- Foliage mass along the outer bough, not a single tuft at the tip.
+    for c=1,3 do
+     local q=pts[3+c]
+     canopy("CanopyCluster"..index.."_"..c,q+V(0,6+c*3,0),7+c*2.2,index%2==0 and leafA or leafB)
+    end
    end
-   for i=1,8 do
-    local a=i*math.pi/4+0.2;local p=V(center.X+math.cos(a)*95,top-70+(i%3)*22,center.Z+math.sin(a)*95)
-    canopy("CrownCluster"..i,p,5.2,i%2==0 and Color3.fromRGB(72,110,54) or Color3.fromRGB(93,130,65))
+   for i=1,14 do
+    local a=i*math.pi*2/14+0.2;local rad=55+(i%3)*32
+    local p=V(center.X+math.cos(a)*rad,top-95+(i%4)*26,center.Z+math.sin(a)*rad)
+    canopy("CrownCluster"..i,p,9+(i%3)*2,i%2==0 and leafA or leafB)
+   end
+   for i=1,4 do
+    canopy("CrownCap"..i,V(center.X+(i%2==0 and 26 or -26),top+18+(i%2)*16,center.Z+(i<3 and 20 or -20)),12,i%2==0 and leafB or leafA)
    end
    local rootGarden=Instance.new('Model');rootGarden.Name='OrganicRootGarden';rootGarden.Parent=landmark
    local rootRng=Random.new(713+math.floor(center.X*3+center.Z))
@@ -26961,12 +26982,9 @@ do
 	     rootTube('SecondaryRoot'..i..'_'..b2,bpts,brads,barkB)
 	    end
 	   end
-   -- Ground the controlled presentation to the sampled World Tree base. The authored
-   -- points use center.Y as their base, so only a small terrain contact offset applies.
-   local box,size=tree:GetBoundingBox()
-   local treeBaseY=box.Position.Y-size.Y/2
-   local groundOffset=center.Y+1.0-treeBaseY
-   tree:PivotTo(tree:GetPivot()+V(0,groundOffset,0))
+   -- Procedural parts are authored directly in world space from center/groundPos, so
+   -- unlike the cloned template they need NO whole-model PivotTo shift; that shift
+   -- double-translated the canopy and dragged clusters toward the sanctuary.
    for _,p in ipairs(tree:GetDescendants()) do
     if p:IsA("BasePart") then p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false end
    end
