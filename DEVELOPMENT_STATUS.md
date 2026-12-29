@@ -237,3 +237,11 @@ The launcher-managed disposable world was restored natively through the permanen
 - Clean single-session native verification after stale-process reset: `canopy low=0 high=42 maxAxis=82.5`, `TrunkCore.CanCollide=true`, `roots=120`, no World Tree/startup script errors; terrain 3677/3677 and autosave/session gates normal.
 - Candidate 897 verified; promoted with rollback backup `.release_backup/20261229-051442`; `launch_unified.py --check` = 896 runtime files.
 - Still open and honest: overall tree art direction (silhouette beauty, crown massing, summit/pavilion integration) is not final; primitive procedural cylinders have hit their limit and the permanent quality path remains an authored/imported tree asset at controlled scale. Full World Tree structural destruction/repair ledger is also still a separate slice; existing LandWorks/Trench/vegetation/Construction/Stewardship/WorldSave paths remain the supported mutation systems.
+
+## HK366 Person spark restore compatibility (2026-12-29)
+
+- Launcher playtest hit the save guard: deserializeWorld pcall failed with `ServerStorage.HeelKawn.Person:499: attempt to index nil with spark`, so the world correctly refused to half-restore.
+- Root cause: Person:sparkState assumed a live colon self and a table spark; a detached/dot-style call or legacy/partial person record could pass nil self or a non-table spark during restore.
+- Fix: sparkState now returns an empty table for non-table self and lazily (re)initializes spark plus its sub-tables (ambitions/places/events/projects/experiments/outcomes). Spark is regenerable experience state; inventory, identity, construction, continuity and the save-protection guard are unchanged.
+- Qwen HK276 uncertain-response marker in World-20261229-053341-0a83 handled via the documented supported recovery: Ollama exited once so launcher recovery archives the marker on next start; no marker, bridge file or save was manually deleted and no response was replayed.
+- Candidate 897 verified; promoted with rollback backup .release_backup/20261229-055551; launch integrity 896 runtime files. The actual checkpoint restore completes on the next HEELKAWN_LIVE launcher start; file/integrity verification only, no native play restore claimed.

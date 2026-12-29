@@ -7,3 +7,4 @@ Slice 02 Community Assembly: provisional native geometry integrated; diplomacy/a
 World Tree presentation correction and Screenshot Mode: native verified; final artistic acceptance remains open.
 HK365 controlled World Tree presentation: oversized template removed; native fit acceptance and structural destruction remain open.
 HK365 World Tree canopy placement/scale fix: native verified low=0 high=42 clusters, 896 runtime files; art direction and structural destruction ledger remain open.
+HK366 Person spark restore nil-compat guard; unblocks launcher world restore; Qwen uncertain marker recovery via ollama exit + launcher archive; 896 verified.

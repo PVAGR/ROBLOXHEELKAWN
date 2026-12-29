@@ -496,9 +496,19 @@ end
 -- First Spark: compact experience, learned preferences and project provenance.
 -- Only JSON-compatible records are stored; never store Roblox instances or other people.
 function Person:sparkState()
-    if not self.spark then self.spark={places={},events={},projects={},ambitions={},experiments={},outcomes={},nextProject=1,leisure=0} end
-    self.spark.ambitions=self.spark.ambitions or {}
-    return self.spark
+    -- Restore compatibility: a detached/dot-style call or a legacy/partial person
+    -- record can reach this with nil self or a non-table spark. The spark container is
+    -- regenerable experience state, so lazily (re)initialize instead of aborting restore.
+    if type(self)~="table" then return {} end
+    if type(self.spark)~="table" then self.spark={places={},events={},projects={},ambitions={},experiments={},outcomes={},nextProject=1,leisure=0} end
+    local s=self.spark
+    s.ambitions=s.ambitions or {}
+    s.places=s.places or {}
+    s.events=s.events or {}
+    s.projects=s.projects or {}
+    s.experiments=s.experiments or {}
+    s.outcomes=s.outcomes or {}
+    return s
 end
 function Person:sparkEvent(tick,kind,data)
     local s=self:sparkState()
