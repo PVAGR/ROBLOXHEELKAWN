@@ -218,3 +218,14 @@ The launcher-managed disposable world was restored natively through the permanen
 - Native verification: Screenshot Mode click disabled 19 other ScreenGuis, changed button text to `Exit Screenshot Mode`, and set `HUDHidden=true`; second click restored the prior states, returned button text to `Screenshot Mode`, and set `HUDHidden=false`.
 - Candidate verification passed 897 files; promoted runtime integrity passed 896 files; rollback backup retained at `.release_backup/20261228-134221`.
 - The known external `rbxassetid://203785492` warning remains unresolved and unchanged.
+
+
+## HK365 controlled World Tree presentation rebuild (2026-12-28)
+
+- Replaced the oversized `GreatwoodTreeTemplate:ScaleTo(84)` landmark presentation with a deterministic controlled organic tree: tapered trunk segments, eight primary bough curves, bounded canopy clusters, terrain-grounded root garden, and no monolithic leaf/slab presentation. The approved Greatwood template remains preserved for ordinary nature use.
+- Removed the old second model pivot drift and grounded the controlled tree to sampled World Tree terrain: native runtime `treeBottom=75.85` against `Base.Y=74.85` with a 1-stud contact offset.
+- Corrected cylindrical bough orientation to align Roblox cylinder length with segment direction. Native controlled candidate reports: tree bounds approximately `826.57 x 1106.52 x 654.89`, 86 presentation parts, maximum individual part axis `82.5`, `OrganicRootGarden=120` root parts, and `TrunkCore.CanCollide=true`.
+- Candidate verification passed 897 files; promoted runtime integrity passed 896 files. Rollback backup retained at `.release_backup/20261228-173611`.
+- This release deliberately does **not** claim full World Tree structural destruction. Existing authoritative terrain excavation/backfill, vegetation depletion/removal/regrowth, Construction damage/removal/salvage, and Stewardship repair/strike systems remain the supported mutation paths. No fake World Tree damage API was added.
+- Full native close-up artistic acceptance remains open because the managed camera was repeatedly reclaimed by the player controller during automated captures. The controlled rebuild removes the verified oversized template mechanism and giant slab-like presentation, but creator review of the close silhouette, civic fit and first-layer beauty is still required.
+- No measured startup optimization was applied. Existing terrain generation/yields were preserved; stage timing is still required before selecting a safe performance change.

@@ -365,3 +365,27 @@ The geometry is explicitly provisional. `GeometryOnly=true`, `AdmissionImplement
 ### Limitation
 
 The native camera controller still needs a dedicated observer-framed composition capture for final artistic acceptance. This pass verifies the presentation suppression and screenshot UI behavior directly, but does not claim the entire World Tree artistic target complete.
+
+
+## HK365 controlled World Tree presentation rebuild
+
+### Implemented
+
+- Removed the full 84x cloned Greatwood presentation from the World Tree landmark.
+- Built a controlled organic presentation from bounded wood cylinders and small leaf clusters, with a terrain-grounded pivot and preserved `OrganicRootGarden`.
+- Kept the separate invisible `TrunkCore` collider and all civic/terrain/resource systems intact.
+- Corrected the Roblox cylinder axis and removed the old model-pivot drift.
+
+### Native evidence
+
+- Native compile passed for `HeelKawnWorld.luau`.
+- Candidate verifier: 897 files.
+- Promoted integrity: 896 files.
+- Runtime controlled tree: 86 presentation parts, maximum part axis 82.5, tree bounds approximately 826.57×1106.52×654.89, roots 120, trunk collider present.
+- Ground contact: tree bottom 75.85, World Tree base 74.85.
+
+### Explicit limitations
+
+- Final close-up artistic acceptance is not claimed because the automated camera was reclaimed before a dependable civic-framing capture.
+- Full World Tree structural destruction/repair ledger is not implemented in this slice. Existing LandWorks, Trench, Construction, Stewardship and WorldSave paths remain the authoritative supported mutation systems.
+- No startup optimization was claimed without fresh stage timing.

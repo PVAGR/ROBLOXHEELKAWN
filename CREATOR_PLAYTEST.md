@@ -125,3 +125,12 @@ The native route tool could not reach the World Tree from the current remote pla
 The new native release includes a bounded visual correction and a Screenshot Mode control. The visual correction hides only noncolliding tree/root mesh parts that overlap the Level I/II civic bounds; it preserves the invisible collidable trunk, all 120 root segments, resource nodes and civic collision. Native inspection reported 116 suppressed presentation parts.
 
 The Screenshot Mode button leaves itself visible while disabling 19 other ScreenGuis. Clicking it again restored the previous UI state exactly and cleared `HUDHidden`.
+
+
+## HK365 controlled World Tree rebuild
+
+The oversized 84x Greatwood mesh presentation was replaced with a controlled organic tree built from bounded tapered trunk/bough segments and small canopy clusters. The approved template remains preserved for ordinary Greatwood use. The tree now grounds at the sampled World Tree base, retains 120 organic root parts, and retains the separate collidable trunk core.
+
+This update does not claim the whole World Tree is destructible. The supported mutation systems remain terrain excavation/backfill, renewable vegetation removal/regrowth, Construction damage/removal/salvage, and Stewardship repair/strike. A dedicated World Tree structural ledger remains future work.
+
+Please evaluate the controlled silhouette, trunk/bough continuity, root contact, civic clearance and correspondence to the Root Sanctuary reference.
