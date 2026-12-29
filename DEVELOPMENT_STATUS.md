@@ -247,6 +247,29 @@ The launcher-managed disposable world was restored natively through the permanen
 - Candidate 897 verified; promoted with rollback backup .release_backup/20261229-055551; launch integrity 896 runtime files.
 - Native continuation through `HEELKAWN_LIVE.bat` and the managed launcher resumed `World-20261229-053341-0a83` at generation 4 / tick 201. The saved world menu displayed `Session snapshot 4 · Tick 201`; `Continue & Observe` entered the restored world without the prior `Person:499` error. Server inspection found `HeelKawnWorld`, 10 Humanoid resident models, `WorldTree`, `AncientWorldTree`, `OrganicRootGarden` (120 root parts), `TrunkCore` (`CanCollide=true`), Root Sanctuary Level I and Community Assembly Level II. `HeelKawnStartupError` was empty; Qwen reached `ready` with no connection error; terrain completed `3677/3677` writes (`97,864,128` voxels). This is native restore/startup evidence, not final tree-art or long-run civilization acceptance.
 
+## HK370 screenshot defect correction — replacement-arrival foliage guard (2026-12-29)
+
+- The final client audit isolated the last ordinary-tree edge case: a legacy `Foliage1` could arrive before the authored replacement, then remain visible when `HKCanopyMesh` arrived because the one-time scan had already passed.
+- `HeelKawnPresentation.check()` now hides legacy `Foliage*` both when they arrive under an existing authored replacement and when the authored replacement itself arrives. The marker/restore watcher remains in place for fallback and replication timing.
+- Native Edit compilation passed for `HeelKawnWorld`, `HeelKawnVisuals` and `HeelKawnPresentation`; candidate verification passed 897 files; promoted runtime integrity passed 896 files; final rollback backup `.release_backup/20261229-095532`.
+- World Tree metrics remain: 131 connected rods, 17 canopy clusters, 0 decorative wires, 0 old continuous rails, 56 landing guards, 177 ascent colliders, 120 roots, 10 residents and no startup error.
+
+## HK369 screenshot defect correction — final ordinary foliage race guard (2026-12-29)
+
+- Final native client inspection found one late-streamed ordinary tree could still show legacy `Foliage1` after authored `HKCanopyMesh` replacement because the marker replicated after the one-time presentation scan.
+- Fixed the central `HeelKawnPresentation.check()` lifecycle with a parent-replacement test and an `HKLegacyFoliageHidden` attribute watcher. Late-arriving legacy foliage now hides as soon as the replacement/marker is present; gameplay trunk/resource anchors remain untouched.
+- Native source mirrors compile cleanly; candidate verification passed 897 files; promoted runtime integrity passed 896 files; final rollback backup `.release_backup/20261229-094445`.
+- Existing HK368 geometry evidence remains: 131 connected rods, 17 canopy clusters, 0 decorative wires, 0 old continuous rails, 56 landing guards, 177 ascent colliders, 35 ordinary trees with authored replacements, 10 residents and no startup error.
+
+## HK368 screenshot defect correction — connected World Tree silhouette, bounded ascent visuals and ordinary foliage lifecycle (2026-12-29)
+
+- Replaced the HK367 repeated full Greatwood mesh sections with connected tapered rods and joint knots for the trunk and primary boughs; removed stretched bark/branch slabs and repeated leaf rings. The corrected builder now emits 131 connected structural rods, 17 bounded canopy clusters and 120 connected roots.
+- Replaced radial crown repetition with five asymmetric crown clusters and attached twig/canopy pairs. Root segments remain terrain-grounded; ascent presentation now has zero `BranchSupport`/`CrownBranchBrace` sky wires and zero old continuous `OuterRail`/`InnerRail` lines while retaining 56 landing guards and 177 collidable ascent parts.
+- Ordinary Oak/Pine foliage now preserves each authored canopy child local offset; the client replacement lifecycle hides legacy `Foliage*` after authored meshes attach, including late-streamed children and fallback restores. Gameplay trunks, Wood values, harvest and collision anchors remain unchanged.
+- Native Play restored managed world `World-20261229-053341-0a83` at generation 78 / tick 5841 with 10 residents, 2,842 memory units and no startup error. Metrics: rods=131, canopy=17, wires=0, oldRails=0, guards=56, ascentColliders=177, ordinaryTrees=35, authoredMeshes=70. Client spot checks showed streamed legacy foliage hidden (`Transparency=1`) where replacement meshes were present; the last late-stream race was fixed at the centralized `check()` path.
+- Candidate verification passed 897 files; promoted runtime integrity passed 896 files; final rollback backup `.release_backup/20261229-093833`.
+- Explicitly not claimed: final creator-approved art beauty, a reliable automated World Tree composition screenshot, World Tree structural damage/repair ledger, or measured startup optimization. Existing saved-world identity, resident autonomy, resources, collision authority and persistence remain preserved.
+
 ## HK367 approved Greatwood World Tree presentation integration (2026-12-29)
 
 - Replaced the HK365 presentation’s primitive trunk/bough/root cylinders with overlapping sections cloned from the preserved, textured `GreatwoodTreeTemplate` components (`trunk_geom` and `branches_geom`); existing leaf mesh canopy clusters remain from the same approved template. No new upload, asset replacement or save mutation was performed.

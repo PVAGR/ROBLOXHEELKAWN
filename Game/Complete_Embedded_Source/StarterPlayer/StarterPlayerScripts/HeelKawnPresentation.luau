@@ -85,6 +85,11 @@ local palette = {
  HKPropMesh_stockpile_shed={Enum.Material.WoodPlanks,Color3.fromRGB(128,90,55)}
 }
 local function restore(part)
+ if part:GetAttribute("HKLegacyFoliageHidden") then
+  part.Transparency=1
+  part.CastShadow=false
+  return
+ end
  local alpha=part:GetAttribute("HKBeforeVisual")
  if alpha~=nil then
   part.Transparency=alpha
@@ -93,7 +98,10 @@ local function restore(part)
 end
 local failedPlants=setmetatable({},{__mode="k"})
 local function restorePlantPart(part)
- if part:GetAttribute("HKMeshVisual") then
+ if part:GetAttribute("HKLegacyFoliageHidden") then
+  part.Transparency=1
+  part.CastShadow=false
+ elseif part:GetAttribute("HKMeshVisual") then
   part.Transparency=1
  elseif part:GetAttribute("HKSanctuaryPresentationSuppressed") then
   part.Transparency=1
@@ -140,7 +148,25 @@ local function paint(part,result)
   part.Color=style[2]
  end
 end
+local legacyWatch=setmetatable({},{__mode="k"})
 local function check(part)
+ if part:IsA("MeshPart") and part:GetAttribute("HKMeshVisual") and part.Parent then
+  for _,sibling in ipairs(part.Parent:GetChildren()) do
+   if sibling:IsA("BasePart") and sibling.Name:match("^Foliage") then sibling.Transparency=1;sibling.CastShadow=false end
+  end
+ end
+ if part:IsA("BasePart") and part.Name:match("^Foliage") then
+  if not legacyWatch[part] then
+   legacyWatch[part]=true
+   part:GetAttributeChangedSignal("HKLegacyFoliageHidden"):Connect(function()
+    if part.Parent and part:GetAttribute("HKLegacyFoliageHidden") then restorePlantPart(part) end
+   end)
+  end
+  local parent=part.Parent
+  local replacement=parent and parent:FindFirstChildWhichIsA("MeshPart")
+  if replacement and replacement:GetAttribute("HKMeshVisual") then part.Transparency=1;part.CastShadow=false;return end
+ end
+ if part:IsA("BasePart") and part:GetAttribute("HKLegacyFoliageHidden") then restorePlantPart(part);return end
  if failedPlants[part.Parent] and part:IsA("BasePart") then restorePlantPart(part);return end
  if not part:IsA("MeshPart") or not part:GetAttribute("HKMeshVisual") then return end
  local mesh,texture=part.MeshId,part.TextureID

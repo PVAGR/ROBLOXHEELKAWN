@@ -50,6 +50,20 @@ A provisional segmented tree generation was attempted from the creator-approved 
 
 Inspection found six unanchored, untextured `Plastic` MeshParts with actual bounds approximately `760 x 486 x 756` studs, an arbitrary ocean placement and insufficient vertical silhouette. It is rejected as an unapproved experiment and does not replace `GreatwoodTreeTemplate` or the HK365 controlled presentation. No creator approval or production use is implied; a future authored tree must arrive as a reviewed Blender master/import with verified scale, materials, collision, LOD and terrain contact.
 
+## 2026-12-29 HK370 final ordinary foliage replacement-arrival guard
+
+The final duplicate-canopy race was corrected in both stream orders: authored replacement arrival now hides legacy `Foliage*` siblings, while late legacy arrival hides when an authored sibling is already present. This is a presentation-only correction; gameplay resource anchors remain unchanged. Release rollback: `.release_backup/20261229-095532`.
+
+## 2026-12-29 HK369 final ordinary foliage lifecycle race fix
+
+The final client audit found a late-stream race where one legacy `Foliage1` could reappear after authored Oak/Pine mesh replacement. The presentation `check()` path now watches `HKLegacyFoliageHidden` and hides legacy foliage whenever the parent already contains an authored visual replacement. Gameplay resource anchors remain unchanged. Candidate/promoted integrity passed; final rollback `.release_backup/20261229-094445`.
+
+## 2026-12-29 HK368 screenshot defect correction — provisional native pass
+
+The creator screenshots exposed repeated leaf rings, stretched trunk/branch slabs, disconnected spikes, long sky wires and duplicate ordinary foliage. The active emitters were corrected: World Tree structural presentation now uses connected tapered rods/joint knots with sparse attached canopy; decorative support/braces and continuous sky rails were removed while walkable ascent collision was retained; ordinary Oak/Pine local offsets and late-stream legacy-foliage hiding were corrected.
+
+Native metrics: 131 connected rods, 17 canopy clusters, 120 roots, zero decorative branch/crown wires, zero old continuous rails, 56 landing guards, 177 ascent colliders and 35 ordinary resource trees with 70 authored replacement meshes. This remains provisional art pending Richard Torres's final beauty/silhouette approval; no new asset upload occurred.
+
 ## 2026-12-29 approved Greatwood component integration — provisional native pass
 
 The rejected generated asset was not used. The World Tree presentation now reuses the preserved, textured `GreatwoodTreeTemplate` components (`trunk_geom`, `branches_geom`, `leaves_geom`) as overlapping mesh sections along the deterministic World Tree trunk, primary bough, canopy and root curves. No asset upload or replacement of the approved template occurred.

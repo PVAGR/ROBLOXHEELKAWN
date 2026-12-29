@@ -148,6 +148,32 @@ Native evidence from this continuation:
 
 This confirms the HK366 restore fix in the managed native path. It does not claim final World Tree beauty, structural destruction/repair, or a long-run civilization acceptance run.
 
+## HK370 final ordinary foliage replacement-arrival guard
+
+The final ordinary-tree presentation race was fixed in both directions: legacy foliage hides if an authored sibling already exists, and authored mesh arrival hides all legacy `Foliage*` siblings. This preserves resource trunks/wood/harvest behavior while preventing duplicate canopies in late-streamed views.
+
+Native source compilation and release verification passed; rollback backup `.release_backup/20261229-095532`. The corrected World Tree remains at 131 connected rods, 17 canopy clusters, zero decorative wires and zero old continuous rails.
+
+## HK369 final ordinary foliage lifecycle race fix
+
+The final client lifecycle audit found a late-stream timing edge case in which one ordinary tree could receive its legacy `Foliage1` after the authored replacement and after the initial scan. The presentation system now watches `HKLegacyFoliageHidden` and immediately hides any legacy `Foliage*` child whose parent already has an authored `HKMeshVisual` replacement.
+
+This preserves the gameplay trunk/resource anchor and harvest behavior. Native source compile, candidate verification and promoted runtime integrity passed; rollback backup `.release_backup/20261229-094445`.
+
+## HK368 screenshot defect correction
+
+The creator screenshots showed repeated leaf rings, stretched bark slabs, disconnected branch spikes, long sky wires and duplicate ordinary-tree foliage. Those defects were traced to the active emitters and corrected rather than treated as camera problems.
+
+Native evidence from the managed world:
+
+- Restored generation 78 / tick 5841 with 10 residents and no startup error.
+- World Tree presentation: 131 connected rods, 17 bounded canopy clusters and 120 connected roots.
+- Decorative sky-wire count: `BranchSupport=0`, `CrownBranchBrace=0`; old continuous ascent rails: `0`; landing guards: `56`; collidable ascent parts: `177`; `TrunkCore.CanCollide=true`.
+- Ordinary resource trees: 35, with 70 authored replacement meshes. Late-stream legacy foliage restore was fixed at the centralized presentation `check()` path; client spot checks showed hidden legacy foliage where replacements were present.
+- Release integrity: `Verified 896 runtime files`; rollback backup `.release_backup/20261229-093833`.
+
+The correction preserves saved-world state, residents, resource anchors, harvest behavior, ascent collision, civic floors, bridges, persistence and autonomy. It does not claim final creator-approved beauty, a dependable automated composition screenshot, structural World Tree damage/repair or measured startup optimization.
+
 ## HK367 approved Greatwood World Tree presentation integration
 
 The rejected generated tree asset was not used. The World Tree now reuses the preserved textured Greatwood components (`trunk_geom`, `branches_geom`, `leaves_geom`) as overlapping sections along the existing deterministic trunk, bough, canopy and root curves. No asset was uploaded or replaced.

@@ -398,6 +398,40 @@ The native camera controller still needs a dedicated observer-framed composition
 - Full World Tree structural destruction/repair ledger is not implemented in this slice. Existing LandWorks, Trench, Construction, Stewardship and WorldSave paths remain the authoritative supported mutation systems.
 - No startup optimization was claimed without fresh stage timing.
 
+## HK370 final ordinary foliage replacement-arrival guard
+
+The remaining ordinary-tree race was ordering-dependent: a legacy `Foliage1` could stream first, then the authored `HKCanopyMesh` could stream later. The client presentation `check()` path now handles both directions—legacy children hide when an authored sibling already exists, and authored replacement arrival hides all sibling `Foliage*` immediately. The marker watcher and restore guard remain active for fallback/replication timing.
+
+Native source compilation passed; candidate 897; promoted runtime 896; rollback `.release_backup/20261229-095532`. World Tree structural metrics remain clean: 131 connected rods, 17 canopy clusters, zero decorative wires and zero old continuous rails.
+
+## HK369 final ordinary foliage lifecycle race fix
+
+The last native client check found a late-stream edge case: one resource tree could receive `Foliage1` after the authored `HKCanopyMesh` replacement and after the initial scan. The central presentation `check()` path now watches `HKLegacyFoliageHidden` and hides legacy `Foliage*` whenever a parent already has an `HKMeshVisual` replacement. This closes the restore/streaming race without altering the gameplay trunk, Wood value, harvest, collision or persistence.
+
+Release evidence: native Edit compile passed; candidate 897; promoted runtime 896; rollback `.release_backup/20261229-094445`. Previous HK368 native metrics remain valid: 131 connected World Tree rods, 17 canopy clusters, zero decorative sky wires, zero old continuous rails, 56 landing guards, 177 ascent colliders and 35 ordinary resource trees with authored replacements.
+
+## HK368 screenshot defect correction
+
+### What was actually fixed
+
+The creator screenshots exposed four concrete source defects. They are corrected in the active release:
+
+1. **Repeated leaf rings and stretched bark:** every prior trunk/bough section cloned and resized a complete authored Greatwood mesh. The presentation now uses connected tapered rods with joint knots, so branches are continuous limbs rather than repeated leaf-bearing slabs.
+2. **Disconnected/spiky crown:** the prior 24 bough + 14 crown + 4 cap repetition was replaced with six connected bough curves, attached twigs, two canopy masses per bough and five asymmetric crown clusters.
+3. **Sky wires:** decorative `BranchSupport` and `CrownBranchBrace` beams were removed; the continuous ascent rails were replaced with landing guards. Walkable deck, ground approach, terraces, bridges, foundations and invisible `TrunkCore` remain collidable.
+4. **Duplicate ordinary foliage:** ordinary Oak/Pine foliage now preserves authored local offsets, and the client presentation lifecycle hides legacy `Foliage*` whenever an authored replacement exists, including late-streamed and fallback-restore paths.
+
+### Native evidence
+
+- Managed save restored at generation 78 / tick 5841 with no startup error and 10 residents.
+- World Tree: 131 connected rods, 17 canopy clusters, 120 roots, 0 decorative branch/crown wires, 0 old continuous rails, 56 landing guards, 177 collidable ascent parts.
+- Ordinary trees: 35 resource trees with 70 authored replacement meshes. Client spot checks confirmed streamed legacy foliage hidden where replacements were present; the late-stream race was then fixed at the centralized client `check()` path.
+- Candidate verifier: 897 files. Promoted integrity: 896 files. Rollback backup: `.release_backup/20261229-093833`.
+
+### Limits
+
+This is a verified structural/presentation correction, not final creator approval of the World Tree artwork. The automated camera still did not provide a dependable Root Sanctuary composition capture. Structural World Tree damage/repair and measured startup optimization remain open.
+
 ## HK367 approved Greatwood component presentation pass
 
 ### Source and implementation

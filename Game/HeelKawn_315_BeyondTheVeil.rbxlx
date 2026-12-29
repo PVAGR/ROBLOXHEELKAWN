@@ -365801,6 +365801,11 @@ local palette = {
  HKPropMesh_stockpile_shed={Enum.Material.WoodPlanks,Color3.fromRGB(128,90,55)}
 }
 local function restore(part)
+ if part:GetAttribute("HKLegacyFoliageHidden") then
+  part.Transparency=1
+  part.CastShadow=false
+  return
+ end
  local alpha=part:GetAttribute("HKBeforeVisual")
  if alpha~=nil then
   part.Transparency=alpha
@@ -365809,7 +365814,10 @@ local function restore(part)
 end
 local failedPlants=setmetatable({},{__mode="k"})
 local function restorePlantPart(part)
- if part:GetAttribute("HKMeshVisual") then
+ if part:GetAttribute("HKLegacyFoliageHidden") then
+  part.Transparency=1
+  part.CastShadow=false
+ elseif part:GetAttribute("HKMeshVisual") then
   part.Transparency=1
  elseif part:GetAttribute("HKSanctuaryPresentationSuppressed") then
   part.Transparency=1
@@ -365856,7 +365864,25 @@ local function paint(part,result)
   part.Color=style[2]
  end
 end
+local legacyWatch=setmetatable({},{__mode="k"})
 local function check(part)
+ if part:IsA("MeshPart") and part:GetAttribute("HKMeshVisual") and part.Parent then
+  for _,sibling in ipairs(part.Parent:GetChildren()) do
+   if sibling:IsA("BasePart") and sibling.Name:match("^Foliage") then sibling.Transparency=1;sibling.CastShadow=false end
+  end
+ end
+ if part:IsA("BasePart") and part.Name:match("^Foliage") then
+  if not legacyWatch[part] then
+   legacyWatch[part]=true
+   part:GetAttributeChangedSignal("HKLegacyFoliageHidden"):Connect(function()
+    if part.Parent and part:GetAttribute("HKLegacyFoliageHidden") then restorePlantPart(part) end
+   end)
+  end
+  local parent=part.Parent
+  local replacement=parent and parent:FindFirstChildWhichIsA("MeshPart")
+  if replacement and replacement:GetAttribute("HKMeshVisual") then part.Transparency=1;part.CastShadow=false;return end
+ end
+ if part:IsA("BasePart") and part:GetAttribute("HKLegacyFoliageHidden") then restorePlantPart(part);return end
  if failedPlants[part.Parent] and part:IsA("BasePart") then restorePlantPart(part);return end
  if not part:IsA("MeshPart") or not part:GetAttribute("HKMeshVisual") then return end
  local mesh,texture=part.MeshId,part.TextureID
@@ -392042,15 +392068,22 @@ local function makeTree(name, position, planted)
 				local f=part:Clone()
 				f.Name="Foliage"..i
 				f.Size=part.Size*scale
-				f.CFrame=CFrame.new(position+Vector3.new(0,10+part.Size.Y*scale/2,0))*part.CFrame.Rotation
+                   f.CFrame=CFrame.new(position)*CFrame.new(part.CFrame.Position*scale)*part.CFrame.Rotation
+
 				f.Color=tint
 				f.Material=Enum.Material.Grass
 				f.Anchored=true;f.CanCollide=false;f.CanTouch=false;f.CanQuery=false
 				f.Parent=t
 			end
-		end
-	else
-	local foliageData = {
+			end
+			-- Authored canopy replaces legacy foliage; keep the gameplay trunk/resource anchor.
+			for _,legacy in ipairs(t:GetChildren()) do
+				if legacy:IsA("BasePart") and legacy.Name:match("^Foliage") then
+					legacy.Transparency=1;legacy.CastShadow=false;legacy:SetAttribute("HKLegacyFoliageHidden",true)
+				end
+			end
+		else
+		local foliageData = {
 		{ Vector3.new(0, 4, 0), 5 },
 		{ Vector3.new(1.5, 3.5, 0.5), 4 },
 		{ Vector3.new(-1.5, 3.5, -0.5), 4 },
@@ -417380,23 +417413,24 @@ do
    local barkA=Color3.fromRGB(82,54,34);local barkB=Color3.fromRGB(112,72,42)
    local treeHeight=1245
    local top=center.Y+treeHeight
+   local function treeFrame(a,b)
+    local axis=(b-a).Unit;local hint=math.abs(axis.Y)>.95 and V(0,0,1) or V(0,1,0)
+    local z=axis:Cross(hint).Unit;local y=z:Cross(axis).Unit
+    return CFrame.fromMatrix((a+b)*.5,axis,y,z)
+   end
    local function treeTube(parent,name,pts,rads,color,structural)
     for i=1,#pts-1 do
-     local a,b=pts[i],pts[i+1];local delta=b-a;local mid=(a+b)/2
-     local componentGroup=string.find(name,"Trunk",1,true) and template:FindFirstChild("trunk",true) or template:FindFirstChild("branches",true)
-     local meshSource=componentGroup and componentGroup:FindFirstChildWhichIsA("MeshPart",true)
-     assert(meshSource,"World Tree approved mesh component unavailable")
-     local p=meshSource:Clone();p.Name=name.."_"..i
-     -- Use the approved textured Greatwood components as overlapping, tapered mesh sections;
-     -- unlike the retired cylinders, these retain the authored bark/branch surface language.
-     p.Size=V((rads[i]+rads[i+1])*1.02,delta.Magnitude*1.30+2,(rads[i]+rads[i+1])*1.02)
-     -- Approved Greatwood trunk/branch meshes are authored long on local Y;
-     -- align that axis to the segment instead of using the retired cylinder X convention.
-     p.CFrame=CFrame.lookAt(mid,b)*CFrame.Angles(-math.pi/2,0,0);p.Color=color
+     local a,b=pts[i],pts[i+1];local delta=b-a;local radius=(rads[i]+rads[i+1])*.5
+     local p=Instance.new("Part");p.Name=name.."_"..i;p.Shape=Enum.PartType.Cylinder
+     p.Size=V(delta.Magnitude*1.08+1.4,radius*1.82,radius*1.82)
+     p.CFrame=treeFrame(a,b);p.Color=color;p.Material=Enum.Material.Wood
      p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=true
-     p:SetAttribute("HKWorldTreePresentation",true);p:SetAttribute("HKWorldTreeMeshComponent",meshSource.Name);p:SetAttribute("HKTreeStructuralId",name.."_"..i)
+     p:SetAttribute("HKWorldTreePresentation",true);p:SetAttribute("HKTreeStructuralId",name.."_"..i)
      if structural then p:SetAttribute("HKStructuralPiece",true);p:SetAttribute("Durability",100);p:SetAttribute("MaterialClass","wood") end
      p.Parent=parent
+     if structural and i<#pts-1 then
+      local knot=Instance.new("Part");knot.Name=name.."_Knot_"..i;knot.Shape=Enum.PartType.Ball;knot.Size=V(radius*2.05,radius*2.05,radius*2.05);knot.CFrame=CFrame.new(b);knot.Color=color;knot.Material=Enum.Material.Wood;knot.Anchored=true;knot.CanCollide=false;knot.CanTouch=false;knot.CanQuery=false;knot.CastShadow=true;knot:SetAttribute("HKWorldTreePresentation",true);knot.Parent=parent
+     end
     end
    end
    local trunkPts,trunkRads={},{}
@@ -417407,74 +417441,61 @@ do
     trunkRads[#trunkRads+1]=math.max(24,46-22*t)+(t<.19 and (.19-t)*150 or 0)
    end
    treeTube(tree,"Trunk",trunkPts,trunkRads,barkA,true)
-   -- Bark ridges: overlapping vertical tubes break the smooth cylinder silhouette.
-   for k=1,5 do
-    local a=k*math.pi*2/5;local ridgePts,ridgeRads={},{}
-    for i=0,10 do
-     local ti=i/10*.55;local idx=math.floor(ti*30)+1
-     ridgePts[#ridgePts+1]=trunkPts[idx]+V(math.cos(a)*trunkRads[idx]*.82,0,math.sin(a)*trunkRads[idx]*.82)
-     ridgeRads[#ridgeRads+1]=math.max(4,trunkRads[idx]*.34*(1-ti*.9))
+   -- Bark ridges are short, connected ribs on the lower trunk, not separate sky rods.
+   for k=1,4 do
+    local a=k*math.pi*2/4;local ridgePts,ridgeRads={},{ }
+    for i=0,4 do
+     local ti=i/4*.28;local idx=math.floor(ti*30)+1
+     ridgePts[#ridgePts+1]=trunkPts[idx]+V(math.cos(a)*trunkRads[idx]*.86,0,math.sin(a)*trunkRads[idx]*.86)
+     ridgeRads[#ridgeRads+1]=math.max(2.5,trunkRads[idx]*.16)
     end
     treeTube(tree,"BarkRidge"..k,ridgePts,ridgeRads,k%2==0 and barkB or barkA,false)
    end
    local leafTemplate=template:FindFirstChild("leaves",true)
    local leafMesh=leafTemplate and leafTemplate:FindFirstChildWhichIsA("MeshPart",true)
-   local function canopy(name,pos,size,tint)
+   local function canopy(name,pos,size,tint,rotation)
     if not leafMesh then return end
-    local m=leafMesh:Clone();m.Name=name;local clusterScale=math.min(size,5.5);m.Size=leafMesh.Size*clusterScale;m.CFrame=CFrame.new(pos)*CFrame.Angles(0,clusterScale*.17,clusterScale*.11)
+    local m=leafMesh:Clone();m.Name=name
+    local clusterScale=math.clamp(size,3.0,5.2)
+    m.Size=leafMesh.Size*clusterScale
+    m.CFrame=CFrame.new(pos)*CFrame.Angles(0,rotation or 0,((size%1)-.5)*.18)
     if tint then m.Color=tint end
     m.Anchored=true;m.CanCollide=false;m.CanTouch=false;m.CanQuery=false;m.CastShadow=true
     m:SetAttribute("HKWorldTreePresentation",true);m:SetAttribute("HKCanopyCluster",true);m.Parent=tree
    end
    local leafA,leafB=Color3.fromRGB(74,111,55),Color3.fromRGB(91,127,63)
-   local branchDefs={{.24,-.65,230,44},{.31,.25,255,40},{.39,2.05,225,38},{.48,-2.7,285,36},{.57,-1.15,255,32},{.66,.75,300,28},{.75,2.55,270,24},{.84,-.1,220,20}}
+   local branchDefs={{.28,-.72,240,36},{.37,.18,285,32},{.47,1.85,245,30},{.56,-2.55,310,28},{.66,-1.08,275,24},{.76,.68,300,21}}
    for index,def in ipairs(branchDefs) do
     local t,ang,len,r=def[1],def[2],def[3],def[4];local base=trunkPts[math.floor(t*30)+1];local pts={base};local rads={r}
-    for j=1,5 do
-     local u=j/5;local reach=len*u;local x=base.X+math.cos(ang)*reach+math.sin(u*math.pi)*18*math.cos(ang+.9);local z=base.Z+math.sin(ang)*reach+math.sin(u*math.pi)*18*math.sin(ang+.9);local y=base.Y+len*.24*u+math.sin(u*math.pi)*18
-     pts[#pts+1]=V(x,y,z);rads[#rads+1]=math.max(6,r*(1-u*.72))
+    for j=1,6 do
+     local u=j/6;local reach=len*u;local curve=math.sin(u*math.pi)*22
+     local x=base.X+math.cos(ang)*reach+math.cos(ang+.9)*curve
+     local z=base.Z+math.sin(ang)*reach+math.sin(ang+.9)*curve
+     local y=base.Y+len*.22*u+math.sin(u*math.pi)*26
+     pts[#pts+1]=V(x,y,z);rads[#rads+1]=math.max(5,r*(1-u*.68))
     end
     treeTube(tree,"PrimaryBough"..index,pts,rads,index%2==0 and barkB or barkA,true)
-    -- Foliage mass along the outer bough, not a single tuft at the tip.
-    for c=1,3 do
-     local q=pts[3+c]
-     canopy("CanopyCluster"..index.."_"..c,q+V(0,6+c*3,0),7+c*2.2,index%2==0 and leafA or leafB)
-    end
+    local twigBase=pts[5];local twigTip=pts[6]+V(math.cos(ang+.55)*42,28,math.sin(ang+.55)*42)
+    treeTube(tree,"Twig"..index,{twigBase,twigTip},{math.max(3,r*.34),math.max(1.6,r*.15)},barkB,false)
+    canopy("CanopyCluster"..index.."_A",pts[5]+V(0,18,0),4.2+(index%3)*.5,index%2==0 and leafA or leafB,ang+.8)
+    canopy("CanopyCluster"..index.."_B",twigTip+V(0,8,0),3.5+(index%2)*.6,index%2==0 and leafB or leafA,ang-1.1)
    end
-   for i=1,14 do
-    local a=i*math.pi*2/14+0.2;local rad=55+(i%3)*32
-    local p=V(center.X+math.cos(a)*rad,top-95+(i%4)*26,center.Z+math.sin(a)*rad)
-    canopy("CrownCluster"..i,p,9+(i%3)*2,i%2==0 and leafA or leafB)
-   end
-   for i=1,4 do
-    canopy("CrownCap"..i,V(center.X+(i%2==0 and 26 or -26),top+18+(i%2)*16,center.Z+(i<3 and 20 or -20)),12,i%2==0 and leafB or leafA)
+   local crownPts={V(center.X-70,top-55,center.Z+35),V(center.X+45,top-25,center.Z-50),V(center.X+18,top+28,center.Z+8),V(center.X-36,top+58,center.Z-20),V(center.X+4,top+82,center.Z+22)}
+   for i,p in ipairs(crownPts) do
+    canopy("CrownCluster"..i,p,4.2+(i%3)*.5,i%2==0 and leafA or leafB,i*.73)
    end
    local rootGarden=Instance.new('Model');rootGarden.Name='OrganicRootGarden';rootGarden.Parent=landmark
    local rootRng=Random.new(713+math.floor(center.X*3+center.Z))
    local sanctAngle=(entryAngle or 0)+math.pi
-	   local function rootTube(name,pts,rads,col)
-	    local trunkGroup=template:FindFirstChild('trunk',true)
-	    local meshSource=trunkGroup and trunkGroup:FindFirstChildWhichIsA('MeshPart',true)
-	    assert(meshSource,'World Tree approved root mesh unavailable')
-	    for i=1,#pts-1 do
-	     local a,b=pts[i],pts[i+1];local ra,rb=rads[i],rads[i+1]
-	     local delta=b-a
-	     local p=meshSource:Clone();p.Name=name..'_'..i
-     p.Size=V((ra+rb)*1.35,delta.Magnitude*1.08+1.4,(ra+rb)*0.92)
-     local rootMid=(a+b)/2
-     p.CFrame=CFrame.lookAt(rootMid,b)*CFrame.Angles(-math.pi/2,0,0)
-     local ground=groundPos(rootMid.X,rootMid.Z)
-     if ground then
-      local h=p.Size/2;local bottomY=math.huge
-      for _,corner in ipairs({V(-h.X,-h.Y,-h.Z),V(-h.X,-h.Y,h.Z),V(h.X,-h.Y,-h.Z),V(h.X,-h.Y,h.Z),V(-h.X,h.Y,-h.Z),V(-h.X,h.Y,h.Z),V(h.X,h.Y,-h.Z),V(h.X,h.Y,h.Z)}) do bottomY=math.min(bottomY,p.CFrame:PointToWorldSpace(corner).Y) end
-      p.CFrame+=V(0,ground.Y+0.6-bottomY,0)
-     end
-     p.Color=col
-
-	     p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=true
-	     p:SetAttribute('HKOrganicRoot',true);p:SetAttribute('HKWorldTreePresentation',true);p:SetAttribute('HKWorldTreeMeshComponent',meshSource.Name);p.Parent=rootGarden
-	    end
-	   end
+   local function rootTube(name,pts,rads,col)
+    for i=1,#pts-1 do
+     local a,b=pts[i],pts[i+1];local delta=b-a;local radius=(rads[i]+rads[i+1])*.5
+     local p=Instance.new('Part');p.Name=name..'_'..i;p.Shape=Enum.PartType.Cylinder
+     p.Size=V(delta.Magnitude*1.05+1.2,radius*1.75,radius*1.75);p.CFrame=treeFrame(a,b);p.Color=col;p.Material=Enum.Material.Wood
+     p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=true
+     p:SetAttribute('HKOrganicRoot',true);p:SetAttribute('HKWorldTreePresentation',true);p.Parent=rootGarden
+    end
+   end
 	   for i=1,10 do
 	    local ang=i*math.pi/5+rootRng:NextNumber(-.18,.18)
 	    local diff=(ang-sanctAngle)%(2*math.pi); if diff>math.pi then diff=diff-2*math.pi end
@@ -417582,14 +417603,12 @@ do
    for i=0,segments-1 do
     local a,b=point(i),point(i+1)
     beam(ascent,"AscentDeck",a-V(0,.7,0),b-V(0,.7,0),14,1.4,wood,Enum.Material.WoodPlanks,true)
-    -- Leave landing openings at each named level; rails elsewhere are physical.
-    local opening=(i%30<=1 or i%30>=28)
+    -- Keep guards only at the four landings; do not draw continuous sky wires.
+    local landing=(i%30<=3 or i%30>=27)
     local ra,rb=radial(i),radial(i+1)
-    if not opening then beam(ascent,"OuterRail",a+ra*6.7+V(0,2,0),b+rb*6.7+V(0,2,0),.8,3.5,gold,Enum.Material.Wood,true) end
-    if i<segments-2 then beam(ascent,"InnerRail",a-ra*6.7+V(0,2,0),b-rb*6.7+V(0,2,0),.8,3.5,wood,Enum.Material.Wood,true) end
-    if i%6==0 then
-     local anchor=V(center.X+ra.X*35*(scale/28),a.Y-25,center.Z+ra.Z*35*(scale/28))
-     beam(ascent,"BranchSupport",anchor,a-V(0,1,0),2.8,2.8,wood,Enum.Material.Wood,false)
+    if landing then
+     beam(ascent,"LandingOuterGuard",a+ra*6.7+V(0,2,0),b+rb*6.7+V(0,2,0),.9,3.2,gold,Enum.Material.Wood,true)
+     beam(ascent,"LandingInnerGuard",a-ra*6.7+V(0,2,0),b-rb*6.7+V(0,2,0),.9,3.2,wood,Enum.Material.Wood,true)
     end
    end
    -- Walkable connection to real ground, with no teleport or forced spawn.
@@ -417630,10 +417649,8 @@ do
    end
    -- The crown remains a structural palace platform, but it is reduced to a stepped radial footprint so the summit reads as branching architecture, not a floating slab.
 	   for _,ring in ipairs({{r=62,w=5},{r=82,w=4}}) do for i=0,7 do local a=i*math.pi/4;local q=c+V(math.cos(a)*ring.r,-2,math.sin(a)*ring.r);part(palace,"CrownFoundationSegment",V(ring.w,4,38),CFrame.lookAt(q,c),ivory,Enum.Material.Marble,true) end end
-   for i=0,7 do
-    local a=i*math.pi/4;local d=V(math.cos(a),0,math.sin(a))
-    beam(palace,"CrownBranchBrace",c+d*20-V(0,45,0),c+d*73-V(0,4,0),5,5,wood,Enum.Material.Wood,false)
-   end
+   -- Crown branch braces were decorative long lines that read as wires across the sky;
+   -- the collidable crown foundation and bridge remain the physical support.
    -- Palace perimeter rails leave the bridge opening on its approach side.
    for k=0,3 do
     local a=k*math.pi/2;local d=V(math.cos(a),0,math.sin(a));local t=V(-d.Z,0,d.X)
