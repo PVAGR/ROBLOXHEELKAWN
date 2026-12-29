@@ -147,3 +147,17 @@ Native evidence from this continuation:
 - `WorldTree`, `AncientWorldTree`, `OrganicRootGarden` with 120 root parts, collidable `TrunkCore`, Root Sanctuary Level I and Community Assembly Level II were present.
 
 This confirms the HK366 restore fix in the managed native path. It does not claim final World Tree beauty, structural destruction/repair, or a long-run civilization acceptance run.
+
+## HK367 approved Greatwood World Tree presentation integration
+
+The rejected generated tree asset was not used. The World Tree now reuses the preserved textured Greatwood components (`trunk_geom`, `branches_geom`, `leaves_geom`) as overlapping sections along the existing deterministic trunk, bough, canopy and root curves. No asset was uploaded or replaced.
+
+Final native evidence from the managed world:
+
+- Restored `World-20261229-053341-0a83` at generation 35 / tick 2672 with 10 residents, 1,487 memory units and no startup error.
+- Terrain completed normally; the release remained `Verified 896 runtime files`.
+- World Tree presentation contained 162 approved MeshParts and 120 stable component attributes: 30 trunk sections, 90 bough sections and 120 root segments.
+- Greatwood local-Y axes followed the trunk/root curves. All 120 roots measured exactly `ground + 0.60`; no root was buried in the terrain audit.
+- 19 civic-overlapping presentation pieces were suppressed and 0 remained unsuppressed. `TrunkCore.CanCollide=true` and 10 residents remained present.
+
+This is a verified provisional mesh integration. It does not claim final creator-approved silhouette/beauty, a reliable World Tree composition screenshot, structural World Tree damage/repair, or measured startup optimization. The existing approved reference remains the artistic target for creator review.

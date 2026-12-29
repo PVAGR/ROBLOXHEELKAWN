@@ -26867,13 +26867,18 @@ do
    local function treeTube(parent,name,pts,rads,color,structural)
     for i=1,#pts-1 do
      local a,b=pts[i],pts[i+1];local delta=b-a;local mid=(a+b)/2
-     local p=Instance.new("Part");p.Name=name.."_"..i;p.Shape=Enum.PartType.Cylinder
-     -- Overlap successive segments so the trunk/boughs read as one continuous limb, not stacked pipes.
-     p.Size=V(delta.Magnitude*1.35+2,(rads[i]+rads[i+1])*0.95,(rads[i]+rads[i+1])*0.95)
-     -- Roblox Cylinder length is local X; align that axis with the segment direction.
-     p.CFrame=CFrame.lookAt(mid,b)*CFrame.Angles(0,math.pi/2,0);p.Color=color;p.Material=Enum.Material.Wood
+     local componentGroup=string.find(name,"Trunk",1,true) and template:FindFirstChild("trunk",true) or template:FindFirstChild("branches",true)
+     local meshSource=componentGroup and componentGroup:FindFirstChildWhichIsA("MeshPart",true)
+     assert(meshSource,"World Tree approved mesh component unavailable")
+     local p=meshSource:Clone();p.Name=name.."_"..i
+     -- Use the approved textured Greatwood components as overlapping, tapered mesh sections;
+     -- unlike the retired cylinders, these retain the authored bark/branch surface language.
+     p.Size=V((rads[i]+rads[i+1])*1.02,delta.Magnitude*1.30+2,(rads[i]+rads[i+1])*1.02)
+     -- Approved Greatwood trunk/branch meshes are authored long on local Y;
+     -- align that axis to the segment instead of using the retired cylinder X convention.
+     p.CFrame=CFrame.lookAt(mid,b)*CFrame.Angles(-math.pi/2,0,0);p.Color=color
      p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=true
-     p:SetAttribute("HKWorldTreePresentation",true);p:SetAttribute("HKTreeStructuralId",name.."_"..i)
+     p:SetAttribute("HKWorldTreePresentation",true);p:SetAttribute("HKWorldTreeMeshComponent",meshSource.Name);p:SetAttribute("HKTreeStructuralId",name.."_"..i)
      if structural then p:SetAttribute("HKStructuralPiece",true);p:SetAttribute("Durability",100);p:SetAttribute("MaterialClass","wood") end
      p.Parent=parent
     end
@@ -26932,15 +26937,26 @@ do
    local rootRng=Random.new(713+math.floor(center.X*3+center.Z))
    local sanctAngle=(entryAngle or 0)+math.pi
 	   local function rootTube(name,pts,rads,col)
+	    local trunkGroup=template:FindFirstChild('trunk',true)
+	    local meshSource=trunkGroup and trunkGroup:FindFirstChildWhichIsA('MeshPart',true)
+	    assert(meshSource,'World Tree approved root mesh unavailable')
 	    for i=1,#pts-1 do
 	     local a,b=pts[i],pts[i+1];local ra,rb=rads[i],rads[i+1]
 	     local delta=b-a
-	     local p=Instance.new('Part');p.Name=name..'_'..i
-	     p.Size=V(ra+rb,(ra+rb)*0.8,delta.Magnitude+1.4)
-	     p.CFrame=CFrame.lookAt((a+b)/2,b)
-	     p.Color=col;p.Material=Enum.Material.Wood
-	     p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false
-	     p:SetAttribute('HKOrganicRoot',true);p.Parent=rootGarden
+	     local p=meshSource:Clone();p.Name=name..'_'..i
+     p.Size=V((ra+rb)*1.35,delta.Magnitude*1.08+1.4,(ra+rb)*0.92)
+     local rootMid=(a+b)/2
+     p.CFrame=CFrame.lookAt(rootMid,b)*CFrame.Angles(-math.pi/2,0,0)
+     local ground=groundPos(rootMid.X,rootMid.Z)
+     if ground then
+      local h=p.Size/2;local bottomY=math.huge
+      for _,corner in ipairs({V(-h.X,-h.Y,-h.Z),V(-h.X,-h.Y,h.Z),V(h.X,-h.Y,-h.Z),V(h.X,-h.Y,h.Z),V(-h.X,h.Y,-h.Z),V(-h.X,h.Y,h.Z),V(h.X,h.Y,-h.Z),V(h.X,h.Y,h.Z)}) do bottomY=math.min(bottomY,p.CFrame:PointToWorldSpace(corner).Y) end
+      p.CFrame+=V(0,ground.Y+0.6-bottomY,0)
+     end
+     p.Color=col
+
+	     p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=true
+	     p:SetAttribute('HKOrganicRoot',true);p:SetAttribute('HKWorldTreePresentation',true);p:SetAttribute('HKWorldTreeMeshComponent',meshSource.Name);p.Parent=rootGarden
 	    end
 	   end
 	   for i=1,10 do
@@ -27340,7 +27356,7 @@ do
    end
    for _,candidate in ipairs({tree,rootGarden}) do
     for _,part0 in ipairs(candidate:GetDescendants()) do
-     if part0:IsA("BasePart") and part0.CanCollide==false and (part0:GetAttribute("HKOrganicRoot") or part0.Name=="HKCanopyMesh" or part0.Name=="HKTrunkMesh") and overlapsCivic(part0) then
+     if part0:IsA("BasePart") and part0.CanCollide==false and (part0:GetAttribute("HKOrganicRoot") or part0:GetAttribute("HKWorldTreePresentation") or part0.Name=="HKCanopyMesh" or part0.Name=="HKTrunkMesh") and overlapsCivic(part0) then
       part0:SetAttribute("HKCivicPresentationSuppressed",true);part0.Transparency=1;part0.CastShadow=false;hiddenVisuals+=1
      end
     end

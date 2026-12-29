@@ -397,3 +397,21 @@ The native camera controller still needs a dedicated observer-framed composition
 - Final close-up artistic acceptance is not claimed because the automated camera was reclaimed before a dependable civic-framing capture.
 - Full World Tree structural destruction/repair ledger is not implemented in this slice. Existing LandWorks, Trench, Construction, Stewardship and WorldSave paths remain the authoritative supported mutation systems.
 - No startup optimization was claimed without fresh stage timing.
+
+## HK367 approved Greatwood component presentation pass
+
+### Source and implementation
+
+- The unapproved generated asset experiment was rejected and removed. The live presentation now clones the preserved textured `GreatwoodTreeTemplate` `trunk_geom`/`branches_geom` components for trunk, bough and root sections; existing leaf clusters continue to use the preserved leaves mesh.
+- Mesh sections align the approved asset's local Y axis with the deterministic trunk/bough/root curves. Root sections use eight-corner world-space bounds and sampled terrain grounding at `ground + 0.60`.
+- Civic suppression now includes `HKWorldTreePresentation` pieces while retaining the existing non-authoritative presentation-only behavior. `TrunkCore` remains the separate gameplay collider.
+
+### Release and native evidence
+
+- Native Edit loadstring compiled `HeelKawnWorld` after the final mirror.
+- Candidate verifier: 897 files. Promoted runtime integrity: 896 files. Rollback backup: `.release_backup/20261229-071510`.
+- Final managed-world audit: restored generation 35 / tick 2672, 10 residents, 1,487 memory units, no startup error; 162 approved MeshParts, 120 component attributes, 30 trunk sections, 90 bough sections, 120 root segments, maximum part axis 146.13; `TrunkCore.CanCollide=true`; 19 civic-overlapping presentation parts suppressed and 0 left unsuppressed; every root measured at `ground + 0.60`.
+
+### Honest limits
+
+This is a verified provisional approved-mesh integration, not final creator approval of the World Tree art. The automated camera remained at the player spawn and did not produce a dependable Root Sanctuary composition screenshot. Structural World Tree damage/repair and measured startup optimization remain open.
