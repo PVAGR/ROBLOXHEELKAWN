@@ -26881,141 +26881,184 @@ do
    -- mesh scaled 84x, producing ~1,000-stud leaf/branch slabs through the sanctuary.
    -- Keep the approved Greatwood template for ordinary nature use; build this landmark
    -- from bounded tapered wood segments and small canopy clusters instead.
-   local tree=Instance.new("Model");tree.Name="AncientWorldTree";tree:SetAttribute("PresentationSource","ControlledOrganicTree")
-   local barkA=Color3.fromRGB(82,54,34);local barkB=Color3.fromRGB(112,72,42)
+   local tree=Instance.new("Model");tree.Name="AncientWorldTree";tree:SetAttribute("PresentationSource","GreatwoodMeshComposition")
    local treeHeight=1245
-   local top=center.Y+treeHeight
-   local function treeFrame(a,b)
-    local axis=(b-a).Unit;local hint=math.abs(axis.Y)>.95 and V(0,0,1) or V(0,1,0)
-    local z=axis:Cross(hint).Unit;local y=z:Cross(axis).Unit
-    return CFrame.fromMatrix((a+b)*.5,axis,y,z)
+   local treeTop=center.Y+treeHeight+102.72 -- preserve prior HK372 summit clearance and unchanged ascent/civic bounds
+   local trunkGroup=template:FindFirstChild("trunk",true)
+   local branchGroup=template:FindFirstChild("branches",true)
+   local leafGroup=template:FindFirstChild("leaves",true)
+   local trunkMesh=trunkGroup and trunkGroup:FindFirstChildWhichIsA("MeshPart",true)
+   local branchMesh=branchGroup and branchGroup:FindFirstChildWhichIsA("MeshPart",true)
+   local leafMesh=leafGroup and leafGroup:FindFirstChildWhichIsA("MeshPart",true)
+   assert(trunkMesh and branchMesh and leafMesh,"World Tree approved Greatwood mesh components unavailable")
+   local function layerMesh(source,name,parent,material)
+    local p=source:Clone();p.Name=name
+    if material then p.Material=material end
+    p.Color=Color3.new(1,1,1)
+    p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=true
+    p:SetAttribute("HKWorldTreePresentation",true)
+    p:SetAttribute("HKWorldTreeMeshComponent",source.Name)
+    p.Parent=parent
+    return p
    end
-   local function treeTube(parent,name,pts,rads,color,structural)
-    for i=1,#pts-1 do
-     local a,b=pts[i],pts[i+1];local delta=b-a;local radius=(rads[i]+rads[i+1])*.5
-     local p=Instance.new("Part");p.Name=name.."_"..i;p.Shape=Enum.PartType.Cylinder
-     p.Size=V(delta.Magnitude*1.08+1.4,radius*1.82,radius*1.82)
-     p.CFrame=treeFrame(a,b);p.Color=color;p.Material=Enum.Material.Wood
-     p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=true
-     p:SetAttribute("HKWorldTreePresentation",true);p:SetAttribute("HKTreeStructuralId",name.."_"..i)
-     if structural then p:SetAttribute("HKStructuralPiece",true);p:SetAttribute("Durability",100);p:SetAttribute("MaterialClass","wood") end
-     p.Parent=parent
-     if structural and i<#pts-1 then
-      local knot=Instance.new("Part");knot.Name=name.."_Knot_"..i;knot.Shape=Enum.PartType.Ball;knot.Size=V(radius*2.05,radius*2.05,radius*2.05);knot.CFrame=CFrame.new(b);knot.Color=color;knot.Material=Enum.Material.Wood;knot.Anchored=true;knot.CanCollide=false;knot.CanTouch=false;knot.CanQuery=false;knot.CastShadow=true;knot:SetAttribute("HKWorldTreePresentation",true);knot.Parent=parent
-     end
+   local function limbFrame(a,b)
+    return CFrame.lookAt((a+b)*.5,b)*CFrame.Angles(-math.pi/2,0,0)
+   end
+   -- Three continuous full-height trunk_geom spans overlap along their entire
+   -- length and converge into the crown like a braided ancient trunk. The baked
+   -- bark, root flare and gentle twist stay seamless because there are no stacked
+   -- repeats or collar joints; the outer spans narrow and fork below the crown.
+   local trunkBaseW=500
+   local c=V(center.X,center.Y,center.Z)
+   local trunkDefs={
+    {base=c,top=c+V(16,treeHeight,12),width=trunkBaseW},
+    {base=c+V(-96,0,38),top=c+V(-28,treeHeight*.95,12),width=trunkBaseW*.76},
+    {base=c+V(80,0,-64),top=c+V(22,treeHeight*.89,-20),width=trunkBaseW*.66},
+   }
+   local trunkSections=0
+   for i,def in ipairs(trunkDefs) do
+    local delta=def.top-def.base
+    local p=layerMesh(trunkMesh,"TrunkSection_"..i,tree,Enum.Material.Wood)
+    p.Size=V(def.width,delta.Magnitude,def.width*(11.2397881/11.7874308))
+    p.CFrame=limbFrame(def.base,def.top)
+    p:SetAttribute("HKTreeStructuralId","Trunk_"..i)
+    p:SetAttribute("HKStructuralPiece",true);p:SetAttribute("Durability",100);p:SetAttribute("MaterialClass","wood")
+    trunkSections+=1
+   end
+   -- Two overlapping branches_geom whorls provide the eight primary bough
+   -- sectors at varied heights; each named canopy anchor is the attachment point
+   -- on those limbs and is parented under its own leaves_geom clusters.
+   local boughWhorls={
+    {name="PrimaryBoughWhorl_1",size=V(780,330,760),y=850,rot=.35},
+    {name="PrimaryBoughWhorl_2",size=V(560,250,540),y=1040,rot=1.15},
+   }
+   for i,def in ipairs(boughWhorls) do
+    local p=layerMesh(branchMesh,def.name,tree,Enum.Material.Wood)
+    p.Size=def.size
+    p.CFrame=CFrame.new(c+V(0,def.y,0))*CFrame.Angles(0,def.rot,0)
+    p:SetAttribute("HKPrimaryBoughWhorl",i)
+    p:SetAttribute("HKTreeStructuralId",def.name)
+    p:SetAttribute("HKStructuralPiece",true);p:SetAttribute("Durability",100);p:SetAttribute("MaterialClass","wood")
+   end
+   local canopyAnchors=Instance.new("Model");canopyAnchors.Name="CanopyAnchors";canopyAnchors.Parent=tree
+   local leafTints={Color3.new(1,1,1),Color3.fromRGB(239,248,226),Color3.fromRGB(217,236,202)}
+   local anchorDefs={
+    {radius=255,y=855,lower=true},
+    {radius=250,y=1010,lower=false},
+    {radius=272,y=880,lower=true},
+    {radius=255,y=1035,lower=false},
+    {radius=260,y=900,lower=true},
+    {radius=245,y=1065,lower=false},
+    {radius=258,y=925,lower=true},
+    {radius=160,y=1135,lower=false},
+   }
+   local canopyMeshCount=0
+   local anchorCount=0
+   for index,def in ipairs(anchorDefs) do
+    local angle=index*math.pi/4+.35
+    local out=V(math.cos(angle),0,math.sin(angle))
+    local side=V(-out.Z,0,out.X)
+    local anchorPos=c+V(out.X*def.radius,def.y,out.Z*def.radius)
+    local anchor=Instance.new("Part");anchor.Name="CanopyAnchor_"..index
+    anchor.Size=V(1,1,1);anchor.CFrame=CFrame.new(anchorPos);anchor.Anchored=true
+    anchor.CanCollide=false;anchor.CanTouch=false;anchor.CanQuery=false;anchor.Transparency=1;anchor.CastShadow=false
+    anchor:SetAttribute("HKCanopyAnchor",true);anchor:SetAttribute("HKCanopyAnchorId",index);anchor:SetAttribute("HKCanopyBough",index)
+    anchor:SetAttribute("HKPrimaryBough",index);anchor:SetAttribute("HKPrimaryBoughTier",def.lower and "lower" or "upper")
+    anchor.Parent=canopyAnchors
+    anchorCount+=1
+    local count=2
+    for k=1,count do
+     local leaf=layerMesh(leafMesh,"CanopyCluster"..index.."_"..string.char(64+k),anchor,nil)
+     leaf.Material=leafMesh.Material
+     local scale=((def.lower and (k==1 and 22.5 or 19.5)) or (k==1 and 22 or 20))+(index%3)*.4
+     leaf.Size=leafMesh.Size*scale
+     local radial=k==1 and -14 or 22
+     local lateral=k==1 and 0 or (index%2==0 and 28 or -28)
+     local lift=k==1 and 18 or 58
+     local centerPos=anchorPos+out*radial+side*lateral+V(0,lift,0)
+     leaf.CFrame=CFrame.new(centerPos)*CFrame.Angles(.06*k,index*.67+k*1.15,.05)
+     leaf.Color=leafTints[k]
+     leaf:SetAttribute("HKCanopyAnchor",anchor.Name)
+     leaf:SetAttribute("HKCanopyAnchorId",index)
+     leaf:SetAttribute("HKCanopyCluster",true)
+     leaf:SetAttribute("HKCanopySource","leaves_geom")
+     canopyMeshCount+=1
     end
+    anchor:SetAttribute("HKCanopyMeshCount",count)
    end
-   local trunkPts,trunkRads={},{}
-   for i=0,30 do
-    local t=i/30;local sway=math.sin(t*math.pi*1.35)*18+math.sin(t*math.pi*3.1)*6
-    trunkPts[#trunkPts+1]=V(center.X+sway,center.Y+treeHeight*t,center.Z+math.cos(t*math.pi*1.15)*12*t)
-    -- Buttress flare at the base so the trunk reads as rooted, not a planted pipe.
-    trunkRads[#trunkRads+1]=math.max(24,46-22*t)+(t<.19 and (.19-t)*150 or 0)
-   end
-   treeTube(tree,"Trunk",trunkPts,trunkRads,barkA,true)
-   -- Bark ridges are short, connected ribs on the lower trunk, not separate sky rods.
-   for k=1,4 do
-    local a=k*math.pi*2/4;local ridgePts,ridgeRads={},{ }
-    for i=0,4 do
-     local ti=i/4*.28;local idx=math.floor(ti*30)+1
-     ridgePts[#ridgePts+1]=trunkPts[idx]+V(math.cos(a)*trunkRads[idx]*.86,0,math.sin(a)*trunkRads[idx]*.86)
-     ridgeRads[#ridgeRads+1]=math.max(2.5,trunkRads[idx]*.16)
-    end
-    treeTube(tree,"BarkRidge"..k,ridgePts,ridgeRads,k%2==0 and barkB or barkA,false)
-   end
-   local leafTemplate=template:FindFirstChild("leaves",true)
-   local leafMesh=leafTemplate and leafTemplate:FindFirstChildWhichIsA("MeshPart",true)
-   local leafSources={}
-   for _,assetName in ipairs({"OakTreeMesh","PineTreeMesh"}) do
-    local asset=vegetationAssets and vegetationAssets:FindFirstChild(assetName)
-    local canopyModel=asset and asset:FindFirstChild("canopy")
-    local mesh=canopyModel and canopyModel:FindFirstChildWhichIsA("MeshPart",true)
-    if mesh then leafSources[#leafSources+1]=mesh end
-   end
-   if #leafSources==0 and leafMesh then leafSources[1]=leafMesh end
-   local function canopy(name,pos,size,tint,rotation,variant)
-    if #leafSources==0 then return end
-    local source=leafSources[((variant or 1)-1)%#leafSources+1]
-    local m=source:Clone();m.Name=name
-    local clusterScale=math.clamp(size*.62,2.2,4.2)
-    m.Size=source.Size*clusterScale
-    m.CFrame=CFrame.new(pos)*CFrame.Angles(0,rotation or 0,((size%1)-.5)*.18)
-    if tint then m.Color=tint end
-    m.Anchored=true;m.CanCollide=false;m.CanTouch=false;m.CanQuery=false;m.CastShadow=true
-    m:SetAttribute("HKWorldTreePresentation",true);m:SetAttribute("HKCanopyCluster",true);m:SetAttribute("HKCanopySource",source.Name);m.Parent=tree
-   end
-   local leafA,leafB=Color3.fromRGB(74,111,55),Color3.fromRGB(91,127,63)
-   local branchDefs={{.28,-.72,240,36},{.37,.18,285,32},{.47,1.85,245,30},{.56,-2.55,310,28},{.66,-1.08,275,24},{.76,.68,300,21}}
-   for index,def in ipairs(branchDefs) do
-    local t,ang,len,r=def[1],def[2],def[3],def[4];local base=trunkPts[math.floor(t*30)+1];local pts={base};local rads={r}
-    for j=1,6 do
-     local u=j/6;local reach=len*u;local curve=math.sin(u*math.pi)*22
-     local x=base.X+math.cos(ang)*reach+math.cos(ang+.9)*curve
-     local z=base.Z+math.sin(ang)*reach+math.sin(ang+.9)*curve
-     local y=base.Y+len*.22*u+math.sin(u*math.pi)*26
-     pts[#pts+1]=V(x,y,z);rads[#rads+1]=math.max(5,r*(1-u*.68))
-    end
-    treeTube(tree,"PrimaryBough"..index,pts,rads,index%2==0 and barkB or barkA,true)
-    local twigBase=pts[5];local twigTip=pts[6]+V(math.cos(ang+.55)*42,28,math.sin(ang+.55)*42)
-    treeTube(tree,"Twig"..index,{twigBase,twigTip},{math.max(3,r*.34),math.max(1.6,r*.15)},barkB,false)
-    canopy("CanopyCluster"..index.."_A",pts[5]+V(0,18,0),4.2+(index%3)*.5,index%2==0 and leafA or leafB,ang+.8,index)
-    canopy("CanopyCluster"..index.."_B",twigTip+V(0,8,0),3.5+(index%2)*.6,index%2==0 and leafB or leafA,ang-1.1,index+1)
-   end
-   local crownPts={V(center.X-70,top-55,center.Z+35),V(center.X+45,top-25,center.Z-50),V(center.X+18,top+28,center.Z+8),V(center.X-36,top+58,center.Z-20),V(center.X+4,top+82,center.Z+22)}
-   for i,p in ipairs(crownPts) do
-    canopy("CrownCluster"..i,p,4.2+(i%3)*.5,i%2==0 and leafA or leafB,i*.73,i+2)
-   end
-   local rootGarden=Instance.new('Model');rootGarden.Name='OrganicRootGarden';rootGarden.Parent=landmark
+   local rootGarden=Instance.new("Model");rootGarden.Name="OrganicRootGarden";rootGarden.ModelStreamingMode=Enum.ModelStreamingMode.Persistent;rootGarden.Parent=landmark
    local rootRng=Random.new(713+math.floor(center.X*3+center.Z))
    local sanctAngle=(entryAngle or 0)+math.pi
-   local function rootTube(name,pts,rads,col)
-    for i=1,#pts-1 do
-     local a,b=pts[i],pts[i+1];local delta=b-a;local radius=(rads[i]+rads[i+1])*.5
-     local p=Instance.new('Part');p.Name=name..'_'..i;p.Shape=Enum.PartType.Cylinder
-     p.Size=V(delta.Magnitude*1.05+1.2,radius*1.75,radius*1.75);p.CFrame=treeFrame(a,b);p.Color=col;p.Material=Enum.Material.Wood
-     p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=true
-     p:SetAttribute('HKOrganicRoot',true);p:SetAttribute('HKWorldTreePresentation',true);p.Parent=rootGarden
+   local rootSectionCount=0
+   local primaryRootCount=0
+   local secondaryRootCount=0
+   local function rootSection(name,a,b,width,kind,rootIndex)
+    local delta=b-a
+    if delta.Magnitude<.05 then return end
+    local p=layerMesh(trunkMesh,name,rootGarden,Enum.Material.Wood)
+    p.Size=V(width,delta.Magnitude*1.25+2.0,width*(11.2397881/11.7874308))
+    p.CFrame=limbFrame(a,b)
+    local mid=(a+b)*.5
+    local g=groundPos(mid.X,mid.Z)
+    if g then
+     local h=p.Size*.5;local bottomY=math.huge
+     for _,corner in ipairs({V(-h.X,-h.Y,-h.Z),V(-h.X,-h.Y,h.Z),V(h.X,-h.Y,-h.Z),V(h.X,-h.Y,h.Z),V(-h.X,h.Y,-h.Z),V(-h.X,h.Y,h.Z),V(h.X,h.Y,-h.Z),V(h.X,h.Y,h.Z)}) do
+      bottomY=math.min(bottomY,p.CFrame:PointToWorldSpace(corner).Y)
+     end
+     p.CFrame+=V(0,g.Y+0.60-bottomY,0)
+    end
+    p:SetAttribute("HKOrganicRoot",true);p:SetAttribute("HKOrganicRootKind",kind);p:SetAttribute("HKOrganicRootIndex",rootIndex)
+    rootSectionCount+=1
+   end
+   for i=1,10 do
+    local ang=i*math.pi/5+rootRng:NextNumber(-.15,.15)
+    local diff=(ang-sanctAngle)%(2*math.pi); if diff>math.pi then diff=diff-2*math.pi end
+    if math.abs(diff)<.7 then ang=sanctAngle+(diff>=0 and 0.8 or -0.8) end
+    local ca,sa=math.cos(ang),math.sin(ang)
+    local len=rootRng:NextNumber(290,370)
+    local pts={}
+    for s2=0,3 do
+     local t=s2/3
+     local rad=135+len*t
+     local bend=math.sin(t*math.pi*1.2)*rootRng:NextNumber(-38,38)
+     local x=center.X+ca*rad-sa*bend
+     local z=center.Z+sa*rad+ca*bend
+     local g=groundPos(x,z)
+     local y=s2==0 and (center.Y+rootRng:NextNumber(20,30)) or ((g and g.Y or center.Y)+14+(1-t)*8)
+     pts[#pts+1]=V(x,y,z)
+    end
+    primaryRootCount+=1
+    local widths={trunkBaseW*.33,trunkBaseW*.25,trunkBaseW*.17,trunkBaseW*.11}
+    for s2=1,3 do rootSection('PrimaryRoot'..i..'_'..s2,pts[s2],pts[s2+1],widths[s2],'primary',i) end
+    for b2=1,2 do
+     local base=pts[2]
+     local bang=ang+rootRng:NextNumber(-1.05,1.05)
+     local blen=rootRng:NextNumber(110,170)
+     local x1=base.X+math.cos(bang)*blen*.55
+     local z1=base.Z+math.sin(bang)*blen*.55
+     local g1=groundPos(x1,z1)
+     local p1=V(x1,(g1 and g1.Y or base.Y-2)+12,z1)
+     local x2=base.X+math.cos(bang)*blen
+     local z2=base.Z+math.sin(bang)*blen
+     local g2=groundPos(x2,z2)
+     local p2=V(x2,(g2 and g2.Y or base.Y-2)+9,z2)
+     secondaryRootCount+=1
+     rootSection('SecondaryRoot'..i..'_'..b2..'_1',base,p1,trunkBaseW*.15,'secondary',i*10+b2)
+     rootSection('SecondaryRoot'..i..'_'..b2..'_2',p1,p2,trunkBaseW*.09,'secondary',i*10+b2)
     end
    end
-	   for i=1,10 do
-	    local ang=i*math.pi/5+rootRng:NextNumber(-.18,.18)
-	    local diff=(ang-sanctAngle)%(2*math.pi); if diff>math.pi then diff=diff-2*math.pi end
-	    if math.abs(diff)<0.7 then ang=sanctAngle+(diff>=0 and 0.8 or -0.8) end
-	    local ca,sa=math.cos(ang),math.sin(ang)
-	    local len=rootRng:NextNumber(150,235)
-	    local arch=(math.abs(diff)<1.05) and 15 or 0
-	    local pts,rads={},{}
-	    for s2=0,6 do
-	     local t=s2/6
-	     local rad=52+len*t
-	     local bend=math.sin(t*math.pi*1.25)*rootRng:NextNumber(-24,24)
-	     local x=center.X+ca*rad-sa*bend
-	     local z=center.Z+sa*rad+ca*bend
-	     local g=groundPos(x,z)
-	     local y
-	     if s2==0 then y=center.Y+rootRng:NextNumber(7,13)
-	     elseif s2==6 then y=(g and g.Y or center.Y-4)-1.5
-	     else y=(g and g.Y or center.Y)+1.1+rootRng:NextNumber(0.4,3.2)*(1-t)+math.sin(t*math.pi)*arch end
-	     pts[#pts+1]=V(x,y,z)
-	     rads[#rads+1]=math.max(1.5,9.6-t*7.4)
-	    end
-	    rootTube('PrimaryRoot'..i,pts,rads,i%2==0 and barkA or barkB)
-	    for b2=1,2 do
-	     local base=pts[3+b2]
-	     local bang=ang+rootRng:NextNumber(-1.2,1.2)
-	     local blen=rootRng:NextNumber(26,58)
-	     local bpts={base};local brads={math.max(1.1,rads[3+b2]*0.55)}
-	     for s3=1,3 do
-	      local t3=s3/3
-	      local x=base.X+math.cos(bang)*blen*t3
-	      local z=base.Z+math.sin(bang)*blen*t3
-	      local g=groundPos(x,z)
-	      bpts[#bpts+1]=V(x,(g and g.Y or base.Y-2)+(s3==3 and -1.2 or 0.7),z)
-	      brads[#brads+1]=math.max(0.6,rads[3+b2]*0.55*(1-t3*0.72))
-	     end
-	     rootTube('SecondaryRoot'..i..'_'..b2,bpts,brads,barkB)
-	    end
-	   end
+   rootGarden:SetAttribute("PrimaryRootCount",primaryRootCount)
+   rootGarden:SetAttribute("SecondaryRootCount",secondaryRootCount)
+   rootGarden:SetAttribute("RootSectionCount",rootSectionCount)
+   tree:SetAttribute("TrunkSectionCount",trunkSections)
+   tree:SetAttribute("PrimaryBoughCount",anchorCount)
+   tree:SetAttribute("PrimaryBoughWhorlCount",#boughWhorls)
+   tree:SetAttribute("CanopyAnchorCount",anchorCount)
+   tree:SetAttribute("CanopyMeshCount",canopyMeshCount)
+   tree:SetAttribute("TrunkSourceMesh","trunk_geom")
+   tree:SetAttribute("BoughSourceMesh","branches_geom")
+   tree:SetAttribute("CanopySourceMesh","leaves_geom")
+   tree:SetAttribute("RootSourceMesh","trunk_geom")
    -- Procedural parts are authored directly in world space from center/groundPos, so
    -- unlike the cloned template they need NO whole-model PivotTo shift; that shift
    -- double-translated the canopy and dragged clusters toward the sanctuary.
@@ -27026,7 +27069,14 @@ do
    tree.ModelStreamingMode=Enum.ModelStreamingMode.Persistent
    tree.Parent=landmark
    local crown,extent=tree:GetBoundingBox()
-   local top=crown.Position.Y+extent.Y/2+4
+   -- HK373 presentation-only: keep the prior summit datum so the unchanged
+   -- Great Ascent, Level I/II bounds and Crown Palace stay at their established heights.
+   local top=treeTop
+   local visualTop=crown.Position.Y+extent.Y/2
+   tree:SetAttribute("TrunkHeight",treeHeight)
+   tree:SetAttribute("VisualTopY",visualTop)
+   tree:SetAttribute("CrownWidth",math.max(extent.X,extent.Z))
+   tree:SetAttribute("CrownWidthRatio",math.max(extent.X,extent.Z)/treeHeight)
    assert(top>center.Y+100,"World Tree height invalid")
    if scenicOnly then
     landmark:SetAttribute("Base",center);landmark:SetAttribute("Summit",V(center.X,top,center.Z))
@@ -27094,6 +27144,13 @@ do
    end
    -- Walkable connection to real ground, with no teleport or forced spawn.
    beam(ascent,"GroundApproach",entry+V(0,-.7,0),point(0)+radial(0)*55-V(0,.7,0),14,1.4,stone,Enum.Material.Slate,true)
+   local ascentColliderCount,landingGuardCount=0,0
+   for _,a in ipairs(ascent:GetDescendants()) do
+    if a:IsA("BasePart") and a.CanCollide then ascentColliderCount+=1 end
+    if a.Name=="LandingOuterGuard" or a.Name=="LandingInnerGuard" then landingGuardCount+=1 end
+   end
+   Workspace:SetAttribute("HKWorldTreeAscentColliders",ascentColliderCount)
+   Workspace:SetAttribute("HKWorldTreeLandingGuards",landingGuardCount)
    local names={"First Hearth - Arrival Sanctuary","Artisan Terrace - Trade and Craft","Hall of Learning - Library","Crown Gardens - Public Terrace"}
    for j=0,3 do
     local i=j*30;local p=point(i);local r=radial(i);local at=p+r*31
@@ -27375,7 +27432,27 @@ do
      end
     end
    end
+   local unsuppressedCivicOverlaps=0
+   for _,candidate in ipairs({tree,rootGarden}) do
+    for _,part0 in ipairs(candidate:GetDescendants()) do
+     if part0:IsA("BasePart") and part0:GetAttribute("HKWorldTreePresentation")==true and part0.CanCollide==false and overlapsCivic(part0)
+      and (part0.Transparency<1 or part0:GetAttribute("HKCivicPresentationSuppressed")~=true) then
+      unsuppressedCivicOverlaps+=1
+     end
+    end
+   end
    l2:SetAttribute("CivicVisualsSuppressed",hiddenVisuals)
+   l2:SetAttribute("UnsuppressedCivicOverlaps",unsuppressedCivicOverlaps)
+   Workspace:SetAttribute("HKWorldTreeTrunkSections",trunkSections)
+   Workspace:SetAttribute("HKWorldTreePrimaryBoughs",anchorCount)
+   Workspace:SetAttribute("HKWorldTreeCanopyAnchors",anchorCount)
+   Workspace:SetAttribute("HKWorldTreeCanopyMeshes",canopyMeshCount)
+   Workspace:SetAttribute("HKWorldTreePrimaryRoots",primaryRootCount)
+   Workspace:SetAttribute("HKWorldTreeSecondaryRoots",secondaryRootCount)
+   Workspace:SetAttribute("HKWorldTreeRootSections",rootSectionCount)
+   Workspace:SetAttribute("HKWorldTreeSuppressedVisuals",hiddenVisuals)
+   Workspace:SetAttribute("HKWorldTreeUnsuppressedCivicOverlaps",unsuppressedCivicOverlaps)
+   Workspace:SetAttribute("HKWorldTreePresentationRevision",373)
    landmark:SetAttribute("Base",center);landmark:SetAttribute("Entry",entry);landmark:SetAttribute("Summit",c)
    landmark:SetAttribute("AscentSegments",segments);landmark:SetAttribute("CouncilSeats",#roles)
    landmark.Parent=world
