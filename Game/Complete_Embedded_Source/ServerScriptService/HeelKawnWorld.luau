@@ -51,7 +51,16 @@ if WorldSave.localEnabled() and Config.LOCAL_WORLD_MENU then
  local menu=Instance.new("RemoteFunction");menu.Name="HeelKawnWorldMenu"
  menu.OnServerInvoke=function(player,op,mode,name,page)
   if selected or busy or #players:GetPlayers()~=1 or players:GetPlayers()[1]~=player then return {error="World selection unavailable"} end
-  if op~="list" and op~="select" and op~="rename" and op~="delete" and op~="backup" and op~="info" then return {error="Unknown selection"} end
+  if op~="list" and op~="select" and op~="rename" and op~="delete" and op~="backup" and op~="info" and op~="deleteMany" then return {error="Unknown selection"} end
+  if op=="deleteMany" then
+   if type(name)~="table" or #name<1 or #name>40 or mode~=#name then return {error="Confirm the selected saves"} end
+   local seen={}
+   for i,label in pairs(name) do
+    if type(i)~="number" or i%1~=0 or i<1 or i>#name or type(label)~="string" or #label>48
+     or not label:match("^[%w][%w_%-]*$") or seen[label] then return {error="Invalid save selection"} end
+    seen[label]=true
+   end
+  end
   if op=="select" and (type(name)~="string" or #name>48 or (mode~="new" and mode~="load")) then return {error="Invalid world name"} end
   if (op=="rename" or op=="delete" or op=="backup" or op=="info") and (type(name)~="string" or #name<1 or #name>48) then return {error="Invalid world name"} end
   if op=="delete" and mode~=name then return {error="Confirm removal first"} end
@@ -916,16 +925,22 @@ if Workspace.Terrain:GetAttribute("HeelKawnSeed")~=WorldGeo.getSeed() or Workspa
  Workspace:SetAttribute("HeelKawnTerrainPath",HKRange.isLargeMainland(HKDiag.rangeLayout) and "Profile 371 procedural sacred subseed" or "Wide chart with Amarith palette")
  local genStats=loader.apply(WorldGeo,Workspace.Terrain,ServerStorage.HK294Terrain,function(n,total)
   Workspace:SetAttribute("HeelKawnRegionProgress",n/total)
- end)
-local evidence=WorldGeo.generationWriteEvidence or {}
-	print(string.format("[HK279 terrain generation] complete utc=%d calls=%d completed=%d voxels=%d maxHostMs=%.2f",os.time(),evidence.calls or 0,evidence.completed or 0,evidence.voxels or 0,evidence.maxMs or 0))
+ end,Config.FRESH_GRID_371==true)
 	Workspace.Terrain:SetAttribute("HeelKawnSeed", WorldGeo.getSeed())
 	Workspace.Terrain:SetAttribute("HeelKawnTerrainRev", TERRAIN_REV)
  Workspace.Terrain:SetAttribute("HKAmarithPalette",1)
+ if genStats.cached then
+  Workspace:SetAttribute("HeelKawnTerrainPath","Profile 371 cached terrain")
+  WorldMemory.log(string.format("The land awakens from seed %d.",genStats.seed))
+ else
+  local evidence=WorldGeo.generationWriteEvidence or {}
+	print(string.format("[HK279 terrain generation] complete utc=%d calls=%d completed=%d voxels=%d maxHostMs=%.2f",os.time(),evidence.calls or 0,evidence.completed or 0,evidence.voxels or 0,evidence.maxMs or 0))
 	WorldMemory.log(string.format(
 		"The land awakens — seed %d raised a continent: %d%% land, peak height %.0f studs",
 		genStats.seed, genStats.landPercent, genStats.peakHeight))
- Workspace:SetAttribute("HKStartupTerrainGenerated",true)
+ end
+ Workspace:SetAttribute("HKStartupTerrainCached",genStats.cached==true)
+ Workspace:SetAttribute("HKStartupTerrainGenerated",not genStats.cached)
 else
  -- Matching seed and revision: saved terrain pages are kept and nothing is regenerated.
  Workspace:SetAttribute("HKStartupTerrainGenerated",false)

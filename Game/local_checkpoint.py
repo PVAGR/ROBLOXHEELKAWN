@@ -144,7 +144,14 @@ class Store:
     def connect(self):
         # Mode rw prevents accidentally opening a replacement empty DB on restart.
         c=sqlite3.connect(self.path.resolve().as_uri()+'?mode=rw',uri=True,timeout=5)
-        c.execute('PRAGMA synchronous=FULL');return c
+        try:
+            c.execute('PRAGMA synchronous=FULL')
+        except sqlite3.Error:
+            # A corrupt DB may fail before the caller's closing() takes over.
+            # Release the Windows handle so the menu can still archive the slot.
+            c.close()
+            raise
+        return c
     def _details(self,raw,digest):
         # Every DB read still hashes its actual bytes. Only expensive typed-wire
         # parsing/checksum validation of an identical SHA-256 is reused. Keep
@@ -273,7 +280,7 @@ def start(store,token,port=8768,menu=None):
                     if not isinstance(raw,str) or len(raw.encode('utf-8'))>60000:raise ValueError('invalid request size')
                     r=strict_json(raw);ident=r.get('id');
                     if not isinstance(ident,str) or not 0<len(ident)<=64:raise ValueError('request id')
-                    if menu is not None and r.get('op') in ('menu_list','menu_select','menu_info','menu_rename','menu_backup','menu_delete'):
+                    if menu is not None and r.get('op') in ('menu_list','menu_select','menu_info','menu_rename','menu_backup','menu_delete','menu_delete_many'):
                         result=menu.call(r)
                     else:
                         if menu is None:result=s.call(r)

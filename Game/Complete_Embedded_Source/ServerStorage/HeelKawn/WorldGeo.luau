@@ -643,6 +643,34 @@ function WorldGeo.observerFocusAllowed(x,y,z)
  return x>=minX-512 and x<=maxX+512 and z>=minZ-512 and z<=maxZ+512
 end
 
+function WorldGeo.applyTerrainStyle(terrain)
+	-- Water: clear teal mountain water — cold rivers and a living sea.
+	terrain.WaterColor = Color3.fromRGB(30, 94, 114)
+	terrain.WaterWaveSize = 0.24
+	terrain.WaterWaveSpeed = 12
+	terrain.WaterTransparency = 0.58
+	terrain.WaterReflectance = 0.48
+	-- These are visual-only Studio terrain preferences. Some private/local
+	-- server threads lack the capability to write them; never abort world
+	-- generation over an optional presentation setting.
+	pcall(function() terrain.Decoration = true end)
+	pcall(function() terrain.GrassLength = 0.55 end)
+	local _hkPalette = {
+		[Enum.Material.Grass]       = Color3.fromRGB(72, 120, 56),
+		[Enum.Material.LeafyGrass]  = Color3.fromRGB(58, 104, 48),
+		[Enum.Material.Ground]      = Color3.fromRGB(116, 94, 68),
+		[Enum.Material.Mud]         = Color3.fromRGB(82, 64, 48),
+		[Enum.Material.Rock]        = Color3.fromRGB(114, 108, 100),
+		[Enum.Material.Slate]       = Color3.fromRGB(82, 88, 96),
+		[Enum.Material.Basalt]      = Color3.fromRGB(56, 58, 64),
+		[Enum.Material.Sand]        = Color3.fromRGB(214, 194, 150),
+		[Enum.Material.Sandstone]   = Color3.fromRGB(168, 134, 96),
+		[Enum.Material.Snow]        = Color3.fromRGB(236, 243, 250),
+		[Enum.Material.Cobblestone] = Color3.fromRGB(138, 134, 122),
+	}
+	for _m, _c in pairs(_hkPalette) do pcall(function() terrain:SetMaterialColor(_m, _c) end) end
+end
+
 function WorldGeo.generateTerrain(terrain, undergroundOnly, regions, clearFirst)
 	local S = state
 	local seed = S.seed
@@ -952,31 +980,7 @@ local half=S.mainlandHalf or S.worldSize
 			end
 		end
 
-	-- Water: clear teal mountain water — cold rivers and a living sea.
-	terrain.WaterColor = Color3.fromRGB(30, 94, 114)
-	terrain.WaterWaveSize = 0.24
-	terrain.WaterWaveSpeed = 12
-	terrain.WaterTransparency = 0.58
-	terrain.WaterReflectance = 0.48
-	-- These are visual-only Studio terrain preferences. Some private/local
-	-- server threads lack the capability to write them; never abort world
-	-- generation over an optional presentation setting.
-	pcall(function() terrain.Decoration = true end)
-	pcall(function() terrain.GrassLength = 0.55 end)
-	local _hkPalette = {
-		[Enum.Material.Grass]       = Color3.fromRGB(72, 120, 56),
-		[Enum.Material.LeafyGrass]  = Color3.fromRGB(58, 104, 48),
-		[Enum.Material.Ground]      = Color3.fromRGB(116, 94, 68),
-		[Enum.Material.Mud]         = Color3.fromRGB(82, 64, 48),
-		[Enum.Material.Rock]        = Color3.fromRGB(114, 108, 100),
-		[Enum.Material.Slate]       = Color3.fromRGB(82, 88, 96),
-		[Enum.Material.Basalt]      = Color3.fromRGB(56, 58, 64),
-		[Enum.Material.Sand]        = Color3.fromRGB(214, 194, 150),
-		[Enum.Material.Sandstone]   = Color3.fromRGB(168, 134, 96),
-		[Enum.Material.Snow]        = Color3.fromRGB(236, 243, 250),
-		[Enum.Material.Cobblestone] = Color3.fromRGB(138, 134, 122),
-	}
-	for _m, _c in pairs(_hkPalette) do pcall(function() terrain:SetMaterialColor(_m, _c) end) end
+	WorldGeo.applyTerrainStyle(terrain)
 
 	return {
 		seed = S.seed,

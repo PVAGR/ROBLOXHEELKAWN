@@ -953,9 +953,9 @@ local function worldPicker(remote)
   a.TextColor3=ink;a.BackgroundColor3=Color3.fromRGB(49,91,79);a.Font=Enum.Font.GothamBold;a.TextWrapped=true;a.Parent=parent
   local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,7);corner.Parent=a;a.Activated:Connect(cb);return a
  end
- label(26,16,700,54,"HeelKawn",40,gold)
- label(28,74,704,28,"Main Menu",22,ink)
- local note=label(28,105,704,32,"Continue your adventure, load a saved world, or start a New Game.",15,sage)
+ label(28,10,400,52,"HeelKawn",38,gold)
+ label(30,65,242,34,"Saved games",21,ink)
+ local note=label(30,104,704,32,"Reading saved worlds...",15,sage)
  local list=Instance.new("ScrollingFrame");list.Position=UDim2.fromOffset(28,144);list.Size=UDim2.fromOffset(704,232);list.BackgroundColor3=Color3.fromRGB(22,43,46)
  list.BorderSizePixel=0;list.ScrollBarThickness=7;list.CanvasSize=UDim2.fromOffset(0,0);list.Parent=panel
  local name=Instance.new("TextBox");name.Position=UDim2.fromOffset(28,430);name.Size=UDim2.fromOffset(456,44);name.PlaceholderText="World name (optional)";name.Text="";name.ClearTextOnFocus=false
@@ -985,17 +985,110 @@ local function worldPicker(remote)
   choose("new",name.Text)
  end)
  newButton.BackgroundColor3=gold; newButton.TextColor3=bg
- local function refresh(p)
+ local selected,allNames,checks={},{},{}
+ local selectAll,deleteSelected,refresh
+ local function selection()
+  local names={}
+  for _,world in ipairs(allNames) do
+   if selected[world] then table.insert(names,world) end
+  end
+  return names
+ end
+ local function updateChecks()
+  local n=#selection()
+  local available=pinnedWorld=="" and #allNames>0
+  selectAll.Visible=available
+  selectAll.Text=n==#allNames and "Clear all" or "Select all"
+  deleteSelected.Visible=available
+  deleteSelected.Active=n>0;deleteSelected.AutoButtonColor=n>0
+  deleteSelected.Text="Delete selected ("..n..")"
+  deleteSelected.BackgroundColor3=n>0 and Color3.fromRGB(142,57,51) or Color3.fromRGB(56,69,70)
+  for world,check in pairs(checks) do
+   check.Text=selected[world] and "\u{2713}" or ""
+   check.BackgroundColor3=selected[world] and gold or Color3.fromRGB(35,57,58)
+  end
+  if pinnedWorld=="" then
+   if #allNames==0 then note.Text="Name your first world below or leave the name blank."
+   elseif n>0 then note.Text=n.." of "..#allNames.." selected across all pages. Click a row to change your selection."
+   else note.Text="Choose a world to load, or tick the boxes to select saves for deletion." end
+  end
+ end
+ local function toggle(world)
+  if busy or done then return end
+  selected[world]=not selected[world] or nil
+  updateChecks()
+ end
+ local function confirmRemoval(names)
+  if done or busy or #names==0 or pinnedWorld~="" then return end
+  busy=true
+  local overlay=box(panel,UDim2.fromScale(1,1),UDim2.new(),bg)
+  overlay.Active=true;overlay.ZIndex=5
+  overlay.Name="ConfirmRemoval"
+  local function prompt(y,h,value,n,color)
+   local t=label(52,y,656,h,value,n,color)
+   t.Parent=overlay;t.ZIndex=6;t.TextXAlignment=Enum.TextXAlignment.Center
+  end
+  prompt(106,54,#names==1 and "Delete this saved game?" or ("Delete "..#names.." saved games?"),26,gold)
+  local summary=names[1]
+  if #names>1 then
+   if #names==#allNames then summary="All saved games on every page are selected."
+   elseif #names<=3 then summary=table.concat(names,"  /  ")
+   else summary=names[1]..", "..names[2].." and "..(#names-2).." more checked saves." end
+  end
+  prompt(166,94,summary,19,ink)
+  prompt(258,62,"These saves will move to the local .Removed archive. Backups will stay where they are.",16,sage)
+  local cancel=button(overlay,122,354,240,52,"Cancel",function()
+   if not overlay.Parent then return end
+   overlay:Destroy();busy=false
+  end)
+  cancel.ZIndex=6
+  local confirm=button(overlay,398,354,240,52,"Delete ("..#names..")",function()
+   if not overlay.Parent then return end
+   overlay:Destroy()
+   status.Text="Moving selected saves to the local archive..."
+   local removed,problem=0,nil
+   for i=1,#names,40 do
+    local batch=table.move(names,i,math.min(#names,i+39),1,{})
+    local r,e=invoke("deleteMany",#batch,batch,1)
+    if not r then problem=e;break end
+    for _,world in ipairs(r.removed or {}) do
+     selected[world]=nil;removed+=1
+    end
+    local failed=r.failed and r.failed[1]
+    if failed and not problem then problem=failed.name.." - "..failed.error end
+   end
+   busy=false
+   if refresh(page) then
+    status.Text="Archived "..removed.." of "..#names.."."..(problem and ("  "..problem) or " You can recover these saves from .Removed.")
+   end
+  end)
+  confirm.ZIndex=6;confirm.BackgroundColor3=Color3.fromRGB(142,57,51)
+ end
+ selectAll=button(panel,326,62,148,40,"Select all",function()
+  if busy or done then return end
+  local clear=#selection()==#allNames
+  table.clear(selected)
+  if not clear then for _,world in ipairs(allNames) do selected[world]=true end end
+  updateChecks()
+ end)
+ deleteSelected=button(panel,484,62,248,40,"Delete selected (0)",function()
+  confirmRemoval(selection())
+ end)
+ updateChecks()
+ refresh=function(p)
   if busy or done then return end
   busy=true;status.Text="Reading saved worlds..."
   local result,err=invoke("list","","",p)
   busy=false
   if not result then status.Text=err;return end
   for _,child in ipairs(list:GetChildren()) do child:Destroy() end
+  table.clear(checks)
+  allNames=result.names or {}
+  local retained={}
+  for _,world in ipairs(allNames) do retained[world]=selected[world] end
+  selected=retained
   page=result.page or 1;pages=result.pages or 1;pageLabel.Text="Page "..page.." / "..pages
   local count=0
-  local confirmDelete={}
-  local deleteButtons={}
   local function manage(op,arg,world)
    if busy or done then return nil,"Wait for the current operation." end
    busy=true
@@ -1012,39 +1105,42 @@ local function worldPicker(remote)
     local detail=tostring(row.modified or "").."   •   Tick "..tostring(row.tick or "?")
     if row.age~=nil then detail=detail.."   •   Age "..tostring(row.age) end
     if row.population~=nil then detail=detail.."   •   "..tostring(row.population).." people" end
-    local caption=(row.problem and "Unavailable  —  " or isCurrent and "Continue Game  —  " or "Load Game  —  ")..display.."   •   "..detail
-    if row.problem then caption=caption.."  •  "..tostring(row.problem) end
     local y=(count-1)*52+6
-    local rowBtn=button(list,8,y,502,46,caption,function()
+    if not isCurrent then
+     local check=button(list,8,y+4,38,38,"",function()toggle(world)end)
+     check.Name="Select_"..world;check.TextSize=24;check.TextColor3=bg
+     local outline=Instance.new("UIStroke");outline.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+     outline.Color=sage;outline.Thickness=1.5;outline.Parent=check
+     checks[world]=check
+    end
+    local rowBtn=button(list,54,y,384,46,"",function()
+     if busy or done then return end
+     if #selection()>0 then toggle(world);return end
      if row.problem then status.Text=tostring(row.problem)..". You can remove this slot safely.";return end
      choose("load",world)
     end)
-    if isCurrent then rowBtn.BackgroundColor3=gold; rowBtn.TextColor3=bg end
-    button(list,516,y,50,46,"Rename",function()
+    local function rowText(top,value,n,color)
+     local t=label(10,top,364,21,value,n,color)
+     t.Parent=rowBtn;t.TextWrapped=false;t.TextTruncate=Enum.TextTruncate.AtEnd
+    end
+    rowText(2,display,16,ink)
+    rowText(23,row.problem or ((isCurrent and "Continue" or "Load").."  \u{2022}  "..detail),13,row.problem and gold or sage)
+    if isCurrent then continue end
+    button(list,444,y,82,46,"Rename",function()
+     if busy or done then return end
      local new=name.Text
      if new=="" or new==world then status.Text="Type the new name in the box below, then click Rename." return end
      local r,e=manage("rename",new,world)
      if e then status.Text=tostring(e) return end
-     if r and r.renamed==true then name.Text="";refresh(page);status.Text="Renamed to "..new.."." else status.Text="Launcher did not confirm the rename." end
+     if r and r.renamed==true then selected[new]=selected[world];selected[world]=nil;name.Text="";refresh(page);status.Text="Renamed to "..new.."." else status.Text="Launcher did not confirm the rename." end
     end)
-    button(list,570,y,50,46,"Backup",function()
+    button(list,532,y,78,46,"Backup",function()
+     if busy or done then return end
      local r,e=manage("backup","",world)
      if e then status.Text=tostring(e) return end
      status.Text=(r and r.backedUp==true) and ("Backup of "..display.." created.") or "Launcher did not confirm the backup."
     end)
-    local del
-    del=button(list,624,y,50,46,"Delete",function()
-     if confirmDelete[world] then
-      local r,e=manage("delete",world,world)
-      if e then status.Text=tostring(e) return end
-      status.Text=(r and r.deleted==true) and ("Deleted "..display..".") or "Launcher did not confirm the delete."
-      if r and r.deleted==true then refresh(page);status.Text="Moved "..display.." to the local archive." end
-     else
-      for k,b in pairs(deleteButtons) do confirmDelete[k]=nil;b.Text="Delete" end
-      confirmDelete[world]=true;del.Text="Sure?";status.Text="Click Sure? again to move "..display.." to the local archive. No permanent erasure."
-     end
-    end)
-    deleteButtons[world]=del
+    local del=button(list,616,y,72,46,"Delete",function()confirmRemoval({world}) end)
     del.BackgroundColor3=Color3.fromRGB(96,42,42)
    end
   end
@@ -1060,9 +1156,10 @@ local function worldPicker(remote)
    status.Text="For another world, save, stop Play and press Play again."
   else
    newButton.Visible=true; name.Visible=true
-   note.Text="Select any world below to Load Game, or enter a name and press New Game."
    status.Text=count==0 and "No saved worlds yet. Press New Game to begin!" or "Choose a saved world or press New Game."
   end
+  updateChecks()
+  return true
  end
  button(panel,28,383,120,36,"Previous",function()refresh(math.max(1,page-1))end)
  button(panel,156,383,120,36,"Next",function()refresh(math.min(pages,page+1))end)

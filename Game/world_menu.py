@@ -38,7 +38,8 @@ class WorldMenu:
                 rows.append((stamp,name,row))
             except (OSError,ValueError):continue
         rows.sort(key=lambda r:(r[0],r[1]),reverse=True); pages=max(1,(len(rows)+39)//40); page=min(page,pages)
-        return dict(worlds=[r[2] for r in rows[(page-1)*40:page*40]],page=page,pages=pages,selected=self.folder.name if self.folder else '')
+        # Select All uses the same filtered snapshot across every page.
+        return dict(names=[r[1] for r in rows] if not self.folder else [],worlds=[r[2] for r in rows[(page-1)*40:page*40]],page=page,pages=pages,selected=self.folder.name if self.folder else '')
     def select(self,mode,name):
         if mode not in ('new','load') or not isinstance(name,str) or len(name)>48:raise ValueError('Invalid world selection')
         request=(mode,name)
@@ -60,17 +61,38 @@ class WorldMenu:
         store=Store(folder/'My_World/world.sqlite3')
         self.folder=folder;self.store=store;self.request=request;self.ready.set()
         return dict(name=folder.name,selected=True)
-    def _world(self,name):
+    def delete_many(self,r):
+        names=r.get('names')
+        if self.folder is not None or not self.run:
+            raise ValueError('Choose saves at the main menu before opening a world')
+        if (not isinstance(names,list) or not 1<=len(names)<=40
+                or type(r.get('confirm')) is not int or r['confirm']!=len(names)
+                or any(not isinstance(n,str) or not worlds.NAME.fullmatch(n) or n.casefold()=='backups' for n in names)
+                or len(set(names))!=len(names)):
+            raise ValueError('Confirm the selected worlds before removal')
+        # The lock is held by call(). Only explicit names are ever moved.
+        # Preserve the single-slot protections, including pending Qwen turns.
+        removed,failed=[],[]
+        available=set(worlds.names(self.base))
+        for name in names:
+            try:
+                self.manage(dict(op='menu_delete',name=name,confirm=name),available)
+                removed.append(name)
+            except (OSError,ValueError,RuntimeError) as exc:
+                failed.append(dict(name=name,error=str(exc)[:180]))
+        return dict(removed=removed,failed=failed)
+
+    def _world(self,name,available=None):
         if not isinstance(name,str) or name.casefold()=='backups':raise ValueError('Choose a saved world')
         p=worlds.slot(self.base,name)
-        if name not in worlds.names(self.base):raise ValueError('Refresh the list and choose a saved world')
+        if name not in (available if available is not None else worlds.names(self.base)):raise ValueError('Refresh the list and choose a saved world')
         if self.folder is not None and self.folder==p:raise ValueError('Save and stop Play before managing this world')
         for item in (p,p/'My_World',p/'Resident_Minds',p/'My_World'/'world.sqlite3',p/'My_World'/'local.key'):
             if worlds.linked(item):raise ValueError('Linked save paths cannot be managed')
         return p
 
-    def manage(self,r):
-        op=r['op'];name=r.get('name');p=self._world(name)
+    def manage(self,r,available=None):
+        op=r['op'];name=r.get('name');p=self._world(name,available)
         if op=='menu_delete':
             if r.get('confirm')!=name:raise ValueError('Confirm the world name before removal')
             # Removal is an atomic directory rename, not a database read or destruction.
@@ -127,7 +149,44 @@ class WorldMenu:
             if self.run!=run:raise ValueError('Refresh the world list in this Play session')
             if op=='menu_list':return self.list(r.get('page',1))
             if op=='menu_select':return self.select(r.get('mode'),r.get('name'))
+            if op=='menu_delete_many':return self.delete_many(r)
             return self.manage(r)
+
+def write_private_place(target,text,root):
+    """Preload the fixed starting grid in the disposable menu place.
+
+    Keep the template's old revision so restores regenerate their original map.
+    Drop its obsolete physics cache so Studio derives collision from the new grid.
+    """
+    import base64, zlib
+    data=text.encode('utf-8')
+    def bounds(key):
+        marker=b'<BinaryString name="'+key+b'">'
+        if data.count(marker)!=1:
+            raise ValueError('Fresh terrain template mismatch')
+        start=data.index(marker)
+        end=data.index(b'</BinaryString>',start)+len(b'</BinaryString>')
+        return start,end
+    start,end=bounds(b'PhysicsGrid')
+    data=data[:start]+data[end:]
+    start,end=bounds(b'SmoothGrid')
+    with target.open('wb') as out:
+        out.write(data[:start])
+        out.write(b'<BinaryString name="SmoothGrid">')
+        with (root/'WideTerrain/Fresh371.zlib').open('rb') as f:
+            decoder=zlib.decompressobj()
+            tail=b''
+            while block:=f.read(256*1024):
+                chunk=tail+decoder.decompress(block)
+                split=len(chunk)//3*3
+                out.write(base64.b64encode(chunk[:split]))
+                tail=chunk[split:]
+            out.write(base64.b64encode(tail+decoder.flush()))
+            if not decoder.eof or decoder.unused_data:
+                raise ValueError('Incomplete fresh terrain grid')
+        out.write(b'</BinaryString>')
+        out.write(data[end:])
+
 
 def run(base,launch,allow_tutor=True):
     """Open Studio only after all three local services have bound their ports."""
@@ -169,10 +228,11 @@ def run(base,launch,allow_tutor=True):
         try:
             text=source.read_text(encoding='utf-8')
             if f'Workspace:SetAttribute("HeelKawnBuild","HK{launch.b.BUILD}")' not in text:raise ValueError('Studio place and launcher versions do not match')
-            for old,new,count in [('Config.LOCAL_CHECKPOINT_TOKEN = nil','Config.LOCAL_CHECKPOINT_TOKEN = "'+token+'"',1),('Config.LOCAL_WORLD_MENU = false','Config.LOCAL_WORLD_MENU = true',1),('Config.HK304_TUTOR = false','Config.HK304_TUTOR = true',1),('ws://localhost:8767','ws://localhost:'+str(actor_port),1),('http://127.0.0.1:8766','http://127.0.0.1:'+str(http_port),1),('ws://localhost:8768','ws://localhost:'+str(server.socket.getsockname()[1]),2)]:
+            for old,new,count in [('Config.LOCAL_CHECKPOINT_TOKEN = nil','Config.LOCAL_CHECKPOINT_TOKEN = "'+token+'"',1),('Config.LOCAL_WORLD_MENU = false','Config.LOCAL_WORLD_MENU = true\nConfig.FRESH_GRID_371 = true',1),('Config.HK304_TUTOR = false','Config.HK304_TUTOR = true',1),('ws://localhost:8767','ws://localhost:'+str(actor_port),1),('http://127.0.0.1:8766','http://127.0.0.1:'+str(http_port),1),('ws://localhost:8768','ws://localhost:'+str(server.socket.getsockname()[1]),2)]:
                 if text.count(old)!=count:raise ValueError('World menu template mismatch: '+old)
                 text=text.replace(old,new)
-            target=Path(tmp)/f'HeelKawn_HK{launch.b.BUILD}_PRIVATE.rbxlx';target.write_text(text,encoding='utf-8')
+            target=Path(tmp)/f'HeelKawn_HK{launch.b.BUILD}_PRIVATE.rbxlx'
+            write_private_place(target,text,launch.ROOT)
             threading.Thread(target=preheat,daemon=True).start()
             revision=json.loads((launch.ROOT/'MANIFEST_UNIFIED.json').read_text(encoding='utf-8')).get('development_revision',f'HK{launch.b.BUILD}')
             print(f'{revision} | Opening {target.name}. Press Play and choose a world. Keep this window open.',flush=True)

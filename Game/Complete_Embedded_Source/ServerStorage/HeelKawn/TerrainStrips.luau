@@ -270,7 +270,7 @@ local function openPage(folder,p)
  assert(buffer.len(b)==p[2],"Incomplete chart page")
  return b
 end
-function M.apply(geo,t,folder,report)
+function M.apply(geo,t,folder,report,preloaded)
  assert(folder and geo.getSeed()==4401 and geo.getSeaLevel()==40,"Terrain chart mismatch")
  local largeMainland=geo.getMainlandHalf and geo.getMainlandHalf()>2400
  -- Profile 371 uses mechanism (b): deterministic sacred generation pinned to
@@ -278,6 +278,30 @@ function M.apply(geo,t,folder,report)
  -- the baked chart path unchanged.
  local generateProfile371Procedural=largeMainland and geo.isFreshWorld and geo.isFreshWorld()
  if not largeMainland then assert(geo.getWorldSize()==2400,"Wide chart mismatch") end
+ -- Only a verified menu launch with a new, empty slot can use this grid.
+ -- The revision remains old until the server accepts it. All other profiles
+ -- and restores clear the grid and follow their existing generation path.
+ if preloaded and generateProfile371Procedural and geo.getMainlandHalf()==4200
+  and geo.getWorldSize()==4200 and geo.getSacredSeed()==4401 then
+  local started=os.clock()
+  -- Check both distant coverage and the clear air above a former high ridge.
+  -- The original template has terrain at the origin too.
+  local function solid(x,y,z)
+   local mat,occ=t:ReadVoxels(Region3.new(v(x,y,z),v(x+4,y+4,z+4)),4)
+   return mat[1][1][1]~=air and mat[1][1][1]~=water and occ[1][1][1]>0
+  end
+  if solid(0,40,0) and solid(0,96,-9000) and not solid(400,200,0) then
+   geo.applyTerrainStyle(t)
+   t:SetAttribute("HKStartupTerrainCacheMs",math.floor((os.clock()-started)*1000+.5))
+   t:SetAttribute("HKLargeMainlandBackgroundFailures",0)
+   t:SetAttribute("HKLargeMainlandBackgroundReady",true)
+   t:SetAttribute("HKSacredTerrainMode","Profile371ProceduralFixedSubseed")
+   t:SetAttribute("HKSacredGenerationSeed",geo.getSacredSeed())
+   report(1,1)
+   return {seed=4401,cached=true}
+  end
+  warn("Fresh terrain grid missing, regenerating full chart")
+ end
  local function open(p) return openPage(folder,p) end
  local start=os.clock()
  local function yieldBudget()
