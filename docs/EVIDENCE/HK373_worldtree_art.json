@@ -1,0 +1,263 @@
+{
+  "schema": "heelkawn.world_tree_art.evidence/1",
+  "revision": "HK373",
+  "native_verified": true,
+  "generated_utc": "2026-12-31T13:12:11Z",
+  "sha": {
+    "baseline_commit": "e17c060",
+    "code_commits": [
+      "642c8be",
+      "06cc04f",
+      "af17f71"
+    ],
+    "canonical_place_sha256": "31da7eaf2830c0ad0872c7f60f3498f4878b6d3fdc49c01ef19bd5db3f1d569a",
+    "manifest_sha256": "25c824b24d908f470b68be6fe7058eb74293f08c165df236a2d77f486d895951",
+    "canonical_place_path": "Game/HeelKawn_315_BeyondTheVeil.rbxlx",
+    "manifest_path": "Game/MANIFEST_UNIFIED.json"
+  },
+  "release": {
+    "base_revision": "HK372",
+    "validated_revision": "HK373",
+    "candidate_verified_files": 899,
+    "runtime_verified_files": 898,
+    "launcher_check": "Verified 898 runtime files",
+    "promotion_rollback_backups": [
+      "Game/.release_backup/20261231-025642",
+      "Game/.release_backup/20261231-031514"
+    ],
+    "note": "Task 1 and Task 2 each ran REBUILD_CURRENT -> candidate verify 899 -> PROMOTE_CANDIDATE -> launch_unified --check 898. Task 3 is an Art/REVIEW.md proposal only and changed no release files."
+  },
+  "world_name": "HK373-WTD",
+  "world": {
+    "name": "HK373-WTD",
+    "fresh": true,
+    "role": "Task 1 visual acceptance and Task 2 temperate site acceptance; final evidence world",
+    "profile_layout": 371,
+    "mainland_half": 4200,
+    "world_seed": 4401,
+    "sacred_seed": 4401,
+    "sacred_policy": "Profile371FixedSubseed",
+    "terrain_revision": 15,
+    "tick": 6475,
+    "generation": 64,
+    "tick_note": "Live server snapshot at final metric collection; simulation continued while captures were taken.",
+    "verified_tick": 6436,
+    "terrain_generation": {
+      "calls": 17331,
+      "completed": 17331,
+      "voxels": 765673360,
+      "maxHostMs": 161.1
+    },
+    "startup_error": "",
+    "world_tree_status": "Built - physical landmark; political integration pending",
+    "base": "0, 50.499969482421875, -840",
+    "summit": "0, 1398.219970703125, -840",
+    "entry": "537.4011840820312, 49.453094482421875, -1377.401123046875"
+  },
+  "rod_counts": {
+    "trunk_sections": 3,
+    "primary_boughs": 8,
+    "bough_whorls": 2,
+    "total_structural_presentation_rods": 13,
+    "note": "3 full-height overlapping trunk_geom spans form the braided continuous trunk; 2 branches_geom whorls carry the 8 named primary-bough sectors/anchors."
+  },
+  "canopy_counts": {
+    "canopy_anchors": 8,
+    "canopy_meshes": 16,
+    "leaves_per_anchor": 2,
+    "floating_blobs": 0,
+    "crown_width_studs": 986.382568359375,
+    "crown_width_ratio": 0.7922751553087349
+  },
+  "root_counts": {
+    "primary_roots": 10,
+    "secondary_roots": 20,
+    "root_sections": 70,
+    "root_contact": "ground+0.60 bottom clearance per section; persistent ModelStreamingMode on OrganicRootGarden; 70/70 replicated to client"
+  },
+  "composition": {
+    "presentation_source": "GreatwoodMeshComposition",
+    "presentation_revision": 373,
+    "mesh_components": {
+      "trunk": "trunk_geom",
+      "boughs": "branches_geom",
+      "canopy": "leaves_geom",
+      "roots": "trunk_geom"
+    },
+    "trunk_height_studs": 1245,
+    "visual_top_y": 1378.1065673828125,
+    "trunk_sections": 3,
+    "primary_boughs": 8,
+    "bough_whorls": 2,
+    "canopy_anchors": 8,
+    "canopy_meshes": 16,
+    "primary_roots": 10,
+    "secondary_roots": 20,
+    "root_sections": 70
+  },
+  "civic_overlap_count": 0,
+  "civic_presentation": {
+    "suppressed_visuals": 2,
+    "unsuppressed_civic_overlaps": 0,
+    "unsuppressed_overlap_count": 0,
+    "ascent_colliders": 177,
+    "landing_guards": 56,
+    "ascent_segments": 120,
+    "trunk_core_can_collide": true,
+    "council_seats": 6,
+    "level_i_ii_preserved": true,
+    "resource_nodes_unchanged": true
+  },
+  "site_setting": {
+    "task": "Bias existing 52-site fresh-world search toward temperate/living grass; existing saves keep legacy order; refusal behavior preserved.",
+    "site_climate": "temperate",
+    "base_samples": 17,
+    "grass_or_leafy_grass_samples": 14,
+    "majority_grass_or_leafy_grass": true,
+    "sample_method": "center + 8 rays at radius 110 + 8 rays at radius 220 (Terrain-only raycasts; Grass/LeafyGrass counted).",
+    "fresh_world_only_bias": true,
+    "existing_save_order_unchanged": true,
+    "refusal_behavior": "returns scenicOnly with existing 'No safe World Tree site; existing world preserved' assertion unchanged",
+    "worldgeo_terrain_policy_touched": false
+  },
+  "sacred_identity": {
+    "contract": "HK372 fixed 50-ray sacred terrain identity",
+    "sample_count": 50,
+    "signature_hash": 1995289611,
+    "expected_signature_hash": 1995289611,
+    "match": true,
+    "method": "15 Sun island + 15 Moon island + 20 Amarith mask points at public coordinates; material plus Y rounded to 0.01; deterministic rolling hash (base 131 mod 2147483647).",
+    "anchors": {
+      "sun_anchor": "Limestone@402.00",
+      "moon_anchor": "Limestone@402.00",
+      "amarith_high": "Limestone@308.77",
+      "dream_center_public": {
+        "x": 0,
+        "z": -8620,
+        "radius": 1840,
+        "veilRadius": 2760
+      }
+    },
+    "landmarks": {
+      "Aelion": "Grass@86.00",
+      "Thalorien": "Grass@71.00",
+      "Lumathis": "Grass@90.00",
+      "Calanthera": "LeafyGrass@54.00",
+      "Vetharun": "Grass@104.00"
+    },
+    "keepers_on_dry_land": "8/8"
+  },
+  "native_validation": {
+    "task1_in_engine": {
+      "passed": true,
+      "fresh_world": "HK373-WTD",
+      "assertions": [
+        "Built physical landmark with no startup error",
+        "TrunkCore.CanCollide=true",
+        "177 ascent colliders",
+        "56 landing guards",
+        "0 unsuppressed civic overlaps",
+        "70 persistent root sections present on client",
+        "3/2/8/8/16/10/20/70 composition counts"
+      ]
+    },
+    "task2_site": {
+      "passed": true,
+      "fresh_world": "HK373-WTD",
+      "site_coordinates": "(0, -840)",
+      "site_climate": "temperate",
+      "grass_leafy_grass": "14/17",
+      "sacred_50ray_hash": 1995289611
+    },
+    "offline_regression_tests": {
+      "passed": true,
+      "suites": {
+        "TEST_HK373_WORLD_TREE.py": "3/3",
+        "TEST_HK373_SITE_BIAS.py": "3/3",
+        "TEST_SACRED_PROFILE_371.py": "7/7"
+      },
+      "known_environment_limit": "TEST_HK356.py remains unavailable on Windows because liblua5.4.so.0 is not installed; not a new failure."
+    }
+  },
+  "screenshots": {
+    "method": "Roblox Studio Play viewport captured from the Studio window with PrintWindow (occlusion-independent), Studio chrome cropped. Capture-time client-local clear daylight presentation lighting was used after simulation clock reached night; UI, precipitation streaks and static flow parts were disabled/hidden client-side only. No server state, terrain, attribution or save was modified.",
+    "files": [
+      {
+        "path": "docs/EVIDENCE/HK373/HK373_01_far_silhouette.png",
+        "bytes": 676366,
+        "sha256": "3db66a2433eb4b8b33d86f1394bc282c6c1fb0bed79a2170824a2776a27a1ec2",
+        "role": "far_silhouette",
+        "description": "Far silhouette: braided World Tree trunk, boughs, connected crown and radiating roots on the temperate grass-biased site."
+      },
+      {
+        "path": "docs/EVIDENCE/HK373/HK373_02_mid_approach.png",
+        "bytes": 727246,
+        "sha256": "bb0f23d8ce118ad19c6cb035c14243bf25770c612a29a237184b885a81be071d",
+        "role": "mid_approach",
+        "description": "Mid approach: full silhouette from the approach side showing taper, bough scaffolding, crown and grounded root base."
+      },
+      {
+        "path": "docs/EVIDENCE/HK373/HK373_03_base_walk_level.png",
+        "bytes": 903673,
+        "sha256": "43e19c13221ea521cc8f4bbe9bde64a415706090fb1314165ebf5ef04e663542",
+        "role": "base_walk_level",
+        "description": "Walk-level base view: trunk flare, Greatwood root sections meeting terrain at ground+0.60 and persistent root garden."
+      },
+      {
+        "path": "docs/EVIDENCE/HK373/HK373_04_crown.png",
+        "bytes": 935382,
+        "sha256": "c823158c0659b2b45747dce0afb51c064a74d4ea29656677a4997fb61b30e597",
+        "role": "crown",
+        "description": "Crown close view: all canopy clusters attached to named bough anchors with overlapping leaves_geom meshes, no floating blobs."
+      }
+    ]
+  },
+  "blender_proposal": {
+    "status": "PENDING Richard Torres creator review",
+    "approval": "pending",
+    "uploaded": false,
+    "imported_into_roblox": false,
+    "production_replaced": false,
+    "master_blend": "Art/WorldTree/Master/v01/WorldTree_Master_v01.blend",
+    "master_blend_sha256": "586c43221ed66db1134455f77b124813a966b5b67e40f97cc54e7fbe227acd1b",
+    "metadata_path": "Art/WorldTree/Master/v01/WorldTree_Master_v01_metadata.json",
+    "script": "Art/WorldTree/Master/v01/build_worldtree_master.py",
+    "script_sha256": "66143be13368cc229840e8ea81b8d8331492847b965443ba87cb11820c053027",
+    "lod0_triangles": 37432,
+    "lod1_triangles": 4768,
+    "collision_triangles": 1100,
+    "materials": [
+      "WT_Trunk_Bark",
+      "WT_Root_Bark",
+      "WT_Bough_Bark",
+      "WT_Collision_Proxy"
+    ],
+    "uv_layers": [
+      "UV_TrunkBark",
+      "UV_RootBark",
+      "UV_BoughBark"
+    ],
+    "previews": [
+      "WorldTree_Master_v01_turn_front.png",
+      "WorldTree_Master_v01_turn_side.png",
+      "WorldTree_Master_v01_turn_top.png",
+      "WorldTree_Master_v01_turn_perspective.png",
+      "WorldTree_Master_v01_scale_reference.png"
+    ],
+    "review_record": "Art/REVIEW.md — 2026-12-31 World Tree authored Blender master v01 — PENDING Richard Torres",
+    "note": "Proposal v01 only. Richard must review the .blend AND preview screenshots before any upload, import or production replacement."
+  },
+  "honest_caveats": [
+    "Native in-engine composition is presentation-only and uses approved Greatwood meshes: 3 full-height overlapping trunk_geom spans (not stacked repeats), 2 branches_geom whorls carrying 8 named bough sectors/anchors, 16 attached leaves_geom clusters (2 per anchor) and 70 trunk_geom root sections (10 primary + 20 secondary ridges).",
+    "Crown width ratio is 0.792 of trunk height (upper edge of the 0.6-0.8 target); visual top is below the preserved summit datum but above the prior baseline foliage top.",
+    "Site bias is applied only to fresh-world search ordering; existing saves retain the legacy candidate order and no save migration or terrain/material policy edit was made. The chosen fresh site reports 14/17 Grass/LeafyGrass base samples while wider terrain beyond the base continues to show rocky/snowy highland transition in the far capture.",
+    "Sacred identity was verified by native exact 50-ray hash 1995289611 and anchor values plus offline profile-371 tests; the full 45-check SacredAlignmentAudit script was not rerun end-to-end on WTD, though all core anchor/landmark/keeper values matched HK372.",
+    "Screenshot captures used client-local clear daytime presentation lighting and client-side UI/precipitation/flow suppression after the live world clock had advanced to night; no server simulation/save/terrain values were changed by the capture setup. The fixed precipitation streak was a client-local weather drop near the camera, hidden only in the screenshot client.",
+    "Blender v01 master is a proposal only: no upload, no Roblox import, no replacement of the in-engine Greatwood composition. It includes trunk, root flare and primary boughs (no full leaf canopy); procedural bark textures are tiling maps and bump/height shading is authored for the .blend.",
+    "Offline TEST_HK356.py was not runnable on this Windows host because liblua5.4.so.0 is absent (known environment limitation); the three HK373/HK372 targeted suites passed 13/13."
+  ],
+  "limitations_next": [
+    "Richard Torres artistic approval of the in-engine Greatwood presentation and of the Blender master v01 (.blend + screenshots) remains pending.",
+    "No asset upload/import should occur until creator approval; no saves were migrated."
+  ]
+}

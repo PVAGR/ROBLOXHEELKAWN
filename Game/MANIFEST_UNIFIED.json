@@ -2,7 +2,7 @@
   "correspondence": 347,
   "canonical_place": "HeelKawn_315_BeyondTheVeil.rbxlx",
   "normal_launcher": "START_HEELKAWN.bat",
-  "native_verified": false,
+  "native_verified": true,
   "source_sha256": {
     "ReplicatedStorage/Shared/HeelKawnArchitectureKit": "ef925ea654ffdb6d132b93d45850f3bdc365ce9b2d0213c4318b52d76feadae8",
     "ReplicatedStorage/Shared/HeelKawnSimulationLedger": "1874ac31ba4aa1d290bda05f42837c6acf03f5b8cb21aa6a7569208492955ae1",
@@ -990,5 +990,5 @@
   "candidate_sha256": "31da7eaf2830c0ad0872c7f60f3498f4878b6d3fdc49c01ef19bd5db3f1d569a",
   "bridge_disabled": false,
   "prior_manifest": "MANIFEST_UNIFIED.json",
-  "development_revision": "HK372"
+  "development_revision": "HK373"
 }
