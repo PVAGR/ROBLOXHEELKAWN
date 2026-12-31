@@ -361880,11 +361880,13 @@ local function smooth(a,b,t)
  t=math.clamp((t-a)/(b-a),0,1); return t*t*(3-2*t)
 end
 -- Pure camera-zone evaluation; the server independently enforces physical entry.
-local function veilTargets(d,allowed)
+local function veilTargets(d,allowed,veilD)
  local core=allowed and (.06+.94*(1-smooth(1.20,1.30,d))) or .06
  local ring=smooth(1.08,1.23,d)*(1-smooth(1.38,1.54,d))
  local cloud=allowed and ring or math.max(ring,1-smooth(1.10,1.35,d))
- local dream=allowed and (1-smooth(1.08,1.17,d)) or 0
+ -- Amarith's unique atmosphere starts inside the veil radius returned by
+ -- WorldGeo.getDreamRegion(), not from a separate hardcoded world position.
+ local dream=allowed and (1-smooth(.72,.82,veilD or d*2/3)) or 0
  return core,cloud,dream
 end
 -- Fog is based on geography, not hazard severity or the secret channel.
@@ -361920,10 +361922,11 @@ local function refreshGeometry()
  local x=Workspace:GetAttribute("HeelKawnDreamX")
  local z=Workspace:GetAttribute("HeelKawnDreamZ")
  local r=Workspace:GetAttribute("HeelKawnDreamR")
+ local veil=Workspace:GetAttribute("HeelKawnDreamVeilR") or (type(r)=="number" and r*1.5 or nil)
  local sea=Workspace:GetAttribute("HeelKawnDreamSea") or 40
  if type(x)~="number" or type(z)~="number" or type(r)~="number" or r<=0 then return end
- if geometry and geometry.x==x and geometry.z==z and geometry.r==r and geometry.sea==sea then return end
- geometry={x=x,z=z,r=r,sea=sea}
+ if geometry and geometry.x==x and geometry.z==z and geometry.r==r and geometry.veil==veil and geometry.sea==sea then return end
+ geometry={x=x,z=z,r=r,veil=veil,sea=sea}
  fogFolder:ClearAllChildren(); table.clear(emitters); table.clear(walls); showFog=false
  -- A tall offshore annulus: the land and interior are NOT fog-filled.
  -- Solid-looking visual core is client-only and non-collidable. Soft clouds
@@ -361948,7 +361951,7 @@ local function refreshGeometry()
   end
  end
 end
-for _,name in ipairs({"HeelKawnDreamX","HeelKawnDreamZ","HeelKawnDreamR","HeelKawnDreamSea"}) do
+for _,name in ipairs({"HeelKawnDreamX","HeelKawnDreamZ","HeelKawnDreamR","HeelKawnDreamVeilR","HeelKawnDreamSea"}) do
  Workspace:GetAttributeChangedSignal(name):Connect(refreshGeometry)
 end
 refreshGeometry()
@@ -362014,7 +362017,9 @@ RunService:BindToRenderStep("HeelKawnLocalLighting",Enum.RenderPriority.Camera.V
    if onLand then seaTarget=0 end
   end
   local dx,dz=pos.X-geometry.x,pos.Z-geometry.z
-  local d=math.sqrt(dx*dx+dz*dz)/geometry.r
+  local distance=math.sqrt(dx*dx+dz*dz)
+  local d=distance/geometry.r
+  local veilDistance=distance/math.max(1,geometry.veil or geometry.r*1.5)
   local bestowed=player:GetAttribute("HeelKawnBestowed")==true
   local observer=player:GetAttribute("HeelKawnObserverMode")==true and camera.CameraType==Enum.CameraType.Scriptable
   local allowed=bestowed or observer
@@ -362031,7 +362036,7 @@ RunService:BindToRenderStep("HeelKawnLocalLighting",Enum.RenderPriority.Camera.V
   -- Fade the opaque core as the permitted camera crosses its inner edge.
   -- Ordinary cameras cannot expose the realm merely by zooming past the wall.
   local core
-  core,cloudTarget,dreamTarget=veilTargets(d,allowed)
+  core,cloudTarget,dreamTarget=veilTargets(d,allowed,veilDistance)
   for _,w in ipairs(walls) do if math.abs(w.Transparency-core)>.015 then w.Transparency=core end end
  end
  fogBlend=lerp(fogBlend,cloudTarget,step); dreamBlend=lerp(dreamBlend,dreamTarget,step)
@@ -362057,9 +362062,12 @@ RunService:BindToRenderStep("HeelKawnLocalLighting",Enum.RenderPriority.Camera.V
  local moonFill=moon*lunarWeather
  local nightAmbient=Color3.fromRGB(70,78,101):Lerp(Color3.fromRGB(64,77,104),moonFill):Lerp(Color3.fromRGB(87,108,143),localMoon*.72)
  local nightOutdoor=Color3.fromRGB(85,98,121):Lerp(Color3.fromRGB(108,132,174),moonFill):Lerp(Color3.fromRGB(145,175,213),localMoon*.75)
- local dreamAmbient=Color3.fromRGB(155,150,136):Lerp(Color3.fromRGB(123,146,181),moonFill)
- local dreamOutdoor=Color3.fromRGB(188,181,158):Lerp(Color3.fromRGB(149,174,211),moonFill)
- brightness=lerp(brightness,lerp((0.86+1.54*day+.52*moon+.24*localMoon)*dim,(0.90+1.75*day+.16*moon),dreamBlend),step)
+ -- Distinct Amarith atmosphere: pale turquoise light, periwinkle ambient
+ -- shadow and violet night fill, while terrain material colors stay global
+ -- and natural (EnvironmentAlignment.applyTerrain is never overridden here).
+ local dreamAmbient=Color3.fromRGB(143,169,172):Lerp(Color3.fromRGB(122,143,185),moonFill)
+ local dreamOutdoor=Color3.fromRGB(187,199,195):Lerp(Color3.fromRGB(154,172,209),moonFill)
+ brightness=lerp(brightness,lerp((0.86+1.54*day+.52*moon+.24*localMoon)*dim,(0.91+1.77*day+.16*moon),dreamBlend),step)
  ambient=ambient:Lerp(nightAmbient:Lerp(Color3.fromRGB(92,98,108),day*dim):Lerp(dreamAmbient,dreamBlend),step)
  outdoor=outdoor:Lerp(nightOutdoor:Lerp(Color3.fromRGB(134,130,120),day*dim):Lerp(dreamOutdoor,dreamBlend),step)
  -- The existing water shader handles reflections; no artificial glowing slabs.
@@ -362068,7 +362076,7 @@ RunService:BindToRenderStep("HeelKawnLocalLighting",Enum.RenderPriority.Camera.V
  if math.abs(Workspace.Terrain.WaterReflectance-waterReflectance)>.002 then Workspace.Terrain.WaterReflectance=waterReflectance end
  local baseFog=Color3.fromRGB(48,59,80):Lerp(Color3.fromRGB(198,211,224),day)
  local seaColor=Color3.fromRGB(73,91,111):Lerp(Color3.fromRGB(188,211,224),day)
- fogColor=fogColor:Lerp(baseFog:Lerp(Color3.fromRGB(235,239,232),dreamBlend):Lerp(seaColor,seaBlend):Lerp(Color3.fromRGB(218,229,237),fogBlend),step)
+ fogColor=fogColor:Lerp(baseFog:Lerp(Color3.fromRGB(213,231,228),dreamBlend):Lerp(seaColor,seaBlend):Lerp(Color3.fromRGB(218,229,237),fogBlend),step)
  density=lerp(density,lerp(lerp(wet and 0.32 or 0.19,0.12,dreamBlend),0.75,fogBlend),step)
  haze=lerp(haze,lerp(lerp(wet and 1.65 or 1.25,0.35,dreamBlend),4.2,fogBlend),step)
  glare=lerp(glare,lerp(wet and 0 or 0.22*day,0.20,dreamBlend)*(1-fogBlend),step)
@@ -362076,15 +362084,15 @@ RunService:BindToRenderStep("HeelKawnLocalLighting",Enum.RenderPriority.Camera.V
  local seaEnd=weather=="storm" and 115 or weather=="rain" and 155 or 210
  local targetEnd=math.exp(lerp(lerp(lerp(math.log(baseEnd),math.log(100000),dreamBlend),math.log(seaEnd),seaBlend),math.log(65),fogBlend))
  fogEnd=math.exp(lerp(math.log(math.max(1,fogEnd)),math.log(targetEnd),step)); fogStart=lerp(fogStart,lerp(lerp(wet and 20 or 100,18,seaBlend),0,fogBlend),step)
- Lighting.ColorShift_Top=Color3.fromRGB(120,148,196):Lerp(Color3.fromRGB(255,236,198),day*dim):Lerp(Color3.fromRGB(255,244,218),dreamBlend)
- Lighting.ColorShift_Bottom=Color3.fromRGB(48,60,82):Lerp(Color3.fromRGB(82,102,120),day)
+ Lighting.ColorShift_Top=Color3.fromRGB(120,148,196):Lerp(Color3.fromRGB(255,236,198),day*dim):Lerp(Color3.fromRGB(164,214,207),dreamBlend)
+ Lighting.ColorShift_Bottom=Color3.fromRGB(48,60,82):Lerp(Color3.fromRGB(82,102,120),day):Lerp(Color3.fromRGB(108,110,170),dreamBlend)
  Lighting.ExposureCompensation=0.02+0.03*day; Lighting.ClockTime=clock; Lighting.Brightness=brightness; Lighting.Ambient=ambient; Lighting.OutdoorAmbient=outdoor
  Lighting.FogColor=fogColor; Lighting.FogStart=math.min(fogStart,fogEnd-1); Lighting.FogEnd=fogEnd
  atmosphere.Density=density; atmosphere.Haze=haze; atmosphere.Color=fogColor
- atmosphere.Decay=Color3.fromRGB(120,140,160):Lerp(Color3.fromRGB(205,215,224),fogBlend); atmosphere.Glare=glare
- grade.Brightness=0.02+0.04*dreamBlend-0.035*fogBlend; grade.Contrast=0.09+0.03*dreamBlend-0.08*fogBlend
- grade.Saturation=0.14+0.12*dreamBlend-0.5*fogBlend-0.12*seaBlend
- grade.TintColor=Color3.fromRGB(255,249,238):Lerp(Color3.fromRGB(212,226,255),moonFill*0.35*(1-dreamBlend)):Lerp(Color3.fromRGB(228,235,255),dreamBlend):Lerp(Color3.fromRGB(228,235,240),fogBlend)
+ atmosphere.Decay=Color3.fromRGB(120,140,160):Lerp(Color3.fromRGB(125,151,171),dreamBlend):Lerp(Color3.fromRGB(205,215,224),fogBlend); atmosphere.Glare=glare
+ grade.Brightness=0.02+0.05*dreamBlend-0.035*fogBlend; grade.Contrast=0.09+0.04*dreamBlend-0.08*fogBlend
+ grade.Saturation=0.14+0.15*dreamBlend-0.5*fogBlend-0.12*seaBlend
+ grade.TintColor=Color3.fromRGB(255,249,238):Lerp(Color3.fromRGB(212,226,255),moonFill*0.35*(1-dreamBlend)):Lerp(Color3.fromRGB(202,222,255),dreamBlend):Lerp(Color3.fromRGB(228,235,240),fogBlend)
 end)
 -- 041: animate moving whitewater along the server-generated cascade, locally only.
 local flowFolder=Instance.new('Folder');flowFolder.Name='HeelKawnCascadeFlowLocal';flowFolder.Parent=Workspace
@@ -391560,11 +391568,16 @@ siteScale=mainlandHalf>2400 and math.sqrt(3) or 1
 WorldGeo.init(Config.WORLD_SEED, { worldSize = mainlandHalf>2400 and mainlandHalf*2 or Config.WORLD_SIZE, mainlandHalf = mainlandHalf, freshWorld = not (WorldSave.preloaded and WorldSave.preloaded.found) })
 Construction.setWorldRange(mainlandHalf)
 Workspace:SetAttribute("HKMainlandHalf",mainlandHalf)
+Workspace:SetAttribute("HKWorldSeed",WorldGeo.getSeed())
+Workspace:SetAttribute("HKFreshWorld",WorldGeo.isFreshWorld())
+if WorldGeo.getSacredSeed then Workspace:SetAttribute("HKSacredGenerationSeed",WorldGeo.getSacredSeed()) end
+if WorldGeo.getSacredGenerationPolicy then Workspace:SetAttribute("HKSacredGenerationPolicy",WorldGeo.getSacredGenerationPolicy()) end
 do
  local dream=WorldGeo.getDreamRegion()
  Workspace:SetAttribute("HeelKawnDreamX",dream.x)
  Workspace:SetAttribute("HeelKawnDreamZ",dream.z)
  Workspace:SetAttribute("HeelKawnDreamR",dream.radius)
+ Workspace:SetAttribute("HeelKawnDreamVeilR",dream.veilRadius)
  Workspace:SetAttribute("HeelKawnDreamSea",WorldGeo.getSeaLevel())
 end
 -- Rev 3: material blending pass (meadows, riverbank mud, varied mountain
@@ -391584,7 +391597,7 @@ if HKRange.isLargeMainland(HKDiag.rangeLayout) then TERRAIN_REV=15 end
 Workspace:SetAttribute("HeelKawnStartup","Charting the mainland, outer seas and Amarith")
 if Workspace.Terrain:GetAttribute("HeelKawnSeed")~=WorldGeo.getSeed() or Workspace.Terrain:GetAttribute("HeelKawnTerrainRev")~=TERRAIN_REV then
  local loader=require(ServerStorage.HeelKawn.TerrainStrips)
- Workspace:SetAttribute("HeelKawnTerrainPath","Wide chart with Amarith palette")
+ Workspace:SetAttribute("HeelKawnTerrainPath",HKRange.isLargeMainland(HKDiag.rangeLayout) and "Profile 371 procedural sacred subseed" or "Wide chart with Amarith palette")
  local genStats=loader.apply(WorldGeo,Workspace.Terrain,ServerStorage.HK294Terrain,function(n,total)
   Workspace:SetAttribute("HeelKawnRegionProgress",n/total)
  end)
@@ -422329,6 +422342,7 @@ do
 	Workspace:SetAttribute("HeelKawnDreamX", dream.x)
 	Workspace:SetAttribute("HeelKawnDreamZ", dream.z)
 	Workspace:SetAttribute("HeelKawnDreamR", dream.radius)
+	Workspace:SetAttribute("HeelKawnDreamVeilR", dream.veilRadius)
 	local veilStage = {}  -- person -> "warned" | "pushed"
 	local function veilTell(person, message)
 		if person.player and person.player.Parent and civDataEvent then
@@ -431562,6 +431576,10 @@ local WorldGeo = {}
 local Range315=require(script.Parent.GreatRange)
 local LARGE_MAINLAND_PROFILE=371
 local LARGE_MAINLAND_HALF=4200
+-- D1: profile-371 sacred geography is deterministic and independent of the
+-- mutable mainland seed. Keep the canonical value so existing fresh-world
+-- terrain and the legacy fixed-chart look remain as close as possible.
+local SACRED_GENERATION_SEED=4401
 
 local state = {
 	seed = 1,
@@ -431573,6 +431591,13 @@ local state = {
 	mountainHeight = 90,
 	initialized = false,
 }
+
+local function isProfile371()
+	return state.mainlandHalf and state.mainlandHalf>2400
+end
+local function sacredSeed()
+	return isProfile371() and SACRED_GENERATION_SEED or state.seed
+end
 
 -- ============================================================
 -- DETERMINISTIC NOISE
@@ -431761,7 +431786,8 @@ function WorldGeo.climateAt(x, z)
  if Range315.outerContains(x,z) then return z<0 and "winter" or "jungle" end
  local sx,sz=sacredChart(x,z)
  local seed=state.seed
- if dreamMask(sx,sz,seed)>0.35 then return "dreaming" end
+ local sseed=sacredSeed()
+ if dreamMask(sx,sz,sseed)>(isProfile371() and 0 or 0.35) then return "dreaming" end
  for _,cm in ipairs(CELESTIAL_MOUNTAINS) do
   if (sx-cm.x)^2+(sz-cm.z)^2<CELESTIAL_RADIUS^2 then return "celestial" end
  end
@@ -431821,6 +431847,14 @@ function WorldGeo.getSeed()
 	return state.seed
 end
 
+function WorldGeo.getSacredSeed()
+	return sacredSeed()
+end
+
+function WorldGeo.getSacredGenerationPolicy()
+	return isProfile371() and "Profile371FixedSubseed" or "LegacyWorldSeed"
+end
+
 function WorldGeo.getWorldSize()
 	return state.mainlandHalf and state.mainlandHalf>2400 and state.mainlandHalf or state.worldSize*2
 end
@@ -431836,19 +431870,20 @@ function WorldGeo.heightAt(x, z)
   local h=Range315.outerHeight(x,z,state.seed)
   if h then return h end
  end
- local originalX,originalZ=x,z
+	local originalX,originalZ=x,z
  local sacredX,sacredZ=sacredChart(x,z)
  x,z=chart(x,z)
 	local S = state
 	local seed = S.seed
+	local sseed = sacredSeed()
 
 	local cmask = state.mainlandHalf and state.mainlandHalf>2400 and continentMask(x, z, seed, S.worldSize) or continentMask(x, z, seed, S.worldSize)
-	local dmask = dreamMask(sacredX, sacredZ, seed)
+	local dmask = dreamMask(sacredX, sacredZ, sseed)
 	local mask = math.max(cmask, dmask)
 
  local h=S.seaLevel-16
  if dmask>0 then
-  h=dreamHeight(sacredX,sacredZ,seed,S.seaLevel,dmask)
+  h=dreamHeight(sacredX,sacredZ,sseed,S.seaLevel,dmask)
  elseif cmask>0 then
 	-- Rolling hills across the land
 	local hills = (fbm(x, z, seed + 23, 4, 0.009) - 0.5) * 2 * S.hillHeight
@@ -431897,11 +431932,11 @@ function WorldGeo.heightAt(x, z)
    local massif=1-smoothstep(CELESTIAL_PLATEAU,315,r)
    local shelf=S.seaLevel+34
    local oldX=x-(cm.x>0 and 750 or -750)
-   local ripple=(fbm(oldX,z,seed+1141,3,0.011)-0.5)*8
+   local ripple=(fbm(oldX,z,sseed+1141,3,0.011)-0.5)*8
    local envelope=smoothstep(70,125,r)*(1-smoothstep(245,315,r))
    h=h+(shelf+ripple-h)*apron
    h=h+(CELESTIAL_PEAK_Y-h)*massif
-   h=h+envelope*(fbm(oldX,z,seed+1171,3,0.018)-0.5)*44
+   h=h+envelope*(fbm(oldX,z,sseed+1171,3,0.018)-0.5)*44
    h=math.min(h,CELESTIAL_PEAK_Y)
 		end
 	end
@@ -431939,7 +431974,7 @@ end
 
 --- True inside the dreaming island.
 function WorldGeo.dreamAt(x, z)
- local scale=sacredWorldScale();return dreamMask(x/scale, z/scale, state.seed) > 0.5
+ local scale=sacredWorldScale();return dreamMask(x/scale, z/scale, sacredSeed()) > 0.5
 end
 
 --- The veil: 0 deep inside the island, 1 beyond its outer ring.
@@ -431963,11 +431998,14 @@ end
 function WorldGeo.maritimeHazard(x,z)
  if WorldGeo.heightAt(x,z)>=state.seaLevel-1 then return 0,0,0 end
  local scale=sacredWorldScale();x,z=x/scale,z/scale
+ -- x,z are now in sacred-chart coordinates; compare them to the chart-space
+ -- world half rather than the public profile-371 half (4200).
+ local internalHalf=WorldGeo.getWorldSize()/scale
 
  local dx,dz=x-DREAM_CENTER.x,z-DREAM_CENTER.z
  local d=math.sqrt(dx*dx+dz*dz)/DREAM_RADIUS
  -- The same single protected channel extends all the way across the northern sea.
- if WorldGeo.amarithLane(x*2,z*2) and dz>0 and z < -state.worldSize+80 then return 0,0,0 end
+ if WorldGeo.amarithLane(x*scale,z*scale) and dz>0 and z < -internalHalf+80 then return 0,0,0 end
  local best,ox,oz=0,0,0
  local function consider(f,a,b)
   if f>best then best=f; ox=a; oz=b end
@@ -431976,9 +432014,9 @@ function WorldGeo.maritimeHazard(x,z)
   consider(smoothstep(0.72,0.98,d)*(1-smoothstep(1.43,1.58,d)),dx/math.max(1,d*DREAM_RADIUS),dz/math.max(1,d*DREAM_RADIUS))
  end
  -- Dangerous northern passage, not merely a ring next to the Veil.
- if z < -state.worldSize*.85 and dz>0 and continentMask(x,z,state.seed,state.worldSize)<.35 then
+ if z < -internalHalf*.85 and dz>0 and continentMask(x,z,state.seed,internalHalf)<.35 then
   local cross=1-smoothstep(650,1100,math.abs(x))
-  local along=smoothstep(state.worldSize*.85,state.worldSize+140,-z)*(1-smoothstep(DREAM_RADIUS*1.20,DREAM_RADIUS*1.65,dz)*0.12)
+  local along=smoothstep(internalHalf*.85,internalHalf+140,-z)*(1-smoothstep(DREAM_RADIUS*1.20,DREAM_RADIUS*1.65,dz)*0.12)
   consider(cross*along,dx/math.max(1,d*DREAM_RADIUS),dz/math.max(1,d*DREAM_RADIUS))
  end
  for _,m in ipairs(CELESTIAL_MOUNTAINS) do
@@ -431987,9 +432025,9 @@ function WorldGeo.maritimeHazard(x,z)
    consider(smoothstep(410,550,rr)*(1-smoothstep(880,1010,rr)),ax/rr,az/rr)
   end
   local sign=m.x>0 and 1 or -1;local inward=sign*x
-  if inward>state.worldSize*.85 and inward<math.abs(m.x) and continentMask(x,z,state.seed,state.worldSize)<.35 then
+  if inward>internalHalf*.85 and inward<math.abs(m.x) and continentMask(x,z,state.seed,internalHalf)<.35 then
    local cross=1-smoothstep(540,880,math.abs(z-m.z))
-   local along=smoothstep(state.worldSize*.85,state.worldSize+150,inward)
+   local along=smoothstep(internalHalf*.85,internalHalf+150,inward)
    consider(cross*along,ax/math.max(1,rr),az/math.max(1,rr))
   end
  end
@@ -432121,7 +432159,8 @@ end
 -- The wide chart is a fixed seed height cache. Keep its geometry and use a
 -- deterministic, region-scoped surface policy on both generation and repaint.
 function WorldGeo.amarithChartContains(x,z)
- return (x-DREAM_CENTER.x*2)^2+(z-DREAM_CENTER.z*2)^2 <= (DREAM_RADIUS*2*1.18)^2
+ local scale=sacredWorldScale()
+ return (x-DREAM_CENTER.x*scale)^2+(z-DREAM_CENTER.z*scale)^2 <= (DREAM_RADIUS*scale*1.18)^2
 end
 function WorldGeo.amarithChartSurface(x,z,height,slope,original)
  if height<=state.seaLevel or not WorldGeo.amarithChartContains(x,z) then return original end
@@ -432309,25 +432348,29 @@ local half=S.mainlandHalf or S.worldSize
 					local wz = (minVZ + gj - 1 + 0.5) * VOXEL_RES
 					local rel = h - S.seaLevel
 					local climate = WorldGeo.climateAt(wx, wz)
-					local meadow = fbm(wx, wz, seed + 211, 3, 0.013)
-					local stoneKind = fbm(wx, wz, seed + 223, 2, 0.008)
-					local snowLine = 62 + (fbm(wx, wz, seed + 227, 2, 0.02) - 0.5) * 16
-					local dryness = fbm(wx, wz, seed + 239, 3, 0.006)
-					local duneRipple = fbm(wx, wz, seed + 241, 2, 0.045)
-                    local aquifer=math.abs(fbm(wx,wz,seed+719,3,0.004)-0.5)<0.055
-                    local aquiferTop=-24-math.floor(fbm(wx,wz,seed+727,2,0.003)*5)*4
-                    local caveField=fbm(wx,wz,seed+731,3,0.018)
-                    local caveTop=-8-math.floor(fbm(wx,wz,seed+733,2,0.007)*5)*4
-                    local deepCave=fbm(wx,wz,seed+739,3,0.014)
-                    local deepTop=-64-math.floor(fbm(wx,wz,seed+743,2,0.009)*4)*4
+					local colSeed = (isProfile371() and (climate=="dreaming" or climate=="celestial")) and SACRED_GENERATION_SEED or seed
+					local meadow = fbm(wx, wz, colSeed + 211, 3, 0.013)
+					local stoneKind = fbm(wx, wz, colSeed + 223, 2, 0.008)
+					local snowLine = 62 + (fbm(wx, wz, colSeed + 227, 2, 0.02) - 0.5) * 16
+					local dryness = fbm(wx, wz, colSeed + 239, 3, 0.006)
+					local duneRipple = fbm(wx, wz, colSeed + 241, 2, 0.045)
+                    local aquifer=math.abs(fbm(wx,wz,colSeed+719,3,0.004)-0.5)<0.055
+                    local aquiferTop=-24-math.floor(fbm(wx,wz,colSeed+727,2,0.003)*5)*4
+                    local caveField=fbm(wx,wz,colSeed+731,3,0.018)
+                    local caveTop=-8-math.floor(fbm(wx,wz,colSeed+733,2,0.007)*5)*4
+                    local deepCave=fbm(wx,wz,colSeed+739,3,0.014)
+                    local deepTop=-64-math.floor(fbm(wx,wz,colSeed+743,2,0.009)*4)*4
 					local surfaceMat
-					if rel < 2.5 then
+					if climate == "dreaming" then
+						-- Every northern Dream/Amarith surface is routed through the
+						-- living Amarith vocabulary: Sand shores, Grass/LeafyGrass
+						-- lowlands, and Limestone ivory heights.
+						surfaceMat = WorldGeo.amarithSurface(rel, slope, meadow)
+					elseif rel < 2.5 then
 						-- Shores and lake beds: frozen glass under the winter sky;
 						-- wind-rippled dune sand with sandstone ribs elsewhere
 						if climate == "winter" then
 							surfaceMat = Enum.Material.Ice
-						elseif climate == "dreaming" then
-							surfaceMat = Enum.Material.Sand
 						elseif duneRipple > 0.55 or stoneKind > 0.62 then
 							surfaceMat = Enum.Material.Sandstone
 						else
@@ -432367,8 +432410,6 @@ local half=S.mainlandHalf or S.worldSize
 								surfaceMat = Enum.Material.Grass
 							end
 
-					elseif climate == "dreaming" then
-                        surfaceMat = WorldGeo.amarithSurface(rel, slope, meadow)
 					elseif dryness > 0.64 and slope < 0.45 and rel > 6 and rel < 30
 						and WorldGeo.riverProximity(wx, wz) < 0.1
 						and math.sqrt(wx * wx + wz * wz) > 130 then
@@ -432384,14 +432425,20 @@ local half=S.mainlandHalf or S.worldSize
 						surfaceMat = Enum.Material.Grass
 					end
 
+					-- Profile-371 stone/snow cliffs keep their natural surface cap
+					-- through the top two voxels, preventing exposed soil seams on
+					-- steep highland columns. Lowland grass policy is unchanged.
+					local protectStone = isProfile371() and (rel > 42 or slope > 0.85)
+
 					local preserveColumn=originalM and not nearRegion(wx,wz,0)
                     local surfY = math.floor(h / VOXEL_RES)
 					for y = yv0, topV - 1 do
 						local bottom = y * VOXEL_RES
 						local occ = math.clamp((h - bottom) / VOXEL_RES, 0, 1)
 						local mat
-						if occ > 0 then
-							if y == surfY or ((climate == "dreaming" or climate == "celestial") and y >= surfY - 2) then
+							if occ > 0 then
+								if y == surfY or ((climate == "dreaming" or climate == "celestial") and y >= surfY - 2)
+									or (protectStone and y >= surfY - 2) then
                                 -- Full surface cap prevents voxel blending with exposed brown ground.
                                 mat = surfaceMat
 								elseif y >= surfY - 2 then
@@ -438792,6 +438839,35 @@ local function buildDreamCountry(model,natureRoot,heartTop)
  if not sy then spring:SetAttribute("PlacementStatus","No exposed ground");return end
  makeVerticalCylinder(Vector3.new(sx,sy+.2,sz),.6,17,Enum.Material.Marble,pearl,spring,"SpringBasin",true)
  local water=makeVerticalCylinder(Vector3.new(sx,sy+.6,sz),.25,14,Enum.Material.Glass,Color3.fromRGB(119,210,231),spring,"AetheraSpringSurface",false);water.Transparency=.2
+ -- HK344/HK354 presentation evidence: retain the established turquoise,
+ -- periwinkle and violet foliage/petal palette in fresh profile-371 worlds.
+ local function colorKey(color)
+  return string.format("%d:%d:%d",math.floor(color.R*255+.5),math.floor(color.G*255+.5),math.floor(color.B*255+.5))
+ end
+ local petalPalette={}
+ for _,district in ipairs(Nature.districts) do for _,color in ipairs(district.petals) do petalPalette[colorKey(color)]=true end end
+ local emittedPetals,petalParts={},0
+ for _,part in ipairs(groundCover:GetDescendants()) do
+  if part:IsA("BasePart") and part.Name=="BlossomPetal" then
+   emittedPetals[colorKey(part.Color)]=true;petalParts=petalParts+1
+  end
+ end
+ local tintedMeshes,tintedWedges,tintedColors=0,0,{}
+ for _,part in ipairs(natureRoot:GetDescendants()) do
+  if part:IsA("MeshPart") and (part.Name=="WoodlandLeafMesh" or part.Name=="EternalLeafBladeMesh" or part.Name=="AmrathLeafMesh") then
+   tintedMeshes=tintedMeshes+1;tintedColors[colorKey(part.Color)]=true
+  elseif part:IsA("WedgePart") and (part.Name=="WoodlandLeaf" or part.Name=="EternalLeafBlade" or part.Name=="AmrathLeaf") then
+   tintedWedges=tintedWedges+1;tintedColors[colorKey(part.Color)]=true
+  end
+ end
+ local function countColors(set) local total=0;for _ in pairs(set) do total=total+1 end;return total end
+ model:SetAttribute("AmarithFoliageTintFamilies",#Nature.Forest)
+ model:SetAttribute("AmarithBlossomPaletteCount",countColors(petalPalette))
+ model:SetAttribute("AmarithEmittedPetalColors",countColors(emittedPetals))
+ model:SetAttribute("AmarithEmittedPetalParts",petalParts)
+ model:SetAttribute("AmarithTintedFoliageMeshes",tintedMeshes)
+ model:SetAttribute("AmarithTintedFoliageWedges",tintedWedges)
+ model:SetAttribute("AmarithTintedFoliageColors",countColors(tintedColors))
 
 
 end
@@ -443525,7 +443601,10 @@ end
 function M.apply(geo,t,folder,report)
  assert(folder and geo.getSeed()==4401 and geo.getSeaLevel()==40,"Terrain chart mismatch")
  local largeMainland=geo.getMainlandHalf and geo.getMainlandHalf()>2400
- local generateExpandedSacred=largeMainland and geo.isFreshWorld and geo.isFreshWorld()
+ -- Profile 371 uses mechanism (b): deterministic sacred generation pinned to
+ -- WorldGeo's fixed sacred sub-seed. Legacy profiles and existing saves keep
+ -- the baked chart path unchanged.
+ local generateProfile371Procedural=largeMainland and geo.isFreshWorld and geo.isFreshWorld()
  if not largeMainland then assert(geo.getWorldSize()==2400,"Wide chart mismatch") end
  local function open(p) return openPage(folder,p) end
  local start=os.clock()
@@ -443537,9 +443616,15 @@ function M.apply(geo,t,folder,report)
  require(script.Parent.GreatRange).shelf(t,yieldBudget)
  local regions=geo.getGenerationRegions()
  local mainlandHalf=geo.getMainlandHalf and geo.getMainlandHalf() or geo.getWorldSize()/2
+ local function isMainlandRegion(r)
+  return largeMainland and r.x0==-mainlandHalf and r.x1==mainlandHalf and r.z0==-mainlandHalf and r.z1==mainlandHalf
+ end
+ local function isProfile371SacredRegion(r)
+  return generateProfile371Procedural and (r.z1<=-mainlandHalf or r.x0>=mainlandHalf or r.x1<=-mainlandHalf)
+ end
  for _,r in ipairs(regions) do
-  local isMainland=largeMainland and r.x0==-mainlandHalf and r.x1==mainlandHalf and r.z0==-mainlandHalf and r.z1==mainlandHalf
-  local isExpandedSacred=generateExpandedSacred and (r.z1<=-mainlandHalf or r.x0>=mainlandHalf or r.x1<=-mainlandHalf)
+  local isMainland=isMainlandRegion(r)
+  local isExpandedSacred=isProfile371SacredRegion(r)
   if not isMainland and not isExpandedSacred then
    for x=r.x0,r.x1-1,768 do for z=r.z0,r.z1-1,768 do
     local w,d=math.min(r.x1-x,768),math.min(r.z1-z,768)
@@ -443549,9 +443634,10 @@ function M.apply(geo,t,folder,report)
   end
  end
  local calls,cols,vox,land=0,0,0,0
-  -- The fixed chart remains the source of truth for legacy profiles.
-  -- Fresh profile 371 generates the mainland and sacred regions together.
-  if not generateExpandedSacred then for n,p in ipairs(pages) do
+  -- The fixed chart remains the source of truth for legacy profiles and
+  -- non-fresh saves. Fresh profile 371 generates mainland and sacred regions
+  -- separately from the fixed sacred sub-seed.
+  if not generateProfile371Procedural then for n,p in ipairs(pages) do
 
   local buf=open(p);local off=0
   while off<buffer.len(buf) do
@@ -443589,18 +443675,38 @@ function M.apply(geo,t,folder,report)
  end end
  if largeMainland then
   local before=geo.generationWriteEvidence or {calls=0,completed=0,voxels=0}
-  if generateExpandedSacred then
+  local mainlandRegion={x0=-mainlandHalf,x1=mainlandHalf,z0=-mainlandHalf,z1=mainlandHalf}
+  if generateProfile371Procedural then
    for _,r in ipairs(regions) do
-    if not (r.x0==-mainlandHalf and r.x1==mainlandHalf and r.z0==-mainlandHalf and r.z1==mainlandHalf) then geo.generateTerrain(t,false,{r},false) end
+    if not isMainlandRegion(r) then
+     assert(r.z1<=-mainlandHalf or r.x0>=mainlandHalf or r.x1<=-mainlandHalf,
+      "Profile 371 remote region overlaps the expanded mainland")
+     geo.generateTerrain(t,false,{r},false)
+    end
+   end
   end
-  end
-  geo.generateTerrain(t,false,{{x0=-mainlandHalf,x1=mainlandHalf,z0=-mainlandHalf,z1=mainlandHalf}},false)
+  -- Sacred-owned cells are excluded above and asserted disjoint from this pass.
+  geo.generateTerrain(t,false,{mainlandRegion},false)
   local after=geo.generationWriteEvidence or before
   calls=after.calls or before.calls;cols=(mainlandHalf*2/4)^2;vox=after.voxels or 0;land=after.landColumns or 0
   t:SetAttribute("HKLargeMainlandBackgroundFailures",0)
   t:SetAttribute("HKLargeMainlandBackgroundReady",true)
+  if generateProfile371Procedural then
+   t:SetAttribute("HKSacredTerrainMode","Profile371ProceduralFixedSubseed")
+   t:SetAttribute("HKSacredGenerationSeed",geo.getSacredSeed and geo.getSacredSeed() or geo.getSeed())
+  end
  end
- geo.generationWriteEvidence={calls=calls,completed=calls,voxels=vox}
+ local evidence=geo.generationWriteEvidence
+ if evidence then
+  evidence.calls=evidence.calls or calls
+  evidence.completed=evidence.completed or calls
+  evidence.voxels=evidence.voxels or vox
+  evidence.totalMs=evidence.totalMs or 0
+  evidence.maxMs=evidence.maxMs or 0
+ else
+  evidence={calls=calls,completed=calls,voxels=vox,totalMs=0,maxMs=0}
+ end
+ geo.generationWriteEvidence=evidence
  return {seed=4401,peakHeight=400,landPercent=math.floor(100*land/8387352+.5),columns=cols}
 end
 -- Existing rev-14 places have a baked terrain grid. Repaint only matching
@@ -445546,11 +445652,20 @@ local v,cf,ang,rgb=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromRGB
 local M=Enum.Material
 local timber,ivory,slate,amber=rgb(81,49,36),rgb(238,213,168),rgb(66,69,78),rgb(179,132,70)
 local paint={rgb(47,115,99),rgb(172,73,49),rgb(58,95,142),rgb(111,72,126),rgb(53,79,86)}
-local sites={{400,1300,52},{-1150,-720,52},{1630,-720,52},{8,516,28},{0,-290,56}}
+local baseSites={{400,1300,52},{-1150,-720,52},{1630,-720,52},{8,516,28},{0,-290,56}}
 local LARGE_MAINLAND_PROFILE=371
+local sites=baseSites
 local function scaledSite(x,z,profile)
  if profile==LARGE_MAINLAND_PROFILE then local s=math.sqrt(3);return x*s,z*s end
  return x,z
+end
+local function scaledSites(profile)
+ local out={}
+ for i,a in ipairs(baseSites) do
+  local x,z=scaledSite(a[1],a[2],profile)
+  out[i]={x,z,a[3]}
+ end
+ return out
 end
 local dims={{1,1,16},{2,1,24},{2,2,32},{3,2,48}}
 local function part(m,n,f,size,c,mat)
@@ -445571,10 +445686,11 @@ end
  function T.terrain()
  T.range.raise()
  local profile=workspace:GetAttribute("HKRangeProfile")
+ local activeSites=scaledSites(profile)
 
  -- Soft organic meadow clearings (no stark 224x224 square dirt slabs).
  -- Preserves flat buildable elevation while keeping natural grass & valley blend.
- for i,r in ipairs(sites) do if i~=4 then
+ for i,r in ipairs(activeSites) do if i~=4 then
   local x,y,z=r[1],r[3],r[2]
   local rad=i==5 and 38 or 118
   local innerMat=i==3 and M.Grass or M.LeafyGrass
@@ -445973,9 +446089,7 @@ end
 function T.init(r,d,c,tick,newWorld,resolve)
  T.R=r;T.D=d;T.C=c;T.resolve=resolve
  local profile=workspace:GetAttribute("HKRangeProfile")
- if profile==LARGE_MAINLAND_PROFILE then
-  for i,a in ipairs(sites) do local x,z=scaledSite(a[1],a[2],profile);sites[i]={x,z,a[3]} end
- end
+ sites=scaledSites(profile)
  local saved=r.state.districts
  T.state=saved or {buildings={},works={},horses={},treasure={},reports={},round=1,next=tick+166}
  r.state.districts=T.state
@@ -451020,7 +451134,15 @@ end
 -- Real harvest nodes outside the old spawn disk. Reproducible locations keep saved identifiers stable.
 function G.outcrops(ground,make)
  local n=0
- for _,a in ipairs({{0,0,2290,228},{6700,0,1160,65},{-6700,0,1160,65},{0,-8620,1660,72},{-270,711,401,44}}) do
+ local geo=require(script.Parent.WorldGeo)
+ local entries={{0,0,2290,228}}
+ for _,m in ipairs(geo.getCelestialMountains()) do
+  entries[#entries+1]={m.x,m.z,(m.radius or 1300)*(1160/1300),65}
+ end
+ local dream=geo.getDreamRegion()
+ entries[#entries+1]={dream.x,dream.z,(dream.radius or 1840)*(1660/1840),72}
+ entries[#entries+1]={-270,711,401,44}
+ for _,a in ipairs(entries) do
   for j=1,a[4] do
    local r=a[3]*math.sqrt(j/a[4]);local x,z=a[1]+r*math.sin(j*2.4),a[2]+r*math.cos(j*2.4)
    local q=ground(x,z)
@@ -452447,13 +452569,13 @@ local V={}
 local f=require(script.Parent.Frontier)
 local art=require(script.Parent.VeilCraft)
 local mine=require(script.Parent.Kharadum)
+local WorldGeo=require(script.Parent.WorldGeo)
 local names={"Sadael","Miravel","Tirren","Oreth","Saheva","Neriel","Ivareth","Lumae"}
 local v,cf=Vector3.new,CFrame.new
 local t,s,now,models,manual,active,ready,errors
 local activeQuestion,failedQuestions,chatPages
 local clock,elapsed=0,0
 local nextAuto,rotate=0,1
-local LARGE_MAINLAND_PROFILE=371
 local frontierReady,frontierPending,frontierRotate,frontierTurn=nil,false,5,false
 local function place(i)
  if i<5 then return t.title(i) end
@@ -452461,7 +452583,7 @@ local function place(i)
 end
 local function abode(i)
  local a=math.pi*i/4
- local centerZ=workspace:GetAttribute("HKRangeProfile")==LARGE_MAINLAND_PROFILE and -4310 or -8620
+ local centerZ=WorldGeo.getDreamRegion().z
  local x,z=math.cos(a)*113,centerZ+math.sin(a)*113
  local land=t.R.ground(x,z)
  return v(x,math.max(118,land and land.Y+22 or 118),z)

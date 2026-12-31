@@ -1,0 +1,231 @@
+{
+  "schema": "heelkawn.sacred_geography.evidence/1",
+  "revision": "HK372",
+  "base_revision": "HK364",
+  "legacy_correspondence": "347",
+  "native_verified": true,
+  "generated_utc": "2026-12-31T04:31:05Z",
+  "release": {
+    "source_baseline_commit": "cec60f13372c64c80ef05ab48fb90a43f28d277c",
+    "code_commits": [
+      "2af4444",
+      "c576639",
+      "0188a75",
+      "96a5138",
+      "fdca89d",
+      "cec60f1"
+    ],
+    "manifest": "Game/MANIFEST_UNIFIED.json",
+    "manifest_sha256": "60b42fc81df3fdd491d1850ae7ea0f429a688b09cc91d6d37b81297bcb5c8c8f",
+    "canonical_place": "Game/HeelKawn_315_BeyondTheVeil.rbxlx",
+    "canonical_sha256": "e192db68e8e8fe62b972caf1f31a521ab29f3d32e18d7da423ab0e851bf13c23",
+    "candidate_verified_files": 899,
+    "runtime_verified_files": 898,
+    "launcher_check": "Verified 898 runtime files",
+    "promotion_rollback_backup": "Game/.release_backup/20261230-192612",
+    "audit_script": "docs/EVIDENCE/SacredAlignmentAudit.luau",
+    "audit_script_sha256": "3d5f38215fb060a6aef37b67c0e28f4f666fb1e7d73d9712e048160f1ae06752"
+  },
+  "worlds": {
+    "HK372-FinalA": {
+      "role": "full SacredAlignmentAudit + Screenshot Mode captures",
+      "fresh": true,
+      "generation_at_start": 0,
+      "tick_at_audit": 0,
+      "profile_layout": 371,
+      "mainland_half": 4200,
+      "terrain_revision": 15,
+      "world_seed": 4401,
+      "sacred_seed": 4401,
+      "sacred_policy": "Profile371FixedSubseed",
+      "sacred_ray_signature_hash": 1995289611,
+      "sacred_ray_count": 50,
+      "terrain_generation": {
+        "calls": 17331,
+        "completed": 17331,
+        "voxels": 765673360,
+        "maxHostMs": 157.51
+      },
+      "saved_progress": {
+        "generation": 48,
+        "saved_tick": 4850,
+        "live_tick_at_observation": 4875
+      }
+    },
+    "HK372-FinalB": {
+      "role": "second fresh world sacred terrain identity diff",
+      "fresh": true,
+      "generation_at_start": 0,
+      "tick_at_identity_check": 0,
+      "profile_layout": 371,
+      "mainland_half": 4200,
+      "terrain_revision": 15,
+      "world_seed": 4401,
+      "sacred_seed": 4401,
+      "sacred_policy": "Profile371FixedSubseed",
+      "sacred_ray_signature_hash": 1995289611,
+      "sacred_ray_count": 50,
+      "terrain_generation": {
+        "calls": 17331,
+        "completed": 17331,
+        "voxels": 765673360,
+        "maxHostMs": 154.77
+      }
+    }
+  },
+  "identity_diff": {
+    "method": "50 fixed terrain raycasts: 15 Sun island + 15 Moon island + 20 Amarith mask points at public coordinates; material plus Y rounded to 0.01; deterministic rolling hash",
+    "sample_count": 50,
+    "world_A_hash": 1995289611,
+    "world_B_hash": 1995289611,
+    "identical": true,
+    "sun_anchor_A": "Limestone@402.00",
+    "sun_anchor_B": "Limestone@402.00",
+    "moon_anchor_A": "Limestone@402.00",
+    "moon_anchor_B": "Limestone@402.00",
+    "amarith_high_A": "Limestone@308.77",
+    "amarith_high_B": "Limestone@308.77"
+  },
+  "audit_pass_fail_table": {
+    "world": "HK372-FinalA",
+    "passed": 45,
+    "failed": 0,
+    "checks": [
+      {"name": "Profile 371 is active", "pass": true, "detail": "HKRangeProfile=371"},
+      {"name": "Mainland half-extent is 4,200", "pass": true, "detail": "HKMainlandHalf=4200"},
+      {"name": "Fresh profile-371 world state", "pass": true, "detail": "HKFreshWorld=true"},
+      {"name": "Terrain revision 15", "pass": true, "detail": "HeelKawnTerrainRev=15"},
+      {"name": "Large generation reports ready with zero failures", "pass": true, "detail": "ready=true failures=0"},
+      {"name": "Profile-371 fixed sacred generation policy is active", "pass": true, "detail": "HKSacredGenerationPolicy=Profile371FixedSubseed"},
+      {"name": "Fixed sacred generation seed is 4401", "pass": true, "detail": "HKSacredGenerationSeed=4401"},
+      {"name": "Expected WorldGeo loaded and initialized", "pass": true, "detail": "seed=4401 mainlandHalf=4200 policy=Profile371FixedSubseed"},
+      {"name": "Veil radius is published from WorldGeo.getDreamRegion()", "pass": true, "detail": "HeelKawnDreamVeilR=2760 expected=2760"},
+      {"name": "Suryael base coordinate matches WorldGeo", "pass": true, "detail": "|delta|=0.000"},
+      {"name": "Suryael base is inside a generated profile-371 region", "pass": true, "detail": "(6700.00,-0.00)"},
+      {"name": "Suryael base rests on terrain", "pass": true, "detail": "terrainDeltaY=2.00 (tolerance <= one 4-stud voxel)"},
+      {"name": "Chandrael base coordinate matches WorldGeo", "pass": true, "detail": "|delta|=0.000"},
+      {"name": "Chandrael base is inside a generated profile-371 region", "pass": true, "detail": "(-6700.00,-0.00)"},
+      {"name": "Chandrael base rests on terrain", "pass": true, "detail": "terrainDeltaY=2.00 (tolerance <= one 4-stud voxel)"},
+      {"name": "Aelion is inside Amarith mask and generated regions", "pass": true, "detail": "insideMask=true insideRegion=true"},
+      {"name": "Aelion has dry terrain within one voxel of expected height", "pass": true, "detail": "onLand=true deltaY=2.00 materialAllowed=true; Grass@86.00"},
+      {"name": "Thalorien is inside Amarith mask and generated regions", "pass": true, "detail": "insideMask=true insideRegion=true"},
+      {"name": "Thalorien has dry terrain within one voxel of expected height", "pass": true, "detail": "onLand=true deltaY=2.00 materialAllowed=true; Grass@71.00"},
+      {"name": "Lumathis is inside Amarith mask and generated regions", "pass": true, "detail": "insideMask=true insideRegion=true"},
+      {"name": "Lumathis has dry terrain within one voxel of expected height", "pass": true, "detail": "onLand=true deltaY=2.00 materialAllowed=true; Grass@90.00"},
+      {"name": "Calanthera is inside Amarith mask and generated regions", "pass": true, "detail": "insideMask=true insideRegion=true"},
+      {"name": "Calanthera has dry terrain within one voxel of expected height", "pass": true, "detail": "onLand=true deltaY=2.00 materialAllowed=true; LeafyGrass@54.00"},
+      {"name": "Vetharun is inside Amarith mask and generated regions", "pass": true, "detail": "insideMask=true insideRegion=true"},
+      {"name": "Vetharun has dry terrain within one voxel of expected height", "pass": true, "detail": "onLand=true deltaY=2.00 materialAllowed=true; Grass@104.00"},
+      {"name": "All five Amarith landmarks are inside generated terrain", "pass": true, "detail": ""},
+      {"name": "All five Amarith landmarks are dry solid terrain", "pass": true, "detail": ""},
+      {"name": "Amarith landmark terrain matches WorldGeo height", "pass": true, "detail": "tolerance <= one 4-stud voxel"},
+      {"name": "Amarith landmark surfaces use living/ivory vocabulary", "pass": true, "detail": "allowed=Sand,Limestone,Rock,Grass,LeafyGrass"},
+      {"name": "Amarith is varied land, not a flat rock/water slab", "pass": true, "detail": "landed=5 spread=50.00 (>=20 required)"},
+      {"name": "Amarith high point uses ivory Limestone", "pass": true, "detail": "rel=266.79 rayY=308.77 material=Limestone"},
+      {"name": "Amarith keeps four foliage tint families", "pass": true, "detail": "families=4"},
+      {"name": "Amarith keeps 15-color blossom palette", "pass": true, "detail": "palette=15"},
+      {"name": "Amarith emits all 15 blossom colors", "pass": true, "detail": "emitted=15 parts=980"},
+      {"name": "Amarith foliage emits as tinted mesh sprays", "pass": true, "detail": "meshes=1446 wedges=0 tintedColors=20"},
+      {"name": "Eight Amarith keepers exist", "pass": true, "detail": "count=8"},
+      {"name": "All Amarith keepers are inside the generated Amarith region", "pass": true, "detail": "inside=8/8"},
+      {"name": "All Amarith keeper abodes are over dry land", "pass": true, "detail": "onLandWithin64Studs=8/8"},
+      {"name": "Mainland lowland sample count is 10", "pass": true, "detail": "selected=10 from 23 lowland candidates"},
+      {"name": "Mainland lowlands match WorldGeo terrain height", "pass": true, "detail": "groundedWithinVoxel=10/10"},
+      {"name": "Mainland lowlands are predominantly Grass/LeafyGrass", "pass": true, "detail": "green=9/10"},
+      {"name": "Mainland lowlands contain no Ground dirt surface", "pass": true, "detail": "Ground=0/10"},
+      {"name": "Mainland cliff/mountain sample count is 3", "pass": true, "detail": "selected=3 steep=4 high=11"},
+      {"name": "Mainland cliff/mountain rays are grounded", "pass": true, "detail": "groundedWithinVoxel=3/3"},
+      {"name": "Mainland cliffs/highlands keep Rock/Slate/Basalt/Limestone/Snow", "pass": true, "detail": "stoneOrSnow=3/3"}
+    ]
+  },
+  "before_after_counters": {
+    "before_highland_cap_fix": {
+      "world": "HK372-AcceptA",
+      "superseded_probe": true,
+      "audit_passed": 44,
+      "audit_failed": 1,
+      "failed_check": "Mainland cliffs/highlands keep Rock/Slate/Basalt/Limestone/Snow",
+      "detail": "stoneOrSnow=2/3; (400,0) returned Ground beneath thin Snow cap"
+    },
+    "after_highland_cap_fix": {
+      "world": "HK372-FinalA",
+      "audit_passed": 45,
+      "audit_failed": 0,
+      "cliff_stone_or_snow": "3/3",
+      "lowland_green": "9/10",
+      "lowland_ground": "0/10",
+      "keepers_on_dry_land": "8/8"
+    }
+  },
+  "screenshots": {
+    "method": "Roblox Studio Play viewport captured via maximized Studio window cropped below Studio chrome; in-game Screenshot Mode active (game ScreenGuis disabled, client-local Roblox topbar cropped out).",
+    "lighting_caveat": "A/B captures were taken with clear default template daylight before observer open. C/D captures used live observer/DreamVeil grade. E/F captures used a client-local clear-noon photo preset (HeelKawnVisualClock=12, HeelKawnVisualWeather=clear) for material review while server simulation time/weather continued unchanged; this preset was not persisted or saved.",
+    "files": [
+      {
+        "path": "docs/EVIDENCE/HK372/HK372_A1_suryael_wide.png",
+        "sha256": "ab6ffb1abb339cead279619b0c29b2f0a42472e521eebdce4ee6d3800231c00c",
+        "bytes": 463931,
+        "description": "Suryael (Sun island) wide shot: grounded summit tree, island and sea"
+      },
+      {
+        "path": "docs/EVIDENCE/HK372/HK372_A2_chandrael_wide.png",
+        "sha256": "56af2c826c83db5012f1efe18684784f8885047626fe1a7d243f9f7031a5ca23",
+        "bytes": 444211,
+        "description": "Chandrael (Moon island) wide shot: grounded summit tree, island and sea"
+      },
+      {
+        "path": "docs/EVIDENCE/HK372/HK372_B1_suryael_grounding.png",
+        "sha256": "0b4c67d877c36cc8d715a567037ad49e1724b96e74e9d464d13e3adb1c46abe5",
+        "bytes": 784125,
+        "description": "Suryael close-up: root buttresses meet the summit terrain"
+      },
+      {
+        "path": "docs/EVIDENCE/HK372/HK372_B2_chandrael_grounding.png",
+        "sha256": "56838b9c4b0bd6349027e5e0af3f29be8ec44e97056aa4bff9ebf32d10b0d60c",
+        "bytes": 717569,
+        "description": "Chandrael close-up: root buttresses meet the summit terrain"
+      },
+      {
+        "path": "docs/EVIDENCE/HK372/HK372_C1_amarith_coastline.png",
+        "sha256": "dbea8cdb87a14096b348e879d99434c33c9d12856879faccdeb784e77fa2f1ac",
+        "bytes": 1083742,
+        "description": "Amarith southern shoreline: living green to pale sand to water"
+      },
+      {
+        "path": "docs/EVIDENCE/HK372/HK372_D1_amarith_overhead.png",
+        "sha256": "a703523e207f4a7052b752958a9804ffb2fc201e483f08f8a00c70cbd289eda0",
+        "bytes": 511509,
+        "description": "Amarith overhead silhouette: five districts/roads on continuous land"
+      },
+      {
+        "path": "docs/EVIDENCE/HK372/HK372_E1_mainland_lowlands.png",
+        "sha256": "9758ac6bf7ade4c62bdda33d92a5560f340171de11e5a8ec6a9051a3b31fc7cf",
+        "bytes": 1024981,
+        "description": "Mainland lowland green meadow foreground with World Tree"
+      },
+      {
+        "path": "docs/EVIDENCE/HK372/HK372_E2_mainland_lowlands.png",
+        "sha256": "d98fbaedf2852179b953ceb007db1ff0375ebed7a83982dfdee23ff888e8a93f",
+        "bytes": 1103103,
+        "description": "Mainland lowland green corridor with ponds and natural highland transitions"
+      },
+      {
+        "path": "docs/EVIDENCE/HK372/HK372_F1_keepers_on_land.png",
+        "sha256": "dd26da7286d41a858f4a5b009fb2f93a74a084def1395e7c4913264c59abd28c",
+        "bytes": 2213782,
+        "description": "Amarith keeper over living green land beside abode pavilions"
+      }
+    ]
+  },
+  "art_review_comparison": {
+    "tidebell": "Amarith screenshots show living green canopy and violet/periwinkle architectural accents; the Tidebell leaning-bole/periwinkle calyx/copper ridge proposal is not imported and remains pending approval.",
+    "foldshore": "Coastline capture shows pale sand/ivory shoreline transition to living green and water; the Foldshore slate/clay/calcite landmark proposal is not imported.",
+    "saltworker": "Landscape and keeper captures do not claim Saltworker integration; the Varkesh bust remains an unrigged proposal."
+  },
+  "limitations": [
+    "No asset upload, publish, or save migration was performed.",
+    "Screenshot E/F presentation lighting was a client-local photo preset, recorded above; geometry/material evidence is unchanged.",
+    "Legacy 315/321/325 code paths remain on the existing chart path; no native retest of those legacy profiles was performed in this task.",
+    "Art approval for Tidebell, Foldshore and Saltworker remains pending Richard Torres's review."
+  ]
+}
