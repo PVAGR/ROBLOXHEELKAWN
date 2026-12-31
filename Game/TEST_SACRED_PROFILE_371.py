@@ -97,6 +97,8 @@ class SacredProfile371(unittest.TestCase):
         self.assertIn("if dreamMask(sx,sz,sseed)>(isProfile371() and 0 or 0.35) then return \"dreaming\" end", geo)
         self.assertIn("if climate == \"dreaming\" then", geo)
         self.assertIn("surfaceMat = WorldGeo.amarithSurface(rel, slope, meadow)", geo)
+        self.assertIn("local protectStone = isProfile371() and (rel > 42 or slope > 0.85)", geo)
+        self.assertIn("or (protectStone and y >= surfY - 2) then", geo)
         self.assertNotIn("SetMaterialColor", geo.split("function WorldGeo.amarithSurface",1)[1].split("function WorldGeo.observerFocusAllowed",1)[0])
 
         celestial = (root / "ServerStorage/HeelKawn/Celestial.luau").read_text(encoding="utf-8")

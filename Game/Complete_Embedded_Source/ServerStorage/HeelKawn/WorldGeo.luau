@@ -886,14 +886,20 @@ local half=S.mainlandHalf or S.worldSize
 						surfaceMat = Enum.Material.Grass
 					end
 
+					-- Profile-371 stone/snow cliffs keep their natural surface cap
+					-- through the top two voxels, preventing exposed soil seams on
+					-- steep highland columns. Lowland grass policy is unchanged.
+					local protectStone = isProfile371() and (rel > 42 or slope > 0.85)
+
 					local preserveColumn=originalM and not nearRegion(wx,wz,0)
                     local surfY = math.floor(h / VOXEL_RES)
 					for y = yv0, topV - 1 do
 						local bottom = y * VOXEL_RES
 						local occ = math.clamp((h - bottom) / VOXEL_RES, 0, 1)
 						local mat
-						if occ > 0 then
-							if y == surfY or ((climate == "dreaming" or climate == "celestial") and y >= surfY - 2) then
+							if occ > 0 then
+								if y == surfY or ((climate == "dreaming" or climate == "celestial") and y >= surfY - 2)
+									or (protectStone and y >= surfY - 2) then
                                 -- Full surface cap prevents voxel blending with exposed brown ground.
                                 mat = surfaceMat
 								elseif y >= surfY - 2 then
