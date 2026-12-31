@@ -26873,6 +26873,12 @@ do
     else
      for _,site in ipairs(candidates) do search[#search+1]={site[1],site[2]} end
     end
+    -- HK375: range-371 worlds put the tree at the middle of the continent, on
+    -- every load. The rule reads the saved range profile (not fresh/restored
+    -- state), so the landmark cannot move after a reload. Buildings are never
+    -- displaced: a built-over centre still falls back to the search below.
+    local centred=Workspace:GetAttribute("HKRangeProfile")==371
+    if centred then table.insert(search,1,{0,0,middle=true}) end
     local scenic
     for index,site in ipairs(search) do
      if index%4==0 then task.wait() end
@@ -26885,13 +26891,15 @@ do
       scenic=scenic or p
       local coreFree=true
       -- The decorative canopy is noncolliding, but the full tree has a solid trunk core.
-      for _,list in ipairs({trees,bushes,stones}) do
+      -- At the centre, plants and stones under the trunk are moved out afterwards.
+      for _,list in ipairs(site.middle and {} or {trees,bushes,stones}) do
        for _,node in ipairs(list) do if node.Parent and near(p,node.Position,70) then coreFree=false;break end end
        if not coreFree then break end
       end
       if coreFree then
-       for i=0,7 do
-        local a=i*math.pi/4;local ca,sa=math.cos(a),math.sin(a)
+       local headings=site.middle and 16 or 8
+       for i=0,headings-1 do
+        local a=i*math.pi*2/headings;local ca,sa=math.cos(a),math.sin(a)
         -- Ground approach and first landing lie on the actual 675-stud ramp, not the old 225-stud ring.
         local g=groundPos(p.X+ca*(radius+85),p.Z+sa*(radius+85))
         local start=groundPos(p.X+ca*radius,p.Z+sa*radius)
@@ -26943,6 +26951,28 @@ do
    end
    local center,entry,entryAngle,entryDeckY,scenicOnly=chooseWorldTreeSite()
    assert(center,"No safe World Tree site; existing world preserved")
+   -- HK375: resource nodes standing inside the trunk would be unreachable. Move
+   -- each one, with its visuals, straight outward. Nothing is added or removed.
+   local movedNodes=0
+   for _,list in ipairs({trees,bushes,stones}) do
+    for _,node in ipairs(list) do
+     local dx,dz=node.Position.X-center.X,node.Position.Z-center.Z
+     local d=math.sqrt(dx*dx+dz*dz)
+     if node.Parent and d<80 then
+      local angle=d>1 and math.atan2(dz,dx) or movedNodes*2.4
+      local x,z=center.X+math.cos(angle)*92,center.Z+math.sin(angle)*92
+      local from,to=groundPos(node.Position.X,node.Position.Z),groundPos(x,z)
+      if to then
+       local shift=V(x-node.Position.X,to.Y-(from and from.Y or center.Y),z-node.Position.Z)
+       for _,piece in ipairs(node:GetDescendants()) do if piece:IsA("BasePart") then piece.CFrame+=shift end end
+       node.CFrame+=shift
+       movedNodes+=1
+      end
+     end
+    end
+   end
+   Workspace:SetAttribute("HKWorldTreeMovedNodes",movedNodes)
+   Workspace:SetAttribute("HKWorldTreeCentred",center.X==0 and center.Z==0)
    do
     local _,green,total,climate=treeSitePreference(center.X,center.Z)
     Workspace:SetAttribute("HKWorldTreeSiteClimate",climate)
@@ -27589,7 +27619,7 @@ do
    Workspace:SetAttribute("HKWorldTreeRootSections",rootSectionCount)
    Workspace:SetAttribute("HKWorldTreeSuppressedVisuals",hiddenVisuals)
    Workspace:SetAttribute("HKWorldTreeUnsuppressedCivicOverlaps",unsuppressedCivicOverlaps)
-   Workspace:SetAttribute("HKWorldTreePresentationRevision",374)
+   Workspace:SetAttribute("HKWorldTreePresentationRevision",375)
    landmark:SetAttribute("Base",center);landmark:SetAttribute("Entry",entry);landmark:SetAttribute("Summit",c)
    landmark:SetAttribute("AscentSegments",segments);landmark:SetAttribute("CouncilSeats",#roles)
    landmark.Parent=world

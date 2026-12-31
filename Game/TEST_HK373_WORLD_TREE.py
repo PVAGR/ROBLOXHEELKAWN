@@ -15,7 +15,7 @@ class WorldTreeComposition(unittest.TestCase):
         self.assertIn('branchMesh=branchGroup and branchGroup:FindFirstChildWhichIsA("MeshPart",true)', self.tree)
         self.assertIn('leafMesh=leafGroup and leafGroup:FindFirstChildWhichIsA("MeshPart",true)', self.tree)
         self.assertIn('layerMesh(trunkMesh,"TrunkSection_', self.tree)
-        self.assertIn('layerMesh(branchMesh,def.name', self.tree)
+        self.assertIn('layerMesh(trunkMesh,"PrimaryBough_', self.tree)
         self.assertIn('layerMesh(leafMesh,"CanopyCluster"', self.tree)
         self.assertIn('layerMesh(trunkMesh,name,rootGarden', self.tree)
         self.assertIn('HKWorldTreeMeshComponent', self.tree)
@@ -25,9 +25,11 @@ class WorldTreeComposition(unittest.TestCase):
     def test_spine_bough_canopy_roots_counts(self):
         self.assertIn('local trunkBaseW=500', self.tree)
         self.assertEqual(self.tree.count('{base='), 3)
-        self.assertEqual(self.tree.count('{name="PrimaryBoughWhorl_'), 2)
+        self.assertIn('local TAPER={1,.86,.72,.6}', self.tree)
         self.assertEqual(self.tree.count('{radius='), 8)
-        self.assertIn('local count=2', self.tree)
+        self.assertIn('local count=4', self.tree)
+        self.assertIn('"CanopyFiller_"', self.tree)
+        self.assertIn('"CrownCap_"', self.tree)
         self.assertIn('anchor.Name="CanopyAnchor_"..index', self.tree)
         self.assertIn('leaf:SetAttribute("HKCanopyAnchor",anchor.Name)', self.tree)
         self.assertIn('for i=1,10 do', self.tree)
@@ -35,6 +37,12 @@ class WorldTreeComposition(unittest.TestCase):
         self.assertIn('g.Y+0.60-bottomY', self.tree)
         self.assertIn('trunkBaseW*.33', self.tree)
         self.assertIn('rootGarden.ModelStreamingMode=Enum.ModelStreamingMode.Persistent', self.tree)
+
+    def test_centred_on_range_371_without_displacing_buildings(self):
+        self.assertIn('local centred=Workspace:GetAttribute("HKRangeProfile")==371', HOST)
+        self.assertIn('table.insert(search,1,{0,0,middle=true})', HOST)
+        self.assertIn('Construction.hasComponentsNearXZ(site[1],site[2],baseClear+100)', HOST)
+        self.assertIn('HKWorldTreeMovedNodes', HOST)
 
     def test_preserves_civic_and_ascent_contract(self):
         self.assertIn('local treeTop=center.Y+treeHeight+102.72', HOST)

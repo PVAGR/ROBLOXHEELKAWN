@@ -339,3 +339,10 @@ The launcher-managed disposable world was restored natively through the permanen
 - Native Edit loadstring compiled `HeelKawnWorld` after each final source mirror. Candidate verifier passed 897 files; promoted runtime integrity passed 896 files; final rollback backup `.release_backup/20261229-071510`.
 - Final managed-world native audit resumed `World-20261229-053341-0a83` at generation 35 / tick 2672, restored 10 residents and 1,487 memory units, and had no `HeelKawnStartupError`. The World Tree contained 162 approved MeshParts / 120 stable component attributes (`30` trunk, `90` branches, `120` roots), maximum part axis `146.13`, `TrunkCore.CanCollide=true`, 19 civic-overlapping presentation pieces all suppressed (`0` unsuppressed), and all 120 roots at `ground + 0.60` (`rootDelta=0.60..0.60`). Trunk and root local Y vectors followed their segment curves.
 - Explicitly not claimed: final creator-approved beauty/silhouette, reliable automated World Tree composition screenshot, World Tree structural damage/repair ledger, or startup optimization. Existing LandWorks/Trench/vegetation/Construction/Stewardship/WorldSave mutation paths remain authoritative.
+
+## HK375 — World Tree at the continent centre
+
+- Recovered the HK374 tree art that existed only in the temporary Studio place.
+- Range-371 worlds: tree at (0,0), same spot on every load; built-over centres fall back to the previous search.
+- Resource nodes within 80 studs move to 92 studs, with their visuals. Quantities unchanged.
+- Verified: offline suites 14/14, Studio compile. Not verified: native playtest, ascent walk, appearance.
