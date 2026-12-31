@@ -5,6 +5,30 @@ sys.path.insert(0,str(Path(__file__).resolve().parent/'vendor'))
 from websockets.sync.server import serve
 from websockets.exceptions import ConnectionClosed
 
+def startup_report(payload):
+    """HK374 read-only startup timing. Prints stage wall-clock to launcher output.
+
+    Measurement only: it validates bounds, prints, and returns. It never starts
+    inference, touches a save, or mutates world or model state.
+    """
+    if not isinstance(payload,dict):raise ValueError('startup report')
+    rows=payload.get('stages')
+    if not isinstance(rows,list) or not 1<=len(rows)<=64:raise ValueError('stage bounds')
+    world=payload.get('world')
+    if world is not None and (not isinstance(world,str) or len(world)>64):raise ValueError('world name')
+    observe=payload.get('observeReadyMs')
+    if observe is not None and (type(observe) is not int or not 0<=observe<10**9):raise ValueError('observe ms')
+    out=[]
+    for row in rows:
+        if not isinstance(row,dict):raise ValueError('stage row')
+        name,ms=row.get('name'),row.get('ms')
+        if not isinstance(name,str) or not 1<=len(name)<=64:raise ValueError('stage name')
+        if type(ms) is not int or not 0<=ms<10**9:raise ValueError('stage ms')
+        out.append((name,ms))
+    print(f'HK374 startup timing | world={world or "unnamed"} | observe_ready_ms={observe}',flush=True)
+    for name,ms in out:print(f'  {name:30s} {ms:>10d} ms',flush=True)
+    return {'received':True,'stages':len(out)}
+
 def start(service, port=8767):
     def handler(ws):
         try:
@@ -20,6 +44,7 @@ def start(service, port=8767):
                     elif p['path']=='submit':r=service.submit(p['data']['kind'],p['data']['record'])
                     elif p['path']=='poll':r=service.poll(p['data']['job'])
                     elif p['path']=='receipt':r=service.receipt(p['data']['events'])
+                    elif p['path']=='startup':r=startup_report(p['data'])
                     else:raise ValueError('endpoint')
                 except Exception as e:r={'unavailable':True,'error':str(e)[:220]}
                 ws.send(json.dumps({'id':request_id,'result':r},ensure_ascii=True))

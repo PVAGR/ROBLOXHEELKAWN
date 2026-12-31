@@ -348,6 +348,10 @@ function M.apply(geo,t,folder,report)
  if largeMainland then
   local before=geo.generationWriteEvidence or {calls=0,completed=0,voxels=0}
   local mainlandRegion={x0=-mainlandHalf,x1=mainlandHalf,z0=-mainlandHalf,z1=mainlandHalf}
+  -- HK374 measurement only: split the terrain stage into its sacred and mainland
+  -- halves. Generation order, regions, heights, materials, resolution, seeds
+  -- and writes are unchanged; only wall-clock boundaries are recorded.
+  local sacredStarted=os.clock()
   if generateProfile371Procedural then
    for _,r in ipairs(regions) do
     if not isMainlandRegion(r) then
@@ -357,8 +361,11 @@ function M.apply(geo,t,folder,report)
     end
    end
   end
+  t:SetAttribute("HKStartupTerrainSacredMs",math.floor((os.clock()-sacredStarted)*1000+0.5))
+  local mainlandStarted=os.clock()
   -- Sacred-owned cells are excluded above and asserted disjoint from this pass.
   geo.generateTerrain(t,false,{mainlandRegion},false)
+  t:SetAttribute("HKStartupTerrainMainlandMs",math.floor((os.clock()-mainlandStarted)*1000+0.5))
   local after=geo.generationWriteEvidence or before
   calls=after.calls or before.calls;cols=(mainlandHalf*2/4)^2;vox=after.voxels or 0;land=after.landColumns or 0
   t:SetAttribute("HKLargeMainlandBackgroundFailures",0)

@@ -390710,6 +390710,20 @@ local function startWorld()
 local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+-- HK374 startup wall-clock instrumentation. Observation only: it records when
+-- each startup stage is reached and changes no startup behavior, ordering,
+-- terrain, sacred generation, seed or save. Script globals are used so no
+-- main-chunk local register is consumed by measurement.
+HKStartup = { clock0 = os.clock(), wall0 = os.time(), stages = {}, order = {} }
+Workspace:SetAttribute("HKStartupWall0", HKStartup.wall0)
+function HKStartup.mark(name)
+	local ms = math.floor((os.clock() - HKStartup.clock0) * 1000 + 0.5)
+	HKStartup.stages[name] = ms
+	HKStartup.order[#HKStartup.order + 1] = { name = name, ms = ms }
+	Workspace:SetAttribute("HKStartupStage", name)
+	Workspace:SetAttribute("HKStartupStageMs", ms)
+end
+HKStartup.mark("play_start")
 Workspace:SetAttribute("HeelKawnStartup", "Loading modules")
 Workspace:SetAttribute("HearthResting",false)
 Workspace:SetAttribute("HearthInferenceAfter",1e12)
@@ -390758,6 +390772,7 @@ if WorldSave.localEnabled() and Config.LOCAL_WORLD_MENU then
  while not selected do task.wait(.1) end
  -- Leave the remote alive until the response is delivered; all later calls are refused.
 end
+HKStartup.mark("world_selected")
 if WorldSave.localEnabled() then
  Workspace:SetAttribute("HeelKawnStartup","Reading your last save")
  local d,found,err=WorldSave.loadLocalCheckpoint()
@@ -391020,6 +391035,7 @@ end
 
 -- Initialize kernel with starting tick
 Kernel.init(0)
+HKStartup.mark("kernel_init")
 print("[HeelKawnWorld] Kernel.init done, tick=" .. WorldPersistence.getTick())
 WorldPersistence.setFrashokeretiThreshold(Config.FRASHOKERETI_THRESHOLD)
 
@@ -391595,6 +391611,7 @@ end
 local TERRAIN_REV=14
 if HKRange.isLargeMainland(HKDiag.rangeLayout) then TERRAIN_REV=15 end
 Workspace:SetAttribute("HeelKawnStartup","Charting the mainland, outer seas and Amarith")
+HKStartup.mark("terrain_start")
 if Workspace.Terrain:GetAttribute("HeelKawnSeed")~=WorldGeo.getSeed() or Workspace.Terrain:GetAttribute("HeelKawnTerrainRev")~=TERRAIN_REV then
  local loader=require(ServerStorage.HeelKawn.TerrainStrips)
  Workspace:SetAttribute("HeelKawnTerrainPath",HKRange.isLargeMainland(HKDiag.rangeLayout) and "Profile 371 procedural sacred subseed" or "Wide chart with Amarith palette")
@@ -391609,7 +391626,12 @@ local evidence=WorldGeo.generationWriteEvidence or {}
 	WorldMemory.log(string.format(
 		"The land awakens — seed %d raised a continent: %d%% land, peak height %.0f studs",
 		genStats.seed, genStats.landPercent, genStats.peakHeight))
+ Workspace:SetAttribute("HKStartupTerrainGenerated",true)
+else
+ -- Matching seed and revision: saved terrain pages are kept and nothing is regenerated.
+ Workspace:SetAttribute("HKStartupTerrainGenerated",false)
 end
+HKStartup.mark("terrain_end")
 
 -- Keep the existing terrain revision: an older place is not cleared merely
 -- to recolor Amarith. Recorded world edits are replayed later by restoration.
@@ -391629,6 +391651,7 @@ HKDiag.town=require(ServerStorage.HeelKawn.Township)
 HKDiag.livingFocus=require(ServerStorage.HeelKawn.LivingFocus)
 HKDiag.town.terrain()
 HKDiag.deep.excavate()
+HKStartup.mark("civic_terrain")
 Workspace:SetAttribute("HeelKawnStartup", "Raising the celestial trees")
 -- Phase 19: the celestial trees. The old sun and moon are gone — the Sun
 -- Tree blazes on the eastern summit and the Moon Tree keeps silver watch
@@ -391639,6 +391662,7 @@ Workspace:SetAttribute("HeelKawnStartup", "Raising the celestial trees")
 -- keeps its authored native wedges. Do not set HearthBakeLeaves expecting a runtime bake.
 Celestial.init()
 WorldMemory.log("The old sun and moon are gone — the Sun Tree blazes on the eastern summit and the Moon Tree keeps silver watch in the west")
+HKStartup.mark("celestial_init")
 
 Workspace:SetAttribute("HeelKawnStartup", "Creating landscape resources")
 -- Cosmetic life: deterministic boulders and wildflowers, once per seed.
@@ -391657,6 +391681,7 @@ end
 -- Initialize the environmental alignment grid (Phase 3): Asha and Druj
 -- are systemic properties of the land, tracked on a spatial grid.
 EnvironmentAlignment.init(Config.WORLD_RANGE, Config.ENV_CELL_SIZE)
+HKStartup.mark("environment_grid")
 
 -- ---- Ground placement: raycast straight down, whitelist Terrain, reject water ----
 local function groundPos(x, z)
@@ -392682,6 +392707,7 @@ do
   print(string.format("[HeelKawn] %s island: %d berry bushes, %d stone nodes",prefix,berriesPlaced,stonesPlaced))
  end
 end
+HKStartup.mark("biome_resource_init")
 
 -- Consolidated counters to stay under Luau's 200 top-level local register limit
 local counters = {
@@ -393100,6 +393126,7 @@ local function createPerson(name, birthTick, parents, origin, account, displayNa
 	return person
 end
 
+HKStartup.mark("settlement_init")
 Workspace:SetAttribute("HeelKawnStartup", "Creating founding inhabitants")
 if not (WorldSave.preloaded and WorldSave.preloaded.found) and not (Config.RESIDENT_PREVIEW and Config.RESIDENT_RESTORE_FIXTURE) then
  for i = 1, Config.START_PEOPLE do createPerson("HeelKawnian" .. i, 0, nil, "founder") end
@@ -393123,6 +393150,7 @@ if not (WorldSave.preloaded and WorldSave.preloaded.found) and not (Config.RESID
  end
  WorldMemory.log("First generation: " .. #people .. " HeelKawnians awaken in the world")
 end
+HKStartup.mark("founding_inhabitants")
 
 -- ================= PLAYER INTEGRATION =================
 -- Players who join become HeelKawnians: they get a name, profession, needs,
@@ -417182,6 +417210,7 @@ function deserializeWorld(data)
  Survival.bedClaims={}
 end
 
+HKStartup.mark("world_restore_start")
 Workspace:SetAttribute("HeelKawnStartup", "Restoring world state")
 -- ================= SAVE/LOAD STARTUP =================
 -- Attempt to load saved world from DataStore (before main loop starts)
@@ -417222,6 +417251,7 @@ else
 	end
 end
 end
+HKStartup.mark("world_restore_end")
 
 -- Studio diagnostics only. No RemoteFunction or mutation authority.
 if HKDiag.enabled then
@@ -417484,6 +417514,7 @@ end
 -- HK346: public World Tree landmark. No ownership, resources, teleport or save mutations.
 -- Inserted after restoration and town initialization, before the simulation scheduler.
 do
+ HKStartup.mark("world_tree_start")
  if not Config.RESIDENT_PREVIEW then
   local landmark
   local ok,why=pcall(function()
@@ -418210,6 +418241,7 @@ do
    warn("[HK346 World Tree] "..tostring(why))
   end
  end
+ HKStartup.mark("world_tree_end")
 end
 
 -- ================= MAIN LOOP =================
@@ -419741,6 +419773,7 @@ function HKDiag.schedulerFault(err)
  warn("[HeelKawn] Scheduler halted at tick "..simTick..": "..tostring(err))
  if HKDiag.residents then pcall(HKDiag.residentFault,err) end
 end
+HKStartup.mark("first_light")
 Workspace:SetAttribute("HeelKawnStartup", "Starting simulation")
 task.spawn(function()
  local schedulerOK,schedulerError=xpcall(function()
@@ -422523,9 +422556,56 @@ do
 end
 
 Workspace:SetAttribute("HeelKawnActionsReady",true)
+HKStartup.mark("actions_ready")
 Players.PlayerAdded:Connect(onPlayerAdded)
 for _, player in ipairs(Players:GetPlayers()) do
  task.spawn(onPlayerAdded,player)
+end
+
+-- HK374 Observe-ready watcher. Observation only: it waits for the same signals
+-- the client title already requires (avatar bound, HUD ready, client-ready
+-- acknowledged, title dismissed) and records when Observe becomes reachable.
+-- It never grants control, dismisses the title, or changes startup order.
+do
+ local function publishObserveReady()
+  local rows={}
+  for i,row in ipairs(HKStartup.order) do rows[i]={name=row.name,ms=row.ms} end
+  Workspace:SetAttribute("HKStartupObserveReadyMs",HKStartup.stages.observe_ready or 0)
+  Workspace:SetAttribute("HKStartupStages",game:GetService("HttpService"):JSONEncode(rows))
+  Workspace:SetAttribute("HKStartupComplete",true)
+  print(string.format("[HK374 startup] observe_ready ms=%d stages=%d",HKStartup.stages.observe_ready or 0,#rows))
+  -- Forward to the launcher console for operator-visible timing. Reporting only.
+  pcall(function()
+   HKDiag.genesis.reportStartup({
+    world=Workspace:GetAttribute("HKWorldName"),
+    observeReadyMs=HKStartup.stages.observe_ready or 0,
+    stages=rows,
+   })
+  end)
+ end
+ task.spawn(function()
+  local deadline=os.clock()+900
+  while os.clock()<deadline do
+   local ok=false
+   for _,player in ipairs(Players:GetPlayers()) do
+    local person=playerPeople[player]
+    if person and person.alive and person.boundCharacter==player.Character
+     and player:GetAttribute("HeelKawnPlayerStartup")=="Avatar ready"
+     and player:GetAttribute("HeelKawnClientReady")==true
+     and not HKDiag.atTitle and Workspace:GetAttribute("HKTitle")==false then
+     ok=true
+    end
+   end
+   if ok then
+    HKStartup.mark("observe_ready")
+    publishObserveReady()
+    return
+   end
+   task.wait(0.1)
+  end
+  HKStartup.mark("observe_ready_timeout")
+  publishObserveReady()
+ end)
 end
 
 -- F2 Blocks 2-3: Studio-only test and observability bridge. Every command
@@ -442351,6 +442431,17 @@ function B.probeConnection()
   if transport then transport.close() end
  end)
 end
+-- HK374: forward measured startup stage timing to the launcher console.
+-- Reporting only. It requests no inference, opens no model job and changes no
+-- world, save or resident state. A missing or refused bridge is ignored.
+function B.reportStartup(payload)
+ task.spawn(function()
+  local ok,transport=pcall(studioSocket,game:GetService('HttpService'))
+  if not ok or not transport then return end
+  pcall(function() transport.post('startup',payload) end)
+  pcall(function() transport.close() end)
+ end)
+end
 -- HK340 manual reconnect: clears cooldown/hold state and probes immediately.
 -- Triggered from the title-screen reconnect button via the qwenReconnect action.
 function B.reconnect()
@@ -443796,6 +443887,10 @@ function M.apply(geo,t,folder,report)
  if largeMainland then
   local before=geo.generationWriteEvidence or {calls=0,completed=0,voxels=0}
   local mainlandRegion={x0=-mainlandHalf,x1=mainlandHalf,z0=-mainlandHalf,z1=mainlandHalf}
+  -- HK374 measurement only: split the terrain stage into its sacred and mainland
+  -- halves. Generation order, regions, heights, materials, resolution, seeds
+  -- and writes are unchanged; only wall-clock boundaries are recorded.
+  local sacredStarted=os.clock()
   if generateProfile371Procedural then
    for _,r in ipairs(regions) do
     if not isMainlandRegion(r) then
@@ -443805,8 +443900,11 @@ function M.apply(geo,t,folder,report)
     end
    end
   end
+  t:SetAttribute("HKStartupTerrainSacredMs",math.floor((os.clock()-sacredStarted)*1000+0.5))
+  local mainlandStarted=os.clock()
   -- Sacred-owned cells are excluded above and asserted disjoint from this pass.
   geo.generateTerrain(t,false,{mainlandRegion},false)
+  t:SetAttribute("HKStartupTerrainMainlandMs",math.floor((os.clock()-mainlandStarted)*1000+0.5))
   local after=geo.generationWriteEvidence or before
   calls=after.calls or before.calls;cols=(mainlandHalf*2/4)^2;vox=after.voxels or 0;land=after.landColumns or 0
   t:SetAttribute("HKLargeMainlandBackgroundFailures",0)

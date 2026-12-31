@@ -733,6 +733,17 @@ function B.probeConnection()
   if transport then transport.close() end
  end)
 end
+-- HK374: forward measured startup stage timing to the launcher console.
+-- Reporting only. It requests no inference, opens no model job and changes no
+-- world, save or resident state. A missing or refused bridge is ignored.
+function B.reportStartup(payload)
+ task.spawn(function()
+  local ok,transport=pcall(studioSocket,game:GetService('HttpService'))
+  if not ok or not transport then return end
+  pcall(function() transport.post('startup',payload) end)
+  pcall(function() transport.close() end)
+ end)
+end
 -- HK340 manual reconnect: clears cooldown/hold state and probes immediately.
 -- Triggered from the title-screen reconnect button via the qwenReconnect action.
 function B.reconnect()

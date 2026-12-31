@@ -1,0 +1,57 @@
+{
+  "asset": "Ancient Woodland Shrine",
+  "status": "Review only. No approval or publication.",
+  "dimensions_blender_units": [
+    13.034,
+    11.904,
+    11.04
+  ],
+  "object_count": 446,
+  "mesh_count": 360,
+  "triangle_estimate": 7440,
+  "materials": [
+    "Shrine | Amber lantern glass",
+    "Shrine | Bark deep walnut",
+    "Shrine | Bark warm ridge",
+    "Shrine | Bark weathered gray",
+    "Shrine | Crystal edge",
+    "Shrine | Exposed soil",
+    "Shrine | Fern",
+    "Shrine | Leaf bluegreen",
+    "Shrine | Leaf forest",
+    "Shrine | Leaf sage",
+    "Shrine | Moss",
+    "Shrine | Stone dark seam",
+    "Shrine | Stone light face",
+    "Shrine | Stone weathered",
+    "Shrine | Turquoise crystal"
+  ],
+  "render_paths": {
+    "Three Quarter": "C:\\Users\\Richard\\OneDrive\\Desktop\\ROBLOXHEELKAWN\\Art\\Experimental\\AncientWoodlandShrine\\AncientWoodlandShrine_Three_Quarter.png",
+    "Front": "C:\\Users\\Richard\\OneDrive\\Desktop\\ROBLOXHEELKAWN\\Art\\Experimental\\AncientWoodlandShrine\\AncientWoodlandShrine_Front.png",
+    "Rear": "C:\\Users\\Richard\\OneDrive\\Desktop\\ROBLOXHEELKAWN\\Art\\Experimental\\AncientWoodlandShrine\\AncientWoodlandShrine_Rear.png",
+    "Closeup": "C:\\Users\\Richard\\OneDrive\\Desktop\\ROBLOXHEELKAWN\\Art\\Experimental\\AncientWoodlandShrine\\AncientWoodlandShrine_Closeup.png",
+    "Scale": "C:\\Users\\Richard\\OneDrive\\Desktop\\ROBLOXHEELKAWN\\Art\\Experimental\\AncientWoodlandShrine\\AncientWoodlandShrine_Scale.png"
+  },
+  "export_glb": "C:\\Users\\Richard\\OneDrive\\Desktop\\ROBLOXHEELKAWN\\Art\\Experimental\\AncientWoodlandShrine\\AncientWoodlandShrine_Visual.glb",
+  "collections": [
+    "Tree and Roots",
+    "Sacred Monument",
+    "Magical Crystals",
+    "Stone Foundation",
+    "Vegetation",
+    "Decorative Objects",
+    "Materials",
+    "Inspection Lighting and Cameras",
+    "Scale Reference",
+    "LOD0",
+    "LOD1",
+    "Collision"
+  ],
+  "limitations": [
+    "Experimental pending creator approval",
+    "Procedural color materials, no packed image textures",
+    "LOD1 and collision are simplified proxies",
+    "Existing FantasyArchway unchanged"
+  ]
+}
