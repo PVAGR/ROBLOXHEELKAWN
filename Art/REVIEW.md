@@ -69,3 +69,26 @@ Native metrics: 131 connected rods, 17 canopy clusters, 120 roots, zero decorati
 The rejected generated asset was not used. The World Tree presentation now reuses the preserved, textured `GreatwoodTreeTemplate` components (`trunk_geom`, `branches_geom`, `leaves_geom`) as overlapping mesh sections along the deterministic World Tree trunk, primary bough, canopy and root curves. No asset upload or replacement of the approved template occurred.
 
 The mesh integration is a verified structural/presentation pass, not final creator art approval. Native validation passed for scale/orientation/contact and release integrity. The automated camera and managed observer panel did not produce a dependable Root Sanctuary composition capture in the final session, so native hierarchy/geometry metrics are the accepted evidence. Final silhouette, materials-in-context and civic integration remain subject to Richard Torres review.
+
+## 2026-12-31 World Tree authored Blender master v01 — PENDING Richard Torres
+
+**Proposal status: PENDING Richard Torres.** This is a reproducible Blender review master only. No asset was uploaded, no asset ID was created, nothing was imported into Roblox Studio, and the live World Tree presentation was not touched or replaced.
+
+- [Master .blend](WorldTree/Master/v01/WorldTree_Master_v01.blend) · [metadata](WorldTree/Master/v01/WorldTree_Master_v01_metadata.json) · [generator script](WorldTree/Master/v01/build_worldtree_master.py)
+- Previews: [front](WorldTree/Master/v01/WorldTree_Master_v01_turn_front.png) · [side](WorldTree/Master/v01/WorldTree_Master_v01_turn_side.png) · [top](WorldTree/Master/v01/WorldTree_Master_v01_turn_top.png) · [perspective](WorldTree/Master/v01/WorldTree_Master_v01_turn_perspective.png) · [scale reference](WorldTree/Master/v01/WorldTree_Master_v01_scale_reference.png)
+- Interchange: `WorldTree_Master_v01_LOD0.fbx/.glb`, `WorldTree_Master_v01_LOD1.fbx/.glb`, `WorldTree_Master_v01_CollisionProxies.fbx/.glb` (same folder).
+
+Components are the authored **trunk**, **root flare** (9 major buttress roots, 5 secondary ground ridges) and **8 primary boughs** with secondary forks and tertiary twigs on LOD0. The trunk has a gently S-curved lean, basal fluting, burls/branch swellings and organic taper into an irregular living spire; the boughs use staggered heights/angles, curved sweeps, asymmetry and upturned tips. Bark grain is authored as named materials with packed albedo and height/bump texture maps and dedicated UV layers:
+
+| Material | Role | UV layer | Albedo / height maps |
+| --- | --- | --- | --- |
+| `WT_Trunk_Bark` | trunk | `UV_TrunkBark` | `WorldTree_v01_WT_Trunk_Bark_Albedo.png` / `_Height.png` |
+| `WT_Root_Bark` | root flare and ridges | `UV_RootBark` | `WorldTree_v01_WT_Root_Bark_Albedo.png` / `_Height.png` |
+| `WT_Bough_Bark` | primary boughs and forks | `UV_BoughBark` | `WorldTree_v01_WT_Bough_Bark_Albedo.png` / `_Height.png` |
+| `WT_Collision_Proxy` | collision proxy shells | `UV_CollisionProxy` | flat review material |
+
+Measured authored geometry: **LOD0 37,432 triangles / 18,906 vertices**, **LOD1 4,768 triangles / 2,446 vertices**, **collision proxies 1,100 triangles**. LOD0 bounds are **92.38 × 76.29 × 127.87 m** including buried root margin below the ground plane; visible height to the trunk spire tip is **124.6 m**. The scale-reference PNG shows a **1.8 m human** silhouette against the full tree and a 10 m-banded ruler. Materials, UVs, bounds and file hashes are recorded in the metadata JSON.
+
+The master `.blend` opens with `LOD0_Detail`, `RENDER_Stage` and the perspective camera active; `LOD1_Simplified`, `COLLISION_Proxies` and `RENDER_ScaleReference` are separated as collections. The generator uses Blender 4.5.3 LTS, Python 3.11, bpy and NumPy, is deterministic (`SEED=37301`), resets the current Blender scene, and writes only beside itself. Run `build_worldtree_master.py` in a dedicated process with the bundled art runtime.
+
+Limitations: this is a Blender proposal, not a native Roblox import; no leaf canopy is included in v01 (the directed components are trunk, root flare and primary boughs); FBX/GLB carry geometry, UVs and base-color textures while the bump/height shading detail is authored for the `.blend`; the tiling bark maps are not unique baked wear and a second UV set remains future work; collision proxies are simplified shells for future review, not live Roblox collision. **Richard must review the `.blend` AND the preview screenshots before any upload, import or production replacement.**

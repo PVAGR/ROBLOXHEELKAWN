@@ -1,0 +1,351 @@
+{
+  "schema": "heelkawn.world_tree_master.proposal/1",
+  "asset": "HeelKawn World Tree authored master",
+  "proposal": "v01",
+  "status": "PENDING Richard Torres creator review",
+  "approval": "pending",
+  "uploaded_or_imported": false,
+  "production_replaced": false,
+  "native_robox_integration": "none \u2014 Art/REVIEW.md proposal only",
+  "generated_utc": "2026-12-31T12:22:56Z",
+  "generator": {
+    "script": "build_worldtree_master.py",
+    "script_sha256": "66143be13368cc229840e8ea81b8d8331492847b965443ba87cb11820c053027",
+    "blender": "4.5.3 LTS",
+    "python": "3.11.9",
+    "numpy": "1.26.4",
+    "seed": 37301
+  },
+  "units": {
+    "system": "METRIC",
+    "scale_length": 1.0,
+    "blender_up": "Z",
+    "front": "-Y",
+    "interchange_up": "Y"
+  },
+  "design": {
+    "trunk_height_m": 124.5,
+    "nominal_total_height_m": 124.5,
+    "trunk_rings_lod0": 72,
+    "trunk_sides_lod0": 36,
+    "primary_boughs": 8,
+    "major_roots": 9,
+    "secondary_roots_ridges": 5,
+    "secondary_boughs_lod0": 24,
+    "tertiary_twigs_lod0": 48,
+    "notes": [
+      "Organic taper, asymmetry, spin-curved spine, basal fluting, burls and irregular limb spacing authored in world meters.",
+      "LOD0 adds secondaries, twig forks, higher ring/side fidelity and burl cross-section detail; LOD1 reduces them for distance.",
+      "Collision proxies are simplified tapered trunk/root/bough volumes only; no leaf canopy is part of this master proposal.",
+      "Bark grain is authored as packed procedural albedo + height/bump textures, not baked unique wear; a second UV set for unique wear remains future work."
+    ]
+  },
+  "components": [
+    {
+      "name": "trunk",
+      "objects": [
+        "WT_Trunk_LOD0",
+        "WT_Trunk_LOD1"
+      ],
+      "material": "WT_Trunk_Bark",
+      "uv": "UV_TrunkBark"
+    },
+    {
+      "name": "root_flare",
+      "objects": [
+        "WT_Root_01_LOD0..09",
+        "WT_RootRidge_01_LOD0..05"
+      ],
+      "material": "WT_Root_Bark",
+      "uv": "UV_RootBark"
+    },
+    {
+      "name": "primary_boughs",
+      "objects": [
+        "WT_Bough_01_LOD0..08"
+      ],
+      "material": "WT_Bough_Bark",
+      "uv": "UV_BoughBark"
+    }
+  ],
+  "materials": [
+    {
+      "name": "WT_Trunk_Bark",
+      "role": "trunk_bark",
+      "albedo": "WorldTree_v01_WT_Trunk_Bark_Albedo.png",
+      "height": "WorldTree_v01_WT_Trunk_Bark_Height.png",
+      "texture_pixels": 768
+    },
+    {
+      "name": "WT_Root_Bark",
+      "role": "root_bark",
+      "albedo": "WorldTree_v01_WT_Root_Bark_Albedo.png",
+      "height": "WorldTree_v01_WT_Root_Bark_Height.png",
+      "texture_pixels": 768
+    },
+    {
+      "name": "WT_Bough_Bark",
+      "role": "bough_bark",
+      "albedo": "WorldTree_v01_WT_Bough_Bark_Albedo.png",
+      "height": "WorldTree_v01_WT_Bough_Bark_Height.png",
+      "texture_pixels": 768
+    },
+    {
+      "name": "WT_Collision_Proxy",
+      "role": "review_stage_or_proxy",
+      "albedo": null,
+      "height": null,
+      "texture_pixels": null
+    }
+  ],
+  "lod0": {
+    "objects": 23,
+    "vertices": 18906,
+    "triangles": 37432,
+    "bounds_m": {
+      "min": [
+        -45.275,
+        -35.7434,
+        -3.2813
+      ],
+      "max": [
+        47.1011,
+        40.5439,
+        124.5901
+      ],
+      "size": [
+        92.3761,
+        76.2873,
+        127.8714
+      ]
+    },
+    "materials": [
+      "WT_Trunk_Bark",
+      "WT_Root_Bark",
+      "WT_Bough_Bark"
+    ],
+    "uv_layers": [
+      "UV_TrunkBark",
+      "UV_RootBark",
+      "UV_BoughBark"
+    ]
+  },
+  "lod1": {
+    "objects": 23,
+    "vertices": 2446,
+    "triangles": 4768,
+    "bounds_m": {
+      "min": [
+        -37.7263,
+        -34.5235,
+        -3.2065
+      ],
+      "max": [
+        48.9995,
+        48.2073,
+        124.5879
+      ],
+      "size": [
+        86.7258,
+        82.7307,
+        127.7944
+      ]
+    },
+    "materials": [
+      "WT_Trunk_Bark",
+      "WT_Root_Bark",
+      "WT_Bough_Bark"
+    ],
+    "uv_layers": [
+      "UV_TrunkBark",
+      "UV_RootBark",
+      "UV_BoughBark"
+    ]
+  },
+  "collision_proxies": {
+    "objects": 18,
+    "vertices": 586,
+    "triangles": 1100,
+    "bounds_m": {
+      "min": [
+        -37.6017,
+        -34.3875,
+        -1.6932
+      ],
+      "max": [
+        44.8769,
+        38.9056,
+        124.5541
+      ],
+      "size": [
+        82.4785,
+        73.2931,
+        126.2473
+      ]
+    },
+    "materials": [
+      "WT_Collision_Proxy"
+    ],
+    "uv_layers": [
+      "UV_CollisionProxy"
+    ]
+  },
+  "collision_proxy_files": [
+    "WorldTree_Master_v01_CollisionProxies.fbx",
+    "WorldTree_Master_v01_CollisionProxies.glb"
+  ],
+  "exports": [
+    "WorldTree_Master_v01_LOD0.fbx",
+    "WorldTree_Master_v01_LOD0.glb",
+    "WorldTree_Master_v01_LOD1.fbx",
+    "WorldTree_Master_v01_LOD1.glb",
+    "WorldTree_Master_v01_CollisionProxies.fbx",
+    "WorldTree_Master_v01_CollisionProxies.glb"
+  ],
+  "masters": [
+    "WorldTree_Master_v01.blend"
+  ],
+  "renders": [
+    {
+      "view": "front",
+      "file": "WorldTree_Master_v01_turn_front.png",
+      "camera": "Camera_Front",
+      "ortho": true
+    },
+    {
+      "view": "side",
+      "file": "WorldTree_Master_v01_turn_side.png",
+      "camera": "Camera_Side",
+      "ortho": true
+    },
+    {
+      "view": "top",
+      "file": "WorldTree_Master_v01_turn_top.png",
+      "camera": "Camera_Top",
+      "ortho": true
+    },
+    {
+      "view": "perspective",
+      "file": "WorldTree_Master_v01_turn_perspective.png",
+      "camera": "Camera_Perspective",
+      "ortho": false
+    },
+    {
+      "view": "scale_reference",
+      "file": "WorldTree_Master_v01_scale_reference.png",
+      "camera": "Camera_ScaleReference",
+      "ortho": true,
+      "notes": "1.8 m human silhouette and 10 m ruler bands in front of the authored tree; nominal height 124.5 m."
+    }
+  ],
+  "files": [
+    {
+      "path": "build_worldtree_master.py",
+      "bytes": 52602,
+      "sha256": "66143be13368cc229840e8ea81b8d8331492847b965443ba87cb11820c053027"
+    },
+    {
+      "path": "WorldTree_Master_v01.blend",
+      "bytes": 7318944,
+      "sha256": "586c43221ed66db1134455f77b124813a966b5b67e40f97cc54e7fbe227acd1b"
+    },
+    {
+      "path": "WorldTree_Master_v01_CollisionProxies.fbx",
+      "bytes": 84956,
+      "sha256": "3dc4c71acc8c45ec4bb4d1fc460fcc877aefa73cb9ba6b6f50fe88dbd670cb3c"
+    },
+    {
+      "path": "WorldTree_Master_v01_CollisionProxies.glb",
+      "bytes": 42532,
+      "sha256": "1d5bd083149748b936178c93726a0eae71fbd661c95b6f2c97fcb9215c681308"
+    },
+    {
+      "path": "WorldTree_Master_v01_LOD0.fbx",
+      "bytes": 2987820,
+      "sha256": "e9dabe0af36654f4260a6ccd781612cdb8d3cbb29943ccafd486adb79d85c713"
+    },
+    {
+      "path": "WorldTree_Master_v01_LOD0.glb",
+      "bytes": 4579176,
+      "sha256": "1135262e757bb498d66252b3169ab3f6af76e548d2536e2534e0ab83fa204ccd"
+    },
+    {
+      "path": "WorldTree_Master_v01_LOD1.fbx",
+      "bytes": 2251900,
+      "sha256": "500f463e92de17fa37fd5c5f8e371e677f1bfecbeb7e1b747cbb36ef20e6b896"
+    },
+    {
+      "path": "WorldTree_Master_v01_LOD1.glb",
+      "bytes": 3917800,
+      "sha256": "d3b3ba23971c266413752f95abf8034d0988b48ded3dc29e8cb6f383808e8f7c"
+    },
+    {
+      "path": "WorldTree_Master_v01_scale_reference.png",
+      "bytes": 1783615,
+      "sha256": "4820a366662e21f42e21798a09c5cc0cc8e6571d16bef11477550251bdf38d26"
+    },
+    {
+      "path": "WorldTree_Master_v01_turn_front.png",
+      "bytes": 933638,
+      "sha256": "a808f2da1f2c71318bd50940dacf9b9bc3027e747bd780770c69f4194158296b"
+    },
+    {
+      "path": "WorldTree_Master_v01_turn_perspective.png",
+      "bytes": 911774,
+      "sha256": "25e402ea7067770e431a5504df631044621ee8349d11705ed34e63ac9a6c22d5"
+    },
+    {
+      "path": "WorldTree_Master_v01_turn_side.png",
+      "bytes": 919623,
+      "sha256": "0594caf8467c2161dc57b10d85043ad1d1d45bd08e14ede60b644f5ad67bedea"
+    },
+    {
+      "path": "WorldTree_Master_v01_turn_top.png",
+      "bytes": 983607,
+      "sha256": "4dce2fe4d3b9e7c34555969baf68725491c5fa644ec1c856c4c5b4820a6190b1"
+    },
+    {
+      "path": "WorldTree_v01_WT_Bough_Bark_Albedo.png",
+      "bytes": 722480,
+      "sha256": "eb6183e662d2cc9898e4b97af6f63301c2b863ac15e3aa57be318d89e72b680c"
+    },
+    {
+      "path": "WorldTree_v01_WT_Bough_Bark_Height.png",
+      "bytes": 594471,
+      "sha256": "31c28ac2fcc95ad8ee8d010b9f9d989a4dbdba874ead22fe438363b29a9f2a92"
+    },
+    {
+      "path": "WorldTree_v01_WT_Root_Bark_Albedo.png",
+      "bytes": 653044,
+      "sha256": "b16ef1552d56dd0ff381aad55c4475cd26bada7cf27fbb9100132d8ceb4d816d"
+    },
+    {
+      "path": "WorldTree_v01_WT_Root_Bark_Height.png",
+      "bytes": 568137,
+      "sha256": "712991ff8aaf56626bc0f5a5d7e808d99ced864889fd44a079f732867efc457b"
+    },
+    {
+      "path": "WorldTree_v01_WT_Trunk_Bark_Albedo.png",
+      "bytes": 684088,
+      "sha256": "8a6a84568898d42ccad26bc9e1140b0187c7415042e7ffc509a9e4f9afa71b75"
+    },
+    {
+      "path": "WorldTree_v01_WT_Trunk_Bark_Height.png",
+      "bytes": 566168,
+      "sha256": "af6adc59e9cf9cc54055d6dbf817aebc141ddc8ea81cb5a713b447062b3d9a40"
+    }
+  ],
+  "review": {
+    "required": "Richard Torres creator must review the .blend and preview PNG screenshots before any upload, import or production replacement.",
+    "upload_allowed_until_approval": false,
+    "import_allowed_until_approval": false,
+    "live_presentation_touch": "none"
+  },
+  "limitations": [
+    "Blender-bpy authored proposal only; not natively imported, uploaded or validated inside Roblox.",
+    "No leaf canopy is included in v01; components are trunk, root flare and primary boughs as directed.",
+    "FBX/GLB carry base geometry, UVs and base-color textures; Blender bump/height shading detail is authored for the master .blend.",
+    "Procedural bark textures are tiling maps; unique baked wear and a second UV set remain future work.",
+    "Collision proxies are simplified geometric shells for future review, not live Roblox collision."
+  ]
+}
