@@ -867,6 +867,8 @@ siteScale=mainlandHalf>2400 and math.sqrt(3) or 1
 WorldGeo.init(Config.WORLD_SEED, { worldSize = mainlandHalf>2400 and mainlandHalf*2 or Config.WORLD_SIZE, mainlandHalf = mainlandHalf, freshWorld = not (WorldSave.preloaded and WorldSave.preloaded.found) })
 Construction.setWorldRange(mainlandHalf)
 Workspace:SetAttribute("HKMainlandHalf",mainlandHalf)
+Workspace:SetAttribute("HKWorldSeed",WorldGeo.getSeed())
+Workspace:SetAttribute("HKFreshWorld",WorldGeo.isFreshWorld())
 if WorldGeo.getSacredSeed then Workspace:SetAttribute("HKSacredGenerationSeed",WorldGeo.getSacredSeed()) end
 if WorldGeo.getSacredGenerationPolicy then Workspace:SetAttribute("HKSacredGenerationPolicy",WorldGeo.getSacredGenerationPolicy()) end
 do
@@ -894,7 +896,7 @@ if HKRange.isLargeMainland(HKDiag.rangeLayout) then TERRAIN_REV=15 end
 Workspace:SetAttribute("HeelKawnStartup","Charting the mainland, outer seas and Amarith")
 if Workspace.Terrain:GetAttribute("HeelKawnSeed")~=WorldGeo.getSeed() or Workspace.Terrain:GetAttribute("HeelKawnTerrainRev")~=TERRAIN_REV then
  local loader=require(ServerStorage.HeelKawn.TerrainStrips)
- Workspace:SetAttribute("HeelKawnTerrainPath","Wide chart with Amarith palette")
+ Workspace:SetAttribute("HeelKawnTerrainPath",HKRange.isLargeMainland(HKDiag.rangeLayout) and "Profile 371 procedural sacred subseed" or "Wide chart with Amarith palette")
  local genStats=loader.apply(WorldGeo,Workspace.Terrain,ServerStorage.HK294Terrain,function(n,total)
   Workspace:SetAttribute("HeelKawnRegionProgress",n/total)
  end)

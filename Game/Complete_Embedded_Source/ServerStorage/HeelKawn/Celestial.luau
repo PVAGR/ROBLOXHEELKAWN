@@ -1521,20 +1521,23 @@ local function buildDreamCountry(model,natureRoot,heartTop)
  local water=makeVerticalCylinder(Vector3.new(sx,sy+.6,sz),.25,14,Enum.Material.Glass,Color3.fromRGB(119,210,231),spring,"AetheraSpringSurface",false);water.Transparency=.2
  -- HK344/HK354 presentation evidence: retain the established turquoise,
  -- periwinkle and violet foliage/petal palette in fresh profile-371 worlds.
+ local function colorKey(color)
+  return string.format("%d:%d:%d",math.floor(color.R*255+.5),math.floor(color.G*255+.5),math.floor(color.B*255+.5))
+ end
  local petalPalette={}
- for _,district in ipairs(Nature.districts) do for _,color in ipairs(district.petals) do petalPalette[color]=true end end
+ for _,district in ipairs(Nature.districts) do for _,color in ipairs(district.petals) do petalPalette[colorKey(color)]=true end end
  local emittedPetals,petalParts={},0
  for _,part in ipairs(groundCover:GetDescendants()) do
   if part:IsA("BasePart") and part.Name=="BlossomPetal" then
-   emittedPetals[part.Color]=true;petalParts=petalParts+1
+   emittedPetals[colorKey(part.Color)]=true;petalParts=petalParts+1
   end
  end
  local tintedMeshes,tintedWedges,tintedColors=0,0,{}
  for _,part in ipairs(natureRoot:GetDescendants()) do
   if part:IsA("MeshPart") and (part.Name=="WoodlandLeafMesh" or part.Name=="EternalLeafBladeMesh" or part.Name=="AmrathLeafMesh") then
-   tintedMeshes=tintedMeshes+1;tintedColors[part.Color]=true
+   tintedMeshes=tintedMeshes+1;tintedColors[colorKey(part.Color)]=true
   elseif part:IsA("WedgePart") and (part.Name=="WoodlandLeaf" or part.Name=="EternalLeafBlade" or part.Name=="AmrathLeaf") then
-   tintedWedges=tintedWedges+1;tintedColors[part.Color]=true
+   tintedWedges=tintedWedges+1;tintedColors[colorKey(part.Color)]=true
   end
  end
  local function countColors(set) local total=0;for _ in pairs(set) do total=total+1 end;return total end

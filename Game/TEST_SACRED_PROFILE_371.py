@@ -104,6 +104,7 @@ class SacredProfile371(unittest.TestCase):
         self.assertIn("AmarithBlossomPaletteCount", celestial)
         self.assertIn("AmarithEmittedPetalColors", celestial)
         self.assertIn("AmarithTintedFoliageMeshes", celestial)
+        self.assertIn("local function colorKey(color)", celestial)
         self.assertIn("for _,district in ipairs(Nature.districts)", celestial)
 
         veil = (root / "StarterPlayer/StarterPlayerScripts/HeelKawnDreamVeil.luau").read_text(encoding="utf-8")
@@ -117,6 +118,9 @@ class SacredProfile371(unittest.TestCase):
 
         world = (root / "ServerScriptService/HeelKawnWorld.luau").read_text(encoding="utf-8")
         self.assertGreaterEqual(world.count('SetAttribute("HeelKawnDreamVeilR"'), 2)
+        self.assertIn('Workspace:SetAttribute("HKWorldSeed",WorldGeo.getSeed())', world)
+        self.assertIn('Workspace:SetAttribute("HKFreshWorld",WorldGeo.isFreshWorld())', world)
+        self.assertIn('"Profile 371 procedural sacred subseed"', world)
 
 
 if __name__ == "__main__":
