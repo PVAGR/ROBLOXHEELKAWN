@@ -26798,6 +26798,30 @@ do
    local function near(a,b,r)
     return (a.X-b.X)^2+(a.Z-b.Z)^2<r*r
    end
+   -- HK373: deterministic climate/surface preference for fresh-world site selection.
+   -- Existing saves keep the legacy candidate order exactly; no terrain, material
+   -- policy or save data is changed by this ranking.
+   local treeSiteRay=RaycastParams.new()
+   treeSiteRay.FilterType=Enum.RaycastFilterType.Whitelist
+   treeSiteRay.FilterDescendantsInstances={Workspace.Terrain}
+   local function treeSitePreference(x,z)
+    local climate=WorldGeo.climateAt(x,z)
+    local climateWeight=(climate=="temperate" and 300) or (climate=="jungle" and 160) or (climate=="dreaming" and 60) or (climate=="celestial" and 20) or (climate=="desert" and -300) or (climate=="winter" and -500) or 0
+    local green,total=0,0
+    local function sample(sx,sz)
+     total+=1
+     local hit=Workspace:Raycast(Vector3.new(sx,520,sz),Vector3.new(0,-1200,0),treeSiteRay)
+     if hit and (hit.Material==Enum.Material.Grass or hit.Material==Enum.Material.LeafyGrass) then green+=1 end
+    end
+    sample(x,z)
+    for _,r in ipairs({110,220}) do
+     for i=0,7 do
+      local a=i*math.pi/4
+      sample(x+math.cos(a)*r,z+math.sin(a)*r)
+     end
+    end
+    return green*30+climateWeight,green,total,climate
+   end
    -- HK356: deterministic expanded search, actual enlarged entrance radius, no terrain or save edits.
    -- If a restored landscape has no safe full ascent site, keep the visual tree at a safe site.
    local function chooseWorldTreeSite()
@@ -26805,8 +26829,21 @@ do
     for _,r in ipairs({560,840,1120,1400,1680}) do
      for i=0,7 do local a=i*math.pi/4; candidates[#candidates+1]={math.floor(r*math.cos(a)+.5),math.floor(r*math.sin(a)+.5)} end
     end
+    local search={}
+    if WorldGeo.isFreshWorld() then
+     for index,site in ipairs(candidates) do
+      local score,green,total,climate=treeSitePreference(site[1],site[2])
+      search[#search+1]={site[1],site[2],score=score,green=green,total=total,climate=climate,order=index}
+     end
+     table.sort(search,function(a,b)
+      if a.score==b.score then return a.order<b.order end
+      return a.score>b.score
+     end)
+    else
+     for _,site in ipairs(candidates) do search[#search+1]={site[1],site[2]} end
+    end
     local scenic
-    for index,site in ipairs(candidates) do
+    for index,site in ipairs(search) do
      if index%4==0 then task.wait() end
      local p=groundPos(site[1],site[2])
      local clear=p~=nil and not Construction.hasComponentsNearXZ(site[1],site[2],baseClear+100)
@@ -26875,6 +26912,12 @@ do
    end
    local center,entry,entryAngle,entryDeckY,scenicOnly=chooseWorldTreeSite()
    assert(center,"No safe World Tree site; existing world preserved")
+   do
+    local _,green,total,climate=treeSitePreference(center.X,center.Z)
+    Workspace:SetAttribute("HKWorldTreeSiteClimate",climate)
+    Workspace:SetAttribute("HKWorldTreeSiteGreenSamples",green)
+    Workspace:SetAttribute("HKWorldTreeSiteSampleCount",total)
+   end
    landmark=Instance.new("Model");landmark.Name="WorldTree";landmark:SetAttribute("HKLandmark",true)
    landmark:SetAttribute("SovereigntyImplemented",false);landmark:SetAttribute("CouncilIntegrationImplemented",false)
    -- HK365: controlled organic presentation. The old Greatwood clone was a 12-15 stud
