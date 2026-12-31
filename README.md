@@ -9,7 +9,7 @@ This repository is private development material, not a published Roblox experien
 - **Recommended daily play:** double-click `HEELKAWN_LIVE.bat` on the Desktop. It points to the one permanent checkout, refuses to overwrite local work, runs `git pull --ff-only origin main`, verifies the release, and starts the existing launcher. It does not create a new folder or ZIP.
 - **From the repository:** run `UPDATE_AND_START_HEELKAWN.bat` once per play session. Keep the launcher open, then press Play in the Studio window it opens. Existing saves remain outside this repository.
 - **Manual start without updating:** run `START_HEELKAWN.bat` when you intentionally want the currently checked-out commit only.
-- **Git:** run `SETUP_REPOSITORY.bat` once for an initial checkout. The GitHub repository must remain private.
+- **Git:** run `SETUP_REPOSITORY.bat` once for an initial checkout.
 - **Develop:** use this same root for every update. Read `AGENTS.md`, `00_READ_FIRST.md`, `BUILD_VERSION.txt` and `DEVELOPMENT_STATUS.md`. Do not clone/copy a different working folder each revision.
 
 ### Keeping one installation current
