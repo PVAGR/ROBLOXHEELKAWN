@@ -26989,42 +26989,45 @@ do
     {base=c+V(-96,0,38),top=c+V(-28,treeHeight*.95,12),width=trunkBaseW*.76},
     {base=c+V(80,0,-64),top=c+V(22,treeHeight*.89,-20),width=trunkBaseW*.66},
    }
+   -- HK374: each braided span is now a chain of four tapering segments instead
+   -- of one full-height stretched box, so the trunk reads as ancient timber that
+   -- narrows toward the crown. Segments overlap their neighbors and stagger
+   -- slightly so the bark stays continuous with no collar joints.
    local trunkSections=0
+   local TAPER={1,.86,.72,.6}
    for i,def in ipairs(trunkDefs) do
-    local delta=def.top-def.base
-    local p=layerMesh(trunkMesh,"TrunkSection_"..i,tree,Enum.Material.Wood)
-    p.Size=V(def.width,delta.Magnitude,def.width*(11.2397881/11.7874308))
-    p.CFrame=limbFrame(def.base,def.top)
-    p:SetAttribute("HKTreeStructuralId","Trunk_"..i)
-    p:SetAttribute("HKStructuralPiece",true);p:SetAttribute("Durability",100);p:SetAttribute("MaterialClass","wood")
-    trunkSections+=1
+    for s=0,3 do
+     local a=def.base+(def.top-def.base)*(s/4)
+     local b=def.base+(def.top-def.base)*((s+1)/4)
+     local drift=V(0,0,0)
+     if s>0 then
+      local ang=(i-1)*2.1+s*1.3
+      drift=V(math.cos(ang),0,math.sin(ang))*(def.width*.05)
+     end
+     local p=layerMesh(trunkMesh,"TrunkSection_"..i.."_"..(s+1),tree,Enum.Material.Wood)
+     local delta=b-a
+     p.Size=V(def.width*TAPER[s+1],delta.Magnitude*1.035+2,def.width*TAPER[s+1]*(11.2397881/11.7874308))
+     p.CFrame=limbFrame(a+drift,b+drift)
+     p:SetAttribute("HKTreeStructuralId","Trunk_"..i.."_"..(s+1))
+     p:SetAttribute("HKStructuralPiece",true);p:SetAttribute("Durability",100);p:SetAttribute("MaterialClass","wood")
+     trunkSections+=1
+    end
    end
-   -- Two overlapping branches_geom whorls provide the eight primary bough
-   -- sectors at varied heights; each named canopy anchor is the attachment point
-   -- on those limbs and is parented under its own leaves_geom clusters.
-   local boughWhorls={
-    {name="PrimaryBoughWhorl_1",size=V(780,330,760),y=850,rot=.35},
-    {name="PrimaryBoughWhorl_2",size=V(560,250,540),y=1040,rot=1.15},
-   }
-   for i,def in ipairs(boughWhorls) do
-    local p=layerMesh(branchMesh,def.name,tree,Enum.Material.Wood)
-    p.Size=def.size
-    p.CFrame=CFrame.new(c+V(0,def.y,0))*CFrame.Angles(0,def.rot,0)
-    p:SetAttribute("HKPrimaryBoughWhorl",i)
-    p:SetAttribute("HKTreeStructuralId",def.name)
-    p:SetAttribute("HKStructuralPiece",true);p:SetAttribute("Durability",100);p:SetAttribute("MaterialClass","wood")
-   end
+   -- HK374: the two squashed branches_geom whorl slabs are gone. Each canopy
+   -- anchor now grows a real primary bough (tapering limb chain with drooping
+   -- twigs) built inside the anchor loop below, so the crown is carried by
+   -- visible branches instead of floating on flat whorl meshes.
    local canopyAnchors=Instance.new("Model");canopyAnchors.Name="CanopyAnchors";canopyAnchors.Parent=tree
    local leafTints={Color3.new(1,1,1),Color3.fromRGB(239,248,226),Color3.fromRGB(217,236,202)}
    local anchorDefs={
-    {radius=255,y=855,lower=true},
-    {radius=250,y=1010,lower=false},
-    {radius=272,y=880,lower=true},
-    {radius=255,y=1035,lower=false},
-    {radius=260,y=900,lower=true},
-    {radius=245,y=1065,lower=false},
-    {radius=258,y=925,lower=true},
-    {radius=160,y=1135,lower=false},
+    {radius=350,y=855,lower=true},
+    {radius=345,y=1010,lower=false},
+    {radius=372,y=880,lower=true},
+    {radius=350,y=1035,lower=false},
+    {radius=355,y=900,lower=true},
+    {radius=340,y=1065,lower=false},
+    {radius=352,y=925,lower=true},
+    {radius=225,y=1135,lower=false},
    }
    local canopyMeshCount=0
    local anchorCount=0
@@ -27033,6 +27036,34 @@ do
     local out=V(math.cos(angle),0,math.sin(angle))
     local side=V(-out.Z,0,out.X)
     local anchorPos=c+V(out.X*def.radius,def.y,out.Z*def.radius)
+    -- HK374: a visible primary bough carries this anchor's crown. Three
+    -- tapering wood segments arc out of the trunk to the anchor, plus two
+    -- drooping twigs, so the leaf clusters are held by real branches.
+    local trunkEdge=c+V(out.X*130,def.y-95,out.Z*130)
+    local elbow=trunkEdge+out*(def.radius-130)*.45+V(0,42,0)
+    local shoulder=anchorPos-out*72-V(0,30,0)
+    local chain={trunkEdge,elbow,shoulder,anchorPos+V(0,8,0)}
+    local boughWidths={152,112,72}
+    for s=1,3 do
+     local p=layerMesh(trunkMesh,"PrimaryBough_"..index.."_"..s,tree,Enum.Material.Wood)
+     local delta=chain[s+1]-chain[s]
+     p.Size=V(boughWidths[s],delta.Magnitude*1.05+3,boughWidths[s]*(11.2397881/11.7874308))
+     p.CFrame=limbFrame(chain[s],chain[s+1])
+     p:SetAttribute("HKPrimaryBough",index)
+     p:SetAttribute("HKTreeStructuralId","PrimaryBough_"..index.."_"..s)
+     p:SetAttribute("HKStructuralPiece",true);p:SetAttribute("Durability",100);p:SetAttribute("MaterialClass","wood")
+    end
+    for t2,sgn in ipairs({-1,1}) do
+     local base=elbow+side*sgn*26
+     local tip=base+out*58+side*sgn*46+V(0,-38,0)
+     local p=layerMesh(trunkMesh,"BoughTwig_"..index.."_"..t2,tree,Enum.Material.Wood)
+     local delta=tip-base
+     p.Size=V(32,delta.Magnitude*1.08+2,32*(11.2397881/11.7874308))
+     p.CFrame=limbFrame(base,tip)
+     p:SetAttribute("HKPrimaryBough",index)
+     p:SetAttribute("HKTreeStructuralId","BoughTwig_"..index.."_"..t2)
+     p:SetAttribute("HKStructuralPiece",true);p:SetAttribute("Durability",100);p:SetAttribute("MaterialClass","wood")
+    end
     local anchor=Instance.new("Part");anchor.Name="CanopyAnchor_"..index
     anchor.Size=V(1,1,1);anchor.CFrame=CFrame.new(anchorPos);anchor.Anchored=true
     anchor.CanCollide=false;anchor.CanTouch=false;anchor.CanQuery=false;anchor.Transparency=1;anchor.CastShadow=false
@@ -27040,18 +27071,20 @@ do
     anchor:SetAttribute("HKPrimaryBough",index);anchor:SetAttribute("HKPrimaryBoughTier",def.lower and "lower" or "upper")
     anchor.Parent=canopyAnchors
     anchorCount+=1
-    local count=2
+    local count=4
     for k=1,count do
      local leaf=layerMesh(leafMesh,"CanopyCluster"..index.."_"..string.char(64+k),anchor,nil)
      leaf.Material=leafMesh.Material
-     local scale=((def.lower and (k==1 and 22.5 or 19.5)) or (k==1 and 22 or 20))+(index%3)*.4
+     local base=((def.lower and (k==1 and 29 or 25)) or (k==1 and 28 or 26))+(index%3)*.5
+     -- two big crowns plus two smaller satellites that fill the gaps between anchors
+     local scale=base*(k<=2 and 1 or (k==3 and .8 or .64))
      leaf.Size=leafMesh.Size*scale
-     local radial=k==1 and -14 or 22
-     local lateral=k==1 and 0 or (index%2==0 and 28 or -28)
-     local lift=k==1 and 18 or 58
+     local radial=({-18,30,58,-10})[k]
+     local lateral=({0,(index%2==0) and 36 or -36,(index%2==0) and 70 or -70,(index%2==0) and -52 or 52})[k]
+     local lift=({18,64,40,100})[k]
      local centerPos=anchorPos+out*radial+side*lateral+V(0,lift,0)
      leaf.CFrame=CFrame.new(centerPos)*CFrame.Angles(.06*k,index*.67+k*1.15,.05)
-     leaf.Color=leafTints[k]
+     leaf.Color=leafTints[1+(k-1)%#leafTints]
      leaf:SetAttribute("HKCanopyAnchor",anchor.Name)
      leaf:SetAttribute("HKCanopyAnchorId",index)
      leaf:SetAttribute("HKCanopyCluster",true)
@@ -27060,6 +27093,36 @@ do
     end
     anchor:SetAttribute("HKCanopyMeshCount",count)
    end
+   -- HK374: filler canopies between the primary boughs and a crown cap so the
+   -- great crown reads as one continuous leaf mass instead of eight islands.
+   local fillerCount=0
+   for index=1,8 do
+    local angle=index*math.pi/4+.35+math.pi/8
+    local out=V(math.cos(angle),0,math.sin(angle))
+    local def=anchorDefs[index]
+    local fr=(def.radius or 255)*.92
+    local fy=def.y+(index%2==0 and 26 or -18)
+    local leaf=layerMesh(leafMesh,"CanopyFiller_"..index,canopyAnchors,nil)
+    leaf.Material=leafMesh.Material
+    leaf.Size=leafMesh.Size*(20+(index%4)*1.2)
+    leaf.CFrame=CFrame.new(c+V(out.X*fr,fy,out.Z*fr))*CFrame.Angles(.1,index*1.3,.07)
+    leaf.Color=leafTints[1+(index%#leafTints)]
+    leaf:SetAttribute("HKCanopyCluster",true)
+    leaf:SetAttribute("HKCanopySource","leaves_geom")
+    fillerCount+=1
+   end
+   for k=0,2 do
+    local cap=layerMesh(leafMesh,"CrownCap_"..k,canopyAnchors,nil)
+    cap.Material=leafMesh.Material
+    local ang=k*2.1
+    cap.Size=leafMesh.Size*(23-k*2.8)
+    cap.CFrame=CFrame.new(c+V(math.cos(ang)*64,treeHeight*.97+k*30,math.sin(ang)*64))*CFrame.Angles(.12,ang,.09)
+    cap.Color=leafTints[1+(k%#leafTints)]
+    cap:SetAttribute("HKCanopyCluster",true)
+    cap:SetAttribute("HKCanopySource","leaves_geom")
+    fillerCount+=1
+   end
+   canopyMeshCount+=fillerCount
    local rootGarden=Instance.new("Model");rootGarden.Name="OrganicRootGarden";rootGarden.ModelStreamingMode=Enum.ModelStreamingMode.Persistent;rootGarden.Parent=landmark
    local rootRng=Random.new(713+math.floor(center.X*3+center.Z))
    local sanctAngle=(entryAngle or 0)+math.pi
@@ -27126,7 +27189,7 @@ do
    rootGarden:SetAttribute("RootSectionCount",rootSectionCount)
    tree:SetAttribute("TrunkSectionCount",trunkSections)
    tree:SetAttribute("PrimaryBoughCount",anchorCount)
-   tree:SetAttribute("PrimaryBoughWhorlCount",#boughWhorls)
+   tree:SetAttribute("PrimaryBoughWhorlCount",0)
    tree:SetAttribute("CanopyAnchorCount",anchorCount)
    tree:SetAttribute("CanopyMeshCount",canopyMeshCount)
    tree:SetAttribute("TrunkSourceMesh","trunk_geom")
@@ -27526,7 +27589,7 @@ do
    Workspace:SetAttribute("HKWorldTreeRootSections",rootSectionCount)
    Workspace:SetAttribute("HKWorldTreeSuppressedVisuals",hiddenVisuals)
    Workspace:SetAttribute("HKWorldTreeUnsuppressedCivicOverlaps",unsuppressedCivicOverlaps)
-   Workspace:SetAttribute("HKWorldTreePresentationRevision",373)
+   Workspace:SetAttribute("HKWorldTreePresentationRevision",374)
    landmark:SetAttribute("Base",center);landmark:SetAttribute("Entry",entry);landmark:SetAttribute("Summit",c)
    landmark:SetAttribute("AscentSegments",segments);landmark:SetAttribute("CouncilSeats",#roles)
    landmark.Parent=world
