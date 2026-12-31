@@ -273,7 +273,10 @@ end
 function M.apply(geo,t,folder,report)
  assert(folder and geo.getSeed()==4401 and geo.getSeaLevel()==40,"Terrain chart mismatch")
  local largeMainland=geo.getMainlandHalf and geo.getMainlandHalf()>2400
- local generateExpandedSacred=largeMainland and geo.isFreshWorld and geo.isFreshWorld()
+ -- Profile 371 uses mechanism (b): deterministic sacred generation pinned to
+ -- WorldGeo's fixed sacred sub-seed. Legacy profiles and existing saves keep
+ -- the baked chart path unchanged.
+ local generateProfile371Procedural=largeMainland and geo.isFreshWorld and geo.isFreshWorld()
  if not largeMainland then assert(geo.getWorldSize()==2400,"Wide chart mismatch") end
  local function open(p) return openPage(folder,p) end
  local start=os.clock()
@@ -285,9 +288,15 @@ function M.apply(geo,t,folder,report)
  require(script.Parent.GreatRange).shelf(t,yieldBudget)
  local regions=geo.getGenerationRegions()
  local mainlandHalf=geo.getMainlandHalf and geo.getMainlandHalf() or geo.getWorldSize()/2
+ local function isMainlandRegion(r)
+  return largeMainland and r.x0==-mainlandHalf and r.x1==mainlandHalf and r.z0==-mainlandHalf and r.z1==mainlandHalf
+ end
+ local function isProfile371SacredRegion(r)
+  return generateProfile371Procedural and (r.z1<=-mainlandHalf or r.x0>=mainlandHalf or r.x1<=-mainlandHalf)
+ end
  for _,r in ipairs(regions) do
-  local isMainland=largeMainland and r.x0==-mainlandHalf and r.x1==mainlandHalf and r.z0==-mainlandHalf and r.z1==mainlandHalf
-  local isExpandedSacred=generateExpandedSacred and (r.z1<=-mainlandHalf or r.x0>=mainlandHalf or r.x1<=-mainlandHalf)
+  local isMainland=isMainlandRegion(r)
+  local isExpandedSacred=isProfile371SacredRegion(r)
   if not isMainland and not isExpandedSacred then
    for x=r.x0,r.x1-1,768 do for z=r.z0,r.z1-1,768 do
     local w,d=math.min(r.x1-x,768),math.min(r.z1-z,768)
@@ -297,9 +306,10 @@ function M.apply(geo,t,folder,report)
   end
  end
  local calls,cols,vox,land=0,0,0,0
-  -- The fixed chart remains the source of truth for legacy profiles.
-  -- Fresh profile 371 generates the mainland and sacred regions together.
-  if not generateExpandedSacred then for n,p in ipairs(pages) do
+  -- The fixed chart remains the source of truth for legacy profiles and
+  -- non-fresh saves. Fresh profile 371 generates mainland and sacred regions
+  -- separately from the fixed sacred sub-seed.
+  if not generateProfile371Procedural then for n,p in ipairs(pages) do
 
   local buf=open(p);local off=0
   while off<buffer.len(buf) do
@@ -337,16 +347,26 @@ function M.apply(geo,t,folder,report)
  end end
  if largeMainland then
   local before=geo.generationWriteEvidence or {calls=0,completed=0,voxels=0}
-  if generateExpandedSacred then
+  local mainlandRegion={x0=-mainlandHalf,x1=mainlandHalf,z0=-mainlandHalf,z1=mainlandHalf}
+  if generateProfile371Procedural then
    for _,r in ipairs(regions) do
-    if not (r.x0==-mainlandHalf and r.x1==mainlandHalf and r.z0==-mainlandHalf and r.z1==mainlandHalf) then geo.generateTerrain(t,false,{r},false) end
+    if not isMainlandRegion(r) then
+     assert(r.z1<=-mainlandHalf or r.x0>=mainlandHalf or r.x1<=-mainlandHalf,
+      "Profile 371 remote region overlaps the expanded mainland")
+     geo.generateTerrain(t,false,{r},false)
+    end
+   end
   end
-  end
-  geo.generateTerrain(t,false,{{x0=-mainlandHalf,x1=mainlandHalf,z0=-mainlandHalf,z1=mainlandHalf}},false)
+  -- Sacred-owned cells are excluded above and asserted disjoint from this pass.
+  geo.generateTerrain(t,false,{mainlandRegion},false)
   local after=geo.generationWriteEvidence or before
   calls=after.calls or before.calls;cols=(mainlandHalf*2/4)^2;vox=after.voxels or 0;land=after.landColumns or 0
   t:SetAttribute("HKLargeMainlandBackgroundFailures",0)
   t:SetAttribute("HKLargeMainlandBackgroundReady",true)
+  if generateProfile371Procedural then
+   t:SetAttribute("HKSacredTerrainMode","Profile371ProceduralFixedSubseed")
+   t:SetAttribute("HKSacredGenerationSeed",geo.getSacredSeed and geo.getSacredSeed() or geo.getSeed())
+  end
  end
  geo.generationWriteEvidence={calls=calls,completed=calls,voxels=vox}
  return {seed=4401,peakHeight=400,landPercent=math.floor(100*land/8387352+.5),columns=cols}

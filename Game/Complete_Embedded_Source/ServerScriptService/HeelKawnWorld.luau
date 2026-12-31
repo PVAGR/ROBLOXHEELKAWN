@@ -867,6 +867,8 @@ siteScale=mainlandHalf>2400 and math.sqrt(3) or 1
 WorldGeo.init(Config.WORLD_SEED, { worldSize = mainlandHalf>2400 and mainlandHalf*2 or Config.WORLD_SIZE, mainlandHalf = mainlandHalf, freshWorld = not (WorldSave.preloaded and WorldSave.preloaded.found) })
 Construction.setWorldRange(mainlandHalf)
 Workspace:SetAttribute("HKMainlandHalf",mainlandHalf)
+if WorldGeo.getSacredSeed then Workspace:SetAttribute("HKSacredGenerationSeed",WorldGeo.getSacredSeed()) end
+if WorldGeo.getSacredGenerationPolicy then Workspace:SetAttribute("HKSacredGenerationPolicy",WorldGeo.getSacredGenerationPolicy()) end
 do
  local dream=WorldGeo.getDreamRegion()
  Workspace:SetAttribute("HeelKawnDreamX",dream.x)

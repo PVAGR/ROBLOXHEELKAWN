@@ -19,10 +19,23 @@ class SacredProfile371(unittest.TestCase):
         geo = GEO.read_text(encoding="utf-8")
         self.assertIn("local function sacredWorldScale() return 2 end", geo)
         self.assertIn("local sacredX,sacredZ=sacredChart(x,z)", geo)
-        self.assertIn("dreamHeight(sacredX,sacredZ", geo)
+        self.assertIn("dreamHeight(sacredX,sacredZ,sseed", geo)
         self.assertIn("local cdx, cdz = sacredX - cm.x, sacredZ - cm.z", geo)
         self.assertIn("x = cm.x*scale", geo)
         self.assertIn("x = DREAM_CENTER.x*scale", geo)
+
+    def test_profile_371_fixed_sacred_subseed(self):
+        geo = GEO.read_text(encoding="utf-8")
+        self.assertIn("local SACRED_GENERATION_SEED=4401", geo)
+        self.assertIn("local function sacredSeed()", geo)
+        self.assertIn("return isProfile371() and SACRED_GENERATION_SEED or state.seed", geo)
+        self.assertIn("function WorldGeo.getSacredSeed()", geo)
+        self.assertIn("dreamMask(sacredX, sacredZ, sseed)", geo)
+        self.assertIn("dreamMask(sx,sz,sseed)", geo)
+        self.assertIn("fbm(oldX,z,sseed+1141", geo)
+        self.assertIn("fbm(oldX,z,sseed+1171", geo)
+        self.assertIn('local colSeed = (isProfile371() and (climate=="dreaming" or climate=="celestial")) and SACRED_GENERATION_SEED or seed', geo)
+        self.assertIn('return isProfile371() and "Profile371FixedSubseed" or "LegacyWorldSeed"', geo)
 
     def test_profile_371_regions_cover_sacred_coordinates(self):
         geo = GEO.read_text(encoding="utf-8")
@@ -36,7 +49,12 @@ class SacredProfile371(unittest.TestCase):
 
     def test_loader_generates_all_large_profile_regions(self):
         strips = STRIPS.read_text(encoding="utf-8")
-        self.assertIn("for _,r in ipairs(regions) do", strips)
+        self.assertIn("local generateProfile371Procedural=largeMainland and geo.isFreshWorld and geo.isFreshWorld()", strips)
+        self.assertIn("local function isMainlandRegion(r)", strips)
+        self.assertIn("local function isProfile371SacredRegion(r)", strips)
+        self.assertIn("if not isMainlandRegion(r) then", strips)
+        self.assertIn("Profile 371 remote region overlaps the expanded mainland", strips)
+        self.assertIn('t:SetAttribute("HKSacredTerrainMode","Profile371ProceduralFixedSubseed")', strips)
         self.assertIn("geo.generateTerrain(t,false,{r},false)", strips)
         self.assertIn("if largeMainland then", strips)
 

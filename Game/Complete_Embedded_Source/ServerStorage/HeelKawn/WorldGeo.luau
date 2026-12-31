@@ -37,6 +37,10 @@ local WorldGeo = {}
 local Range315=require(script.Parent.GreatRange)
 local LARGE_MAINLAND_PROFILE=371
 local LARGE_MAINLAND_HALF=4200
+-- D1: profile-371 sacred geography is deterministic and independent of the
+-- mutable mainland seed. Keep the canonical value so existing fresh-world
+-- terrain and the legacy fixed-chart look remain as close as possible.
+local SACRED_GENERATION_SEED=4401
 
 local state = {
 	seed = 1,
@@ -48,6 +52,13 @@ local state = {
 	mountainHeight = 90,
 	initialized = false,
 }
+
+local function isProfile371()
+	return state.mainlandHalf and state.mainlandHalf>2400
+end
+local function sacredSeed()
+	return isProfile371() and SACRED_GENERATION_SEED or state.seed
+end
 
 -- ============================================================
 -- DETERMINISTIC NOISE
@@ -236,7 +247,8 @@ function WorldGeo.climateAt(x, z)
  if Range315.outerContains(x,z) then return z<0 and "winter" or "jungle" end
  local sx,sz=sacredChart(x,z)
  local seed=state.seed
- if dreamMask(sx,sz,seed)>0.35 then return "dreaming" end
+ local sseed=sacredSeed()
+ if dreamMask(sx,sz,sseed)>0.35 then return "dreaming" end
  for _,cm in ipairs(CELESTIAL_MOUNTAINS) do
   if (sx-cm.x)^2+(sz-cm.z)^2<CELESTIAL_RADIUS^2 then return "celestial" end
  end
@@ -296,6 +308,14 @@ function WorldGeo.getSeed()
 	return state.seed
 end
 
+function WorldGeo.getSacredSeed()
+	return sacredSeed()
+end
+
+function WorldGeo.getSacredGenerationPolicy()
+	return isProfile371() and "Profile371FixedSubseed" or "LegacyWorldSeed"
+end
+
 function WorldGeo.getWorldSize()
 	return state.mainlandHalf and state.mainlandHalf>2400 and state.mainlandHalf or state.worldSize*2
 end
@@ -311,19 +331,20 @@ function WorldGeo.heightAt(x, z)
   local h=Range315.outerHeight(x,z,state.seed)
   if h then return h end
  end
- local originalX,originalZ=x,z
+	local originalX,originalZ=x,z
  local sacredX,sacredZ=sacredChart(x,z)
  x,z=chart(x,z)
 	local S = state
 	local seed = S.seed
+	local sseed = sacredSeed()
 
 	local cmask = state.mainlandHalf and state.mainlandHalf>2400 and continentMask(x, z, seed, S.worldSize) or continentMask(x, z, seed, S.worldSize)
-	local dmask = dreamMask(sacredX, sacredZ, seed)
+	local dmask = dreamMask(sacredX, sacredZ, sseed)
 	local mask = math.max(cmask, dmask)
 
  local h=S.seaLevel-16
  if dmask>0 then
-  h=dreamHeight(sacredX,sacredZ,seed,S.seaLevel,dmask)
+  h=dreamHeight(sacredX,sacredZ,sseed,S.seaLevel,dmask)
  elseif cmask>0 then
 	-- Rolling hills across the land
 	local hills = (fbm(x, z, seed + 23, 4, 0.009) - 0.5) * 2 * S.hillHeight
@@ -372,11 +393,11 @@ function WorldGeo.heightAt(x, z)
    local massif=1-smoothstep(CELESTIAL_PLATEAU,315,r)
    local shelf=S.seaLevel+34
    local oldX=x-(cm.x>0 and 750 or -750)
-   local ripple=(fbm(oldX,z,seed+1141,3,0.011)-0.5)*8
+   local ripple=(fbm(oldX,z,sseed+1141,3,0.011)-0.5)*8
    local envelope=smoothstep(70,125,r)*(1-smoothstep(245,315,r))
    h=h+(shelf+ripple-h)*apron
    h=h+(CELESTIAL_PEAK_Y-h)*massif
-   h=h+envelope*(fbm(oldX,z,seed+1171,3,0.018)-0.5)*44
+   h=h+envelope*(fbm(oldX,z,sseed+1171,3,0.018)-0.5)*44
    h=math.min(h,CELESTIAL_PEAK_Y)
 		end
 	end
@@ -414,7 +435,7 @@ end
 
 --- True inside the dreaming island.
 function WorldGeo.dreamAt(x, z)
- local scale=sacredWorldScale();return dreamMask(x/scale, z/scale, state.seed) > 0.5
+ local scale=sacredWorldScale();return dreamMask(x/scale, z/scale, sacredSeed()) > 0.5
 end
 
 --- The veil: 0 deep inside the island, 1 beyond its outer ring.
@@ -784,17 +805,18 @@ local half=S.mainlandHalf or S.worldSize
 					local wz = (minVZ + gj - 1 + 0.5) * VOXEL_RES
 					local rel = h - S.seaLevel
 					local climate = WorldGeo.climateAt(wx, wz)
-					local meadow = fbm(wx, wz, seed + 211, 3, 0.013)
-					local stoneKind = fbm(wx, wz, seed + 223, 2, 0.008)
-					local snowLine = 62 + (fbm(wx, wz, seed + 227, 2, 0.02) - 0.5) * 16
-					local dryness = fbm(wx, wz, seed + 239, 3, 0.006)
-					local duneRipple = fbm(wx, wz, seed + 241, 2, 0.045)
-                    local aquifer=math.abs(fbm(wx,wz,seed+719,3,0.004)-0.5)<0.055
-                    local aquiferTop=-24-math.floor(fbm(wx,wz,seed+727,2,0.003)*5)*4
-                    local caveField=fbm(wx,wz,seed+731,3,0.018)
-                    local caveTop=-8-math.floor(fbm(wx,wz,seed+733,2,0.007)*5)*4
-                    local deepCave=fbm(wx,wz,seed+739,3,0.014)
-                    local deepTop=-64-math.floor(fbm(wx,wz,seed+743,2,0.009)*4)*4
+					local colSeed = (isProfile371() and (climate=="dreaming" or climate=="celestial")) and SACRED_GENERATION_SEED or seed
+					local meadow = fbm(wx, wz, colSeed + 211, 3, 0.013)
+					local stoneKind = fbm(wx, wz, colSeed + 223, 2, 0.008)
+					local snowLine = 62 + (fbm(wx, wz, colSeed + 227, 2, 0.02) - 0.5) * 16
+					local dryness = fbm(wx, wz, colSeed + 239, 3, 0.006)
+					local duneRipple = fbm(wx, wz, colSeed + 241, 2, 0.045)
+                    local aquifer=math.abs(fbm(wx,wz,colSeed+719,3,0.004)-0.5)<0.055
+                    local aquiferTop=-24-math.floor(fbm(wx,wz,colSeed+727,2,0.003)*5)*4
+                    local caveField=fbm(wx,wz,colSeed+731,3,0.018)
+                    local caveTop=-8-math.floor(fbm(wx,wz,colSeed+733,2,0.007)*5)*4
+                    local deepCave=fbm(wx,wz,colSeed+739,3,0.014)
+                    local deepTop=-64-math.floor(fbm(wx,wz,colSeed+743,2,0.009)*4)*4
 					local surfaceMat
 					if rel < 2.5 then
 						-- Shores and lake beds: frozen glass under the winter sky;
