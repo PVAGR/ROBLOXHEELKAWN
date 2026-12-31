@@ -12,6 +12,11 @@ local M=Enum.Material
 local timber,ivory,slate,amber=rgb(81,49,36),rgb(238,213,168),rgb(66,69,78),rgb(179,132,70)
 local paint={rgb(47,115,99),rgb(172,73,49),rgb(58,95,142),rgb(111,72,126),rgb(53,79,86)}
 local sites={{400,1300,52},{-1150,-720,52},{1630,-720,52},{8,516,28},{0,-290,56}}
+local LARGE_MAINLAND_PROFILE=371
+local function scaledSite(x,z,profile)
+ if profile==LARGE_MAINLAND_PROFILE then local s=math.sqrt(3);return x*s,z*s end
+ return x,z
+end
 local dims={{1,1,16},{2,1,24},{2,2,32},{3,2,48}}
 local function part(m,n,f,size,c,mat)
  local a=Instance.new("Part");a.Name=n;a.Size=size;a.Anchored=true;a.CanCollide=false;a.CanTouch=false;a.CanQuery=false
@@ -28,8 +33,10 @@ local function sign(p,text)
  local g=Instance.new("BillboardGui");g.Size=UDim2.fromOffset(200,40);g.StudsOffset=v(0,2,0);g.MaxDistance=85;g.Parent=p
  local a=Instance.new("TextLabel");a.BackgroundTransparency=1;a.Size=UDim2.fromScale(1,1);a.Font=Enum.Font.Garamond;a.TextSize=18;a.TextColor3=ivory;a.TextStrokeTransparency=.15;a.Text=text;a.Parent=g
 end
-function T.terrain()
+ function T.terrain()
  T.range.raise()
+ local profile=workspace:GetAttribute("HKRangeProfile")
+
  -- Soft organic meadow clearings (no stark 224x224 square dirt slabs).
  -- Preserves flat buildable elevation while keeping natural grass & valley blend.
  for i,r in ipairs(sites) do if i~=4 then
@@ -430,6 +437,10 @@ function T.volunteer(p,tick)
 end
 function T.init(r,d,c,tick,newWorld,resolve)
  T.R=r;T.D=d;T.C=c;T.resolve=resolve
+ local profile=workspace:GetAttribute("HKRangeProfile")
+ if profile==LARGE_MAINLAND_PROFILE then
+  for i,a in ipairs(sites) do local x,z=scaledSite(a[1],a[2],profile);sites[i]={x,z,a[3]} end
+ end
  local saved=r.state.districts
  T.state=saved or {buildings={},works={},horses={},treasure={},reports={},round=1,next=tick+166}
  r.state.districts=T.state

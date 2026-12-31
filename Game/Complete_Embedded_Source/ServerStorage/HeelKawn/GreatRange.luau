@@ -5,6 +5,9 @@ local m=Enum.Material
 local peaks={{-929,746,178,95},{-765,695,222,142},{-576,733,253,192},{-471,614,171,161},{-355,737,216,243},{-189,664,158,213},{-103,785,202,249},{-39,589,110,193},{67,632,125,174},{-182,865,152,122},{95,855,154,140},{499,863,128,99},{665,820,153,130},{837,908,194,127},{1017,922,168,146},{1140,847,140,106}}
 local expanded=false
 local central=false
+local activeLayout=315
+local LARGE_MAINLAND_PROFILE=371
+local LARGE_MAINLAND_HALF=4200
 -- Two central massifs leave the central settlement, mine entrance and a north-south valley open.
 local spine={{-680,180,210,245},{-480,100,210,310},{-390,315,170,225},{410,115,190,290},{610,250,215,330},{800,100,170,240}}
 local wings={{-1530,880,250,300},{-1310,1010,230,285},{-1120,1040,195,270},{1290,1010,220,275},{1530,980,245,305},{1770,1040,225,280}}
@@ -14,10 +17,14 @@ for _,side in ipairs({-1,1}) do
   basins[#basins+1]={side*(4100+i*1048),-3500-j*2800-(i%2)*400,96,72}
  end end
 end
-function G.setExpanded(value,layout) expanded=value==true;central=expanded and layout==325 end
+function G.setExpanded(value,layout)
+ activeLayout=layout or 315
+ expanded=value==true or activeLayout==LARGE_MAINLAND_PROFILE
+ central=expanded and activeLayout==325
+end
 function G.layout(saved,found)
- if found==false then return 325 end
- if found==true and type(saved)=="table" and (saved.rangeProfile==321 or saved.rangeProfile==325) then return saved.rangeProfile end
+ if found==false then return LARGE_MAINLAND_PROFILE end
+ if found==true and type(saved)=="table" and (saved.rangeProfile==321 or saved.rangeProfile==325 or saved.rangeProfile==LARGE_MAINLAND_PROFILE) then return saved.rangeProfile end
  return 315
 end
 function G.profile(saved,found)
@@ -25,6 +32,12 @@ function G.profile(saved,found)
  -- and direct Studio previews remain on their original physical chart.
  if found==false then return true end
  return G.layout(saved,found)~=315
+end
+function G.isLargeMainland(layout) return (layout or activeLayout)==LARGE_MAINLAND_PROFILE end
+function G.mainlandHalf(layout) return G.isLargeMainland(layout) and LARGE_MAINLAND_HALF or 2400 end
+function G.scaleSite(x,z,layout)
+ if G.isLargeMainland(layout) then local s=math.sqrt(3);return x*s,z*s end
+ return x,z
 end
 local allPeaks={};for _,p in ipairs(peaks) do allPeaks[#allPeaks+1]=p end
 for _,p in ipairs(wings) do allPeaks[#allPeaks+1]=p end
@@ -74,6 +87,7 @@ local function outline(p,i,f)
 end
 function G.height(x,z,y)
  y=G.seaHeight(x,z,y)
+ if activeLayout==LARGE_MAINLAND_PROFILE then return y end
  if z<(central and -260 or 410) or z>(expanded and 1350 or 1120) or x<(expanded and -1900 or -1150) or x>(expanded and 2070 or 1340) then return y end
  for i,p in ipairs(activePeaks()) do
   if math.abs(x-p[1])<p[3]*1.4 and math.abs(z-p[2])<p[3]*1.25 then
@@ -101,6 +115,7 @@ function G.shelf(t,yieldBudget)
  end
 end
 function G.raise()
+ if activeLayout==LARGE_MAINLAND_PROFILE then return end
  local t=workspace.Terrain
  for i,p in ipairs(activePeaks()) do
   for n=0,18 do
@@ -177,15 +192,19 @@ end
 -- and depth. Only previously empty columns are populated, once per session.
 local edge,depth,width,step=8900,13964,17800,128
 local homeN,homeS=-11564,2400
+local largeSouthStart=4200
+function G.outerStart(layout) return G.isLargeMainland(layout) and largeSouthStart or homeS end
 function G.outerContains(x,z)
- return math.abs(x)<=edge and ((z<homeN and z>=homeN-depth) or (z>homeS and z<=homeS+depth))
+ local south=G.outerStart(activeLayout)
+ return math.abs(x)<=edge and ((z<homeN and z>=homeN-depth) or (z>south and z<=south+depth))
 end
 -- Each island has a calm beach, windward scarp and an offset ridge.
 -- A margin of open sea at each sector boundary prevents cut-off shores.
 function G.outerHeight(x,z,seed)
  if not G.outerContains(x,z) then return nil end
+ local south=G.outerStart(activeLayout)
  local side=z<homeN and -1 or 1
- local d=side<0 and homeN-z or z-homeS
+ local d=side<0 and homeN-z or z-south
  local u=(x+edge)*8/width
  local v=d*7/depth
  local i,j=math.min(7,math.floor(u)),math.min(6,math.floor(v))
@@ -206,8 +225,9 @@ function G.outerHeight(x,z,seed)
 end
 function G.outerRect(side,i,j)
  if (side~=1 and side~=-1) or i<0 or j<0 or i*step>=width or j*step>=depth then return end
+ local south=G.outerStart(activeLayout)
  local x=-edge+i*step
- local z=side==1 and homeS+j*step or homeN-math.min(depth,(j+1)*step)
+ local z=side==1 and south+j*step or homeN-math.min(depth,(j+1)*step)
  return x,z,math.min(step,width-i*step),math.min(step,depth-j*step)
 end
 function G.outerWrite(t,seed,side,i,j)
@@ -303,11 +323,14 @@ function G.watchOuter(seed,players,people,focuses)
  local requests={}
  local n,peak=0,0
  local function target(pos)
-  if not pos or math.abs(pos.X)>edge+512 then return end
-  local side=pos.Z<homeN+512 and -1 or pos.Z>homeS-512 and 1
+   if not pos or math.abs(pos.X)>edge+512 then return end
+  local south=G.outerStart(activeLayout)
+  local side=pos.Z<homeN+512 and -1 or pos.Z>south-512 and 1
+
   if not side then return end
   local i=math.floor((pos.X+edge)/step)
-  local j=math.floor((side==1 and pos.Z-homeS or homeN-pos.Z)/step)
+   local j=math.floor((side==1 and pos.Z-G.outerStart(activeLayout) or homeN-pos.Z)/step)
+
   for a=i-4,i+4 do for b=j-4,j+4 do
    local x,z,w,d=G.outerRect(side,a,b)
    if x then
@@ -321,8 +344,9 @@ function G.watchOuter(seed,players,people,focuses)
   end end
  end
  workspace:SetAttribute("HKChartArea",width*depth*3)
- workspace:SetAttribute("HKChartNorth",homeN-depth)
- workspace:SetAttribute("HKChartSouth",homeS+depth)
+     workspace:SetAttribute("HKChartNorth",homeN-depth)
+     workspace:SetAttribute("HKChartSouth",G.outerStart(activeLayout)+depth)
+
  workspace:SetAttribute("HKOuterTiles",0)
  task.spawn(function()
   while true do

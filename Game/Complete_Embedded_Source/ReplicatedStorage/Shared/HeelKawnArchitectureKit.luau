@@ -2,7 +2,7 @@
 -- HeelKawn Architecture Kit: reusable modular pieces preserving resident choice.
 -- Canon: persistent Model, never Folder.
 
-export type PieceKind = Foundation | Wall | Window | Door | Beam | Roof | Decoration
+export type PieceKind = "Foundation" | "Wall" | "Window" | "Door" | "Beam" | "Roof" | "Decoration"
 
 export type ResidentChoice = {
 Material: Enum.Material?,
@@ -26,12 +26,12 @@ Decoration = Vector3.new(1, 1, 1),
 function ArchitectureKit.CreatePiece(kind: PieceKind, cframe: CFrame, choice: ResidentChoice?): Model
 local scale = (choice and choice.SizeScale) or 1
 
-local model = Instance.new(Model)
-model.Name = HK_ .. kind
-model:SetAttribute(HeelKawnArchitecture, true)
-model:SetAttribute(PieceKind, kind)
-model:SetAttribute(Reusable, true)
-model:SetAttribute(ResidentChoicePreserved, true)
+local model = Instance.new("Model")
+model.Name = "HK_" .. kind
+model:SetAttribute("HeelKawnArchitecture", true)
+model:SetAttribute("PieceKind", kind)
+model:SetAttribute("Reusable", true)
+model:SetAttribute("ResidentChoicePreserved", true)
 
 local part = Instance.new(Part)
 part.Name = kind
@@ -45,7 +45,7 @@ part.BottomSurface = Enum.SurfaceType.Smooth
 if choice then
 if choice.Material then part.Material = choice.Material end
 if choice.Color then part.Color = choice.Color end
-if choice.StyleTag then part:SetAttribute(ResidentStyleTag, choice.StyleTag) end
+if choice.StyleTag then part:SetAttribute("ResidentStyleTag", choice.StyleTag) end
 end
 
 part.Parent = model

@@ -25,31 +25,89 @@ powershell.exe -NoProfile -Command "try { $ps=Get-CimInstance Win32_Process -Err
 if errorlevel 9 goto process_check_failed
 if errorlevel 7 goto running
 
-git status --porcelain >nul
+echo Checking the permanent HeelKawn checkout against private GitHub...
+git fetch origin main
 if errorlevel 1 (
-    echo Git could not inspect this checkout. Nothing was updated.
+    echo.
+    echo GitHub could not be fetched. No local files were overwritten.
+    echo If Git requested credentials, sign in with your GitHub account and retry.
     pause
-    exit /b 8
+    exit /b 3
 )
-for /f "delims=" %%S in ('git status --porcelain') do (
+
+rem If this checkout already contains origin/main, preserve local work and play it.
+git merge-base --is-ancestor origin/main HEAD
+if not errorlevel 1 (
+    echo Local checkout is current or ahead of origin/main. Local work will be preserved.
+    goto release_check
+)
+
+rem Only fast-forward when GitHub is strictly ahead. Never auto-merge divergent histories.
+git merge-base --is-ancestor HEAD origin/main
+if errorlevel 1 (
     echo.
-    echo Local changes or untracked files were found.
-    echo Nothing was overwritten. Commit or move those files, then run this again.
-    echo.
+    echo Local and GitHub histories have diverged. Nothing was overwritten.
+    echo Reconcile the histories explicitly before updating this checkout.
     git status --short
     pause
     exit /b 2
 )
 
-echo Updating the permanent HeelKawn checkout from private GitHub...
-git pull --ff-only origin main
+set "HK_LOCAL_DIRTY=0"
+for /f "delims=" %%S in ('git status --porcelain') do set "HK_LOCAL_DIRTY=1"
+set "HK_STASH_REF="
+if "%HK_LOCAL_DIRTY%"=="1" (
+    echo GitHub is newer. Temporarily preserving local tracked and untracked work in Git stash...
+    git stash push --include-untracked -m "HeelKawn updater temporary preservation"
+    if errorlevel 1 goto stash_failed
+    for /f "delims=" %%S in ('git rev-parse --verify refs/stash 2^>nul') do set "HK_STASH_REF=%%S"
+    if not defined HK_STASH_REF goto stash_failed
+)
+
+echo Fast-forwarding the permanent checkout from origin/main...
+git merge --ff-only origin/main
 if errorlevel 1 (
     echo.
-    echo Update stopped. No local files were overwritten.
-    echo If Git requested credentials, sign in with your GitHub account and retry.
+    echo GitHub could not be fast-forwarded. Local work remains in the stash if it was stashed.
     pause
     exit /b 3
 )
+
+if defined HK_STASH_REF (
+    echo Restoring preserved local work...
+    git stash apply --index "%HK_STASH_REF%"
+    if errorlevel 1 goto stash_conflict
+    git stash drop "%HK_STASH_REF%"
+    if errorlevel 1 goto stash_drop_failed
+)
+
+echo HeelKawn checkout update complete. Local work was preserved.
+
+goto release_check
+
+:stash_failed
+echo.
+echo Could not preserve local work in Git stash. Nothing was updated.
+git status --short
+pause
+exit /b 8
+
+:stash_conflict
+echo.
+echo The GitHub update applied, but restoring local work has conflicts.
+echo The preservation stash was retained. Resolve the conflicts before launching.
+git status --short
+pause
+exit /b 8
+
+:stash_drop_failed
+echo.
+echo Local work was restored, but Git could not remove the temporary stash.
+echo The checkout is usable; inspect the stash before deleting it manually.
+pause
+exit /b 8
+
+:release_check
 
 cd /d "%REPO_ROOT%Game" || goto failed
 where py >nul 2>&1

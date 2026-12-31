@@ -366755,6 +366755,157 @@ end
 					<UniqueId name="UniqueId">2ffa761c28ea86ab0a951c5c00000af2</UniqueId>
 				</Properties>
 			</Item>
+		<Item class="ModuleScript" referent="RBX7CAA9CAC8DC45442A487634AF94B9721">
+				<Properties>
+					<Content name="LinkedSource"><null/></Content>
+					<ProtectedString name="Source"><![CDATA[--!strict
+-- HeelKawn Architecture Kit: reusable modular pieces preserving resident choice.
+-- Canon: persistent Model, never Folder.
+
+export type PieceKind = "Foundation" | "Wall" | "Window" | "Door" | "Beam" | "Roof" | "Decoration"
+
+export type ResidentChoice = {
+Material: Enum.Material?,
+Color: Color3?,
+SizeScale: number?,
+StyleTag: string?,
+}
+
+local ArchitectureKit = {}
+
+local DEFAULT_SIZE: { [PieceKind]: Vector3 } = {
+Foundation = Vector3.new(8, 1, 8),
+Wall = Vector3.new(8, 8, 1),
+Window = Vector3.new(4, 4, 1),
+Door = Vector3.new(3, 7, 1),
+Beam = Vector3.new(8, 1, 1),
+Roof = Vector3.new(10, 2, 10),
+Decoration = Vector3.new(1, 1, 1),
+}
+
+function ArchitectureKit.CreatePiece(kind: PieceKind, cframe: CFrame, choice: ResidentChoice?): Model
+local scale = (choice and choice.SizeScale) or 1
+
+local model = Instance.new("Model")
+model.Name = "HK_" .. kind
+model:SetAttribute("HeelKawnArchitecture", true)
+model:SetAttribute("PieceKind", kind)
+model:SetAttribute("Reusable", true)
+model:SetAttribute("ResidentChoicePreserved", true)
+
+local part = Instance.new(Part)
+part.Name = kind
+part.Anchored = true
+part.CanCollide = true
+part.Size = DEFAULT_SIZE[kind] * scale
+part.CFrame = cframe
+part.TopSurface = Enum.SurfaceType.Smooth
+part.BottomSurface = Enum.SurfaceType.Smooth
+
+if choice then
+if choice.Material then part.Material = choice.Material end
+if choice.Color then part.Color = choice.Color end
+if choice.StyleTag then part:SetAttribute("ResidentStyleTag", choice.StyleTag) end
+end
+
+part.Parent = model
+model.PrimaryPart = part
+model.Parent = workspace
+return model
+end
+
+return ArchitectureKit
+]]></ProtectedString>
+					<string name="ScriptGuid">{7CAA9CAC-8DC4-5442-A487-634AF94B9721}</string>
+					<BinaryString name="AttributesSerialize"/>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">HeelKawnArchitectureKit</string>
+					<BinaryString name="SerializedOverrides"/>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">7caa9cac8dc45442a487634af94b9721</UniqueId>
+				</Properties>
+			</Item>
+		<Item class="ModuleScript" referent="RBX012B813B2C94567F87DDCC0FC50CBCDD">
+				<Properties>
+					<Content name="LinkedSource"><null/></Content>
+					<ProtectedString name="Source"><![CDATA[--!strict
+-- HeelKawn Simulation Ledger
+-- Canon: Pressure -> Decision -> PhysicalAction -> FactualEvent -> Memory -> Consequence
+
+export type FactualEvent = {
+Id: number,
+Timestamp: number,
+Actor: string,
+Pressure: string,
+Decision: string,
+PhysicalAction: string,
+Consequence: string,
+MemoryTag: string,
+}
+
+local SimulationLedger = {}
+SimulationLedger.__index = SimulationLedger
+
+function SimulationLedger.new()
+return setmetatable({ nextId = 1, events = {}, memory = {} }, SimulationLedger)
+end
+
+function SimulationLedger.Record(
+self,
+actor: string,
+pressure: string,
+decision: string,
+physicalAction: string,
+consequence: string,
+memoryTag: string
+): FactualEvent
+local event: FactualEvent = {
+Id = self.nextId,
+Timestamp = os.clock(),
+Actor = actor,
+Pressure = pressure,
+Decision = decision,
+PhysicalAction = physicalAction,
+Consequence = consequence,
+MemoryTag = memoryTag,
+}
+self.nextId += 1
+table.insert(self.events, event)
+
+local mem = self.memory[actor]
+if not mem then
+mem = {}
+self.memory[actor] = mem
+end
+table.insert(mem, memoryTag)
+return event
+end
+
+function SimulationLedger.GetMemory(self, actor: string): { string }
+return self.memory[actor] or {}
+end
+
+function SimulationLedger.GetEvents(self): { FactualEvent }
+return self.events
+end
+
+return SimulationLedger
+]]></ProtectedString>
+					<string name="ScriptGuid">{012B813B-2C94-567F-87DD-CC0FC50CBCDD}</string>
+					<BinaryString name="AttributesSerialize"/>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">HeelKawnSimulationLedger</string>
+					<BinaryString name="SerializedOverrides"/>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">012b813b2c94567f87ddcc0fc50cbcdd</UniqueId>
+				</Properties>
+			</Item>
 		</Item>
 		<Item class="RemoteEvent" referent="RBXAEF06B146BCE41A3B04EE38F5A2065A3">
 			<Properties>
@@ -390655,6 +390806,8 @@ end)
 
 -- Forward declarations for variables used by early-defined functions
 local people, stockpile, bushes, trees, stones, structures, stage, createStructure
+local mainlandHalf=2400
+local siteScale=1
 local serializePerson  -- forward declaration so PlayerRemoving handler can call it
 local adjustHarmonyIndex, getHarmonyMult  -- Phase 7 forward declarations (used by early-defined functions)
 local getModeMult  -- Phase 11.4 forward declaration (game mode multipliers, used by early-defined functions)
@@ -391399,9 +391552,14 @@ world:SetAttribute("ExportReady", true)
 -- Unknown or old worlds never receive an unrequested surface migration.
 HKDiag.rangeProfile=require(ServerStorage.HeelKawn.GreatRange).profile(WorldSave.preloaded and WorldSave.preloaded.data,WorldSave.preloaded and WorldSave.preloaded.found)
 HKDiag.rangeLayout=require(ServerStorage.HeelKawn.GreatRange).layout(WorldSave.preloaded and WorldSave.preloaded.data,WorldSave.preloaded and WorldSave.preloaded.found)
-require(ServerStorage.HeelKawn.GreatRange).setExpanded(HKDiag.rangeProfile,HKDiag.rangeLayout)
+local HKRange=require(ServerStorage.HeelKawn.GreatRange)
+HKRange.setExpanded(HKDiag.rangeProfile,HKDiag.rangeLayout)
 Workspace:SetAttribute("HKRangeProfile",HKDiag.rangeLayout)
-WorldGeo.init(Config.WORLD_SEED, { worldSize = Config.WORLD_SIZE })
+mainlandHalf=HKRange.mainlandHalf(HKDiag.rangeLayout)
+siteScale=mainlandHalf>2400 and math.sqrt(3) or 1
+WorldGeo.init(Config.WORLD_SEED, { worldSize = mainlandHalf>2400 and mainlandHalf*2 or Config.WORLD_SIZE, mainlandHalf = mainlandHalf, freshWorld = not (WorldSave.preloaded and WorldSave.preloaded.found) })
+Construction.setWorldRange(mainlandHalf)
+Workspace:SetAttribute("HKMainlandHalf",mainlandHalf)
 do
  local dream=WorldGeo.getDreamRegion()
  Workspace:SetAttribute("HeelKawnDreamX",dream.x)
@@ -391422,6 +391580,7 @@ end
 -- remote islands, expands Dreamland, and rebuilds only those target regions;
 -- it never clears the rev-7 mainland as part of this migration.
 local TERRAIN_REV=14
+if HKRange.isLargeMainland(HKDiag.rangeLayout) then TERRAIN_REV=15 end
 Workspace:SetAttribute("HeelKawnStartup","Charting the mainland, outer seas and Amarith")
 if Workspace.Terrain:GetAttribute("HeelKawnSeed")~=WorldGeo.getSeed() or Workspace.Terrain:GetAttribute("HeelKawnTerrainRev")~=TERRAIN_REV then
  local loader=require(ServerStorage.HeelKawn.TerrainStrips)
@@ -391976,7 +392135,7 @@ end
 -- high ground. Rejection sampling over WorldGeo's maps scatters each
 -- resource where the land itself invites it — foragers learn the river
 -- valleys, woodcutters learn the woods, miners climb for stone.
-local RESOURCE_SPREAD = 320  -- studs from the homeland core
+local RESOURCE_SPREAD = mainlandHalf>2400 and 520 or 320  -- new worlds harvest across the larger core
 
 local function sampleResourcePoint(suitability)
 	for _ = 1, 24 do
@@ -392138,6 +392297,7 @@ end
 
 do
  for i,d in ipairs({{-1150,-720},{1630,-720},{400,1300}}) do
+  if mainlandHalf>2400 then local s=math.sqrt(3);d[1],d[2]=d[1]*s,d[2]*s end
   for k=1,60 do
    local rad=119+(k%4)*5;local angle=k*2.399963
    local x,z=math.cos(angle)*rad,math.sin(angle)*rad
@@ -392546,7 +392706,7 @@ stockpilePart.Color = Color3.fromRGB(101, 67, 33)
 stockpilePart.Material = Enum.Material.Wood
 stockpilePart.Anchored = true
 stockpilePart.CanCollide = false
-stockpilePart.Position = findFlatGround(400,1300) + Vector3.new(0, 0.25, 0)
+stockpilePart.Position = findFlatGround(400*siteScale,1300*siteScale) + Vector3.new(0, 0.25, 0)
 stockpilePart.Parent = world
 HKDiag.home=require(ServerStorage.HeelKawn.Homecoming)
 stockpilePart.Transparency=1;stockpilePart.CanQuery=false
@@ -393094,7 +393254,7 @@ local function setupPlayerCharacter(player, character)
  -- A delayed terrain/character load can leave an initial avatar below terrain or high above it.
  -- Correct only unsafe spawn positions, never ordinary movement or free observation.
  if not person.returnState then
-  local entry=groundPos(400,1308)
+  local entry=groundPos(400*siteScale,1308*siteScale)
   if entry then character:PivotTo(CFrame.new(entry+Vector3.new(0,4,0))) end
  end
  local ground=groundPos(root.Position.X,root.Position.Z)
@@ -393473,7 +393633,7 @@ function LandWorks.hasEarthworkNear(x,z,radius)
 	return false
 end
 function LandWorks.clearArea(pos, radius, planting)
-	if math.abs(pos.X) > Config.WORLD_SIZE-8 or math.abs(pos.Z) > Config.WORLD_SIZE-8 then return false,"Outside editable world" end
+	if math.abs(pos.X) > mainlandHalf-8 or math.abs(pos.Z) > mainlandHalf-8 then return false,"Outside editable world" end
 	if Construction.hasComponentsNearXZ(pos.X,pos.Z,radius+2) then return false,"Too close to a constructed component" end
 	if Trench.hasNear(pos.X,pos.Z,radius) then return false,"Too close to an irrigation channel" end
 	if planting and LandWorks.hasEarthworkNear(pos.X,pos.Z,radius) then return false,"Too close to excavated ground" end
@@ -393570,7 +393730,7 @@ function LandWorks.soilMaterial(material)
 	return material == Enum.Material.Ground or material == Enum.Material.Grass or material == Enum.Material.LeafyGrass or material == Enum.Material.Mud or material == Enum.Material.Sand or material == Enum.Material.Snow
 end
 function LandWorks.safeCell(center)
-	if math.abs(center.X)>Config.WORLD_SIZE-8 or math.abs(center.Z)>Config.WORLD_SIZE-8 or center.Y < -98 or center.Y > 300 then return false,"Outside editable terrain bounds" end
+	if math.abs(center.X)>mainlandHalf-8 or math.abs(center.Z)>mainlandHalf-8 or center.Y < -98 or center.Y > 300 then return false,"Outside editable terrain bounds" end
  local surface=groundPos(center.X,center.Z)
  if not surface or center.Y>surface.Y-16 then
   local ok,why=LandWorks.clearArea(center,3,false); if not ok then return false,why end
@@ -394312,7 +394472,7 @@ function Survival.herbAdd(pos,ready,yieldCount,id)
  table.insert(Survival.herbs.rows,r); return r
 end
 function Survival.herbSite(pos)
- if not pos or math.abs(pos.X)>Config.WORLD_SIZE-8 or math.abs(pos.Z)>Config.WORLD_SIZE-8 then return false end
+ if not pos or math.abs(pos.X)>mainlandHalf-8 or math.abs(pos.Z)>mainlandHalf-8 then return false end
  if WorldGeo.fertilityAt(pos.X,pos.Z)<.42 or WorldGeo.slopeAt(pos.X,pos.Z)>.32 then return false end
  if not LandWorks.clearArea(pos,1.5,true) then return false end
  for _,r in ipairs(Survival.herbs.rows) do if (Vector3.new(r.x,r.y,r.z)-pos).Magnitude<5 then return false end end
@@ -394463,7 +394623,7 @@ function Survival.herbRestore(data)
  for _,r in ipairs(Survival.herbs.rows) do if r.model then r.model:Destroy() end end
  Survival.herbs.rows={}; Survival.herbs.initialized=data.initialized==true; Survival.herbs.nextId=1; Survival.herbs.first=data.first
  local seen={}; for _,r in ipairs(data.rows or {}) do
-  if type(r.id)=="number" and r.id%1==0 and r.id>0 and not seen[r.id] and type(r.x)=="number" and type(r.y)=="number" and type(r.z)=="number" and math.abs(r.x)<=Config.WORLD_SIZE and math.abs(r.z)<=Config.WORLD_SIZE and math.abs(r.y)<400 and type(r.ready)=="number" and type(r.yield)=="number" and r.yield>=0 and r.yield<=3 and r.yield%1==0 then
+  if type(r.id)=="number" and r.id%1==0 and r.id>0 and not seen[r.id] and type(r.x)=="number" and type(r.y)=="number" and type(r.z)=="number" and math.abs(r.x)<=mainlandHalf and math.abs(r.z)<=mainlandHalf and math.abs(r.y)<400 and type(r.ready)=="number" and type(r.yield)=="number" and r.yield>=0 and r.yield<=3 and r.yield%1==0 then
    seen[r.id]=true; local restored=Survival.herbAdd(Vector3.new(r.x,r.y,r.z),r.ready,r.yield,r.id); if restored then restored.harvested=r.harvested==true end
   end
  end
@@ -417228,7 +417388,7 @@ end
 if not Config.RESIDENT_PREVIEW then
  HKDiag.river=require(ServerStorage.HeelKawn.RiverCouncil)
  HKDiag.river.init({
-  tick=simTick,letters=HKDiag.creatorLetters,saved=HKDiag.riverSaved,world=world,people=people,branches=settlements,center=stockpilePart.Position-Vector3.new(0,.25,0),pool=stockpile,
+  tick=simTick,rangeProfile=HKDiag.rangeLayout,letters=HKDiag.creatorLetters,saved=HKDiag.riverSaved,world=world,people=people,branches=settlements,center=stockpilePart.Position-Vector3.new(0,.25,0),pool=stockpile,
   ground=groundPos,marker=createSettlementMarker,refresh=updateStockpileVisuals,record=WorldMemory.log,
   clear=function(pos,r) return not Construction.hasComponentsNearXZ(pos.X,pos.Z,r) end,
   found=function(i,k,g)
@@ -420069,7 +420229,7 @@ function HKDiag.startWildlife()
   return outsideStockpile(p) and #Workspace:GetPartBoundsInBox(CFrame.new(p+Vector3.new(0,1.65,0)),Vector3.new(3.6,2.8,3.6),clearance)==0
  end
  local function safePosition(x,z,requireClear)
-  if math.abs(x)>Config.WORLD_SIZE or math.abs(z)>Config.WORLD_SIZE then return nil end
+  if math.abs(x)>mainlandHalf or math.abs(z)>mainlandHalf then return nil end
   local p=groundPos(x,z)
   if not p or not outsideStockpile(p) or (requireClear and not clearAnimalGround(p)) then return nil end
   return p
@@ -420087,7 +420247,7 @@ function HKDiag.startWildlife()
    end
   end
   -- Preserve an existing save rather than fail restoration in a fully occupied area.
-  if originalGround and math.abs(row.x)<=Config.WORLD_SIZE and math.abs(row.z)<=Config.WORLD_SIZE then return originalGround end
+  if originalGround and math.abs(row.x)<=mainlandHalf and math.abs(row.z)<=mainlandHalf then return originalGround end
   error("No safe ground for saved wildlife ID "..tostring(row.id))
  end
  local function removeCarcass(id)
@@ -420147,7 +420307,7 @@ function HKDiag.startWildlife()
  local forageCount=0; local newPatchAvailable=true
  local groundParams=RaycastParams.new(); groundParams.FilterType=Enum.RaycastFilterType.Include; groundParams.FilterDescendantsInstances={Workspace.Terrain}; groundParams.IgnoreWater=false
  local function terrainAt(x,z)
-  if math.abs(x)>Config.WORLD_SIZE or math.abs(z)>Config.WORLD_SIZE then return nil end
+  if math.abs(x)>mainlandHalf or math.abs(z)>mainlandHalf then return nil end
   local hit=Workspace:Raycast(Vector3.new(x,520,z),Vector3.new(0,-1200,0),groundParams)
   if not hit or hit.Material==Enum.Material.Water then return nil end
   return hit.Position,hit.Material.Name
@@ -431400,6 +431560,8 @@ return HeelKawnDialogue]]></ProtectedString>
 
 local WorldGeo = {}
 local Range315=require(script.Parent.GreatRange)
+local LARGE_MAINLAND_PROFILE=371
+local LARGE_MAINLAND_HALF=4200
 
 local state = {
 	seed = 1,
@@ -431520,6 +431682,9 @@ local DREAM_RADIUS = 920                  -- island radius (studs); over four ti
 local DREAM_WRITE_MARGIN = 430             -- extra ocean written around it
 local DREAM_LIFT = 18                     -- the dreaming country rides high above its pale shore
 local DREAM_HIGH_RISE = 110                -- broad, gentle central highlands
+-- Sacred islands retain their established public coordinates in all profiles.
+-- Profile 371 changes the mainland chart, not keeper/celestial save anchors.
+local function sacredWorldScale() return 2 end
 
 -- Dreamland mask: 1 deep inside the island, 0 open ocean. The
 -- shore wanders with its own noise so the veil coast is never straight.
@@ -431546,7 +431711,9 @@ function WorldGeo.getAmarithLandmarks() return WorldGeo.getDreamLandmarks() end
 function WorldGeo.getDreamLandmarks()
  local out={}
  for i,site in ipairs(DREAM_SITES) do
-  out[i]={name=site.name,x=(DREAM_CENTER.x+site.x)*2,z=(DREAM_CENTER.z+site.z)*2,y=state.seaLevel+site.y-40,r=site.r*2}
+		local scale=sacredWorldScale()
+		out[i]={name=site.name,x=(DREAM_CENTER.x+site.x)*scale,z=(DREAM_CENTER.z+site.z)*scale,y=state.seaLevel+site.y-40,r=site.r*scale}
+
  end
  return out
 end
@@ -431572,7 +431739,9 @@ local function dreamHeight(x,z,seed,sea,mask)
 end
 
 -- Preserve the old settled core and blend outward to a 2:1 horizontal scale.
+-- The large new-world profile owns its full procedural mainland directly.
 local function chart(x,z)
+ if state.mainlandHalf and state.mainlandHalf>2400 then return x,z end
  local r2=x*x+z*z
  if r2>=640*640 then return x*.5,z*.5 end
  if r2<=180*180 then return x,z end
@@ -431580,20 +431749,26 @@ local function chart(x,z)
  local k=(180+(r-180)*140/460)/r
  return x*k,z*k
 end
+
+-- Sacred islands keep their established world coordinates in every profile.
+-- Large mainlands use world coordinates directly, but their remote islands
+-- still use the original doubled chart (keepers and save positions depend on it).
+local function sacredChart(x,z)
+ if state.mainlandHalf and state.mainlandHalf>2400 then return x*.5,z*.5 end
+ return chart(x,z)
+end
 function WorldGeo.climateAt(x, z)
  if Range315.outerContains(x,z) then return z<0 and "winter" or "jungle" end
+ local sx,sz=sacredChart(x,z)
+ local seed=state.seed
+ if dreamMask(sx,sz,seed)>0.35 then return "dreaming" end
+ for _,cm in ipairs(CELESTIAL_MOUNTAINS) do
+  if (sx-cm.x)^2+(sz-cm.z)^2<CELESTIAL_RADIUS^2 then return "celestial" end
+ end
  x,z=chart(x,z)
-	local seed = state.seed
 	if math.sqrt(x * x + z * z) < HOME_TEMPERATE then
 		return "temperate"
 	end
-	-- The dreaming country keeps its own climate beyond the veil
-	if dreamMask(x, z, seed) > 0.35 then
-		return "dreaming"
-	end
-	for _,cm in ipairs(CELESTIAL_MOUNTAINS) do
-  if (x-cm.x)^2+(z-cm.z)^2<CELESTIAL_RADIUS^2 then return "celestial" end
- end
  local wanderX = (fbm(x, z, seed + 801, 2, 0.004) - 0.5) * 2 * BIOME_JITTER
 	local wanderZ = (fbm(x, z, seed + 803, 2, 0.004) - 0.5) * 2 * BIOME_JITTER
 	if x > BIOME_EDGE + wanderX then return "desert" end   -- the Sun Tree's side
@@ -431632,6 +431807,8 @@ function WorldGeo.init(seed, opts)
 	if type(seed) ~= "number" then seed = state.seed end
 	state.seed = math.floor(math.abs(seed)) % 2097152  -- keep hash math exact
 	state.worldSize = (opts.worldSize or 2400)/2
+	state.mainlandHalf = opts.mainlandHalf or state.worldSize
+	state.freshWorld = opts.freshWorld==true
 	state.seaLevel = math.floor((opts.seaLevel or 40) / 4 + 0.5) * 4  -- voxel-aligned
 	state.plainRadius = opts.plainRadius or 70
 	state.plainHeight = opts.plainHeight or 44
@@ -431645,8 +431822,13 @@ function WorldGeo.getSeed()
 end
 
 function WorldGeo.getWorldSize()
-	return state.worldSize*2
+	return state.mainlandHalf and state.mainlandHalf>2400 and state.mainlandHalf or state.worldSize*2
 end
+
+function WorldGeo.getMainlandHalf()
+	return state.mainlandHalf or state.worldSize
+end
+function WorldGeo.isFreshWorld() return state.freshWorld==true end
 
 --- Surface height at any point (pure function of the seed).
 function WorldGeo.heightAt(x, z)
@@ -431655,17 +431837,18 @@ function WorldGeo.heightAt(x, z)
   if h then return h end
  end
  local originalX,originalZ=x,z
+ local sacredX,sacredZ=sacredChart(x,z)
  x,z=chart(x,z)
 	local S = state
 	local seed = S.seed
 
-	local cmask = continentMask(x, z, seed, S.worldSize)
-	local dmask = dreamMask(x, z, seed)
+	local cmask = state.mainlandHalf and state.mainlandHalf>2400 and continentMask(x, z, seed, S.worldSize) or continentMask(x, z, seed, S.worldSize)
+	local dmask = dreamMask(sacredX, sacredZ, seed)
 	local mask = math.max(cmask, dmask)
 
  local h=S.seaLevel-16
  if dmask>0 then
-  h=dreamHeight(x,z,seed,S.seaLevel,dmask)
+  h=dreamHeight(sacredX,sacredZ,seed,S.seaLevel,dmask)
  elseif cmask>0 then
 	-- Rolling hills across the land
 	local hills = (fbm(x, z, seed + 23, 4, 0.009) - 0.5) * 2 * S.hillHeight
@@ -431705,7 +431888,7 @@ function WorldGeo.heightAt(x, z)
 	-- climbed only by those who would see the trees in their full form.
 	for m = 1, #CELESTIAL_MOUNTAINS do
 		local cm = CELESTIAL_MOUNTAINS[m]
-		local cdx, cdz = x - cm.x, z - cm.z
+		local cdx, cdz = sacredX - cm.x, sacredZ - cm.z
 		local cd2 = cdx * cdx + cdz * cdz
 		if cd2 < CELESTIAL_RADIUS * CELESTIAL_RADIUS then
    local r=math.sqrt(cd2)
@@ -431740,27 +431923,30 @@ end
 --- Returns a fresh list: { x, z, tree = "sun"|"moon", peakY }.
 function WorldGeo.getCelestialMountains()
 	local out = {}
+	local scale=sacredWorldScale()
 	for m = 1, #CELESTIAL_MOUNTAINS do
 		local cm = CELESTIAL_MOUNTAINS[m]
-			out[m] = { x = cm.x*2, z = cm.z*2, tree = cm.tree, peakY = CELESTIAL_PEAK_Y, radius = CELESTIAL_RADIUS*2 }
+				out[m] = { x = cm.x*scale, z = cm.z*scale, tree = cm.tree, peakY = CELESTIAL_PEAK_Y, radius = CELESTIAL_RADIUS*scale }
 	end
 	return out
 end
 
 --- The Land of Dreaming (Phase 19, Block C): geometry + perception.
 function WorldGeo.getDreamRegion()
-	return { x = DREAM_CENTER.x*2, z = DREAM_CENTER.z*2, radius = DREAM_RADIUS*2, veilRadius = DREAM_RADIUS*3 }
+	local scale=sacredWorldScale()
+	return { x = DREAM_CENTER.x*scale, z = DREAM_CENTER.z*scale, radius = DREAM_RADIUS*scale, veilRadius = DREAM_RADIUS*1.5*scale }
 end
 
 --- True inside the dreaming island.
 function WorldGeo.dreamAt(x, z)
-	return dreamMask(x*.5, z*.5, state.seed) > 0.5
+ local scale=sacredWorldScale();return dreamMask(x/scale, z/scale, state.seed) > 0.5
 end
 
 --- The veil: 0 deep inside the island, 1 beyond its outer ring.
 --- Used by the fog veil and the warding of those who turn away.
 function WorldGeo.dreamVeil(x, z)
- x,z=x*.5,z*.5
+ local scale=sacredWorldScale();x,z=x/scale,z/scale
+
 	local dx, dz = x - DREAM_CENTER.x, z - DREAM_CENTER.z
 	local d = math.sqrt(dx * dx + dz * dz)
 	return smoothstep(DREAM_RADIUS * 1.12, DREAM_RADIUS * 1.50, d)
@@ -431768,7 +431954,7 @@ end
 
 -- One navigable southern approach to Amarith. Bestowal is still required.
 function WorldGeo.amarithLane(x,z)
- x,z=x*.5,z*.5
+ local scale=sacredWorldScale();x,z=x/scale,z/scale
  local dz=z-DREAM_CENTER.z
  local cx=120+80*math.sin((dz-260)/220)
  return dz>150 and math.abs(x-DREAM_CENTER.x-cx)<74
@@ -431776,7 +431962,8 @@ end
 -- Severity is zero on land, outside the storm belts, or in a safe sea lane.
 function WorldGeo.maritimeHazard(x,z)
  if WorldGeo.heightAt(x,z)>=state.seaLevel-1 then return 0,0,0 end
- x,z=x*.5,z*.5
+ local scale=sacredWorldScale();x,z=x/scale,z/scale
+
  local dx,dz=x-DREAM_CENTER.x,z-DREAM_CENTER.z
  local d=math.sqrt(dx*dx+dz*dz)/DREAM_RADIUS
  -- The same single protected channel extends all the way across the northern sea.
@@ -431907,9 +432094,16 @@ local MAX_Y = 416       -- absolute cap of the written column (celestial summits
 --- coast of the write extent out to the island, so the ocean between the
 --- continent and the veil is written too.
 function WorldGeo.getGenerationRegions()
+ local half=state.mainlandHalf or state.worldSize
+ if half>2400 then
+  return {{x0=-half,x1=half,z0=-half,z1=half},
+   {x0=-8900,x1=-half,z0=-half,z1=half},{x0=half,x1=8900,z0=-half,z1=half},
+   {x0=-8900,x1=8900,z0=-11564,z1=-half}}
+ end
+
  return {{x0=-2400,x1=2400,z0=-2400,z1=2400},
- {x0=-8900,x1=-2400,z0=-2200,z1=2200},{x0=2400,x1=8900,z0=-2200,z1=2200},
- {x0=-2944,x1=2944,z0=-11564,z1=-2400}}
+  {x0=-8900,x1=-2400,z0=-2200,z1=2200},{x0=2400,x1=8900,z0=-2200,z1=2200},
+  {x0=-2944,x1=2944,z0=-11564,z1=-2400}}
 end
 function WorldGeo.getUpgradeRegions() return WorldGeo.getGenerationRegions() end
 
@@ -431964,8 +432158,9 @@ function WorldGeo.generateTerrain(terrain, undergroundOnly, regions, clearFirst)
   total.landPercent=math.floor(total.landColumns/math.max(1,total.columns)*100+.5)
   return total
  end
- local half=S.worldSize
- local extent=math.max(half,math.abs(CELESTIAL_MOUNTAINS[1].x)+CELESTIAL_RADIUS+CELESTIAL_WRITE_MARGIN)
+local half=S.mainlandHalf or S.worldSize
+	 local extent=math.max(half,math.abs(CELESTIAL_MOUNTAINS[1].x)+CELESTIAL_RADIUS+CELESTIAL_WRITE_MARGIN)
+
  local minX,maxX,minZ,maxZ=-extent,extent,math.min(-half,DREAM_CENTER.z-DREAM_RADIUS*1.6-8),half
  if regions and #regions==1 then
   local r=regions[1]; minX,maxX,minZ,maxZ=r.x0,r.x1,r.z0,r.z1
@@ -432163,14 +432358,15 @@ function WorldGeo.generateTerrain(terrain, undergroundOnly, regions, clearFirst)
 					elseif climate == "desert" then
 						surfaceMat = (duneRipple > 0.52 or stoneKind > 0.66)
 							and Enum.Material.Sandstone or Enum.Material.Sand
-					elseif climate == "jungle" then
-						if WorldGeo.riverProximity(wx, wz) > 0.25 and rel < 10 then
-							surfaceMat = Enum.Material.Mud
-						elseif meadow > 0.40 then
-							surfaceMat = Enum.Material.LeafyGrass
-						else
-							surfaceMat = Enum.Material.Ground
-						end
+						elseif climate == "jungle" then
+							if WorldGeo.riverProximity(wx, wz) > 0.25 and rel < 10 then
+								surfaceMat = Enum.Material.Mud
+							elseif meadow > 0.40 then
+								surfaceMat = Enum.Material.LeafyGrass
+							else
+								surfaceMat = Enum.Material.Grass
+							end
+
 					elseif climate == "dreaming" then
                         surfaceMat = WorldGeo.amarithSurface(rel, slope, meadow)
 					elseif dryness > 0.64 and slope < 0.45 and rel > 6 and rel < 30
@@ -432198,8 +432394,11 @@ function WorldGeo.generateTerrain(terrain, undergroundOnly, regions, clearFirst)
 							if y == surfY or ((climate == "dreaming" or climate == "celestial") and y >= surfY - 2) then
                                 -- Full surface cap prevents voxel blending with exposed brown ground.
                                 mat = surfaceMat
-							elseif y >= surfY - 2 then
-								mat = Enum.Material.Ground
+								elseif y >= surfY - 2 then
+									local largeLush=state.mainlandHalf and state.mainlandHalf>2400 and (climate=="temperate" or climate=="jungle" or climate=="celestial")
+									mat = climate=="dreaming" and Enum.Material.LeafyGrass or largeLush and Enum.Material.Grass or Enum.Material.Ground
+
+
 							else
                                 mat = Enum.Material.Rock
                                 if bottom<8 then
@@ -432251,8 +432450,11 @@ function WorldGeo.generateTerrain(terrain, undergroundOnly, regions, clearFirst)
 	terrain.WaterWaveSpeed = 12
 	terrain.WaterTransparency = 0.58
 	terrain.WaterReflectance = 0.48
-	terrain.Decoration = true
-	terrain.GrassLength = 0.55
+	-- These are visual-only Studio terrain preferences. Some private/local
+	-- server threads lack the capability to write them; never abort world
+	-- generation over an optional presentation setting.
+	pcall(function() terrain.Decoration = true end)
+	pcall(function() terrain.GrassLength = 0.55 end)
 	local _hkPalette = {
 		[Enum.Material.Grass]       = Color3.fromRGB(72, 120, 56),
 		[Enum.Material.LeafyGrass]  = Color3.fromRGB(58, 104, 48),
@@ -434013,6 +434215,7 @@ function Construction.setResourceProvider(provider)
 end
 
 function Construction.setSiteValidator(validator) siteValidator=validator end
+function Construction.setWorldRange(range) if type(range)=="number" and range>0 then WORLD_RANGE=range end end
 
 -- ---- Placement validation ----
 
@@ -438100,7 +438303,19 @@ local function artKit(root,geo)
     end
    end
   end
-  assert(entryPlan,'No dry tower entrance')
+  if not entryPlan then
+   -- Optional observatory presentation must not abort the whole Amarith build.
+   -- Keep a stable elevated platform at the selected dry terrace and mark the
+   -- tower as scenic-only when no traversable ground approach exists.
+   p:SetAttribute('TowerEntranceStatus','ScenicOnlyNoDryApproach')
+   local fallbackY=math.max(base,sea+16)
+   p:SetAttribute('TowerDeckElevation',fallbackY+120)
+   root:SetAttribute('AmarithObservatoryDeckY',fallbackY+120)
+   block(p,'TowerScenicFoundation',V(x,fallbackY,z),V(outer*2,3,outer*2),warm,M.Limestone,true)
+   reserve(x,z,outer+12)
+   return fallbackY+120,V(x,0,z)
+  end
+  p:SetAttribute('TowerEntranceStatus','Walkable')
   block(p,'TowerGroundFoundation',V(x,(lo-2+base-.55)/2,z),V(outer*2,base-.55-(lo-2),outer*2),warm,M.Limestone,true)
   block(p,'TowerEntryFloor',V(x,base-.275,z),V(outer*2,.55,outer*2),stone,M.Marble,true)
   for i=0,count-1 do
@@ -438698,7 +438913,7 @@ local function buildMaritime(parent)
    sites[#sites+1]={x=c.x+math.cos(a)*r,z=c.z+math.sin(a)*r}
   end
  end
- local half=WorldGeo.getWorldSize()
+ local half=WorldGeo.getMainlandHalf and WorldGeo.getMainlandHalf() or WorldGeo.getWorldSize()
  for _,m in ipairs(WorldGeo.getCelestialMountains()) do
   local sign=m.x>0 and 1 or -1
   for x=half+160,math.abs(m.x)-1320,160 do
@@ -443308,7 +443523,10 @@ local function openPage(folder,p)
  return b
 end
 function M.apply(geo,t,folder,report)
- assert(folder and geo.getSeed()==4401 and geo.getSeaLevel()==40 and geo.getWorldSize()==2400,"Wide chart mismatch")
+ assert(folder and geo.getSeed()==4401 and geo.getSeaLevel()==40,"Terrain chart mismatch")
+ local largeMainland=geo.getMainlandHalf and geo.getMainlandHalf()>2400
+ local generateExpandedSacred=largeMainland and geo.isFreshWorld and geo.isFreshWorld()
+ if not largeMainland then assert(geo.getWorldSize()==2400,"Wide chart mismatch") end
  local function open(p) return openPage(folder,p) end
  local start=os.clock()
  local function yieldBudget()
@@ -443317,15 +443535,24 @@ function M.apply(geo,t,folder,report)
  for n,p in ipairs(pages) do open(p);yieldBudget();if n%10==0 then report(n,#pages*10) end end
  t:Clear()
  require(script.Parent.GreatRange).shelf(t,yieldBudget)
- for _,r in ipairs(geo.getGenerationRegions()) do
-  for x=r.x0,r.x1-1,768 do for z=r.z0,r.z1-1,768 do
-   local w,d=math.min(r.x1-x,768),math.min(r.z1-z,768)
-   fill(t,x,-112,z,w,136,d,rock);fill(t,x,24,z,w,16,d,water)
-   yieldBudget()
-  end end
+ local regions=geo.getGenerationRegions()
+ local mainlandHalf=geo.getMainlandHalf and geo.getMainlandHalf() or geo.getWorldSize()/2
+ for _,r in ipairs(regions) do
+  local isMainland=largeMainland and r.x0==-mainlandHalf and r.x1==mainlandHalf and r.z0==-mainlandHalf and r.z1==mainlandHalf
+  local isExpandedSacred=generateExpandedSacred and (r.z1<=-mainlandHalf or r.x0>=mainlandHalf or r.x1<=-mainlandHalf)
+  if not isMainland and not isExpandedSacred then
+   for x=r.x0,r.x1-1,768 do for z=r.z0,r.z1-1,768 do
+    local w,d=math.min(r.x1-x,768),math.min(r.z1-z,768)
+    fill(t,x,-112,z,w,136,d,rock);fill(t,x,24,z,w,16,d,water)
+    yieldBudget()
+   end end
+  end
  end
  local calls,cols,vox,land=0,0,0,0
- for n,p in ipairs(pages) do
+  -- The fixed chart remains the source of truth for legacy profiles.
+  -- Fresh profile 371 generates the mainland and sacred regions together.
+  if not generateExpandedSacred then for n,p in ipairs(pages) do
+
   local buf=open(p);local off=0
   while off<buffer.len(buf) do
    local x,z=buffer.readi16(buf,off),buffer.readi16(buf,off+2)
@@ -443359,6 +443586,19 @@ function M.apply(geo,t,folder,report)
   end
   assert(off==buffer.len(buf))
   report(#pages+9*n,#pages*10)
+ end end
+ if largeMainland then
+  local before=geo.generationWriteEvidence or {calls=0,completed=0,voxels=0}
+  if generateExpandedSacred then
+   for _,r in ipairs(regions) do
+    if not (r.x0==-mainlandHalf and r.x1==mainlandHalf and r.z0==-mainlandHalf and r.z1==mainlandHalf) then geo.generateTerrain(t,false,{r},false) end
+  end
+  end
+  geo.generateTerrain(t,false,{{x0=-mainlandHalf,x1=mainlandHalf,z0=-mainlandHalf,z1=mainlandHalf}},false)
+  local after=geo.generationWriteEvidence or before
+  calls=after.calls or before.calls;cols=(mainlandHalf*2/4)^2;vox=after.voxels or 0;land=after.landColumns or 0
+  t:SetAttribute("HKLargeMainlandBackgroundFailures",0)
+  t:SetAttribute("HKLargeMainlandBackgroundReady",true)
  end
  geo.generationWriteEvidence={calls=calls,completed=calls,voxels=vox}
  return {seed=4401,peakHeight=400,landPercent=math.floor(100*land/8387352+.5),columns=cols}
@@ -443965,11 +444205,14 @@ function R.step(tick)
 end
 function R.init(c)
  R.letters=c.letters;R.towns={};R.world=c.world;R.people=c.people;R.record=c.record;R.refresh=c.refresh;R.open=c.open;R.ground=c.ground;R.clear=c.clear
+ local scale=math.sqrt(3);local large=c.rangeProfile==371
+ local site=function(x,z) if large then return x*scale,z*scale end;return x,z end
  local s=c.saved or {v=1,turn=1,next=c.tick+24,news={{},{},{}},projects={},surveys={},edges={},ids={}}
  R.state=s
  assert(s.v==1 and type(s.ids)=="table","Unknown river council snapshot")
  R.towns[1]={id="founding",name="The Fork",pool=c.pool,center=c.center}
  for i,d in ipairs({{"Emberfell",-1150,-720,6,2,4},{"Lapis Ford",1630,-720,2,6,4}}) do
+  local dx,dz=site(d[2],d[3]);d[2],d[3]=dx,dz
   local index=i+1
   local branch=c.branches[s.ids[i] or i]
   if branch and not s.districts then
@@ -445304,6 +445547,11 @@ local M=Enum.Material
 local timber,ivory,slate,amber=rgb(81,49,36),rgb(238,213,168),rgb(66,69,78),rgb(179,132,70)
 local paint={rgb(47,115,99),rgb(172,73,49),rgb(58,95,142),rgb(111,72,126),rgb(53,79,86)}
 local sites={{400,1300,52},{-1150,-720,52},{1630,-720,52},{8,516,28},{0,-290,56}}
+local LARGE_MAINLAND_PROFILE=371
+local function scaledSite(x,z,profile)
+ if profile==LARGE_MAINLAND_PROFILE then local s=math.sqrt(3);return x*s,z*s end
+ return x,z
+end
 local dims={{1,1,16},{2,1,24},{2,2,32},{3,2,48}}
 local function part(m,n,f,size,c,mat)
  local a=Instance.new("Part");a.Name=n;a.Size=size;a.Anchored=true;a.CanCollide=false;a.CanTouch=false;a.CanQuery=false
@@ -445320,8 +445568,10 @@ local function sign(p,text)
  local g=Instance.new("BillboardGui");g.Size=UDim2.fromOffset(200,40);g.StudsOffset=v(0,2,0);g.MaxDistance=85;g.Parent=p
  local a=Instance.new("TextLabel");a.BackgroundTransparency=1;a.Size=UDim2.fromScale(1,1);a.Font=Enum.Font.Garamond;a.TextSize=18;a.TextColor3=ivory;a.TextStrokeTransparency=.15;a.Text=text;a.Parent=g
 end
-function T.terrain()
+ function T.terrain()
  T.range.raise()
+ local profile=workspace:GetAttribute("HKRangeProfile")
+
  -- Soft organic meadow clearings (no stark 224x224 square dirt slabs).
  -- Preserves flat buildable elevation while keeping natural grass & valley blend.
  for i,r in ipairs(sites) do if i~=4 then
@@ -445722,6 +445972,10 @@ function T.volunteer(p,tick)
 end
 function T.init(r,d,c,tick,newWorld,resolve)
  T.R=r;T.D=d;T.C=c;T.resolve=resolve
+ local profile=workspace:GetAttribute("HKRangeProfile")
+ if profile==LARGE_MAINLAND_PROFILE then
+  for i,a in ipairs(sites) do local x,z=scaledSite(a[1],a[2],profile);sites[i]={x,z,a[3]} end
+ end
  local saved=r.state.districts
  T.state=saved or {buildings={},works={},horses={},treasure={},reports={},round=1,next=tick+166}
  r.state.districts=T.state
@@ -446913,7 +447167,9 @@ local function lay(t,i,route)
 end
 function Roads.init(t)
  local a,b,c,h=t.centers[1],t.centers[2],t.centers[3],t.centers[5]
- local by=function(x,z)return v(x,50,z)end
+ local large=workspace:GetAttribute("HKRangeProfile")==371
+ local scale=large and math.sqrt(3) or 1
+ local by=function(x,z)return v(x*scale,50,z*scale)end
  t.routes={
   lay(t,1,{a+v(29,0,-103),by(449,970),by(321,786),by(240,599),by(203,290),by(123,80),by(116,-158),h+v(19,0,28)}),
   lay(t,2,{b+v(102,0,16),by(-852,-681),by(-603,-495),by(-341,-455),by(-135,-339),h+v(-29,0,0)}),
@@ -450595,6 +450851,9 @@ local m=Enum.Material
 local peaks={{-929,746,178,95},{-765,695,222,142},{-576,733,253,192},{-471,614,171,161},{-355,737,216,243},{-189,664,158,213},{-103,785,202,249},{-39,589,110,193},{67,632,125,174},{-182,865,152,122},{95,855,154,140},{499,863,128,99},{665,820,153,130},{837,908,194,127},{1017,922,168,146},{1140,847,140,106}}
 local expanded=false
 local central=false
+local activeLayout=315
+local LARGE_MAINLAND_PROFILE=371
+local LARGE_MAINLAND_HALF=4200
 -- Two central massifs leave the central settlement, mine entrance and a north-south valley open.
 local spine={{-680,180,210,245},{-480,100,210,310},{-390,315,170,225},{410,115,190,290},{610,250,215,330},{800,100,170,240}}
 local wings={{-1530,880,250,300},{-1310,1010,230,285},{-1120,1040,195,270},{1290,1010,220,275},{1530,980,245,305},{1770,1040,225,280}}
@@ -450604,10 +450863,14 @@ for _,side in ipairs({-1,1}) do
   basins[#basins+1]={side*(4100+i*1048),-3500-j*2800-(i%2)*400,96,72}
  end end
 end
-function G.setExpanded(value,layout) expanded=value==true;central=expanded and layout==325 end
+function G.setExpanded(value,layout)
+ activeLayout=layout or 315
+ expanded=value==true or activeLayout==LARGE_MAINLAND_PROFILE
+ central=expanded and activeLayout==325
+end
 function G.layout(saved,found)
- if found==false then return 325 end
- if found==true and type(saved)=="table" and (saved.rangeProfile==321 or saved.rangeProfile==325) then return saved.rangeProfile end
+ if found==false then return LARGE_MAINLAND_PROFILE end
+ if found==true and type(saved)=="table" and (saved.rangeProfile==321 or saved.rangeProfile==325 or saved.rangeProfile==LARGE_MAINLAND_PROFILE) then return saved.rangeProfile end
  return 315
 end
 function G.profile(saved,found)
@@ -450615,6 +450878,12 @@ function G.profile(saved,found)
  -- and direct Studio previews remain on their original physical chart.
  if found==false then return true end
  return G.layout(saved,found)~=315
+end
+function G.isLargeMainland(layout) return (layout or activeLayout)==LARGE_MAINLAND_PROFILE end
+function G.mainlandHalf(layout) return G.isLargeMainland(layout) and LARGE_MAINLAND_HALF or 2400 end
+function G.scaleSite(x,z,layout)
+ if G.isLargeMainland(layout) then local s=math.sqrt(3);return x*s,z*s end
+ return x,z
 end
 local allPeaks={};for _,p in ipairs(peaks) do allPeaks[#allPeaks+1]=p end
 for _,p in ipairs(wings) do allPeaks[#allPeaks+1]=p end
@@ -450664,6 +450933,7 @@ local function outline(p,i,f)
 end
 function G.height(x,z,y)
  y=G.seaHeight(x,z,y)
+ if activeLayout==LARGE_MAINLAND_PROFILE then return y end
  if z<(central and -260 or 410) or z>(expanded and 1350 or 1120) or x<(expanded and -1900 or -1150) or x>(expanded and 2070 or 1340) then return y end
  for i,p in ipairs(activePeaks()) do
   if math.abs(x-p[1])<p[3]*1.4 and math.abs(z-p[2])<p[3]*1.25 then
@@ -450691,6 +450961,7 @@ function G.shelf(t,yieldBudget)
  end
 end
 function G.raise()
+ if activeLayout==LARGE_MAINLAND_PROFILE then return end
  local t=workspace.Terrain
  for i,p in ipairs(activePeaks()) do
   for n=0,18 do
@@ -450767,15 +451038,19 @@ end
 -- and depth. Only previously empty columns are populated, once per session.
 local edge,depth,width,step=8900,13964,17800,128
 local homeN,homeS=-11564,2400
+local largeSouthStart=4200
+function G.outerStart(layout) return G.isLargeMainland(layout) and largeSouthStart or homeS end
 function G.outerContains(x,z)
- return math.abs(x)<=edge and ((z<homeN and z>=homeN-depth) or (z>homeS and z<=homeS+depth))
+ local south=G.outerStart(activeLayout)
+ return math.abs(x)<=edge and ((z<homeN and z>=homeN-depth) or (z>south and z<=south+depth))
 end
 -- Each island has a calm beach, windward scarp and an offset ridge.
 -- A margin of open sea at each sector boundary prevents cut-off shores.
 function G.outerHeight(x,z,seed)
  if not G.outerContains(x,z) then return nil end
+ local south=G.outerStart(activeLayout)
  local side=z<homeN and -1 or 1
- local d=side<0 and homeN-z or z-homeS
+ local d=side<0 and homeN-z or z-south
  local u=(x+edge)*8/width
  local v=d*7/depth
  local i,j=math.min(7,math.floor(u)),math.min(6,math.floor(v))
@@ -450796,8 +451071,9 @@ function G.outerHeight(x,z,seed)
 end
 function G.outerRect(side,i,j)
  if (side~=1 and side~=-1) or i<0 or j<0 or i*step>=width or j*step>=depth then return end
+ local south=G.outerStart(activeLayout)
  local x=-edge+i*step
- local z=side==1 and homeS+j*step or homeN-math.min(depth,(j+1)*step)
+ local z=side==1 and south+j*step or homeN-math.min(depth,(j+1)*step)
  return x,z,math.min(step,width-i*step),math.min(step,depth-j*step)
 end
 function G.outerWrite(t,seed,side,i,j)
@@ -450893,11 +451169,14 @@ function G.watchOuter(seed,players,people,focuses)
  local requests={}
  local n,peak=0,0
  local function target(pos)
-  if not pos or math.abs(pos.X)>edge+512 then return end
-  local side=pos.Z<homeN+512 and -1 or pos.Z>homeS-512 and 1
+   if not pos or math.abs(pos.X)>edge+512 then return end
+  local south=G.outerStart(activeLayout)
+  local side=pos.Z<homeN+512 and -1 or pos.Z>south-512 and 1
+
   if not side then return end
   local i=math.floor((pos.X+edge)/step)
-  local j=math.floor((side==1 and pos.Z-homeS or homeN-pos.Z)/step)
+   local j=math.floor((side==1 and pos.Z-G.outerStart(activeLayout) or homeN-pos.Z)/step)
+
   for a=i-4,i+4 do for b=j-4,j+4 do
    local x,z,w,d=G.outerRect(side,a,b)
    if x then
@@ -450911,8 +451190,9 @@ function G.watchOuter(seed,players,people,focuses)
   end end
  end
  workspace:SetAttribute("HKChartArea",width*depth*3)
- workspace:SetAttribute("HKChartNorth",homeN-depth)
- workspace:SetAttribute("HKChartSouth",homeS+depth)
+     workspace:SetAttribute("HKChartNorth",homeN-depth)
+     workspace:SetAttribute("HKChartSouth",G.outerStart(activeLayout)+depth)
+
  workspace:SetAttribute("HKOuterTiles",0)
  task.spawn(function()
   while true do
@@ -452173,6 +452453,7 @@ local t,s,now,models,manual,active,ready,errors
 local activeQuestion,failedQuestions,chatPages
 local clock,elapsed=0,0
 local nextAuto,rotate=0,1
+local LARGE_MAINLAND_PROFILE=371
 local frontierReady,frontierPending,frontierRotate,frontierTurn=nil,false,5,false
 local function place(i)
  if i<5 then return t.title(i) end
@@ -452180,7 +452461,8 @@ local function place(i)
 end
 local function abode(i)
  local a=math.pi*i/4
- local x,z=math.cos(a)*113,-8620+math.sin(a)*113
+ local centerZ=workspace:GetAttribute("HKRangeProfile")==LARGE_MAINLAND_PROFILE and -4310 or -8620
+ local x,z=math.cos(a)*113,centerZ+math.sin(a)*113
  local land=t.R.ground(x,z)
  return v(x,math.max(118,land and land.Y+22 or 118),z)
 end

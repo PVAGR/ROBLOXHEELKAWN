@@ -271,7 +271,10 @@ local function openPage(folder,p)
  return b
 end
 function M.apply(geo,t,folder,report)
- assert(folder and geo.getSeed()==4401 and geo.getSeaLevel()==40 and geo.getWorldSize()==2400,"Wide chart mismatch")
+ assert(folder and geo.getSeed()==4401 and geo.getSeaLevel()==40,"Terrain chart mismatch")
+ local largeMainland=geo.getMainlandHalf and geo.getMainlandHalf()>2400
+ local generateExpandedSacred=largeMainland and geo.isFreshWorld and geo.isFreshWorld()
+ if not largeMainland then assert(geo.getWorldSize()==2400,"Wide chart mismatch") end
  local function open(p) return openPage(folder,p) end
  local start=os.clock()
  local function yieldBudget()
@@ -280,15 +283,24 @@ function M.apply(geo,t,folder,report)
  for n,p in ipairs(pages) do open(p);yieldBudget();if n%10==0 then report(n,#pages*10) end end
  t:Clear()
  require(script.Parent.GreatRange).shelf(t,yieldBudget)
- for _,r in ipairs(geo.getGenerationRegions()) do
-  for x=r.x0,r.x1-1,768 do for z=r.z0,r.z1-1,768 do
-   local w,d=math.min(r.x1-x,768),math.min(r.z1-z,768)
-   fill(t,x,-112,z,w,136,d,rock);fill(t,x,24,z,w,16,d,water)
-   yieldBudget()
-  end end
+ local regions=geo.getGenerationRegions()
+ local mainlandHalf=geo.getMainlandHalf and geo.getMainlandHalf() or geo.getWorldSize()/2
+ for _,r in ipairs(regions) do
+  local isMainland=largeMainland and r.x0==-mainlandHalf and r.x1==mainlandHalf and r.z0==-mainlandHalf and r.z1==mainlandHalf
+  local isExpandedSacred=generateExpandedSacred and (r.z1<=-mainlandHalf or r.x0>=mainlandHalf or r.x1<=-mainlandHalf)
+  if not isMainland and not isExpandedSacred then
+   for x=r.x0,r.x1-1,768 do for z=r.z0,r.z1-1,768 do
+    local w,d=math.min(r.x1-x,768),math.min(r.z1-z,768)
+    fill(t,x,-112,z,w,136,d,rock);fill(t,x,24,z,w,16,d,water)
+    yieldBudget()
+   end end
+  end
  end
  local calls,cols,vox,land=0,0,0,0
- for n,p in ipairs(pages) do
+  -- The fixed chart remains the source of truth for legacy profiles.
+  -- Fresh profile 371 generates the mainland and sacred regions together.
+  if not generateExpandedSacred then for n,p in ipairs(pages) do
+
   local buf=open(p);local off=0
   while off<buffer.len(buf) do
    local x,z=buffer.readi16(buf,off),buffer.readi16(buf,off+2)
@@ -322,6 +334,19 @@ function M.apply(geo,t,folder,report)
   end
   assert(off==buffer.len(buf))
   report(#pages+9*n,#pages*10)
+ end end
+ if largeMainland then
+  local before=geo.generationWriteEvidence or {calls=0,completed=0,voxels=0}
+  if generateExpandedSacred then
+   for _,r in ipairs(regions) do
+    if not (r.x0==-mainlandHalf and r.x1==mainlandHalf and r.z0==-mainlandHalf and r.z1==mainlandHalf) then geo.generateTerrain(t,false,{r},false) end
+  end
+  end
+  geo.generateTerrain(t,false,{{x0=-mainlandHalf,x1=mainlandHalf,z0=-mainlandHalf,z1=mainlandHalf}},false)
+  local after=geo.generationWriteEvidence or before
+  calls=after.calls or before.calls;cols=(mainlandHalf*2/4)^2;vox=after.voxels or 0;land=after.landColumns or 0
+  t:SetAttribute("HKLargeMainlandBackgroundFailures",0)
+  t:SetAttribute("HKLargeMainlandBackgroundReady",true)
  end
  geo.generationWriteEvidence={calls=calls,completed=calls,voxels=vox}
  return {seed=4401,peakHeight=400,landPercent=math.floor(100*land/8387352+.5),columns=cols}

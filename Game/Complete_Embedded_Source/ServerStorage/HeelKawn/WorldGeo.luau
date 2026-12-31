@@ -35,6 +35,8 @@
 
 local WorldGeo = {}
 local Range315=require(script.Parent.GreatRange)
+local LARGE_MAINLAND_PROFILE=371
+local LARGE_MAINLAND_HALF=4200
 
 local state = {
 	seed = 1,
@@ -155,6 +157,9 @@ local DREAM_RADIUS = 920                  -- island radius (studs); over four ti
 local DREAM_WRITE_MARGIN = 430             -- extra ocean written around it
 local DREAM_LIFT = 18                     -- the dreaming country rides high above its pale shore
 local DREAM_HIGH_RISE = 110                -- broad, gentle central highlands
+-- Sacred islands retain their established public coordinates in all profiles.
+-- Profile 371 changes the mainland chart, not keeper/celestial save anchors.
+local function sacredWorldScale() return 2 end
 
 -- Dreamland mask: 1 deep inside the island, 0 open ocean. The
 -- shore wanders with its own noise so the veil coast is never straight.
@@ -181,7 +186,9 @@ function WorldGeo.getAmarithLandmarks() return WorldGeo.getDreamLandmarks() end
 function WorldGeo.getDreamLandmarks()
  local out={}
  for i,site in ipairs(DREAM_SITES) do
-  out[i]={name=site.name,x=(DREAM_CENTER.x+site.x)*2,z=(DREAM_CENTER.z+site.z)*2,y=state.seaLevel+site.y-40,r=site.r*2}
+		local scale=sacredWorldScale()
+		out[i]={name=site.name,x=(DREAM_CENTER.x+site.x)*scale,z=(DREAM_CENTER.z+site.z)*scale,y=state.seaLevel+site.y-40,r=site.r*scale}
+
  end
  return out
 end
@@ -207,7 +214,9 @@ local function dreamHeight(x,z,seed,sea,mask)
 end
 
 -- Preserve the old settled core and blend outward to a 2:1 horizontal scale.
+-- The large new-world profile owns its full procedural mainland directly.
 local function chart(x,z)
+ if state.mainlandHalf and state.mainlandHalf>2400 then return x,z end
  local r2=x*x+z*z
  if r2>=640*640 then return x*.5,z*.5 end
  if r2<=180*180 then return x,z end
@@ -215,20 +224,26 @@ local function chart(x,z)
  local k=(180+(r-180)*140/460)/r
  return x*k,z*k
 end
+
+-- Sacred islands keep their established world coordinates in every profile.
+-- Large mainlands use world coordinates directly, but their remote islands
+-- still use the original doubled chart (keepers and save positions depend on it).
+local function sacredChart(x,z)
+ if state.mainlandHalf and state.mainlandHalf>2400 then return x*.5,z*.5 end
+ return chart(x,z)
+end
 function WorldGeo.climateAt(x, z)
  if Range315.outerContains(x,z) then return z<0 and "winter" or "jungle" end
+ local sx,sz=sacredChart(x,z)
+ local seed=state.seed
+ if dreamMask(sx,sz,seed)>0.35 then return "dreaming" end
+ for _,cm in ipairs(CELESTIAL_MOUNTAINS) do
+  if (sx-cm.x)^2+(sz-cm.z)^2<CELESTIAL_RADIUS^2 then return "celestial" end
+ end
  x,z=chart(x,z)
-	local seed = state.seed
 	if math.sqrt(x * x + z * z) < HOME_TEMPERATE then
 		return "temperate"
 	end
-	-- The dreaming country keeps its own climate beyond the veil
-	if dreamMask(x, z, seed) > 0.35 then
-		return "dreaming"
-	end
-	for _,cm in ipairs(CELESTIAL_MOUNTAINS) do
-  if (x-cm.x)^2+(z-cm.z)^2<CELESTIAL_RADIUS^2 then return "celestial" end
- end
  local wanderX = (fbm(x, z, seed + 801, 2, 0.004) - 0.5) * 2 * BIOME_JITTER
 	local wanderZ = (fbm(x, z, seed + 803, 2, 0.004) - 0.5) * 2 * BIOME_JITTER
 	if x > BIOME_EDGE + wanderX then return "desert" end   -- the Sun Tree's side
@@ -267,6 +282,8 @@ function WorldGeo.init(seed, opts)
 	if type(seed) ~= "number" then seed = state.seed end
 	state.seed = math.floor(math.abs(seed)) % 2097152  -- keep hash math exact
 	state.worldSize = (opts.worldSize or 2400)/2
+	state.mainlandHalf = opts.mainlandHalf or state.worldSize
+	state.freshWorld = opts.freshWorld==true
 	state.seaLevel = math.floor((opts.seaLevel or 40) / 4 + 0.5) * 4  -- voxel-aligned
 	state.plainRadius = opts.plainRadius or 70
 	state.plainHeight = opts.plainHeight or 44
@@ -280,8 +297,13 @@ function WorldGeo.getSeed()
 end
 
 function WorldGeo.getWorldSize()
-	return state.worldSize*2
+	return state.mainlandHalf and state.mainlandHalf>2400 and state.mainlandHalf or state.worldSize*2
 end
+
+function WorldGeo.getMainlandHalf()
+	return state.mainlandHalf or state.worldSize
+end
+function WorldGeo.isFreshWorld() return state.freshWorld==true end
 
 --- Surface height at any point (pure function of the seed).
 function WorldGeo.heightAt(x, z)
@@ -290,17 +312,18 @@ function WorldGeo.heightAt(x, z)
   if h then return h end
  end
  local originalX,originalZ=x,z
+ local sacredX,sacredZ=sacredChart(x,z)
  x,z=chart(x,z)
 	local S = state
 	local seed = S.seed
 
-	local cmask = continentMask(x, z, seed, S.worldSize)
-	local dmask = dreamMask(x, z, seed)
+	local cmask = state.mainlandHalf and state.mainlandHalf>2400 and continentMask(x, z, seed, S.worldSize) or continentMask(x, z, seed, S.worldSize)
+	local dmask = dreamMask(sacredX, sacredZ, seed)
 	local mask = math.max(cmask, dmask)
 
  local h=S.seaLevel-16
  if dmask>0 then
-  h=dreamHeight(x,z,seed,S.seaLevel,dmask)
+  h=dreamHeight(sacredX,sacredZ,seed,S.seaLevel,dmask)
  elseif cmask>0 then
 	-- Rolling hills across the land
 	local hills = (fbm(x, z, seed + 23, 4, 0.009) - 0.5) * 2 * S.hillHeight
@@ -340,7 +363,7 @@ function WorldGeo.heightAt(x, z)
 	-- climbed only by those who would see the trees in their full form.
 	for m = 1, #CELESTIAL_MOUNTAINS do
 		local cm = CELESTIAL_MOUNTAINS[m]
-		local cdx, cdz = x - cm.x, z - cm.z
+		local cdx, cdz = sacredX - cm.x, sacredZ - cm.z
 		local cd2 = cdx * cdx + cdz * cdz
 		if cd2 < CELESTIAL_RADIUS * CELESTIAL_RADIUS then
    local r=math.sqrt(cd2)
@@ -375,27 +398,30 @@ end
 --- Returns a fresh list: { x, z, tree = "sun"|"moon", peakY }.
 function WorldGeo.getCelestialMountains()
 	local out = {}
+	local scale=sacredWorldScale()
 	for m = 1, #CELESTIAL_MOUNTAINS do
 		local cm = CELESTIAL_MOUNTAINS[m]
-			out[m] = { x = cm.x*2, z = cm.z*2, tree = cm.tree, peakY = CELESTIAL_PEAK_Y, radius = CELESTIAL_RADIUS*2 }
+				out[m] = { x = cm.x*scale, z = cm.z*scale, tree = cm.tree, peakY = CELESTIAL_PEAK_Y, radius = CELESTIAL_RADIUS*scale }
 	end
 	return out
 end
 
 --- The Land of Dreaming (Phase 19, Block C): geometry + perception.
 function WorldGeo.getDreamRegion()
-	return { x = DREAM_CENTER.x*2, z = DREAM_CENTER.z*2, radius = DREAM_RADIUS*2, veilRadius = DREAM_RADIUS*3 }
+	local scale=sacredWorldScale()
+	return { x = DREAM_CENTER.x*scale, z = DREAM_CENTER.z*scale, radius = DREAM_RADIUS*scale, veilRadius = DREAM_RADIUS*1.5*scale }
 end
 
 --- True inside the dreaming island.
 function WorldGeo.dreamAt(x, z)
-	return dreamMask(x*.5, z*.5, state.seed) > 0.5
+ local scale=sacredWorldScale();return dreamMask(x/scale, z/scale, state.seed) > 0.5
 end
 
 --- The veil: 0 deep inside the island, 1 beyond its outer ring.
 --- Used by the fog veil and the warding of those who turn away.
 function WorldGeo.dreamVeil(x, z)
- x,z=x*.5,z*.5
+ local scale=sacredWorldScale();x,z=x/scale,z/scale
+
 	local dx, dz = x - DREAM_CENTER.x, z - DREAM_CENTER.z
 	local d = math.sqrt(dx * dx + dz * dz)
 	return smoothstep(DREAM_RADIUS * 1.12, DREAM_RADIUS * 1.50, d)
@@ -403,7 +429,7 @@ end
 
 -- One navigable southern approach to Amarith. Bestowal is still required.
 function WorldGeo.amarithLane(x,z)
- x,z=x*.5,z*.5
+ local scale=sacredWorldScale();x,z=x/scale,z/scale
  local dz=z-DREAM_CENTER.z
  local cx=120+80*math.sin((dz-260)/220)
  return dz>150 and math.abs(x-DREAM_CENTER.x-cx)<74
@@ -411,7 +437,8 @@ end
 -- Severity is zero on land, outside the storm belts, or in a safe sea lane.
 function WorldGeo.maritimeHazard(x,z)
  if WorldGeo.heightAt(x,z)>=state.seaLevel-1 then return 0,0,0 end
- x,z=x*.5,z*.5
+ local scale=sacredWorldScale();x,z=x/scale,z/scale
+
  local dx,dz=x-DREAM_CENTER.x,z-DREAM_CENTER.z
  local d=math.sqrt(dx*dx+dz*dz)/DREAM_RADIUS
  -- The same single protected channel extends all the way across the northern sea.
@@ -542,9 +569,16 @@ local MAX_Y = 416       -- absolute cap of the written column (celestial summits
 --- coast of the write extent out to the island, so the ocean between the
 --- continent and the veil is written too.
 function WorldGeo.getGenerationRegions()
+ local half=state.mainlandHalf or state.worldSize
+ if half>2400 then
+  return {{x0=-half,x1=half,z0=-half,z1=half},
+   {x0=-8900,x1=-half,z0=-half,z1=half},{x0=half,x1=8900,z0=-half,z1=half},
+   {x0=-8900,x1=8900,z0=-11564,z1=-half}}
+ end
+
  return {{x0=-2400,x1=2400,z0=-2400,z1=2400},
- {x0=-8900,x1=-2400,z0=-2200,z1=2200},{x0=2400,x1=8900,z0=-2200,z1=2200},
- {x0=-2944,x1=2944,z0=-11564,z1=-2400}}
+  {x0=-8900,x1=-2400,z0=-2200,z1=2200},{x0=2400,x1=8900,z0=-2200,z1=2200},
+  {x0=-2944,x1=2944,z0=-11564,z1=-2400}}
 end
 function WorldGeo.getUpgradeRegions() return WorldGeo.getGenerationRegions() end
 
@@ -599,8 +633,9 @@ function WorldGeo.generateTerrain(terrain, undergroundOnly, regions, clearFirst)
   total.landPercent=math.floor(total.landColumns/math.max(1,total.columns)*100+.5)
   return total
  end
- local half=S.worldSize
- local extent=math.max(half,math.abs(CELESTIAL_MOUNTAINS[1].x)+CELESTIAL_RADIUS+CELESTIAL_WRITE_MARGIN)
+local half=S.mainlandHalf or S.worldSize
+	 local extent=math.max(half,math.abs(CELESTIAL_MOUNTAINS[1].x)+CELESTIAL_RADIUS+CELESTIAL_WRITE_MARGIN)
+
  local minX,maxX,minZ,maxZ=-extent,extent,math.min(-half,DREAM_CENTER.z-DREAM_RADIUS*1.6-8),half
  if regions and #regions==1 then
   local r=regions[1]; minX,maxX,minZ,maxZ=r.x0,r.x1,r.z0,r.z1
@@ -798,14 +833,15 @@ function WorldGeo.generateTerrain(terrain, undergroundOnly, regions, clearFirst)
 					elseif climate == "desert" then
 						surfaceMat = (duneRipple > 0.52 or stoneKind > 0.66)
 							and Enum.Material.Sandstone or Enum.Material.Sand
-					elseif climate == "jungle" then
-						if WorldGeo.riverProximity(wx, wz) > 0.25 and rel < 10 then
-							surfaceMat = Enum.Material.Mud
-						elseif meadow > 0.40 then
-							surfaceMat = Enum.Material.LeafyGrass
-						else
-							surfaceMat = Enum.Material.Ground
-						end
+						elseif climate == "jungle" then
+							if WorldGeo.riverProximity(wx, wz) > 0.25 and rel < 10 then
+								surfaceMat = Enum.Material.Mud
+							elseif meadow > 0.40 then
+								surfaceMat = Enum.Material.LeafyGrass
+							else
+								surfaceMat = Enum.Material.Grass
+							end
+
 					elseif climate == "dreaming" then
                         surfaceMat = WorldGeo.amarithSurface(rel, slope, meadow)
 					elseif dryness > 0.64 and slope < 0.45 and rel > 6 and rel < 30
@@ -833,8 +869,11 @@ function WorldGeo.generateTerrain(terrain, undergroundOnly, regions, clearFirst)
 							if y == surfY or ((climate == "dreaming" or climate == "celestial") and y >= surfY - 2) then
                                 -- Full surface cap prevents voxel blending with exposed brown ground.
                                 mat = surfaceMat
-							elseif y >= surfY - 2 then
-								mat = Enum.Material.Ground
+								elseif y >= surfY - 2 then
+									local largeLush=state.mainlandHalf and state.mainlandHalf>2400 and (climate=="temperate" or climate=="jungle" or climate=="celestial")
+									mat = climate=="dreaming" and Enum.Material.LeafyGrass or largeLush and Enum.Material.Grass or Enum.Material.Ground
+
+
 							else
                                 mat = Enum.Material.Rock
                                 if bottom<8 then
@@ -886,8 +925,11 @@ function WorldGeo.generateTerrain(terrain, undergroundOnly, regions, clearFirst)
 	terrain.WaterWaveSpeed = 12
 	terrain.WaterTransparency = 0.58
 	terrain.WaterReflectance = 0.48
-	terrain.Decoration = true
-	terrain.GrassLength = 0.55
+	-- These are visual-only Studio terrain preferences. Some private/local
+	-- server threads lack the capability to write them; never abort world
+	-- generation over an optional presentation setting.
+	pcall(function() terrain.Decoration = true end)
+	pcall(function() terrain.GrassLength = 0.55 end)
 	local _hkPalette = {
 		[Enum.Material.Grass]       = Color3.fromRGB(72, 120, 56),
 		[Enum.Material.LeafyGrass]  = Color3.fromRGB(58, 104, 48),

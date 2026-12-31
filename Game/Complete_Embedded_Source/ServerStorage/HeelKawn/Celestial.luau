@@ -1030,7 +1030,19 @@ local function artKit(root,geo)
     end
    end
   end
-  assert(entryPlan,'No dry tower entrance')
+  if not entryPlan then
+   -- Optional observatory presentation must not abort the whole Amarith build.
+   -- Keep a stable elevated platform at the selected dry terrace and mark the
+   -- tower as scenic-only when no traversable ground approach exists.
+   p:SetAttribute('TowerEntranceStatus','ScenicOnlyNoDryApproach')
+   local fallbackY=math.max(base,sea+16)
+   p:SetAttribute('TowerDeckElevation',fallbackY+120)
+   root:SetAttribute('AmarithObservatoryDeckY',fallbackY+120)
+   block(p,'TowerScenicFoundation',V(x,fallbackY,z),V(outer*2,3,outer*2),warm,M.Limestone,true)
+   reserve(x,z,outer+12)
+   return fallbackY+120,V(x,0,z)
+  end
+  p:SetAttribute('TowerEntranceStatus','Walkable')
   block(p,'TowerGroundFoundation',V(x,(lo-2+base-.55)/2,z),V(outer*2,base-.55-(lo-2),outer*2),warm,M.Limestone,true)
   block(p,'TowerEntryFloor',V(x,base-.275,z),V(outer*2,.55,outer*2),stone,M.Marble,true)
   for i=0,count-1 do
@@ -1628,7 +1640,7 @@ local function buildMaritime(parent)
    sites[#sites+1]={x=c.x+math.cos(a)*r,z=c.z+math.sin(a)*r}
   end
  end
- local half=WorldGeo.getWorldSize()
+ local half=WorldGeo.getMainlandHalf and WorldGeo.getMainlandHalf() or WorldGeo.getWorldSize()
  for _,m in ipairs(WorldGeo.getCelestialMountains()) do
   local sign=m.x>0 and 1 or -1
   for x=half+160,math.abs(m.x)-1320,160 do

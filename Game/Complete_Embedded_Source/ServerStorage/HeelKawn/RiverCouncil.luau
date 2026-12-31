@@ -208,11 +208,14 @@ function R.step(tick)
 end
 function R.init(c)
  R.letters=c.letters;R.towns={};R.world=c.world;R.people=c.people;R.record=c.record;R.refresh=c.refresh;R.open=c.open;R.ground=c.ground;R.clear=c.clear
+ local scale=math.sqrt(3);local large=c.rangeProfile==371
+ local site=function(x,z) if large then return x*scale,z*scale end;return x,z end
  local s=c.saved or {v=1,turn=1,next=c.tick+24,news={{},{},{}},projects={},surveys={},edges={},ids={}}
  R.state=s
  assert(s.v==1 and type(s.ids)=="table","Unknown river council snapshot")
  R.towns[1]={id="founding",name="The Fork",pool=c.pool,center=c.center}
  for i,d in ipairs({{"Emberfell",-1150,-720,6,2,4},{"Lapis Ford",1630,-720,2,6,4}}) do
+  local dx,dz=site(d[2],d[3]);d[2],d[3]=dx,dz
   local index=i+1
   local branch=c.branches[s.ids[i] or i]
   if branch and not s.districts then

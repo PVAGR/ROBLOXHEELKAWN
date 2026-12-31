@@ -1,5 +1,46 @@
 # HeelKawn development status
 
+## Mainland expansion preflight — offline only (2026-12-30)
+
+- `Game/TEST_MAINLAND_EXPANSION_PREFLIGHT.py` passed four offline checks, verifies all baked chart page hashes and measures 12,041,344 square studs of connected dry central land; its 3× raster model measures 36,127,536 square studs. This model is not implemented terrain and excludes runtime changes. Straight-line source-coordinate distances are approximately 2,546 studs from The Fork to Emberfell, 2,365 to Lapis Ford, and 2,780 between Emberfell and Lapis Ford; actual road lengths and travel times remain unmeasured.
+- The current southern outer streamer begins at Z=2400, overlapping the model's approximately Z=4156 extent. Resolve terrain ownership before enabling expansion so streaming cannot overwrite the mainland or saved edits.
+- The release builder was repaired with an explicit allowlist for the two committed shared modules, preserving non-script XML, source hashes, terrain page hashes and unique referents. Both modules are now embedded in the canonical place. Candidate verification passed 899 files; promotion passed 898 immutable runtime files; launcher `--check` passed `Verified 898 runtime files` with rollback backup `.release_backup/20261230-112415`.
+- The new-world-only large mainland profile is implemented as range profile 371 with a 4,200-stud mainland half-extent, procedural terrain generation, shifted outer-belt ownership, scaled new-world civic sites/resources/routes, and expanded construction/wildlife bounds. Existing saved profiles remain unchanged. No native Studio place was available, so terrain generation, save restoration and travel remain unverified in Play.
+
+## Updater repair — local development checkout remains playable (2026-12-30)
+
+- `UPDATE_AND_START_HEELKAWN.bat` now fetches `origin/main`, allows an equal/ahead checkout to continue to the release check, safely stashes/restores work only when GitHub is strictly ahead, and refuses divergent histories without reset, merge, push, publish or overwrite.
+- Current branch state is `main` two commits ahead of `origin/main`; this local development release is therefore the newest checkout and is the one the updater will verify and launch. No remote push was performed.
+- `Game/launch_unified.py --check` passed `Verified 898 runtime files` after the updater change. Native Studio remains unavailable in this session.
+
+## First Light startup crash and large-world load optimization (2026-12-30)
+
+- Native screenshot evidence identified the startup abort: `WorldGeo.luau` attempted to write `Terrain.Decoration` from a thread without `PluginOrOpenCloud` capability. Optional `Terrain.Decoration` and `Terrain.GrassLength` writes are now wrapped so missing presentation capabilities cannot abort terrain generation.
+- New-world profile 371 no longer blocks First Light on the entire 4,200-stud mainland. Startup loads four essential regions first: the central hub, founding settlement approach, Emberfell, and Lapis Ford. Remaining terrain is generated in bounded background slices and marks `HKLargeMainlandBackgroundReady` when complete.
+- Candidate verification passed 899 files; promotion passed 898 runtime files; launcher check passed `Verified 898 runtime files`; rollback backup `.release_backup/20261230-121659`.
+- The one-minute target is not yet natively measured because Roblox Studio MCP is disconnected. The screenshot's startup failure is fixed in source and the promoted release, but Play timing and background-terrain behavior still require native verification.
+
+## Celestial observatory startup fix (2026-12-30)
+
+- Native Server output identified the next startup abort at `Celestial.luau:1033`: an optional Lumathis observatory tower had no dry entrance and raised `No dry tower entrance`.
+- Replaced the hard assertion with a scenic-only elevated platform fallback marked `TowerEntranceStatus=ScenicOnlyNoDryApproach`; towers with valid routes retain `TowerEntranceStatus=Walkable`. The rest of Amarith/Celestial now continues instead of aborting the whole world.
+- Candidate verification passed 899 files; promotion passed 898 runtime files; launcher check passed `Verified 898 runtime files`; rollback backup `.release_backup/20261230-122217`.
+- A native retest was attempted after stopping Studio Play, but the launcher refused to start because `Another HeelKawn launcher is using this world collection`. No launcher or save was force-killed or modified; native post-fix confirmation remains pending a safe launcher stop.
+
+## Continuous mainland terrain seam fix (2026-12-30)
+
+- Native live probes showed `HKLargeMainlandBackgroundReady=true`, but terrain rays at ±1,600–4,000 studs returned nil. The asynchronous background path then reported `HKLargeMainlandBackgroundFailures=121`.
+- The background-slice approach has been removed for profile 371. Profile 371 now performs one complete serialized deterministic mainland generation before First Light, prioritizing a continuous world over partial fast chunks; old profiles remain unchanged.
+- Candidate verification passed 899 files; promotion passed 898 runtime files; launcher check passed `Verified 898 runtime files`; rollback backup `.release_backup/20261230-140837`.
+
+## Sacred geography alignment and Amarith terrain coverage (2026-12-30)
+
+- Profile 371 now uses a profile-aware sacred coordinate transform for celestial mountains, Dream/Amarith region getters, dream queries, veil and maritime lane calculations; legacy profiles retain their doubled chart coordinates.
+- Profile 371 terrain generation now runs the deterministic WorldGeo generator for every owned region, including remote celestial and Amarith regions, instead of only the mainland plus flat Rock/Water fallback strips. This removes the exact unowned east/west/northern gap bands and restores physical terrain under sacred assets.
+- Luau compile checks passed for `WorldGeo`, `TerrainStrips`, and `Celestial`. Candidate verification passed 899 files; promotion passed 898 runtime files; launcher check passed. Native sacred-tree/Amarith material and grounding validation remains required.
+- Fresh profile-371 generation now preserves the legacy fixed chart for sacred islands/Amarith, then overlays only the expanded mainland; existing saved profiles do not migrate. Keeper anchors remain compatible with the established Amarith save coordinates. Mainland lowlands use Grass/LeafyGrass instead of broad Ground dirt, while Amarith uses its existing purple/teal building-adjacent material vocabulary through the procedural sacred surface policy.
+- Final rollback backup for this alignment/palette pass: `.release_backup/20261230-161445`.
+
 ## HK356 — save management and World Tree reliability
 
 - Compared both newly supplied HK354 archives byte-for-byte (identical SHA-256), and retained the newer HK355 consolidated baseline, including all artwork, terrain, mesh canopies, lighting and simulation systems. The older archives did not contain additional unique files. The prior HK355 observer nil guards remain intact.

@@ -113,6 +113,8 @@ end)
 
 -- Forward declarations for variables used by early-defined functions
 local people, stockpile, bushes, trees, stones, structures, stage, createStructure
+local mainlandHalf=2400
+local siteScale=1
 local serializePerson  -- forward declaration so PlayerRemoving handler can call it
 local adjustHarmonyIndex, getHarmonyMult  -- Phase 7 forward declarations (used by early-defined functions)
 local getModeMult  -- Phase 11.4 forward declaration (game mode multipliers, used by early-defined functions)
@@ -857,9 +859,14 @@ world:SetAttribute("ExportReady", true)
 -- Unknown or old worlds never receive an unrequested surface migration.
 HKDiag.rangeProfile=require(ServerStorage.HeelKawn.GreatRange).profile(WorldSave.preloaded and WorldSave.preloaded.data,WorldSave.preloaded and WorldSave.preloaded.found)
 HKDiag.rangeLayout=require(ServerStorage.HeelKawn.GreatRange).layout(WorldSave.preloaded and WorldSave.preloaded.data,WorldSave.preloaded and WorldSave.preloaded.found)
-require(ServerStorage.HeelKawn.GreatRange).setExpanded(HKDiag.rangeProfile,HKDiag.rangeLayout)
+local HKRange=require(ServerStorage.HeelKawn.GreatRange)
+HKRange.setExpanded(HKDiag.rangeProfile,HKDiag.rangeLayout)
 Workspace:SetAttribute("HKRangeProfile",HKDiag.rangeLayout)
-WorldGeo.init(Config.WORLD_SEED, { worldSize = Config.WORLD_SIZE })
+mainlandHalf=HKRange.mainlandHalf(HKDiag.rangeLayout)
+siteScale=mainlandHalf>2400 and math.sqrt(3) or 1
+WorldGeo.init(Config.WORLD_SEED, { worldSize = mainlandHalf>2400 and mainlandHalf*2 or Config.WORLD_SIZE, mainlandHalf = mainlandHalf, freshWorld = not (WorldSave.preloaded and WorldSave.preloaded.found) })
+Construction.setWorldRange(mainlandHalf)
+Workspace:SetAttribute("HKMainlandHalf",mainlandHalf)
 do
  local dream=WorldGeo.getDreamRegion()
  Workspace:SetAttribute("HeelKawnDreamX",dream.x)
@@ -880,6 +887,7 @@ end
 -- remote islands, expands Dreamland, and rebuilds only those target regions;
 -- it never clears the rev-7 mainland as part of this migration.
 local TERRAIN_REV=14
+if HKRange.isLargeMainland(HKDiag.rangeLayout) then TERRAIN_REV=15 end
 Workspace:SetAttribute("HeelKawnStartup","Charting the mainland, outer seas and Amarith")
 if Workspace.Terrain:GetAttribute("HeelKawnSeed")~=WorldGeo.getSeed() or Workspace.Terrain:GetAttribute("HeelKawnTerrainRev")~=TERRAIN_REV then
  local loader=require(ServerStorage.HeelKawn.TerrainStrips)
@@ -1434,7 +1442,7 @@ end
 -- high ground. Rejection sampling over WorldGeo's maps scatters each
 -- resource where the land itself invites it — foragers learn the river
 -- valleys, woodcutters learn the woods, miners climb for stone.
-local RESOURCE_SPREAD = 320  -- studs from the homeland core
+local RESOURCE_SPREAD = mainlandHalf>2400 and 520 or 320  -- new worlds harvest across the larger core
 
 local function sampleResourcePoint(suitability)
 	for _ = 1, 24 do
@@ -1596,6 +1604,7 @@ end
 
 do
  for i,d in ipairs({{-1150,-720},{1630,-720},{400,1300}}) do
+  if mainlandHalf>2400 then local s=math.sqrt(3);d[1],d[2]=d[1]*s,d[2]*s end
   for k=1,60 do
    local rad=119+(k%4)*5;local angle=k*2.399963
    local x,z=math.cos(angle)*rad,math.sin(angle)*rad
@@ -2004,7 +2013,7 @@ stockpilePart.Color = Color3.fromRGB(101, 67, 33)
 stockpilePart.Material = Enum.Material.Wood
 stockpilePart.Anchored = true
 stockpilePart.CanCollide = false
-stockpilePart.Position = findFlatGround(400,1300) + Vector3.new(0, 0.25, 0)
+stockpilePart.Position = findFlatGround(400*siteScale,1300*siteScale) + Vector3.new(0, 0.25, 0)
 stockpilePart.Parent = world
 HKDiag.home=require(ServerStorage.HeelKawn.Homecoming)
 stockpilePart.Transparency=1;stockpilePart.CanQuery=false
@@ -2552,7 +2561,7 @@ local function setupPlayerCharacter(player, character)
  -- A delayed terrain/character load can leave an initial avatar below terrain or high above it.
  -- Correct only unsafe spawn positions, never ordinary movement or free observation.
  if not person.returnState then
-  local entry=groundPos(400,1308)
+  local entry=groundPos(400*siteScale,1308*siteScale)
   if entry then character:PivotTo(CFrame.new(entry+Vector3.new(0,4,0))) end
  end
  local ground=groundPos(root.Position.X,root.Position.Z)
@@ -2931,7 +2940,7 @@ function LandWorks.hasEarthworkNear(x,z,radius)
 	return false
 end
 function LandWorks.clearArea(pos, radius, planting)
-	if math.abs(pos.X) > Config.WORLD_SIZE-8 or math.abs(pos.Z) > Config.WORLD_SIZE-8 then return false,"Outside editable world" end
+	if math.abs(pos.X) > mainlandHalf-8 or math.abs(pos.Z) > mainlandHalf-8 then return false,"Outside editable world" end
 	if Construction.hasComponentsNearXZ(pos.X,pos.Z,radius+2) then return false,"Too close to a constructed component" end
 	if Trench.hasNear(pos.X,pos.Z,radius) then return false,"Too close to an irrigation channel" end
 	if planting and LandWorks.hasEarthworkNear(pos.X,pos.Z,radius) then return false,"Too close to excavated ground" end
@@ -3028,7 +3037,7 @@ function LandWorks.soilMaterial(material)
 	return material == Enum.Material.Ground or material == Enum.Material.Grass or material == Enum.Material.LeafyGrass or material == Enum.Material.Mud or material == Enum.Material.Sand or material == Enum.Material.Snow
 end
 function LandWorks.safeCell(center)
-	if math.abs(center.X)>Config.WORLD_SIZE-8 or math.abs(center.Z)>Config.WORLD_SIZE-8 or center.Y < -98 or center.Y > 300 then return false,"Outside editable terrain bounds" end
+	if math.abs(center.X)>mainlandHalf-8 or math.abs(center.Z)>mainlandHalf-8 or center.Y < -98 or center.Y > 300 then return false,"Outside editable terrain bounds" end
  local surface=groundPos(center.X,center.Z)
  if not surface or center.Y>surface.Y-16 then
   local ok,why=LandWorks.clearArea(center,3,false); if not ok then return false,why end
@@ -3770,7 +3779,7 @@ function Survival.herbAdd(pos,ready,yieldCount,id)
  table.insert(Survival.herbs.rows,r); return r
 end
 function Survival.herbSite(pos)
- if not pos or math.abs(pos.X)>Config.WORLD_SIZE-8 or math.abs(pos.Z)>Config.WORLD_SIZE-8 then return false end
+ if not pos or math.abs(pos.X)>mainlandHalf-8 or math.abs(pos.Z)>mainlandHalf-8 then return false end
  if WorldGeo.fertilityAt(pos.X,pos.Z)<.42 or WorldGeo.slopeAt(pos.X,pos.Z)>.32 then return false end
  if not LandWorks.clearArea(pos,1.5,true) then return false end
  for _,r in ipairs(Survival.herbs.rows) do if (Vector3.new(r.x,r.y,r.z)-pos).Magnitude<5 then return false end end
@@ -3921,7 +3930,7 @@ function Survival.herbRestore(data)
  for _,r in ipairs(Survival.herbs.rows) do if r.model then r.model:Destroy() end end
  Survival.herbs.rows={}; Survival.herbs.initialized=data.initialized==true; Survival.herbs.nextId=1; Survival.herbs.first=data.first
  local seen={}; for _,r in ipairs(data.rows or {}) do
-  if type(r.id)=="number" and r.id%1==0 and r.id>0 and not seen[r.id] and type(r.x)=="number" and type(r.y)=="number" and type(r.z)=="number" and math.abs(r.x)<=Config.WORLD_SIZE and math.abs(r.z)<=Config.WORLD_SIZE and math.abs(r.y)<400 and type(r.ready)=="number" and type(r.yield)=="number" and r.yield>=0 and r.yield<=3 and r.yield%1==0 then
+  if type(r.id)=="number" and r.id%1==0 and r.id>0 and not seen[r.id] and type(r.x)=="number" and type(r.y)=="number" and type(r.z)=="number" and math.abs(r.x)<=mainlandHalf and math.abs(r.z)<=mainlandHalf and math.abs(r.y)<400 and type(r.ready)=="number" and type(r.yield)=="number" and r.yield>=0 and r.yield<=3 and r.yield%1==0 then
    seen[r.id]=true; local restored=Survival.herbAdd(Vector3.new(r.x,r.y,r.z),r.ready,r.yield,r.id); if restored then restored.harvested=r.harvested==true end
   end
  end
@@ -26686,7 +26695,7 @@ end
 if not Config.RESIDENT_PREVIEW then
  HKDiag.river=require(ServerStorage.HeelKawn.RiverCouncil)
  HKDiag.river.init({
-  tick=simTick,letters=HKDiag.creatorLetters,saved=HKDiag.riverSaved,world=world,people=people,branches=settlements,center=stockpilePart.Position-Vector3.new(0,.25,0),pool=stockpile,
+  tick=simTick,rangeProfile=HKDiag.rangeLayout,letters=HKDiag.creatorLetters,saved=HKDiag.riverSaved,world=world,people=people,branches=settlements,center=stockpilePart.Position-Vector3.new(0,.25,0),pool=stockpile,
   ground=groundPos,marker=createSettlementMarker,refresh=updateStockpileVisuals,record=WorldMemory.log,
   clear=function(pos,r) return not Construction.hasComponentsNearXZ(pos.X,pos.Z,r) end,
   found=function(i,k,g)
@@ -29527,7 +29536,7 @@ function HKDiag.startWildlife()
   return outsideStockpile(p) and #Workspace:GetPartBoundsInBox(CFrame.new(p+Vector3.new(0,1.65,0)),Vector3.new(3.6,2.8,3.6),clearance)==0
  end
  local function safePosition(x,z,requireClear)
-  if math.abs(x)>Config.WORLD_SIZE or math.abs(z)>Config.WORLD_SIZE then return nil end
+  if math.abs(x)>mainlandHalf or math.abs(z)>mainlandHalf then return nil end
   local p=groundPos(x,z)
   if not p or not outsideStockpile(p) or (requireClear and not clearAnimalGround(p)) then return nil end
   return p
@@ -29545,7 +29554,7 @@ function HKDiag.startWildlife()
    end
   end
   -- Preserve an existing save rather than fail restoration in a fully occupied area.
-  if originalGround and math.abs(row.x)<=Config.WORLD_SIZE and math.abs(row.z)<=Config.WORLD_SIZE then return originalGround end
+  if originalGround and math.abs(row.x)<=mainlandHalf and math.abs(row.z)<=mainlandHalf then return originalGround end
   error("No safe ground for saved wildlife ID "..tostring(row.id))
  end
  local function removeCarcass(id)
@@ -29605,7 +29614,7 @@ function HKDiag.startWildlife()
  local forageCount=0; local newPatchAvailable=true
  local groundParams=RaycastParams.new(); groundParams.FilterType=Enum.RaycastFilterType.Include; groundParams.FilterDescendantsInstances={Workspace.Terrain}; groundParams.IgnoreWater=false
  local function terrainAt(x,z)
-  if math.abs(x)>Config.WORLD_SIZE or math.abs(z)>Config.WORLD_SIZE then return nil end
+  if math.abs(x)>mainlandHalf or math.abs(z)>mainlandHalf then return nil end
   local hit=Workspace:Raycast(Vector3.new(x,520,z),Vector3.new(0,-1200,0),groundParams)
   if not hit or hit.Material==Enum.Material.Water then return nil end
   return hit.Position,hit.Material.Name

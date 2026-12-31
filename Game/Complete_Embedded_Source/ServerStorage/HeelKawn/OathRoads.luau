@@ -65,7 +65,9 @@ local function lay(t,i,route)
 end
 function Roads.init(t)
  local a,b,c,h=t.centers[1],t.centers[2],t.centers[3],t.centers[5]
- local by=function(x,z)return v(x,50,z)end
+ local large=workspace:GetAttribute("HKRangeProfile")==371
+ local scale=large and math.sqrt(3) or 1
+ local by=function(x,z)return v(x*scale,50,z*scale)end
  t.routes={
   lay(t,1,{a+v(29,0,-103),by(449,970),by(321,786),by(240,599),by(203,290),by(123,80),by(116,-158),h+v(19,0,28)}),
   lay(t,2,{b+v(102,0,16),by(-852,-681),by(-603,-495),by(-341,-455),by(-135,-339),h+v(-29,0,0)}),

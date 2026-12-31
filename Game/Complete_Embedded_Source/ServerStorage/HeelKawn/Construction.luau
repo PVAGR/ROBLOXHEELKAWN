@@ -1615,6 +1615,7 @@ function Construction.setResourceProvider(provider)
 end
 
 function Construction.setSiteValidator(validator) siteValidator=validator end
+function Construction.setWorldRange(range) if type(range)=="number" and range>0 then WORLD_RANGE=range end end
 
 -- ---- Placement validation ----
 

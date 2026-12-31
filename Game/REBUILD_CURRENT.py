@@ -1,5 +1,5 @@
 """Build the CURRENT release into a disposable candidate. Never touches the canonical place or MANIFEST_UNIFIED.json. Requires lxml."""
-import hashlib, json
+import copy, hashlib, json, uuid
 from pathlib import Path
 from lxml import etree as ET
 
@@ -10,6 +10,12 @@ corr=int(meta['correspondence']); canonical=base/meta['canonical_place']
 place=canonical.with_name(canonical.stem+'_CANDIDATE').with_suffix('.rbxlx')
 out_manifest=base/'MANIFEST_CANDIDATE.json'
 parser=ET.XMLParser(huge_tree=True,resolve_entities=False)
+# Explicit additions only. Existing non-script structure and all existing source
+# entries must still match the verified release; unknown files remain errors.
+new_modules={
+    'ReplicatedStorage/Shared/HeelKawnArchitectureKit',
+    'ReplicatedStorage/Shared/HeelKawnSimulationLedger',
+}
 
 def sha(data): return hashlib.sha256(data).hexdigest()
 
@@ -26,29 +32,48 @@ def scripts(tree):
     walk(tree.getroot(),'')
     return result
 
-def structural_hash(tree):
+def structural_hash(tree,added=()):
     nodes=scripts(tree)
+    for key in added:
+        item=nodes.pop(key,None)
+        if item is not None:
+            item.getparent().remove(item)
     for item in nodes.values():
         item.find('Properties/ProtectedString[@name="Source"]').text=''
     return sha(ET.tostring(tree,method='c14n'))
 
-assert not place.exists(),'candidate already exists; remove it first'
+assert not place.exists() and not out_manifest.exists(),'candidate files already exist; preserve or remove them explicitly first'
 tree=ET.parse(str(canonical),parser)
-before=structural_hash(ET.parse(str(canonical),parser))
+before=structural_hash(ET.parse(str(canonical),parser),new_modules)
 items=scripts(tree)
-assert set(items)==set(meta['source_sha256']),'place script set != manifest source_sha256'
+files={p.relative_to(source).with_suffix('').as_posix():p for p in source.rglob('*.luau')}
+assert set(files)==set(items),'unexpected source additions or missing source files'
+assert set(meta['source_sha256'])<=set(files),'manifest source missing on disk'
+template=items.get('ReplicatedStorage/Shared/Hello')
+assert template and template.get('class')=='ModuleScript' and len(template.findall('Item'))==0,'invalid new-module template'
+existing_referents={item.get('referent') for item in tree.iter('Item')}
+for key in sorted(new_modules-set(items)):
+    identity=uuid.uuid5(uuid.NAMESPACE_URL,'urn:heelkawn:explicit-module:'+key)
+    referent='RBX'+identity.hex.upper()
+    assert referent not in existing_referents,'new module referent collision'
+    existing_referents.add(referent)
+    node=copy.deepcopy(template)
+    node.set('referent',referent)
+    node.find('Properties/string[@name="Name"]').text=key.rsplit('/',1)[-1]
+    node.find('Properties/string[@name="ScriptGuid"]').text='{'+str(identity).upper()+'}'
+    node.find('Properties/UniqueId[@name="UniqueId"]').text=identity.hex
+    template.getparent().append(node)
+    items[key]=node
 hashes={}
-for file in sorted(source.rglob('*.luau')):
-    k=file.relative_to(source).with_suffix('').as_posix()
-    assert k in items,'source not in place: '+k
+for k,file in sorted(files.items()):
     body=file.read_text(encoding='utf8')
     hashes[k]=sha(body.encode())
     items[k].find('Properties/ProtectedString[@name="Source"]').text=ET.CDATA(body)
-assert set(hashes)==set(meta['source_sha256']),'missing source files on disk'
+assert set(hashes)==set(meta['source_sha256'])|new_modules,'missing source files on disk'
 assert len(hashes)==len(items)
 output=ET.tostring(tree,encoding='utf-8',xml_declaration=False)
 verify=ET.ElementTree(ET.fromstring(output,parser))
-assert before==structural_hash(verify),'Unexpected non-script change'
+assert before==structural_hash(verify,new_modules),'Unexpected non-script change'
 verify=ET.ElementTree(ET.fromstring(output,parser))
 assert {k:sha(i.findtext('Properties/ProtectedString[@name="Source"]').encode()) for k,i in scripts(verify).items()}==hashes
 terrain=json.loads((base/'WideTerrain/index.json').read_text(encoding='utf8'))
@@ -59,6 +84,7 @@ for name,count in [('Config.LOCAL_CHECKPOINT_TOKEN = nil',1),('Config.LOCAL_WORL
     assert output.count(name.encode())==count,name
 place.write_bytes(output)
 paths=set(meta['launch_sha256'])|{place.name,'REBUILD_CURRENT.py','PROMOTE_CANDIDATE.py','PACKAGE_RELEASE.py'}
+paths.update('Complete_Embedded_Source/'+key+'.luau' for key in new_modules)
 launch={k:sha((base/k).read_bytes()) if (base/k).is_file() else sha((base.parent/k).read_bytes()) for k in sorted(paths)}
 meta.update(correspondence=corr,native_verified=False,prior_manifest='MANIFEST_UNIFIED.json',
     candidate_place=place.name,candidate_sha256=sha(output),source_sha256=hashes,launch_sha256=launch)
