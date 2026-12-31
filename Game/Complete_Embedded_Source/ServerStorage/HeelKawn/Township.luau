@@ -11,11 +11,20 @@ local v,cf,ang,rgb=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromRGB
 local M=Enum.Material
 local timber,ivory,slate,amber=rgb(81,49,36),rgb(238,213,168),rgb(66,69,78),rgb(179,132,70)
 local paint={rgb(47,115,99),rgb(172,73,49),rgb(58,95,142),rgb(111,72,126),rgb(53,79,86)}
-local sites={{400,1300,52},{-1150,-720,52},{1630,-720,52},{8,516,28},{0,-290,56}}
+local baseSites={{400,1300,52},{-1150,-720,52},{1630,-720,52},{8,516,28},{0,-290,56}}
 local LARGE_MAINLAND_PROFILE=371
+local sites=baseSites
 local function scaledSite(x,z,profile)
  if profile==LARGE_MAINLAND_PROFILE then local s=math.sqrt(3);return x*s,z*s end
  return x,z
+end
+local function scaledSites(profile)
+ local out={}
+ for i,a in ipairs(baseSites) do
+  local x,z=scaledSite(a[1],a[2],profile)
+  out[i]={x,z,a[3]}
+ end
+ return out
 end
 local dims={{1,1,16},{2,1,24},{2,2,32},{3,2,48}}
 local function part(m,n,f,size,c,mat)
@@ -36,10 +45,11 @@ end
  function T.terrain()
  T.range.raise()
  local profile=workspace:GetAttribute("HKRangeProfile")
+ local activeSites=scaledSites(profile)
 
  -- Soft organic meadow clearings (no stark 224x224 square dirt slabs).
  -- Preserves flat buildable elevation while keeping natural grass & valley blend.
- for i,r in ipairs(sites) do if i~=4 then
+ for i,r in ipairs(activeSites) do if i~=4 then
   local x,y,z=r[1],r[3],r[2]
   local rad=i==5 and 38 or 118
   local innerMat=i==3 and M.Grass or M.LeafyGrass
@@ -438,9 +448,7 @@ end
 function T.init(r,d,c,tick,newWorld,resolve)
  T.R=r;T.D=d;T.C=c;T.resolve=resolve
  local profile=workspace:GetAttribute("HKRangeProfile")
- if profile==LARGE_MAINLAND_PROFILE then
-  for i,a in ipairs(sites) do local x,z=scaledSite(a[1],a[2],profile);sites[i]={x,z,a[3]} end
- end
+ sites=scaledSites(profile)
  local saved=r.state.districts
  T.state=saved or {buildings={},works={},horses={},treasure={},reports={},round=1,next=tick+166}
  r.state.districts=T.state

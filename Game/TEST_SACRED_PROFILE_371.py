@@ -62,6 +62,35 @@ class SacredProfile371(unittest.TestCase):
         ranges = RANGE.read_text(encoding="utf-8")
         self.assertIn("if activeLayout==LARGE_MAINLAND_PROFILE then return end", ranges)
 
+    def test_profile_371_coordinate_consumers_reconnect_to_worldgeo(self):
+        root = ROOT / "Complete_Embedded_Source"
+        am = (root / "ServerStorage/HeelKawn/Amarith.luau").read_text(encoding="utf-8")
+        self.assertIn("local WorldGeo=require(script.Parent.WorldGeo)", am)
+        self.assertIn("local centerZ=WorldGeo.getDreamRegion().z", am)
+        self.assertNotIn("and -4310 or -8620", am)
+
+        town = (root / "ServerStorage/HeelKawn/Township.luau").read_text(encoding="utf-8")
+        self.assertIn("local baseSites={", town)
+        self.assertIn("local function scaledSites(profile)", town)
+        self.assertIn("local activeSites=scaledSites(profile)", town)
+        self.assertIn("sites=scaledSites(profile)", town)
+        self.assertNotIn("for i,a in ipairs(sites) do local x,z=scaledSite", town)
+
+        strips = STRIPS.read_text(encoding="utf-8")
+        self.assertIn("evidence.totalMs=evidence.totalMs or 0", strips)
+        self.assertIn("evidence.maxMs=evidence.maxMs or 0", strips)
+        self.assertIn("{calls=calls,completed=calls,voxels=vox,totalMs=0,maxMs=0}", strips)
+
+        ranges = RANGE.read_text(encoding="utf-8")
+        self.assertIn("local geo=require(script.Parent.WorldGeo)", ranges)
+        self.assertIn("for _,m in ipairs(geo.getCelestialMountains()) do", ranges)
+        self.assertIn("local dream=geo.getDreamRegion()", ranges)
+
+        geo = GEO.read_text(encoding="utf-8")
+        self.assertIn("local internalHalf=WorldGeo.getWorldSize()/scale", geo)
+        self.assertIn("WorldGeo.amarithLane(x*scale,z*scale)", geo)
+        self.assertIn("local scale=sacredWorldScale()", geo)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

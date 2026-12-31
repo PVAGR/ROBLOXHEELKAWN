@@ -3,13 +3,13 @@ local V={}
 local f=require(script.Parent.Frontier)
 local art=require(script.Parent.VeilCraft)
 local mine=require(script.Parent.Kharadum)
+local WorldGeo=require(script.Parent.WorldGeo)
 local names={"Sadael","Miravel","Tirren","Oreth","Saheva","Neriel","Ivareth","Lumae"}
 local v,cf=Vector3.new,CFrame.new
 local t,s,now,models,manual,active,ready,errors
 local activeQuestion,failedQuestions,chatPages
 local clock,elapsed=0,0
 local nextAuto,rotate=0,1
-local LARGE_MAINLAND_PROFILE=371
 local frontierReady,frontierPending,frontierRotate,frontierTurn=nil,false,5,false
 local function place(i)
  if i<5 then return t.title(i) end
@@ -17,7 +17,7 @@ local function place(i)
 end
 local function abode(i)
  local a=math.pi*i/4
- local centerZ=workspace:GetAttribute("HKRangeProfile")==LARGE_MAINLAND_PROFILE and -4310 or -8620
+ local centerZ=WorldGeo.getDreamRegion().z
  local x,z=math.cos(a)*113,centerZ+math.sin(a)*113
  local land=t.R.ground(x,z)
  return v(x,math.max(118,land and land.Y+22 or 118),z)

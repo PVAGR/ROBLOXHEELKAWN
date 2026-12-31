@@ -368,7 +368,17 @@ function M.apply(geo,t,folder,report)
    t:SetAttribute("HKSacredGenerationSeed",geo.getSacredSeed and geo.getSacredSeed() or geo.getSeed())
   end
  end
- geo.generationWriteEvidence={calls=calls,completed=calls,voxels=vox}
+ local evidence=geo.generationWriteEvidence
+ if evidence then
+  evidence.calls=evidence.calls or calls
+  evidence.completed=evidence.completed or calls
+  evidence.voxels=evidence.voxels or vox
+  evidence.totalMs=evidence.totalMs or 0
+  evidence.maxMs=evidence.maxMs or 0
+ else
+  evidence={calls=calls,completed=calls,voxels=vox,totalMs=0,maxMs=0}
+ end
+ geo.generationWriteEvidence=evidence
  return {seed=4401,peakHeight=400,landPercent=math.floor(100*land/8387352+.5),columns=cols}
 end
 -- Existing rev-14 places have a baked terrain grid. Repaint only matching

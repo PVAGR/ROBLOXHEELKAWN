@@ -459,11 +459,14 @@ end
 function WorldGeo.maritimeHazard(x,z)
  if WorldGeo.heightAt(x,z)>=state.seaLevel-1 then return 0,0,0 end
  local scale=sacredWorldScale();x,z=x/scale,z/scale
+ -- x,z are now in sacred-chart coordinates; compare them to the chart-space
+ -- world half rather than the public profile-371 half (4200).
+ local internalHalf=WorldGeo.getWorldSize()/scale
 
  local dx,dz=x-DREAM_CENTER.x,z-DREAM_CENTER.z
  local d=math.sqrt(dx*dx+dz*dz)/DREAM_RADIUS
  -- The same single protected channel extends all the way across the northern sea.
- if WorldGeo.amarithLane(x*2,z*2) and dz>0 and z < -state.worldSize+80 then return 0,0,0 end
+ if WorldGeo.amarithLane(x*scale,z*scale) and dz>0 and z < -internalHalf+80 then return 0,0,0 end
  local best,ox,oz=0,0,0
  local function consider(f,a,b)
   if f>best then best=f; ox=a; oz=b end
@@ -472,9 +475,9 @@ function WorldGeo.maritimeHazard(x,z)
   consider(smoothstep(0.72,0.98,d)*(1-smoothstep(1.43,1.58,d)),dx/math.max(1,d*DREAM_RADIUS),dz/math.max(1,d*DREAM_RADIUS))
  end
  -- Dangerous northern passage, not merely a ring next to the Veil.
- if z < -state.worldSize*.85 and dz>0 and continentMask(x,z,state.seed,state.worldSize)<.35 then
+ if z < -internalHalf*.85 and dz>0 and continentMask(x,z,state.seed,internalHalf)<.35 then
   local cross=1-smoothstep(650,1100,math.abs(x))
-  local along=smoothstep(state.worldSize*.85,state.worldSize+140,-z)*(1-smoothstep(DREAM_RADIUS*1.20,DREAM_RADIUS*1.65,dz)*0.12)
+  local along=smoothstep(internalHalf*.85,internalHalf+140,-z)*(1-smoothstep(DREAM_RADIUS*1.20,DREAM_RADIUS*1.65,dz)*0.12)
   consider(cross*along,dx/math.max(1,d*DREAM_RADIUS),dz/math.max(1,d*DREAM_RADIUS))
  end
  for _,m in ipairs(CELESTIAL_MOUNTAINS) do
@@ -483,9 +486,9 @@ function WorldGeo.maritimeHazard(x,z)
    consider(smoothstep(410,550,rr)*(1-smoothstep(880,1010,rr)),ax/rr,az/rr)
   end
   local sign=m.x>0 and 1 or -1;local inward=sign*x
-  if inward>state.worldSize*.85 and inward<math.abs(m.x) and continentMask(x,z,state.seed,state.worldSize)<.35 then
+  if inward>internalHalf*.85 and inward<math.abs(m.x) and continentMask(x,z,state.seed,internalHalf)<.35 then
    local cross=1-smoothstep(540,880,math.abs(z-m.z))
-   local along=smoothstep(state.worldSize*.85,state.worldSize+150,inward)
+   local along=smoothstep(internalHalf*.85,internalHalf+150,inward)
    consider(cross*along,ax/math.max(1,rr),az/math.max(1,rr))
   end
  end
@@ -617,7 +620,8 @@ end
 -- The wide chart is a fixed seed height cache. Keep its geometry and use a
 -- deterministic, region-scoped surface policy on both generation and repaint.
 function WorldGeo.amarithChartContains(x,z)
- return (x-DREAM_CENTER.x*2)^2+(z-DREAM_CENTER.z*2)^2 <= (DREAM_RADIUS*2*1.18)^2
+ local scale=sacredWorldScale()
+ return (x-DREAM_CENTER.x*scale)^2+(z-DREAM_CENTER.z*scale)^2 <= (DREAM_RADIUS*scale*1.18)^2
 end
 function WorldGeo.amarithChartSurface(x,z,height,slope,original)
  if height<=state.seaLevel or not WorldGeo.amarithChartContains(x,z) then return original end

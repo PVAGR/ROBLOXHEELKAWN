@@ -174,7 +174,15 @@ end
 -- Real harvest nodes outside the old spawn disk. Reproducible locations keep saved identifiers stable.
 function G.outcrops(ground,make)
  local n=0
- for _,a in ipairs({{0,0,2290,228},{6700,0,1160,65},{-6700,0,1160,65},{0,-8620,1660,72},{-270,711,401,44}}) do
+ local geo=require(script.Parent.WorldGeo)
+ local entries={{0,0,2290,228}}
+ for _,m in ipairs(geo.getCelestialMountains()) do
+  entries[#entries+1]={m.x,m.z,(m.radius or 1300)*(1160/1300),65}
+ end
+ local dream=geo.getDreamRegion()
+ entries[#entries+1]={dream.x,dream.z,(dream.radius or 1840)*(1660/1840),72}
+ entries[#entries+1]={-270,711,401,44}
+ for _,a in ipairs(entries) do
   for j=1,a[4] do
    local r=a[3]*math.sqrt(j/a[4]);local x,z=a[1]+r*math.sin(j*2.4),a[2]+r*math.cos(j*2.4)
    local q=ground(x,z)
