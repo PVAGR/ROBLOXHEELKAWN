@@ -92,3 +92,22 @@ Measured authored geometry: **LOD0 37,432 triangles / 18,906 vertices**, **LOD1 
 The master `.blend` opens with `LOD0_Detail`, `RENDER_Stage` and the perspective camera active; `LOD1_Simplified`, `COLLISION_Proxies` and `RENDER_ScaleReference` are separated as collections. The generator uses Blender 4.5.3 LTS, Python 3.11, bpy and NumPy, is deterministic (`SEED=37301`), resets the current Blender scene, and writes only beside itself. Run `build_worldtree_master.py` in a dedicated process with the bundled art runtime.
 
 Limitations: this is a Blender proposal, not a native Roblox import; no leaf canopy is included in v01 (the directed components are trunk, root flare and primary boughs); FBX/GLB carry geometry, UVs and base-color textures while the bump/height shading detail is authored for the `.blend`; the tiling bark maps are not unique baked wear and a second UV set remains future work; collision proxies are simplified shells for future review, not live Roblox collision. **Richard must review the `.blend` AND the preview screenshots before any upload, import or production replacement.**
+
+## 2026-12-31 Creator review of HK373 World Tree — branch structure approved, composition rejected
+
+**Reviewer: Richard Torres, Creator. Date: 2026-12-31. Subject: HK373 World Tree (in-engine Greatwood composition and Blender master v01).**
+
+**Approved as the best element:** the **branch structure**.
+
+**Rejected:**
+
+- two large floating hoop/ring arcs around the canopy and around the base;
+- flat shelf-like canopy top;
+- stretched bark UVs;
+- angular rod boughs;
+- cluttered base shrubs;
+- brown/snow setting instead of green.
+
+**Status:** HK373 remains **provisional interim**. **No further procedural art iteration is authorized.** The in-engine Greatwood composition and the Blender master v01 proposal are not approved for production replacement, upload or import. No World Tree geometry, material, canopy, root or site change is authorized under this review; future art work requires a new explicit creator directive.
+
+This review is recorded as documentation only. No asset was uploaded, no asset was imported into Roblox Studio, and no live presentation, save, terrain or canon was modified by recording it.
