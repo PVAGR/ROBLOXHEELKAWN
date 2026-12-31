@@ -248,7 +248,7 @@ function WorldGeo.climateAt(x, z)
  local sx,sz=sacredChart(x,z)
  local seed=state.seed
  local sseed=sacredSeed()
- if dreamMask(sx,sz,sseed)>0.35 then return "dreaming" end
+ if dreamMask(sx,sz,sseed)>(isProfile371() and 0 or 0.35) then return "dreaming" end
  for _,cm in ipairs(CELESTIAL_MOUNTAINS) do
   if (sx-cm.x)^2+(sz-cm.z)^2<CELESTIAL_RADIUS^2 then return "celestial" end
  end
@@ -822,13 +822,16 @@ local half=S.mainlandHalf or S.worldSize
                     local deepCave=fbm(wx,wz,colSeed+739,3,0.014)
                     local deepTop=-64-math.floor(fbm(wx,wz,colSeed+743,2,0.009)*4)*4
 					local surfaceMat
-					if rel < 2.5 then
+					if climate == "dreaming" then
+						-- Every northern Dream/Amarith surface is routed through the
+						-- living Amarith vocabulary: Sand shores, Grass/LeafyGrass
+						-- lowlands, and Limestone ivory heights.
+						surfaceMat = WorldGeo.amarithSurface(rel, slope, meadow)
+					elseif rel < 2.5 then
 						-- Shores and lake beds: frozen glass under the winter sky;
 						-- wind-rippled dune sand with sandstone ribs elsewhere
 						if climate == "winter" then
 							surfaceMat = Enum.Material.Ice
-						elseif climate == "dreaming" then
-							surfaceMat = Enum.Material.Sand
 						elseif duneRipple > 0.55 or stoneKind > 0.62 then
 							surfaceMat = Enum.Material.Sandstone
 						else
@@ -868,8 +871,6 @@ local half=S.mainlandHalf or S.worldSize
 								surfaceMat = Enum.Material.Grass
 							end
 
-					elseif climate == "dreaming" then
-                        surfaceMat = WorldGeo.amarithSurface(rel, slope, meadow)
 					elseif dryness > 0.64 and slope < 0.45 and rel > 6 and rel < 30
 						and WorldGeo.riverProximity(wx, wz) < 0.1
 						and math.sqrt(wx * wx + wz * wz) > 130 then

@@ -1519,6 +1519,32 @@ local function buildDreamCountry(model,natureRoot,heartTop)
  if not sy then spring:SetAttribute("PlacementStatus","No exposed ground");return end
  makeVerticalCylinder(Vector3.new(sx,sy+.2,sz),.6,17,Enum.Material.Marble,pearl,spring,"SpringBasin",true)
  local water=makeVerticalCylinder(Vector3.new(sx,sy+.6,sz),.25,14,Enum.Material.Glass,Color3.fromRGB(119,210,231),spring,"AetheraSpringSurface",false);water.Transparency=.2
+ -- HK344/HK354 presentation evidence: retain the established turquoise,
+ -- periwinkle and violet foliage/petal palette in fresh profile-371 worlds.
+ local petalPalette={}
+ for _,district in ipairs(Nature.districts) do for _,color in ipairs(district.petals) do petalPalette[color]=true end end
+ local emittedPetals,petalParts={},0
+ for _,part in ipairs(groundCover:GetDescendants()) do
+  if part:IsA("BasePart") and part.Name=="BlossomPetal" then
+   emittedPetals[part.Color]=true;petalParts=petalParts+1
+  end
+ end
+ local tintedMeshes,tintedWedges,tintedColors=0,0,{}
+ for _,part in ipairs(natureRoot:GetDescendants()) do
+  if part:IsA("MeshPart") and (part.Name=="WoodlandLeafMesh" or part.Name=="EternalLeafBladeMesh" or part.Name=="AmrathLeafMesh") then
+   tintedMeshes=tintedMeshes+1;tintedColors[part.Color]=true
+  elseif part:IsA("WedgePart") and (part.Name=="WoodlandLeaf" or part.Name=="EternalLeafBlade" or part.Name=="AmrathLeaf") then
+   tintedWedges=tintedWedges+1;tintedColors[part.Color]=true
+  end
+ end
+ local function countColors(set) local total=0;for _ in pairs(set) do total=total+1 end;return total end
+ model:SetAttribute("AmarithFoliageTintFamilies",#Nature.Forest)
+ model:SetAttribute("AmarithBlossomPaletteCount",countColors(petalPalette))
+ model:SetAttribute("AmarithEmittedPetalColors",countColors(emittedPetals))
+ model:SetAttribute("AmarithEmittedPetalParts",petalParts)
+ model:SetAttribute("AmarithTintedFoliageMeshes",tintedMeshes)
+ model:SetAttribute("AmarithTintedFoliageWedges",tintedWedges)
+ model:SetAttribute("AmarithTintedFoliageColors",countColors(tintedColors))
 
 
 end

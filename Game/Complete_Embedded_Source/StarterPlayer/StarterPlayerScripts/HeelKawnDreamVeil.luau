@@ -8,11 +8,13 @@ local function smooth(a,b,t)
  t=math.clamp((t-a)/(b-a),0,1); return t*t*(3-2*t)
 end
 -- Pure camera-zone evaluation; the server independently enforces physical entry.
-local function veilTargets(d,allowed)
+local function veilTargets(d,allowed,veilD)
  local core=allowed and (.06+.94*(1-smooth(1.20,1.30,d))) or .06
  local ring=smooth(1.08,1.23,d)*(1-smooth(1.38,1.54,d))
  local cloud=allowed and ring or math.max(ring,1-smooth(1.10,1.35,d))
- local dream=allowed and (1-smooth(1.08,1.17,d)) or 0
+ -- Amarith's unique atmosphere starts inside the veil radius returned by
+ -- WorldGeo.getDreamRegion(), not from a separate hardcoded world position.
+ local dream=allowed and (1-smooth(.72,.82,veilD or d*2/3)) or 0
  return core,cloud,dream
 end
 -- Fog is based on geography, not hazard severity or the secret channel.
@@ -48,10 +50,11 @@ local function refreshGeometry()
  local x=Workspace:GetAttribute("HeelKawnDreamX")
  local z=Workspace:GetAttribute("HeelKawnDreamZ")
  local r=Workspace:GetAttribute("HeelKawnDreamR")
+ local veil=Workspace:GetAttribute("HeelKawnDreamVeilR") or (type(r)=="number" and r*1.5 or nil)
  local sea=Workspace:GetAttribute("HeelKawnDreamSea") or 40
  if type(x)~="number" or type(z)~="number" or type(r)~="number" or r<=0 then return end
- if geometry and geometry.x==x and geometry.z==z and geometry.r==r and geometry.sea==sea then return end
- geometry={x=x,z=z,r=r,sea=sea}
+ if geometry and geometry.x==x and geometry.z==z and geometry.r==r and geometry.veil==veil and geometry.sea==sea then return end
+ geometry={x=x,z=z,r=r,veil=veil,sea=sea}
  fogFolder:ClearAllChildren(); table.clear(emitters); table.clear(walls); showFog=false
  -- A tall offshore annulus: the land and interior are NOT fog-filled.
  -- Solid-looking visual core is client-only and non-collidable. Soft clouds
@@ -76,7 +79,7 @@ local function refreshGeometry()
   end
  end
 end
-for _,name in ipairs({"HeelKawnDreamX","HeelKawnDreamZ","HeelKawnDreamR","HeelKawnDreamSea"}) do
+for _,name in ipairs({"HeelKawnDreamX","HeelKawnDreamZ","HeelKawnDreamR","HeelKawnDreamVeilR","HeelKawnDreamSea"}) do
  Workspace:GetAttributeChangedSignal(name):Connect(refreshGeometry)
 end
 refreshGeometry()
@@ -142,7 +145,9 @@ RunService:BindToRenderStep("HeelKawnLocalLighting",Enum.RenderPriority.Camera.V
    if onLand then seaTarget=0 end
   end
   local dx,dz=pos.X-geometry.x,pos.Z-geometry.z
-  local d=math.sqrt(dx*dx+dz*dz)/geometry.r
+  local distance=math.sqrt(dx*dx+dz*dz)
+  local d=distance/geometry.r
+  local veilDistance=distance/math.max(1,geometry.veil or geometry.r*1.5)
   local bestowed=player:GetAttribute("HeelKawnBestowed")==true
   local observer=player:GetAttribute("HeelKawnObserverMode")==true and camera.CameraType==Enum.CameraType.Scriptable
   local allowed=bestowed or observer
@@ -159,7 +164,7 @@ RunService:BindToRenderStep("HeelKawnLocalLighting",Enum.RenderPriority.Camera.V
   -- Fade the opaque core as the permitted camera crosses its inner edge.
   -- Ordinary cameras cannot expose the realm merely by zooming past the wall.
   local core
-  core,cloudTarget,dreamTarget=veilTargets(d,allowed)
+  core,cloudTarget,dreamTarget=veilTargets(d,allowed,veilDistance)
   for _,w in ipairs(walls) do if math.abs(w.Transparency-core)>.015 then w.Transparency=core end end
  end
  fogBlend=lerp(fogBlend,cloudTarget,step); dreamBlend=lerp(dreamBlend,dreamTarget,step)
@@ -185,9 +190,12 @@ RunService:BindToRenderStep("HeelKawnLocalLighting",Enum.RenderPriority.Camera.V
  local moonFill=moon*lunarWeather
  local nightAmbient=Color3.fromRGB(70,78,101):Lerp(Color3.fromRGB(64,77,104),moonFill):Lerp(Color3.fromRGB(87,108,143),localMoon*.72)
  local nightOutdoor=Color3.fromRGB(85,98,121):Lerp(Color3.fromRGB(108,132,174),moonFill):Lerp(Color3.fromRGB(145,175,213),localMoon*.75)
- local dreamAmbient=Color3.fromRGB(155,150,136):Lerp(Color3.fromRGB(123,146,181),moonFill)
- local dreamOutdoor=Color3.fromRGB(188,181,158):Lerp(Color3.fromRGB(149,174,211),moonFill)
- brightness=lerp(brightness,lerp((0.86+1.54*day+.52*moon+.24*localMoon)*dim,(0.90+1.75*day+.16*moon),dreamBlend),step)
+ -- Distinct Amarith atmosphere: pale turquoise light, periwinkle ambient
+ -- shadow and violet night fill, while terrain material colors stay global
+ -- and natural (EnvironmentAlignment.applyTerrain is never overridden here).
+ local dreamAmbient=Color3.fromRGB(143,169,172):Lerp(Color3.fromRGB(122,143,185),moonFill)
+ local dreamOutdoor=Color3.fromRGB(187,199,195):Lerp(Color3.fromRGB(154,172,209),moonFill)
+ brightness=lerp(brightness,lerp((0.86+1.54*day+.52*moon+.24*localMoon)*dim,(0.91+1.77*day+.16*moon),dreamBlend),step)
  ambient=ambient:Lerp(nightAmbient:Lerp(Color3.fromRGB(92,98,108),day*dim):Lerp(dreamAmbient,dreamBlend),step)
  outdoor=outdoor:Lerp(nightOutdoor:Lerp(Color3.fromRGB(134,130,120),day*dim):Lerp(dreamOutdoor,dreamBlend),step)
  -- The existing water shader handles reflections; no artificial glowing slabs.
@@ -196,7 +204,7 @@ RunService:BindToRenderStep("HeelKawnLocalLighting",Enum.RenderPriority.Camera.V
  if math.abs(Workspace.Terrain.WaterReflectance-waterReflectance)>.002 then Workspace.Terrain.WaterReflectance=waterReflectance end
  local baseFog=Color3.fromRGB(48,59,80):Lerp(Color3.fromRGB(198,211,224),day)
  local seaColor=Color3.fromRGB(73,91,111):Lerp(Color3.fromRGB(188,211,224),day)
- fogColor=fogColor:Lerp(baseFog:Lerp(Color3.fromRGB(235,239,232),dreamBlend):Lerp(seaColor,seaBlend):Lerp(Color3.fromRGB(218,229,237),fogBlend),step)
+ fogColor=fogColor:Lerp(baseFog:Lerp(Color3.fromRGB(213,231,228),dreamBlend):Lerp(seaColor,seaBlend):Lerp(Color3.fromRGB(218,229,237),fogBlend),step)
  density=lerp(density,lerp(lerp(wet and 0.32 or 0.19,0.12,dreamBlend),0.75,fogBlend),step)
  haze=lerp(haze,lerp(lerp(wet and 1.65 or 1.25,0.35,dreamBlend),4.2,fogBlend),step)
  glare=lerp(glare,lerp(wet and 0 or 0.22*day,0.20,dreamBlend)*(1-fogBlend),step)
@@ -204,15 +212,15 @@ RunService:BindToRenderStep("HeelKawnLocalLighting",Enum.RenderPriority.Camera.V
  local seaEnd=weather=="storm" and 115 or weather=="rain" and 155 or 210
  local targetEnd=math.exp(lerp(lerp(lerp(math.log(baseEnd),math.log(100000),dreamBlend),math.log(seaEnd),seaBlend),math.log(65),fogBlend))
  fogEnd=math.exp(lerp(math.log(math.max(1,fogEnd)),math.log(targetEnd),step)); fogStart=lerp(fogStart,lerp(lerp(wet and 20 or 100,18,seaBlend),0,fogBlend),step)
- Lighting.ColorShift_Top=Color3.fromRGB(120,148,196):Lerp(Color3.fromRGB(255,236,198),day*dim):Lerp(Color3.fromRGB(255,244,218),dreamBlend)
- Lighting.ColorShift_Bottom=Color3.fromRGB(48,60,82):Lerp(Color3.fromRGB(82,102,120),day)
+ Lighting.ColorShift_Top=Color3.fromRGB(120,148,196):Lerp(Color3.fromRGB(255,236,198),day*dim):Lerp(Color3.fromRGB(164,214,207),dreamBlend)
+ Lighting.ColorShift_Bottom=Color3.fromRGB(48,60,82):Lerp(Color3.fromRGB(82,102,120),day):Lerp(Color3.fromRGB(108,110,170),dreamBlend)
  Lighting.ExposureCompensation=0.02+0.03*day; Lighting.ClockTime=clock; Lighting.Brightness=brightness; Lighting.Ambient=ambient; Lighting.OutdoorAmbient=outdoor
  Lighting.FogColor=fogColor; Lighting.FogStart=math.min(fogStart,fogEnd-1); Lighting.FogEnd=fogEnd
  atmosphere.Density=density; atmosphere.Haze=haze; atmosphere.Color=fogColor
- atmosphere.Decay=Color3.fromRGB(120,140,160):Lerp(Color3.fromRGB(205,215,224),fogBlend); atmosphere.Glare=glare
- grade.Brightness=0.02+0.04*dreamBlend-0.035*fogBlend; grade.Contrast=0.09+0.03*dreamBlend-0.08*fogBlend
- grade.Saturation=0.14+0.12*dreamBlend-0.5*fogBlend-0.12*seaBlend
- grade.TintColor=Color3.fromRGB(255,249,238):Lerp(Color3.fromRGB(212,226,255),moonFill*0.35*(1-dreamBlend)):Lerp(Color3.fromRGB(228,235,255),dreamBlend):Lerp(Color3.fromRGB(228,235,240),fogBlend)
+ atmosphere.Decay=Color3.fromRGB(120,140,160):Lerp(Color3.fromRGB(125,151,171),dreamBlend):Lerp(Color3.fromRGB(205,215,224),fogBlend); atmosphere.Glare=glare
+ grade.Brightness=0.02+0.05*dreamBlend-0.035*fogBlend; grade.Contrast=0.09+0.04*dreamBlend-0.08*fogBlend
+ grade.Saturation=0.14+0.15*dreamBlend-0.5*fogBlend-0.12*seaBlend
+ grade.TintColor=Color3.fromRGB(255,249,238):Lerp(Color3.fromRGB(212,226,255),moonFill*0.35*(1-dreamBlend)):Lerp(Color3.fromRGB(202,222,255),dreamBlend):Lerp(Color3.fromRGB(228,235,240),fogBlend)
 end)
 -- 041: animate moving whitewater along the server-generated cascade, locally only.
 local flowFolder=Instance.new('Folder');flowFolder.Name='HeelKawnCascadeFlowLocal';flowFolder.Parent=Workspace

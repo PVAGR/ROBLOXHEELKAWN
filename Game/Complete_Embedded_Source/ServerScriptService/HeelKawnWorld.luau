@@ -874,6 +874,7 @@ do
  Workspace:SetAttribute("HeelKawnDreamX",dream.x)
  Workspace:SetAttribute("HeelKawnDreamZ",dream.z)
  Workspace:SetAttribute("HeelKawnDreamR",dream.radius)
+ Workspace:SetAttribute("HeelKawnDreamVeilR",dream.veilRadius)
  Workspace:SetAttribute("HeelKawnDreamSea",WorldGeo.getSeaLevel())
 end
 -- Rev 3: material blending pass (meadows, riverbank mud, varied mountain
@@ -31638,6 +31639,7 @@ do
 	Workspace:SetAttribute("HeelKawnDreamX", dream.x)
 	Workspace:SetAttribute("HeelKawnDreamZ", dream.z)
 	Workspace:SetAttribute("HeelKawnDreamR", dream.radius)
+	Workspace:SetAttribute("HeelKawnDreamVeilR", dream.veilRadius)
 	local veilStage = {}  -- person -> "warned" | "pushed"
 	local function veilTell(person, message)
 		if person.player and person.player.Parent and civDataEvent then

@@ -91,6 +91,33 @@ class SacredProfile371(unittest.TestCase):
         self.assertIn("WorldGeo.amarithLane(x*scale,z*scale)", geo)
         self.assertIn("local scale=sacredWorldScale()", geo)
 
+    def test_profile_371_amarith_identity_seams(self):
+        root = ROOT / "Complete_Embedded_Source"
+        geo = GEO.read_text(encoding="utf-8")
+        self.assertIn("if dreamMask(sx,sz,sseed)>(isProfile371() and 0 or 0.35) then return \"dreaming\" end", geo)
+        self.assertIn("if climate == \"dreaming\" then", geo)
+        self.assertIn("surfaceMat = WorldGeo.amarithSurface(rel, slope, meadow)", geo)
+        self.assertNotIn("SetMaterialColor", geo.split("function WorldGeo.amarithSurface",1)[1].split("function WorldGeo.observerFocusAllowed",1)[0])
+
+        celestial = (root / "ServerStorage/HeelKawn/Celestial.luau").read_text(encoding="utf-8")
+        self.assertIn("AmarithFoliageTintFamilies", celestial)
+        self.assertIn("AmarithBlossomPaletteCount", celestial)
+        self.assertIn("AmarithEmittedPetalColors", celestial)
+        self.assertIn("AmarithTintedFoliageMeshes", celestial)
+        self.assertIn("for _,district in ipairs(Nature.districts)", celestial)
+
+        veil = (root / "StarterPlayer/StarterPlayerScripts/HeelKawnDreamVeil.luau").read_text(encoding="utf-8")
+        self.assertIn("local function veilTargets(d,allowed,veilD)", veil)
+        self.assertIn("HeelKawnDreamVeilR", veil)
+        self.assertIn("geometry.veil", veil)
+        self.assertIn("Color3.fromRGB(143,169,172)", veil)
+        self.assertIn("Color3.fromRGB(164,214,207)", veil)
+        self.assertIn("Color3.fromRGB(108,110,170)", veil)
+        self.assertNotIn("SetMaterialColor", veil)
+
+        world = (root / "ServerScriptService/HeelKawnWorld.luau").read_text(encoding="utf-8")
+        self.assertGreaterEqual(world.count('SetAttribute("HeelKawnDreamVeilR"'), 2)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
