@@ -1,7 +1,7 @@
 # HeelKawn - All Existence
 
 <!-- tally -->
-**66 deliverables - 13 complete - 53 open** - Next up **E05**
+**66 deliverables - 14 complete - 52 open** - Next up **E06**
 <!-- /tally -->
 
 ## How to resume
@@ -38,7 +38,7 @@ The letters below refer to the three supplied notes, using the original text lin
 - [x] E02 Prove that sale, buyback, cooking, auction and rejection use the same units and that a saved balance reloads.
 - [x] E03 Show a private, live Taur balance outside the temporary vendor message. Hide it in Observer mode.
 - [x] E04 Give each successful transaction a dated, itemized receipt. Verify independent accounts and a bounded history.
-- [ ] E05 Confirm a player sale, purchase and locker withdrawal through actual controls across a managed world reload.
+- [x] E05 Confirm a player sale, purchase and locker withdrawal through actual controls across a managed world reload.
 - [ ] E06 Give interested residents the same exchange rules with stable identities, personal budgets, reach and refusal.
 - [ ] E07 Let suppliers discover shortages, choose a route, deliver carried goods and receive payment exactly once.
 - [ ] E08 Test a full production cycle from harvest through cooking to purchase, consumption and renewed demand without creator intervention.
@@ -115,3 +115,4 @@ The letters below refer to the three supplied notes, using the original text lin
 - Build 0.6 (E03 E04) - Personal Inventory now shows a private Taur balance and 20 recent receipts with tick, counter, inventory changes and ending balance. TEST_SANCTUARY.py passed capacity, isolation, rejection and history limit checks. The Studio handler test used a simulated customer. Native controls are tracked by E05.
 - Build 0.7 (B08) - Rebuilt the mismatched observer scripts and fixed feed callback scope. The desktop BAT now calls UPDATE_AND_START_HEELKAWN.bat. Verified Git fetch, exit 0 on --check, 905 runtime files, one private Studio instance and local Qwen loading. An unavailable remote falls back to the integrity-checked local release. Diverged branches still stop safely.
 - Build 0.8 (O02) - TEST_CHRONICLE_RETENTION.py verified a 15,000-event fixture, exact meeting IDs, chronological paging, outcomes, participants, and legacy reload. Up to 256 older meeting entries survive outside the 5,000 recent facts and stay out of resident decision indexes. The clickable feed selects the recorded place. Native meeting notification acceptance is still open.
+- E05 - Managed Studio test TaurCheck06 passed on Build 0.7. The player sold one wood at tick 31 and stored another at 44. Continue & Play restored both receipts, 1 Taur and one stored wood. The player bought one wood at 67 and withdrew one at 79, leaving 0 Taur and an empty locker. The test moved the avatar between stalls and used the actual P and L prompts.

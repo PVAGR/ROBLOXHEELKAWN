@@ -6,6 +6,8 @@ TEST_CHRONICLE_RETENTION.py verified a 15,000-event fixture, exact meeting IDs, 
 
 ## HeelKawn Build 0.7
 
+Managed Studio test TaurCheck06 passed on Build 0.7. The player sold one wood at tick 31 and stored another at 44. Continue & Play restored both receipts, 1 Taur and one stored wood. The player bought one wood at 67 and withdrew one at 79, leaving 0 Taur and an empty locker. The test moved the avatar between stalls and used the actual P and L prompts.
+
 Rebuilt the mismatched observer scripts and fixed feed callback scope. The desktop BAT now calls UPDATE_AND_START_HEELKAWN.bat. Verified Git fetch, exit 0 on --check, 905 runtime files, one private Studio instance and local Qwen loading. An unavailable remote falls back to the integrity-checked local release. Diverged branches still stop safely.
 
 ## HeelKawn Build 0.6
