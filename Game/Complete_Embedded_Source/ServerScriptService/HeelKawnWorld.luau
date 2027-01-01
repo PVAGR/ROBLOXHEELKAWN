@@ -19187,6 +19187,43 @@ function Survival.productionCover(p,c)
  end
  return false
 end
+-- Queue only after physical arrival. A ticket never owns materials or grants
+-- permission to craft. Replaced bodies, abandoned tasks and old stations
+-- cannot hold a turn. Each active cook rotates after a single portion.
+Survival.stationTurns=setmetatable({},{__mode="k"})
+function Survival.stationTurn(p,t,c)
+ local reach=c.type=="hearth" and 7 or 9
+ if not Survival.helpAutonomous(p) or p.task~=t or not Survival.stationContact(p,c,c.type,reach) then
+  if p.task==t then p.task=nil;Survival.routeStop(p) end
+  return false
+ end
+ local q=Survival.stationTurns[c]
+ if not q or q.incarnation~=c.incarnation then
+  q={incarnation=c.incarnation,line={}}
+  Survival.stationTurns[c]=q
+ end
+ local here
+ for i=#q.line,1,-1 do
+  local e=q.line[i]
+  if e.person.task~=e.task or e.person.model~=e.body or simTick-e.tick>3
+   or not Survival.helpAutonomous(e.person) or not Survival.stationContact(e.person,c,c.type,reach) then
+   table.remove(q.line,i)
+  elseif e.person==p then here=e end
+ end
+ if not here then
+  here={person=p,body=p.model,task=t,since=simTick}
+  table.insert(q.line,here)
+ end
+ here.tick=simTick
+ if q.used~=simTick and q.line[1]==here then
+  table.remove(q.line,1);q.used=simTick
+  p.lastStationTurn={id=c.id,kind=c.type,tick=simTick,waited=simTick-here.since}
+  return true
+ end
+ p.lastStationWait={id=c.id,incarnation=c.incarnation,tick=simTick,kind=c.type}
+ Survival.routeStop(p)
+ return false
+end
 function Survival.productionStation(p,kind,maxDistance)
  local root=p.model and p.model.PrimaryPart; if not root then return nil end
  local best,score=nil,math.huge; local seen={}
@@ -19205,8 +19242,13 @@ function Survival.productionStation(p,kind,maxDistance)
   local w=Survival.workshop;local ref=w and w.rows and w.rows[6];local extra=w and w.expansion and w.rows and w.rows[7]
   local dedicated=kind=="workbench" and ((ref and ref.id==c.id and ref.incarnation==c.incarnation) or (extra and extra.id==c.id and extra.incarnation==c.incarnation))
   local bonus=dedicated and (currentWeather=="rain" or currentWeather=="storm") and 14 or dedicated and 10 or 6
-  if d>score+bonus then return end
-  local merit=d-(Survival.productionCover(p,c) and bonus or 0)
+  local wait=p.lastStationWait
+  local congestion=0
+  if wait and wait.id==c.id and wait.incarnation==c.incarnation then
+   congestion=12*math.clamp(1-(simTick-wait.tick)/160,0,1)
+  end
+  if d+congestion>score+bonus then return end
+  local merit=d+congestion-(Survival.productionCover(p,c) and bonus or 0)
   if merit<score or merit==score and best and c.id<best.id then best,score=c,merit end
  end
  local state=p:sparkState(); local f=state.facilities and state.facilities[kind]; local q=state.projects[kind]
@@ -19593,6 +19635,7 @@ function Survival.productionOpportunity(p,traits)
  options[#options+1]={type="continuePlans",weight=2.8}
  Survival.count("productionReviews")
  local d=Survival.selectElective(options,function() return Person.Reason.random(Person.Reason.personOwner(p,"decision")) end)
+ Survival.rememberChoice(p,options,d)
  if not d or d.type=="continuePlans" then Survival.count("productionDeclined"); return nil end
  if d.productionCost then p.productionReserve={cost=table.clone(d.productionCost),untilTick=simTick+150} end
  if d.commerceMeal then Survival.count("commerceMealSelections") end
@@ -23847,6 +23890,7 @@ function Survival.executeFurnishing(person,t)
     if not person.bedSession or person.bedSession.id~=c.id then local ok,why=Survival.rest(person,c); if not ok then local rest=Person.Reason.state(person).rest; rest.lastFailure={tick=simTick,code=Person.Reason.blocker(why),detail=why,facility=c.id}; person.task=nil; return end end
     local status; success,status=Survival.bedStep(person,c); if status=="resting" then return end
    elseif t.type=="benchCraft" then
+    if not Survival.stationTurn(person,t,c) then return end
     person.lastBenchExperiment=simTick
     if Survival.benchAttempt then Survival.benchAttempt(person,t,c,"contact") end
     local detail; success,detail=Survival.experiment(person,{wood=1,stone=2,fiber=1},c.id)
@@ -24008,6 +24052,7 @@ function Survival.cookSessionStep(p,t)
  if made>0 then
   if not canContinue() or not Survival.stationContact(p,c,"hearth",7) then Survival.count("cookingSessionInterrupted"); finish(30); return end
  elseif not Survival.approachFacility(p,t,c) then return end
+ if not Survival.stationTurn(p,t,c) then return end
  local before=p.inventory.food or 0
  local ok=Survival.cookMeal(p,c.id)
  Survival.count(ok and "productionMealSuccess" or "productionMealRefused")
@@ -29457,6 +29502,10 @@ function LandWorks.inspectObject(node)
             add(lines,"Lineage",p.lineage)
             add(lines,"Current activity",p.task and p.task.type or "No current task")
             if p.task and p.taskStart then add(lines,"Activity ticks",math.max(0,simTick-p.taskStart)) end
+            local turn=p.lastStationTurn
+            if turn then add(lines,"Last station turn",turn.kind.." #"..turn.id.." / waited "..turn.waited.." ticks at tick "..turn.tick) end
+            local wait=p.lastStationWait
+            if wait and (not turn or turn.tick<wait.tick) then add(lines,"Last queue",wait.kind.." #"..wait.id.." at tick "..wait.tick) end
             local review=p.lastChoiceReview
             if review then
              add(lines,"Last elective at tick "..review.tick,review.choice)

@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.14
+
+Autonomous cooks and bench experimenters wait for a turn after physical arrival. They recheck sight, footing, reach and station identity. Multi-portion cooks rotate after one portion. Abandoned tickets expire and remembered congestion temporarily favors other stations. The observer sees wait times. Queues for physical access are rebuilt on arrival after reload. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.13
 
 The authorized inspector now includes the last ordinary elective, up to two competing priorities, needs and evidence at the decision, uncertainty, abandoned projects, expired work, bench outcomes and latest resident exchange. Reviews stay in the current session and never become speech. Release integrity only. Gameplay review remains with Richard.
