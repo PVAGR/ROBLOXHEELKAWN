@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.21
+
+The inspector separates a site assignment from observed entries, departures, covered occupancy, completed bed rests, cooking and storage transfers. Home counts follow the current site. Body replacement, reload and large position jumps establish a fresh observation. These are site boundary observations, not proof of door traversal. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.20
 
 Residents with active aims can choose to buy missing ingredients at a visible stall. Hungry residents retain two Taur for food. On arrival the server checks the same aim, need, funds, auction reserves and pack space. Purchases appear in the production history and trigger a fresh review. Release integrity only. Gameplay review remains with Richard.

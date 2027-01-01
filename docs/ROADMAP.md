@@ -1,7 +1,7 @@
 # HeelKawn - All Existence
 
 <!-- tally -->
-**66 deliverables - 19 complete - 47 open** - Next up **E08**
+**66 deliverables - 20 complete - 46 open** - Next up **E08**
 <!-- /tally -->
 
 ## How to resume
@@ -62,7 +62,7 @@ The letters below refer to the three supplied notes, using the original text lin
 - [ ] M01 Compare world health, movement, occupancy, construction blockers and settlement production from the same seeded run.
 - [ ] M02 Trace a multi-step ambition through interruption, rest, failure, revised method and voluntary continuation.
 - [ ] M03 Require line of sight, distance and valid footing for physical actions. Test walls, roofs, doors, slopes, bridges and vertical routes.
-- [ ] M04 Separate a shelter claim from sleeping, storage, cooking and repeated home use. Record actual entry and departure.
+- [x] M04 Separate a shelter claim from sleeping, storage, cooking and repeated home use. Record actual entry and departure.
 - [ ] M05 Verify paid modular construction, human-scale openings, structural support, roof joins, repair, expansion and decay.
 - [ ] M06 Show residents cooperating on one physical project without double-paying or forcing a shared goal.
 - [ ] M07 Exercise independent farms, seed renewal, water, harvest, preservation, fuel, spoilage and stock buffers under shortage and surplus.
@@ -128,3 +128,4 @@ The letters below refer to the three supplied notes, using the original text lin
 - Build 0.18 (O08) - The resident inspector displays the last observed net change in carried supplies. Events and Decisions open exact identity history, including recorded conversation partners. Existing activity, relationships, interrupted plans and possessions are shown alongside it. Net changes do not infer a cause. Release integrity only. Gameplay review remains with Richard.
 - Build 0.19 (M02) - A saved production aim keeps up to six steps for 480 ticks. Supplies prompt an earlier review. Recent unproductive methods lose weight, and feasible alternatives still compete against other plans. Inspect the production aim for changes of direction and outputs. A full rest and recovery playthrough remains open. Release integrity only. Gameplay review remains with Richard.
 - Build 0.20 (M02) - Residents with active aims can choose to buy missing ingredients at a visible stall. Hungry residents retain two Taur for food. On arrival the server checks the same aim, need, funds, auction reserves and pack space. Purchases appear in the production history and trigger a fresh review. Release integrity only. Gameplay review remains with Richard.
+- Build 0.21 (M04) - The inspector separates a site assignment from observed entries, departures, covered occupancy, completed bed rests, cooking and storage transfers. Home counts follow the current site. Body replacement, reload and large position jumps establish a fresh observation. These are site boundary observations, not proof of door traversal. Release integrity only. Gameplay review remains with Richard.

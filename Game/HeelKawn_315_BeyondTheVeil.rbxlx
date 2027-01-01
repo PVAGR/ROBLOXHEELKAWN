@@ -395217,6 +395217,45 @@ function Survival.journeyStep(person,key)
  end
 end
 -- Artifact records travel with their physical payload; no separate item registry.
+-- A site assignment alone is not a visit. Count crossings only between
+-- observed positions of the same body at the same home, never on reload.
+function Survival.homeLedger(p)
+ local s=p.homeSite
+ if not s or not p.spark then return end
+ local row=p.spark.homeActivity
+ if not row or not Survival.residenceExactSite(row.site,s) then
+  row={site={x=s.x,z=s.z,hx=s.hx,hz=s.hz,groundY=s.groundY},entries=0,exits=0,
+   visitsWithUse=0,sleep=0,cook=0,storage=0,observedTicks=0}
+  p.spark.homeActivity=row
+  p.homeSample=nil
+ end
+ return row
+end
+function Survival.inHomeBounds(s,pos,margin)
+ return math.abs(pos.X-s.x)<=s.hx+margin and math.abs(pos.Z-s.z)<=s.hz+margin
+  and (not s.groundY or math.abs(pos.Y-s.groundY)<10)
+end
+function Survival.observeHomeVisit(p)
+ local root=p.model and p.model.PrimaryPart
+ if not root or not p.homeSite or not p.spark then p.homeSample=nil;return end
+ if p.homeSample and p.homeSample.tick==simTick and p.homeSample.body==p.model then return end
+ local row=Survival.homeLedger(p)
+ local pos=root.Position
+ local old=p.homeSample
+ if not old or old.body~=p.model or old.site~=row or (old.pos-pos).Magnitude>20 or simTick-old.tick>2 then
+  old={body=p.model,site=row}
+  p.homeSample=old
+ end
+ old.pos=pos;old.tick=simTick
+ if not Survival.inHomeBounds(row.site,pos,.5) then
+  if old.inside then row.exits+=1;row.departed=simTick end
+  old.inside=false;old.used=false
+ elseif Survival.inHomeBounds(row.site,pos,-.5) and Construction.floorAt(pos,pos.Y-3)
+   and Construction.getOverheadCover(pos,pos.Y+2) then
+  if old.inside==false then row.entries+=1;row.entered=simTick end
+  old.inside=true;row.observedTicks+=1
+ end
+end
 function Survival.recordFacilityUse(p,c,kind)
  local root=p.model and p.model.PrimaryPart
  if not c or c.progress<1 or not root then return end
@@ -395225,6 +395264,17 @@ function Survival.recordFacilityUse(p,c,kind)
  local roof=Construction.getOverheadCover(root.Position,headY)
  local floor=Construction.floorAt(root.Position,root.Position.Y-3)
  local state=p:sparkState(); state.usedSpaces=state.usedSpaces or {}
+ if floor and roof and p.homeSite and (kind=="sleep" or kind=="storage" or kind=="cook") then
+  local home=Survival.homeLedger(p)
+  if Survival.inHomeBounds(home.site,root.Position,0) and Survival.inHomeBounds(home.site,c.position,0) then
+   home[kind]+=1;home.lastUse=simTick
+   Survival.observeHomeVisit(p)
+   local sample=p.homeSample
+   if sample and sample.site==home and sample.body==p.model and sample.inside and not sample.used then
+    sample.used=true;home.visitsWithUse+=1
+   end
+  end
+ end
  local rows=state.usedSpaces; local key=tostring(c.id)..":"..kind
  local row=rows[key]
  if not row then
@@ -420288,7 +420338,7 @@ local function processTick()
  if HKDiag.river then HKDiag.river.step(simTick);HKDiag.deep.step(simTick,currentWeather);HKDiag.town.step(simTick) end
 	Footpaths.process()
 
- for _,p in ipairs(people) do if p.alive then Survival.observeMaterials(p) end end
+ for _,p in ipairs(people) do if p.alive then Survival.observeMaterials(p);Survival.observeHomeVisit(p) end end
 	-- Phase 9: Passive KP from high-skill NPCs + clear weather bonus
 	local kpGain = 0
 	for _, person in ipairs(people) do
@@ -421182,6 +421232,14 @@ function LandWorks.inspectObject(node)
             if turn then add(lines,"Last station turn",turn.kind.." #"..turn.id.." / waited "..turn.waited.." ticks at tick "..turn.tick) end
             local wait=p.lastStationWait
             if wait and (not turn or turn.tick<wait.tick) then add(lines,"Last queue",wait.kind.." #"..wait.id.." at tick "..wait.tick) end
+            local home=p.spark and p.spark.homeActivity
+            if home and Survival.residenceExactSite(home.site,p.homeSite) then
+             add(lines,"Home boundaries",home.entries.." entries / "..home.exits.." departures")
+             add(lines,"Covered occupancy",home.observedTicks.." ticks / "..home.visitsWithUse.." visits with use")
+             add(lines,"Completed home activities",home.sleep.." bed rests / "..home.cook.." meals / "..home.storage.." storage transfers")
+             if home.entered then add(lines,"Last home entry",home.entered) end
+             if home.departed then add(lines,"Last departure",home.departed) end
+            elseif p.homeSite then add(lines,"Home","Assigned / awaiting occupancy observations") end
             local aim=p.spark and p.spark.productionAim
             if aim then
              add(lines,"Production aim",aim.kind.." / "..(aim.finished and "completed" or aim.expires<=simTick and "lapsed" or "under consideration"))
