@@ -1304,10 +1304,37 @@ local function updateSolid(record,part)
   if Construction.revisionEvidenceEnabled then Construction.recordRevisionEvidence("collider",record.colliderEvidenceSerial,"solid_state",record,aabb(record)) end
  end
 end
-function Construction.setGardenStage(id,stage)
+function Construction.setGardenStage(id,stage,growth,moisture)
  local p=visuals[id]; if not p then return end
+ local size=stage==0 and 0 or stage==2 and 6 or math.clamp(1+math.floor((growth or 0)/24),1,5)
+ local dry=stage~=0 and (moisture or .65)<.25
+ if p:GetAttribute("CropSize")==size and p:GetAttribute("Wilting")==dry then return end
  p:SetAttribute("GardenStage",stage)
- for i=1,4 do local crop=p:FindFirstChild("Crop"..i); if crop then crop.Transparency=stage==0 and 1 or 0; crop.Color=stage==2 and Color3.fromRGB(208,165,64) or Color3.fromRGB(89,157,62) end end
+ p:SetAttribute("CropSize",size)
+ p:SetAttribute("Wilting",dry)
+ for i=1,4 do
+  local crop=p:FindFirstChild("Crop"..i)
+  if not crop then continue end
+  local angle=(id*13+i*137)%360
+  local height=(.15+.13*size)*(.9+.05*((id+i)%4))
+  local base=p.CFrame*CFrame.new(i%2==0 and 1 or -1,p.Size.Y/2,i>2 and 1 or -1)*CFrame.Angles(0,math.rad(angle),0)
+  crop.Transparency=stage==0 and 1 or 0
+  crop.Size=Vector3.new(.085,height,.085)
+  crop.CFrame=base*CFrame.new(0,height/2,0)
+  local span=.17+.055*size
+  for _,side in ipairs({-1,1}) do
+   local leaf=crop:FindFirstChild("Leaf"..side)
+   leaf.Size=Vector3.new(span*1.7,.085,span*.85)
+   leaf.Transparency=crop.Transparency
+   leaf.Color=dry and Color3.fromRGB(154,145,67) or side==1 and Color3.fromRGB(89,153,54) or Color3.fromRGB(58,122,56)
+   leaf.CFrame=base*CFrame.new(0,height*(side==1 and .78 or .6),0)
+    *CFrame.Angles(0,side*.29,side*(dry and -.32 or .44))*CFrame.new(side*span*.73,0,0)
+  end
+  local fruit=crop:FindFirstChild("Fruit")
+  fruit.Transparency=size>=5 and 0 or 1
+  fruit.Color=stage==2 and Color3.fromRGB(166,40,63) or Color3.fromRGB(181,188,89)
+  fruit.CFrame=base*CFrame.new(0,height+.07,0)
+ end
 end
 function Construction.setRainCatchment(id,capacity,stored)
  local p=visuals[id]; if not p or not p.Parent then return end
@@ -1468,6 +1495,12 @@ local function buildVisual(record)
   for i=1,4 do
    local crop=furnitureDetail(part,"Crop"..i,Vector3.new(0.65,0.8,0.65),Vector3.new(i%2==0 and 1 or -1,0.55,i>2 and 1 or -1),Color3.fromRGB(89,157,62),Enum.Material.Grass)
    crop.Transparency=1
+   for _,side in ipairs({-1,1}) do
+    local leaf=furnitureDetail(crop,"Leaf"..side,Vector3.new(.3,.08,.2),Vector3.zero,crop.Color,Enum.Material.Grass)
+    leaf.Shape=Enum.PartType.Ball;leaf.Transparency=1
+   end
+   local berry=furnitureDetail(crop,"Fruit",Vector3.new(.25,.26,.25),Vector3.zero,crop.Color,Enum.Material.SmoothPlastic)
+   berry.Shape=Enum.PartType.Ball;berry.Transparency=1
   end
  end
  if record.type=="stockpile_shed" or record.type=="gathering_hall" then for _,child in ipairs(part:GetChildren()) do if child:IsA("BasePart") then child.Transparency=(1-record.progress)*0.7 end end end

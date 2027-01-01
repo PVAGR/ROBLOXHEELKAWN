@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.23
+
+Garden beds now grow stems, leaves and ripening fruit in six size stages. Dry soil changes leaf color and angle. Farmers give visible ripe plants and recent dry observations more weight, with existing access, yield and capacity checks. Full seasonal review remains open. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.22
 
 Sight range now changes with daylight and weather. Wolves pursue a last seen position for up to 14 seconds. Deer can revisit productive grazing and avoid recent danger. Young, exhausted or thirsty animals have shorter strides, as do animals crossing ice or moving in storms. Short-term wildlife memories reset on reload. These are game balance choices. Release integrity only. Gameplay review remains with Richard.

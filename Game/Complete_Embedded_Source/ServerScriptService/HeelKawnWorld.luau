@@ -7153,12 +7153,12 @@ function Survival.updateGardens()
    else
     g.bedBinding=g.bedBinding or Survival.gardenBedBinding(c)
     local soil,key=Survival.gardenSoil(c); active[key]=true; soil.last=simTick
-    Construction.setGardenStage(id,Survival.gardenAdvance(g,c)>=120 and 2 or 1)
+    Construction.setGardenStage(id,Survival.gardenAdvance(g,c)>=120 and 2 or 1,g.growth,soil.moisture)
    end
   elseif not c or c.type~="garden_bed" then Survival.gardens[id]=nil
   else
    local soil,key=Survival.gardenSoil(c); active[key]=true; soil.last=simTick
-   Construction.setGardenStage(id,Survival.gardenAdvance(g,c)>=120 and 2 or 1)
+   Construction.setGardenStage(id,Survival.gardenAdvance(g,c)>=120 and 2 or 1,g.growth,soil.moisture)
   end
  end
  for key,soil in pairs(Survival.gardenSoils) do
@@ -23004,7 +23004,13 @@ function Survival.selectGarden(person,range,mode,decision)
  end
  local best,bestD=nil,math.huge
  local function score(c,d,visible)
-  if visible and Survival.gardens[c.id] then return d end
+  if visible and Survival.gardens[c.id] then
+   if mode=="tend" and Survival.gardenProgress(Survival.gardens[c.id])>=120 then return d-10 end
+   local memory=anchors["facility:"..c.id]
+   if mode=="inspect" and memory and memory.waterTick and simTick-memory.waterTick<=120
+    and (memory.waterMoisture or 1)<.25 then return d-6 end
+   return d
+  end
   local a=anchors["facility:"..c.id]
   if mode=="tend" and a and a.gardenState=="empty" and type(a.waterMoisture)=="number" and type(a.waterTick)=="number" and simTick>=a.waterTick and simTick-a.waterTick<=120 and a.waterMoisture<.25 then return d+8 end
   return d
