@@ -174,7 +174,9 @@ local function focusPerson(identity)
 end
 local function selectRow(r)
  if not authorized() then return end
- focusRequestId+=1;selectedRow=r;detail.Text=selectedDetail(r);focusRecorded(r)
+ focusRequestId+=1;selectedRow=r;detailScroll.CanvasPosition=Vector2.zero
+ meetingButton.Text=r.category=="meeting" and "Full minutes" or "Related events"
+ detail.Text=selectedDetail(r);focusRecorded(r)
 end
 placeButton.Activated:Connect(function() focusRequestId+=1;focusRecorded(selectedRow) end)
 personButton.Activated:Connect(function() if selectedRow then focusPerson(selectedRow.actorIdentity) end end)
@@ -275,7 +277,7 @@ for index,name in ipairs({"All events","Meetings","Speech","Decisions","People"}
   records.Text=decisionsMode and "Events" or biographiesMode and "Decisions" or "Records"
   filter=index==2 and "!meeting" or index==3 and "!talk" or ""
   search.Text=filter;lastPage=nil;selectedRow=nil;focusRequestId+=1
-  detail.Text=index==2 and "Select a meeting, then Related events to read its contributions and outcome." or "Select a record."
+  detail.Text=index==2 and "Select a meeting, then Full minutes to read contributions and the outcome." or "Select a record."
   list.CanvasPosition=Vector2.zero;request(nil)
  end)
 end
@@ -283,8 +285,42 @@ latest.Activated:Connect(function() request(nil) end)
 older.Activated:Connect(function() if not pending and lastPage and lastPage.more and #lastPage.rows>0 then request(lastPage.rows[#lastPage.rows].id) end end)
 find.Activated:Connect(function() filter=string.sub(search.Text,1,80); request(nil) end)
 search.FocusLost:Connect(function(enter) if enter then filter=string.sub(search.Text,1,80); request(nil) end end)
+local function meetingMinutes(data)
+ local lines={}
+ local people,seen={},{}
+ local function attendee(name)
+  if type(name)=="string" and name~="" and not seen[name] then
+   seen[name]=true;table.insert(people,name)
+  end
+ end
+ local result
+ for i=#data.rows,1,-1 do
+  local row=data.rows[i]
+  for _,name in ipairs(row.participants or {}) do attendee(name) end
+  if row.said or row.reply then attendee(row.actor);attendee(row.other) end
+  local prefix="Tick "..tostring(row.tick).."  /  "
+  if row.said then
+   table.insert(lines,prefix..(row.actor or "Speaker").."\n"..row.said)
+   if row.reply then table.insert(lines,prefix..(row.other or "Reply").."\n"..row.reply) end
+  else
+   table.insert(lines,prefix..(row.detail or row.text or "Record"))
+  end
+  if row.kind=="village_meeting_end" or row.kind=="social_conversation" then result=row.outcome or row.detail end
+  if row.outcome and row.outcome~="" and row.outcome~=row.detail then table.insert(lines,row.outcome) end
+ end
+ local intro={"MEETING MINUTES"}
+ if #people>0 then table.insert(intro,"Present  /  "..table.concat(people,", ")) end
+ if result then table.insert(intro,"Recorded result  /  "..result)
+ elseif data.before then table.insert(intro,"Use Latest for the most recent records.")
+ else table.insert(intro,"No closing record on this page.") end
+ if data.more then table.insert(intro,"Older opens the preceding contributions.") end
+ detail.Text=table.concat(intro,"\n").."\n\n"..table.concat(lines,"\n\n")
+end
 local function render(data)
  if not biographiesMode and lastPage and lastPage.type==data.type and lastPage.nextId==data.nextId and lastPage.before==data.before and lastPage.search==data.search then return end
+ if not lastPage or lastPage.search~=data.search or lastPage.before~=data.before then
+  detailScroll.CanvasPosition=Vector2.zero;list.CanvasPosition=Vector2.zero
+ end
  lastPage=data; header.Text=decisionsMode and ("OBSERVED DECISIONS | "..data.retained.." retained") or biographiesMode and ("HEELKAWNIAN PEOPLE | "..data.retained.." biographies") or recordsMode and ("HEELKAWNIAN RECORDS | "..data.retained.."/"..data.capacity.." | omitted "..data.omitted) or ("CHRONICLE | "..tostring(data.retained).." retained | "..tostring(data.evicted or 0).." older omitted")
  for _,child in ipairs(list:GetChildren()) do if child:IsA("TextButton") then child:Destroy() end end
  for index,row in ipairs(data.rows or {}) do
@@ -296,14 +332,7 @@ local function render(data)
  end
  if #data.rows==0 then detail.Text="No matching retained events."
  elseif filter:sub(1,1)=="=" and data.rows[1].category=="meeting" then
-  local minutes={}
-  if data.more then table.insert(minutes,"Earlier contributions are available under Older.") end
-  for i=#data.rows,1,-1 do
-   local entry=data.rows[i]
-   table.insert(minutes,"Tick "..entry.tick.."  /  "..(entry.actor or "Unknown").."  /  "..(entry.detail or entry.text))
-   if entry.outcome and entry.outcome~="" and entry.outcome~=entry.detail then table.insert(minutes,entry.outcome) end
-  end
-  detail.Text=table.concat(minutes,"\n")
+  meetingMinutes(data)
  elseif filter:sub(1,1)=="#" then
   detail.Text="Select a record above to inspect this resident's history."
  end

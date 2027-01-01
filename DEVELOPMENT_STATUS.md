@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.24
+
+Opening a meeting from the feed shows attendees, time-ordered contributions and replies, plus the recorded closing result when available. Full minutes returns to the transcript after selecting a contribution. Long meetings stay paginated. Native notification review remains open. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.23
 
 Garden beds now grow stems, leaves and ripening fruit in six size stages. Dry soil changes leaf color and angle. Farmers give visible ripe plants and recent dry observations more weight, with existing access, yield and capacity checks. Full seasonal review remains open. Release integrity only. Gameplay review remains with Richard.
