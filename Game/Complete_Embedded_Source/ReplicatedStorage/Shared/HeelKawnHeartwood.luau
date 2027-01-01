@@ -135,6 +135,15 @@ local function floor(m,c,a,level,draw)
 end
 function H.build(tree,base,a,top)
  local h=top-base.Y
+ -- Keep tall grass from growing through the lowest wooden treads.
+ local terrain=workspace.Terrain
+ for i=0,10 do
+  local p=H.point(base,h,a,i/5)
+  local region=Region3.new(p-V(10,6,10),p+V(10,3,10)):ExpandToGrid(4)
+  for _,mat in ipairs({Enum.Material.Grass,Enum.Material.LeafyGrass}) do
+   terrain:ReplaceMaterial(region,4,mat,Enum.Material.Ground)
+  end
+ end
  local model=Instance.new("Model");model.Name="Heartwood";model.Parent=tree
  for i=0,L*6-1 do
   span(model,base,h,a,i,false)

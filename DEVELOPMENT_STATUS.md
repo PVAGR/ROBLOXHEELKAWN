@@ -8,7 +8,7 @@ Profile 371 gains grass and leafy grass on lowland snow, sand and sandstone befo
 
 Observer Chronicle supports direct meeting, speech, decision and people views, exact related-event IDs and @tick upper bounds on retained events. Replies favor a topic both participants have evidence for. This does not provide unlimited history or generative dialogue.
 
-Verification included 24 offline tests, six Chronicle pagination/filter checks, the Luau compiler, 904 candidate files, 903 runtime files and Studio Play in the existing private session. TEST_HEARTWOOD_STUDIO.luau checks 1,728 staircase points, 192 threshold points and six unobstructed entrances. All passed on the new world. Floor visibility was checked by camera. Full avatar ascent and long-term civic development remain unverified.
+Verification included 24 offline tests, six Chronicle pagination/filter checks, the Luau compiler, 904 candidate files, 903 runtime files and Studio Play in the existing private session. TEST_HEARTWOOD_STUDIO.luau checks 1,728 staircase points, 192 threshold points and six unobstructed entrances. All passed on the new world and after reload. All 12 sampled resource positions and 3 council markers matched on restore. The lower stair footprint uses bare soil to keep grass off the treads. Floor visibility was checked by camera. Full avatar ascent and long-term civic development remain unverified.
 
 ## HK378 - World Tree and village assemblies
 
