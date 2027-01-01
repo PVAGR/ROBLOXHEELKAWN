@@ -29602,9 +29602,10 @@ function HKDiag.startWildlife()
   a.model:PivotTo(pivot)
   local scale=a.model:GetScale()
   a.pos=pivot.Position-Vector3.new(0,1.6*scale,0)
-  local amplitude=(alpha<1) and math.rad(24) or 0
+  local sprint=a.mode=="Flee" or a.mode=="Hunt"
+  local amplitude=math.sin(math.min(1,math.min(alpha,1-alpha)*8)*math.pi*.5)*math.rad(sprint and 34 or 21)
   for _,leg in ipairs(a.legs) do
-   local angle=math.sin((now-motion.started)*10+leg.phase)*amplitude
+   local angle=math.sin((now-motion.started)*(sprint and 14 or 9)+leg.phase)*amplitude
    local hip=leg.offset*scale+Vector3.new(0,0.55*scale,0)
    leg.part.CFrame=pivot*CFrame.new(hip)*CFrame.Angles(angle,0,0)*CFrame.new(0,-0.55*scale,0)
   end
@@ -29679,24 +29680,57 @@ function HKDiag.startWildlife()
   end
   return false
  end
- local function nearby(a,range)
+ local sight=RaycastParams.new()
+ sight.FilterType=Enum.RaycastFilterType.Exclude
+ sight.FilterDescendantsInstances={folder}
+ sight.RespectCanCollide=true
+ sight.IgnoreWater=true
+ local function sees(from,to)
+  local delta=to-from
+  return delta.Magnitude<.01 or not Workspace:Raycast(from+Vector3.new(0,1.5,0),delta,sight)
+ end
+ local function nearby(a,range,now)
   local threat,prey,herd; local td,pd,hd=range,range,range
+  local alarm,ally,adult
+  local spacing=Vector3.zero
+  local allyDist,adultDist=20,28
   local localCount=0
   for _,b in ipairs(animals) do
    if b~=a and alive(b) then
     local d=(b.pos-a.pos).Magnitude
     if b.kind==a.kind and d<16 then localCount=localCount+1 end
-    if a.kind=="Deer" then
-     if b.kind=="Wolf" and d<td and terrainVisible(a.pos,b.pos) then threat,td=b.pos,d
-     elseif b.kind=="Deer" and d<hd then herd,hd=b.pos,d end
-    elseif b.kind=="Deer" and d<pd and terrainVisible(a.pos,b.pos) then prey,pd=b,d end
+    if d>=range then continue end
+    if b.kind==a.kind then
+     if d<4 and d>.01 then spacing+=(a.pos-b.pos).Unit*(4-d)/4 end
+     if d<adultDist and a.age<90 and b.age>=90 and sees(a.pos,b.pos) then
+      adult,adultDist=b.pos,d
+     end
+     if a.kind=="Deer" then
+      if d<hd and sees(a.pos,b.pos) then herd,hd=b.pos,d end
+      -- Only a first-hand alarm can travel one hop. No self-sustaining panic.
+      if d<18 and b.alarmUntil and b.alarmUntil>now and sees(a.pos,b.pos) then alarm=b.alarmAt end
+     elseif d<allyDist and b.age>=90 and sees(a.pos,b.pos) then ally,allyDist=b,d end
+    elseif a.kind=="Deer" and d<td and sees(a.pos,b.pos) then threat,td=b.pos,d
+    elseif a.kind=="Wolf" and d<pd and sees(a.pos,b.pos) then prey,pd=b,d end
    end
   end
   if a.kind=="Deer" and a.hunterThreat and a.hunterThreat.Parent and a.hunterThreat.PrimaryPart and os.clock()<(a.hunterThreatUntil or 0) then
    local pos=a.hunterThreat.PrimaryPart.Position; local d=(pos-a.pos).Magnitude
-   if d<td and terrainVisible(a.pos,pos) then threat,td=pos,d end
+   if d<td and sees(a.pos,pos) then threat,td=pos,d end
   else a.hunterThreat=nil end
-  return threat,threat and td or nil,prey,prey and pd or nil,herd,herd and hd or nil,localCount
+  if a.kind=="Deer" then
+   if threat and td<=16 then
+    a.alarmAt=threat;a.alarmUntil=now+5
+   elseif not threat or td>23 then
+    local last=a.alarmUntil and a.alarmUntil>now and a.alarmAt or alarm
+    if last and (last-a.pos).Magnitude<30 then
+     threat=last;td=math.min(16,(last-a.pos).Magnitude)
+    end
+   end
+  end
+  if adult then herd,hd=adult,adultDist end
+  a.spacing=spacing
+  return threat,threat and td or nil,prey,prey and pd or nil,herd,herd and hd or nil,localCount,ally
  end
  local function flat(v)
   return Vector3.new(v.X,0,v.Z)
@@ -29785,7 +29819,7 @@ function HKDiag.startWildlife()
   target.motion=nil; target.model:Destroy(); predationKills=predationKills+1
   local pack={}; local index={}
   for _,b in ipairs(animals) do
-   if b.kind=="Wolf" and alive(b) and (b.pos-target.pos).Magnitude<=8 and (b==a or terrainVisible(b.pos,target.pos)) then
+   if b.kind=="Wolf" and alive(b) and (b.pos-target.pos).Magnitude<=8 and (b==a or sees(b.pos,target.pos)) then
     table.insert(pack,{id=b.id,energy=b.energy}); index[b.id]=b
    end
   end
@@ -30133,12 +30167,14 @@ function HKDiag.startWildlife()
     local a=animals[index]
     if alive(a) then
     a.age=a.age+dt; a.cooldown=math.max(0,a.cooldown-dt); a.breedCooldown=math.max(0,a.breedCooldown-dt)
-    local threat,threatDistance,prey,preyDistance,herd,herdDistance,crowd=nearby(a,46)
+    local threat,threatDistance,prey,preyDistance,herd,herdDistance,crowd,ally=nearby(a,46,now)
     local material=localMaterial(a.pos)
     local water=nearWater(a.pos)
     if water then a.lastWater=a.pos; a.waterAt=now end
     local available=forageAvailable(a.pos,material,now)
     local mode=ecology.decide(a.kind,a.energy,a.hydration,a.mode,{threatDistance=threatDistance,preyDistance=preyDistance,herdDistance=herdDistance,water=water,forage=available})
+    if a.age<90 and herd and herdDistance>11 and mode~="Flee" and mode~="Drink"
+      and a.hydration>35 and a.energy>35 then mode="Herd" end
     if mode~=a.mode then a.goal=nil; a.goalMode=nil; a.surveyAfter=0 end
     a.mode=mode; a.habitat=ecology.habitat(material,water)
     local energyCost,waterCost=ecology.metabolism(a.kind,mode,dt,worldSeason)
@@ -30162,7 +30198,17 @@ function HKDiag.startWildlife()
     elseif mode=="Hunt" and prey and alive(prey) then
      if preyDistance<=ecology.PREY_CONTACT then
       if predatorMeal(a,prey) then deerCount=deerCount-1 end
-     elseif alive(prey) then direction=flat(prey.pos-a.pos) end
+     elseif alive(prey) then
+      direction=flat(prey.pos-a.pos)
+      -- The trailing wolf arcs around a visible hunting partner. Close in
+      -- directly inside eight studs. Contact is still required for a bite.
+      if ally and ally.mode=="Hunt" and preyDistance>8 and direction.Magnitude>.01
+       and (ally.pos-prey.pos).Magnitude<preyDistance and sees(ally.pos,prey.pos) then
+       local side=Vector3.new(-direction.Z,0,direction.X).Unit
+       local sign=(ally.pos-a.pos):Dot(side)>0 and -1 or 1
+       direction+=side*sign*math.min(8,(preyDistance-8)*.6)
+      end
+     end
     elseif mode=="Herd" and herd then
      direction=flat(herd-a.pos)
     elseif mode=="SeekWater" or mode=="SeekForage" or mode=="SeekPrey" then
@@ -30176,6 +30222,11 @@ function HKDiag.startWildlife()
     if mode=="Hunt" and prey then stride=math.min(stride,math.max(0,direction.Magnitude-2.5))
     elseif mode=="Herd" and herd then stride=math.min(stride,math.max(0,direction.Magnitude-8))
     elseif a.goal and (mode=="SeekWater" or mode=="SeekForage" or mode=="SeekPrey") then stride=math.min(stride,direction.Magnitude) end
+    if direction.Magnitude>.01 and stride>0 then
+     local spread=flat(a.spacing)
+     if spread.Magnitude>1 then spread=spread.Unit end
+     direction=direction.Unit+spread*(mode=="Flee" and .35 or .7)
+    end
     walk(a,direction,stride,now)
     local threatened=mode=="Flee" or mode=="Hunt"
     if not threatened and a.sex==0 and a.age>=90 and a.breedCooldown==0 and #animals<state.MAX_ANIMALS

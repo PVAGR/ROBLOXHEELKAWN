@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.12
+
+Deer remember danger for five seconds and can react to a nearby witness. Juveniles favor nearby visible adults. Trailing wolves can flank a visible hunt. Solid walls block sightings and pack meal sharing. Added spacing and separate sprint gaits. Physical action review remains open. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.11
 
 Added persistent opening balances, expected flows, actual custody, discrepancies and last fault. The hub exposes totals every 20 ticks. Keeper roles are distinct from resident accounts. Long-run review is still open. Release integrity only. Gameplay review remains with Richard.
