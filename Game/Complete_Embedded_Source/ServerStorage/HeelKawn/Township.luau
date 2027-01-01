@@ -46,6 +46,23 @@ end
  T.range.raise()
  local profile=workspace:GetAttribute("HKRangeProfile")
  local activeSites=scaledSites(profile)
+ -- Repaint only mainland uplands above beach level, before saved terrain edits.
+ if profile==LARGE_MAINLAND_PROFILE then
+  for x=-3456,3455,384 do
+   for z=-3456,3455,384 do
+    local dx,dz=x+192,z+192
+    local radius=math.sqrt(dx*dx+dz*dz)
+    local ceiling=4*math.floor((185+65*math.noise(dx/990,dz/990)-math.max(0,radius-2700)*.12)/4)
+    if ceiling>48 then
+     local box=Region3.new(v(x,48,z),v(x+384,ceiling,z+384))
+     workspace.Terrain:ReplaceMaterial(box,4,M.Snow,M.Grass)
+     workspace.Terrain:ReplaceMaterial(box,4,M.Sand,M.Grass)
+     workspace.Terrain:ReplaceMaterial(box,4,M.Sandstone,M.LeafyGrass)
+    end
+   end
+   task.wait()
+  end
+ end
 
  -- Soft organic meadow clearings (no stark 224x224 square dirt slabs).
  -- Preserves flat buildable elevation while keeping natural grass & valley blend.
@@ -53,22 +70,20 @@ end
   local x,y,z=r[1],r[3],r[2]
   local rad=i==5 and 38 or 118
   local innerMat=i==3 and M.Grass or M.LeafyGrass
+  if i<=3 and profile==LARGE_MAINLAND_PROFILE then
+   -- Feather the survey edge with overlapping banks, keeping the buildable centre.
+   for j=1,22 do
+    local a=j*math.pi/11
+    local cx,cz=x+math.cos(a)*103,z+math.sin(a)*103
+    local width=35+13*math.sin(j*4.1+i)
+    workspace.Terrain:FillCylinder(cf(cx,y+31,cz),50,width,M.Air)
+    workspace.Terrain:FillCylinder(cf(cx,y-13,cz),20,width,innerMat)
+   end
+  end
   workspace.Terrain:FillCylinder(cf(x,y+26,z),52,rad+6,M.Air)
   workspace.Terrain:FillCylinder(cf(x,y-8,z),16,rad,M.Grass)
   workspace.Terrain:FillCylinder(cf(x,y-1,z),2,rad*0.56,innerMat)
  end end
-end
-local function street(m,b)
- -- Organic living village: no rigid pre-drawn 4x4 cobblestone grid.
- -- Residents carve natural dirt footpaths wherever they actually walk.
- -- Only place a gentle ring of warm oak lantern posts near the hearth square.
- for k=0,5 do
-  local a=k*math.pi/3
-  local f=b*cf(math.cos(a)*28,0,math.sin(a)*28)
-  part(m,"Oak standard",f*cf(0,3,0),v(.38,6,.38),timber)
-  lantern(part(m,"Glass",f*cf(0,6.1,0),v(.9,1.45,.9),amber,M.Neon))
-  part(m,"Copper cap",f*cf(0,6.95,0),v(1.25,.25,1.25),slate)
- end
 end
 local function dress(q)
  local C=T.C
@@ -503,10 +518,12 @@ local function raise(i)
  if step<=h.stage then return end
  local m=h.model
  if step>=1 and h.stage<1 then
-  circle(m,"Assembly court",b*cf(0,.1,0),42,.28,slate,M.Cobblestone)
-  circle(m,"Mosaic",b*cf(0,.26,0),35,.08,paint[i],M.Slate)
+  -- The first contributor leaves a persistent finish on the common floor.
+  local finish=a.finish or i
+  circle(m,"Assembly court",b*cf(0,.1,0),42,.28,slate,finish%2==0 and M.Slate or M.Cobblestone)
+  circle(m,"Mosaic",b*cf(0,.26,0),35,.08,paint[finish],M.Slate)
   circle(m,"Inlay",b*cf(0,.32,0),27,.08,ivory,M.Marble)
-  circle(m,"Rug",b*cf(0,.38,0),26,.08,paint[i],M.Fabric)
+  circle(m,"Rug",b*cf(0,.38,0),26,.08,paint[finish],M.Fabric)
  end
  if h.stage<2 and step>=2 then
   for n=1,12 do
@@ -698,22 +715,6 @@ local function improve(i)
    part(T.root,"Hitching rail",cf(pad+v(-2,2,0)),v(.32,.46,7),timber)
    for _,z in ipairs({-3,3}) do part(T.root,"Hitching post",cf(pad+v(-2,1.2,z)),v(.52,2.4,.52),timber) end
  end
- if r.labor>=16 and not h.square then
-  h.square=true;street(T.root,cf(site))
-  if i<4 then
-   -- Keep the village clearing natural and open: only a warm stone stoop and twin
-   -- entrance banners right at the hall door (no rigid grid-edge planters).
-   local b=cf(site)
-   part(T.root,"Hall walk",b*cf(0,.11,-11),v(6.5,.14,12),rgb(154,146,128),M.Cobblestone)
-   for _,d in ipairs({-1,1}) do
-    local f=b*cf(d*5.5,0,-14)
-    part(T.root,"Standard",f*cf(0,4.5,0),v(.38,9,.38),timber)
-    part(T.root,"Banner",f*cf(d*1.6,7.0,0),v(3.0,3.6,.2),paint[i],M.Fabric)
-    part(T.root,"Device",f*cf(d*1.6,7.1,0)*ang(0,0,.79),v(1.25,1.25,.24),ivory)
-    part(T.root,"Finial",f*cf(0,9.4,0)*ang(0,0,.78),v(.62,.62,.52),amber,M.Metal)
-   end
-  end
- end
 end
 function T.raiseHall(i,p,tick)
  local h=T.halls[i];local a=T.state.works[i]
@@ -725,6 +726,12 @@ function T.raiseHall(i,p,tick)
  if (inv[item] or 0)>0 then inv[item]=inv[item]-1
  elseif (pool[item] or 0)>0 then pool[item]=pool[item]-1
  else return false end
+ if i<=3 and a.labor==0 then
+  local seed=tick
+  local id=tostring(p.identityKey)
+  for k=1,#id do seed=(31*seed+id:byte(k))%65521 end
+  a.finish=1+seed%#paint
+ end
  a.labor=math.min(24,a.labor+4);a.last=tick;a.civilAt=tick;a.builder=p.identityKey
  a.contributors=a.contributors or {};a.contributors[p.identityKey]=(a.contributors[p.identityKey] or 0)+1
  p.needs.energy=math.max(.1,p.needs.energy-.025)

@@ -21569,7 +21569,7 @@ function Survival.socialInvite(p,t)
  WorldMemory.storeMemoryUnit({tick=simTick,type="social_invitation",category="social",actor=p:fullName(),actorIdentity=p.identityKey,subject=b:fullName(),description="Invited "..b:fullName().." to talk; awaiting independent response",position={x=pos.X,y=pos.Y,z=pos.Z},metadata={otherName=b:fullName(),otherIdentity=b.identityKey,attempt=o.id,outcome="Pending response"}})
  return true
 end
-function Survival.socialTopic(p)
+function Survival.socialTopic(p,respondingTo)
  local named
  for _,a in ipairs(p.inventory and p.inventory.tools or {}) do
   if type(a.personalName)=="string" and a.personalName~="" and type(a.id)=="string" and a.namedByIdentity==p.identityKey and type(a.namedTick)=="number" and a.namedTick<=simTick and (not named or a.namedTick>named.namedTick or (a.namedTick==named.namedTick and a.id<named.id)) then named=a end
@@ -21614,7 +21614,12 @@ function Survival.socialTopic(p)
  elseif type(needs.warmth)=="number" and needs.warmth<.50 then topics[#topics+1]={kind="condition",message="I am feeling cold.",priority=4,evidence={need="warmth",value=needs.warmth,tick=simTick}} end
  if named then topics[#topics+1]={kind="artistic",message="I named my tool "..named.personalName..".",artifact=named.id,priority=1} end
  if best then topics[#topics+1]={kind="practice",message="I have successfully practiced "..best..".",technique=best,priority=2} end
+ if #topics>1 then table.remove(topics,1) end
  table.sort(topics,function(a,b)
+  if a.kind~=b.kind then
+   if a.kind==respondingTo then return true end
+   if b.kind==respondingTo then return false end
+  end
   local x,y=history[a.kind] or -math.huge,history[b.kind] or -math.huge
   if x~=y then return x<y end; return a.priority<b.priority
  end)
@@ -21629,7 +21634,7 @@ function Survival.socialRespond(p,t)
  if (ar and (ar.trust or 50)<35) or (br and (br.trust or 50)<35) then Survival.socialFinishOffer(o,"trust_changed"); return false end
  ar=Person.relationshipFor(a,p,true); br=Person.relationshipFor(p,a,true)
  if not ar or not br then return false end
- local am,at,ac,ak,ae=Survival.socialTopic(a); local bm,bt,bc,bk,be=Survival.socialTopic(p)
+ local am,at,ac,ak,ae=Survival.socialTopic(a); local bm,bt,bc,bk,be=Survival.socialTopic(p,ak)
  -- Consume the offer before recording anything; repeated dispatch cannot replay it.
  local oldTask=p.task
  Survival.socialFinishOffer(o,"conversation"); a.task=nil; p.task=nil; p.socialVisitRetry=simTick+150
@@ -26846,9 +26851,6 @@ do
    local template=assets and assets:FindFirstChild("GreatwoodTreeTemplate")
    assert(template and template:IsA("Model") and template.Archivable,"World Tree template unavailable")
    -- HK354: the World Tree is the tallest living thing in the world (creator direction, 3x).
-   -- Ramp, trunk core, supports and terraces all derive from radius/scale so the whole landmark scales coherently.
-   -- Base clearance keeps its original footprint: a taller tree must not demand a 3x flat plain.
-   local radius,scale,segments,turns=675,84,120,2
    local baseClear=270 -- keep the entire graded basin clear of construction
    local function near(a,b,r)
     return (a.X-b.X)^2+(a.Z-b.Z)^2<r*r
@@ -26913,86 +26915,37 @@ do
      end
      if clear then
       scenic=scenic or p
-      local coreFree=true
-      -- The decorative canopy is noncolliding, but the full tree has a solid trunk core.
-      -- At the centre, plants and stones under the trunk are moved out afterwards.
-      for _,list in ipairs(site.middle and {} or {trees,bushes,stones}) do
-       for _,node in ipairs(list) do if node.Parent and near(p,node.Position,70) then coreFree=false;break end end
-       if not coreFree then break end
-      end
-      if coreFree then
-       local headings=site.middle and 16 or 8
-       for i=0,headings-1 do
-        local a=i*math.pi*2/headings;local ca,sa=math.cos(a),math.sin(a)
-        -- Ground approach and first landing lie on the actual 675-stud ramp, not the old 225-stud ring.
-        local g=groundPos(p.X+ca*(radius+85),p.Z+sa*(radius+85))
-        local start=groundPos(p.X+ca*radius,p.Z+sa*radius)
-        if g and start and math.abs(g.Y-start.Y)<=14 and math.abs(g.Y-p.Y)<=80 then
-         local free=true;local deckY=math.max(g.Y,start.Y)+2
-         -- Reject approaches that would cut through settled land or be too steep.
-         if math.abs(deckY-p.Y)>76 then free=false end
-         for r=275,675,40 do
-          if Construction.hasComponentsNearXZ(p.X+ca*r,p.Z+sa*r,55) then free=false;break end
-         end
-         for _,along in ipairs({0,8,31,55,70,85}) do
-          for _,side in ipairs({-29,0,29}) do
-           local x,z=p.X+ca*(radius+along)-sa*side,p.Z+sa*(radius+along)+ca*side
-           local sample=groundPos(x,z)
-           if not sample or sample.Y>g.Y+10 or Construction.hasComponentsNearXZ(x,z,18) then free=false;break end
-           deckY=math.max(deckY,sample.Y+2)
-          end
-          if not free then break end
-         end
-         if deckY-g.Y>12 then free=false end
-         if free then
-          for _,list in ipairs({trees,bushes,stones}) do
-           for _,node in ipairs(list) do
-            if node.Parent then
-             local dx,dz=node.Position.X-p.X,node.Position.Z-p.Z
-             local forward,side=dx*ca+dz*sa,-dx*sa+dz*ca
-             if forward>=radius-12 and forward<=radius+95 and math.abs(side)<40 then free=false;break end
-            end
-           end
-           if not free then break end
-          end
-         end
-         if free then
-          -- Check the real enlarged spiral, including every low segment near existing construction.
-          for step=0,segments do
-           local t=step/segments;local theta=a+t*turns*2*math.pi
-           local y=deckY+(p.Y+14.86*scale-deckY)*t
-           local x,z=p.X+radius*math.cos(theta),p.Z+radius*math.sin(theta)
-           if step<=12 and Construction.hasComponentsNearXZ(x,z,22) then free=false;break end
-           for _,offset in ipairs({-7,0,7}) do
-            local sample=groundPos(p.X+(radius+offset)*math.cos(theta),p.Z+(radius+offset)*math.sin(theta))
-            if sample and sample.Y>y+2 then free=false;break end
-           end
-           if not free then break end
-          end
-         end
-         if free then return p,g,a,deckY,false end
+      local best,score
+      for i=0,15 do
+       local a=i*math.pi/8
+       local start=groundPos(p.X+156*math.cos(a),p.Z+156*math.sin(a))
+       local approach=groundPos(p.X+156*math.cos(a)+24*math.sin(a),p.Z+156*math.sin(a)-24*math.cos(a))
+       if start and approach then
+        local cost=math.abs(start.Y-p.Y)+3*math.abs(start.Y-approach.Y)
+        for j=1,16 do
+         local b=a+j*math.pi/24
+         local g=groundPos(p.X+156*math.cos(b),p.Z+156*math.sin(b))
+         if g then cost+=math.max(0,g.Y-start.Y-j*2)^2 end
         end
+        if not score or cost<score then best={start,a};score=cost end
        end
       end
+      if best then return p,best[1],best[2],best[1].Y,false end
      end
     end
     return scenic,nil,nil,nil,true
    end
    local center,entry,entryAngle,entryDeckY,scenicOnly=chooseWorldTreeSite()
    assert(center,"No safe World Tree site; existing world preserved")
-   -- HK375/HK377: resource nodes standing inside the colossal root sanctuary would be unreachable. Move
-   -- each one, with its visuals, straight outward past the outer root ring. Nothing is added or removed.
+   -- Leave the natural understory intact outside the foot of the spiral.
    local movedNodes=0
    for _,list in ipairs({trees,bushes,stones}) do
     for _,node in ipairs(list) do
      local dx,dz=node.Position.X-center.X,node.Position.Z-center.Z
      local d=math.sqrt(dx*dx+dz*dz)
-     local along=dx*math.cos(entryAngle or 0)+dz*math.sin(entryAngle or 0)
-      local side=dz*math.cos(entryAngle or 0)-dx*math.sin(entryAngle or 0)
-      if not scenicOnly and node.Parent and (d<306 or (along>230 and along<radius+12 and math.abs(side)<44)) then
-      local angle=d>1 and math.atan2(dz,dx) or movedNodes*2.4
-      if along>0 and math.abs(side)<60 then angle+=(side<0 and -.28 or .28) end
-       local r=570+(movedNodes%7)*14
+     local angle=math.atan2(dz,dx)
+     if not scenicOnly and node.Parent and d>128 and d<184 and (angle-entryAngle+.22)%(math.pi*2)<2.65 then
+       local r=196+(movedNodes*29)%47
        local x,z=center.X+math.cos(angle)*r,center.Z+math.sin(angle)*r
       local from,to=groundPos(node.Position.X,node.Position.Z),groundPos(x,z)
       if to then
@@ -27320,8 +27273,6 @@ do
    tree.ModelStreamingMode=Enum.ModelStreamingMode.Persistent
    tree.Parent=landmark
    local crown,extent=tree:GetBoundingBox()
-   -- HK373 presentation-only: keep the prior summit datum so the unchanged
-   -- Great Ascent, Level I/II bounds and Crown Palace stay at their established heights.
    local top=treeTop
    local visualTop=crown.Position.Y+extent.Y/2
    tree:SetAttribute("TrunkHeight",treeHeight)
@@ -27337,856 +27288,30 @@ do
     Workspace:SetAttribute("HKWorldTreeStatus","Visible landmark only - no safe physical ascent site; settlements preserved")
     return
    end
-   local low=usingNewTree and (center.Y+1.4) or entryDeckY
-   assert(top>low+100,"World Tree height invalid")
-   local ivory=Color3.fromRGB(229,220,192)
-   local gold=Color3.fromRGB(188,146,67)
-   local wood=Color3.fromRGB(99,62,37)
-   local roof=Color3.fromRGB(48,92,75)
-   local stone=Color3.fromRGB(148,145,130)
-   local green=Color3.fromRGB(66,105,52)
-   local function part(parent,name,size,cf,color,material,solid,shape)
-    local p=Instance.new("Part");p.Name=name;p.Size=size;p.CFrame=cf;p.Color=color;p.Material=material
-    if shape then p.Shape=shape end
-    p.Anchored=true;p.CanCollide=solid~=false;p.CanTouch=false;p.CanQuery=p.CanCollide;p.Parent=parent
-    return p
-   end
-   local function group(name)
-    local m=Instance.new("Model");m.Name=name;m.Parent=landmark;return m
-   end
-   local function sign(parent,text,pos)
-    local post=part(parent,"Wayfinding",V(1,5,1),CF(pos+V(0,2.5,0)),wood,Enum.Material.Wood,false)
-    local gui=Instance.new("BillboardGui");gui.Name="LandmarkSign";gui.Size=UDim2.fromOffset(260,48);gui.StudsOffset=V(0,3,0);gui.MaxDistance=100;gui.AlwaysOnTop=false;gui.Parent=post
-    local label=Instance.new("TextLabel");label.Size=UDim2.fromScale(1,1);label.BackgroundColor3=Color3.fromRGB(26,39,33);label.BackgroundTransparency=.15;label.TextColor3=ivory;label.TextScaled=true;label.Font=Enum.Font.Garamond;label.Text=text;label.Parent=gui
-   end
-   local function cylinder(parent,name,at,height,diameter,color,material,solid)
-    return part(parent,name,V(height,diameter,diameter),CF(at)*CFrame.Angles(0,0,math.pi/2),color,material,solid,Enum.PartType.Cylinder)
-   end
-   local function beam(parent,name,a,b,width,depth,color,material,solid)
-    local delta=b-a
-    return part(parent,name,V(width,depth,delta.Magnitude+1.6),CFrame.lookAt((a+b)/2,b),color,material,solid)
-   end
-   local function column(parent,at,h,d)
-    cylinder(parent,"Column",at+V(0,h/2,0),h,d,ivory,Enum.Material.Marble,true)
-    cylinder(parent,"Capital",at+V(0,h-.5,0),1.2,d*1.55,gold,Enum.Material.Metal,false)
-    cylinder(parent,"Plinth",at+V(0,.5,0),1,d*1.6,stone,Enum.Material.Slate,true)
-   end
--- A real solid trunk core, not an invisible full-canopy collision box.
-    -- HK379: the core is narrowed so the carved interior spiral, its station floors
-    -- and the living grove inside the trunk are walkable. The exterior mesh remains
-    -- the approved silhouette; nothing is added outside the tree.
-    local coreStart=usingNewTree and (center.Y+120) or center.Y
-    local coreDiam=usingNewTree and (28*(scale/28)) or (42*(scale/28))
-    cylinder(landmark,"TrunkCore",V(center.X,(coreStart+top)/2,center.Z),top-coreStart,coreDiam,wood,Enum.Material.Wood,true).Transparency=1
-    local ascent=group("The Inner Spiral")
-    local darkWood=Color3.fromRGB(72,46,28)
-    local warmWood=Color3.fromRGB(122,82,50)
-    local interiorRadius=220
-    local rProfile={
-     {0.00,interiorRadius},{0.10,212},{0.24,202},{0.40,188},
-     {0.56,172},{0.72,154},{0.86,136},{1.00,118},
-    }
-   local function ascentRadius(u)
-    if not usingNewTree then return radius end
-    if u<=0 then return rProfile[1][2] end
-    if u>=1 then return rProfile[#rProfile][2] end
-    for i=1,#rProfile-1 do
-     local a,b=rProfile[i],rProfile[i+1]
-     if u>=a[1] and u<=b[1] then
-      local f=(u-a[1])/(b[1]-a[1])
-      f=f*f*(3-2*f)
-      return a[2]+(b[2]-a[2])*f
-     end
-    end
-    return 365
-   end
-   local function point(i)
-    local t=i/segments;local a=entryAngle+t*turns*2*math.pi;local r=ascentRadius(t)
-    return V(center.X+r*math.cos(a),low+(top-low)*t,center.Z+r*math.sin(a))
-   end
-   local function radial(i)
-    local a=entryAngle+i/segments*turns*2*math.pi
-    return V(math.cos(a),0,math.sin(a))
-   end
-local deckWidth=usingNewTree and 18 or 14
-    local deckHalf=deckWidth*.5-0.3
-    -- A treaded spiral, not a smooth ramp: every second segment is a tread,
-    -- the rest are stringers/risers. Radial brackets and a warm lantern rhythm
-    -- keep the carved interior readable and walkable.
-    for i=0,segments-1 do
-     local a,b=point(i),point(i+1)
-     local ra,rb=radial(i),radial(i+1)
-     if i%2==0 then
-      local mid=(a+b)*.5
-      beam(ascent,"SpiralTread",mid-V(0,.55,0),mid+V(0,-.55,0),deckWidth,1.4,wood,Enum.Material.WoodPlanks,true)
-     else
-      beam(ascent,"SpiralStringer",a-V(0,.9,0),b-V(0,.9,0),1.2,1.8,darkWood,Enum.Material.Wood,true)
-     end
-     if usingNewTree and i%6==0 then
-      local ri=ascentRadius(i/segments)
-      local inR=ri-34
-      local inPt=V(center.X+ra.X*inR,a.Y-1,center.Z+ra.Z*inR)
-      beam(ascent,"InteriorBracket",a-V(0,1.4,0),inPt,5,5,warmWood,Enum.Material.Wood,false)
-     end
-     if usingNewTree and i%4==0 then
-      for _,side in ipairs({-1,1}) do
-       local pos=a+ra*side*(deckHalf+0.2)+V(0,1.0,0)
-       part(ascent,"RailingPost",V(.55,3.2,.55),CF(pos),gold,Enum.Material.Wood,true)
-      end
-      beam(ascent,"RailingRail",a+ra*(deckHalf+1)+V(0,2.8,0),b+rb*(deckHalf+1)+V(0,2.8,0),.7,1.0,gold,Enum.Material.Wood,true)
-     end
-     if usingNewTree and i%10==0 then
-      local lp=a+ra*(deckHalf+3)+V(0,2.6,0)
-      part(ascent,"LanternPost",V(.22,2.6,.22),CF(lp),darkWood,Enum.Material.Wood,true)
-      part(ascent,"Lantern",V(.5,.5,.5),CF(lp+V(0,1.4,0)),gold,Enum.Material.Neon,false)
-     end
-    end
-    -- The root door is inside the trunk base; the old outer archway approach is removed.
-    if usingNewTree then
-     local baseDoor=group("Base Door")
-     part(baseDoor,"RootFloor",V(70,1.2,70),CFrame.new(center.X,low-0.6,center.Z),stone,Enum.Material.Slate,true)
-     beam(baseDoor,"RootApproach",center+V(0,low,0),point(0)-V(0,.9,0),deckWidth,1.8,stone,Enum.Material.Slate,true)
-    else
-     beam(ascent,"LegacyApproach",entry+V(0,-.7,0),point(0)+radial(0)*55-V(0,.7,0),14,1.4,stone,Enum.Material.Slate,true)
-    end
-    local function addInteriorTree(parent,name,baseY,height,radius,angle)
-     local x=center.X+math.cos(angle)*radius
-     local z=center.Z+math.sin(angle)*radius
-     cylinder(parent,name.."Trunk",V(x,baseY+height/2,z),height,5,wood,Enum.Material.Wood,true)
-     part(parent,name.."Canopy",V(26,20,26),CF(x,baseY+height,z),green,Enum.Material.LeafyGrass,false,Enum.PartType.Ball)
-     part(parent,name.."CanopyLow",V(18,14,18),CF(x,baseY+height-16,z),Color3.fromRGB(92,132,74),Enum.Material.LeafyGrass,false,Enum.PartType.Ball)
-    end
-    if usingNewTree then
-    local stationSteps=15
-    local stationNames={"Root Door","Hearth of First Light","Weaver's Landing","Archivist's Floor","Garden Terrace","Observatory Ring","Crown Landing","Summit"}
-    local function addStationGreenery(m,p)
-     local meadow=Color3.fromRGB(104,150,74)
-     for k=0,2 do
-      local a=k*2.1+0.4
-      local q=p+Vector3.new(math.cos(a)*50,0,math.sin(a)*50)
-      part(m,"MeadowPatch",V(24,0.5,24),CFrame.new(q.X,p.Y+0.25,q.Z),meadow,Enum.Material.Grass,false)
-     end
-     for k=1,6 do
-      local a=k*0.83+1.1
-      local q=p+Vector3.new(math.cos(a)*30,0,math.sin(a)*30)
-      cylinder(m,"GrassTuft",q+V(0,1.3,0),2.6,1.4,Color3.fromRGB(96,140,70),Enum.Material.Grass,false)
-     end
-     for k=0,1 do
-      local a=(k*2.4)+2.2
-      local q=p+Vector3.new(math.cos(a)*50,0,math.sin(a)*50)
-      part(m,"PlanterBox",V(8,1.6,8),CFrame.new(q.X,p.Y+0.8,q.Z),stone,Enum.Material.Slate,true)
-      part(m,"PlanterSoil",V(6.4,0.8,6.4),CFrame.new(q.X,p.Y+1.9,q.Z),Color3.fromRGB(120,100,72),Enum.Material.Ground,false)
-      part(m,"PlanterShrub",V(4,3.4,4),CFrame.new(q.X,p.Y+3.6,q.Z),green,Enum.Material.LeafyGrass,false,Enum.PartType.Ball)
-      part(m,"PlanterBloom",V(1.6,1.2,1.6),CFrame.new(q.X,p.Y+5.1,q.Z+(k==0 and 1.2 or -1.2)),Color3.fromRGB(226,150,188),Enum.Material.SmoothPlastic,false,Enum.PartType.Ball)
-     end
-    end
-    for j=1,8 do
-     local i=j*stationSteps;local p=point(i);local r=radial(i)
-     local m=group("Station "..j.." - "..stationNames[j])
-     part(m,"StationFloor",V(110,1.4,110),CFrame.new(p.X,p.Y-0.7,p.Z),ivory,Enum.Material.Slate,true)
-     for k=0,7 do
-      local a0=k*math.pi/4
-      local p0=p+V(math.cos(a0)*55,2,math.sin(a0)*55)
-      local p1=p+V(math.cos(a0+math.pi/4)*55,2,math.sin(a0+math.pi/4)*55)
-      beam(m,"StationRail",p0,p1,.7,1.0,gold,Enum.Material.Wood,true)
-     end
-     -- A ring of interior trees grows out of each station floor.
-     for k=-1,1 do
-      local ta=math.atan2(r.Z,r.X)+(k*0.22)
-      local tr=205+k*18
-      addInteriorTree(m,"StationTree_"..j.."_"..(k+2),p.Y-1,70+(j%4)*18,tr,ta)
-     end
-     part(m,"StationLantern",V(.7,.7,.7),CF(p+r*62+V(0,3.2,0)),gold,Enum.Material.Neon,false)
-     part(m,"StationBench",V(10,2.6,4),CF(p-r*40+V(0,1.3,0)),wood,Enum.Material.WoodPlanks,true)
-     sign(m,"Station "..j.." · "..stationNames[j],p+r*70+V(0,1,0))
-     if j>=2 then addStationGreenery(m,p) end
-    end
-    end
-    local ascentColliderCount,landingGuardCount,stationCount,treeCount=0,0,0,0
-    for _,a in ipairs(ascent:GetDescendants()) do
-     if a:IsA("BasePart") and a.CanCollide then ascentColliderCount+=1 end
-     if a.Name=="RailingPost" or a.Name=="RailingRail" then landingGuardCount+=1 end
-    end
-    for _,a in ipairs(landmark:GetDescendants()) do
-     if a:IsA("BasePart") and a.Name:match("^StationTree_.*Trunk$") then treeCount+=1 end
-    end
-    for _,a in ipairs(landmark:GetChildren()) do
-     if a:IsA("Model") and a.Name:match("^Station ") then stationCount+=1 end
-    end
-    Workspace:SetAttribute("HKWorldTreeAscentColliders",ascentColliderCount)
-    Workspace:SetAttribute("HKWorldTreeLandingGuards",landingGuardCount)
-    Workspace:SetAttribute("HKWorldTreeStations",stationCount)
-    Workspace:SetAttribute("HKWorldTreeInteriorTrees",treeCount)
--- The eight interior stations, groves and root door were built above; the
-    -- old exterior terraces are intentionally absent so the route stays inside the trunk.
-   local palace=group("Imperial Crown Palace")
-   local c=V(center.X,top,center.Z);local last=point(segments);local r=radial(segments)
-beam(palace,"CrownBridge",last-V(0,.7,0),c-V(0,.7,0),18,1.4,ivory,Enum.Material.Slate,true)
-    for _,s in ipairs({-1,1}) do
-     local side=V(-r.Z,0,r.X)*s*8.5
-     beam(palace,"BridgeRail",last+side+V(0,2,0),c+side+V(0,2,0),1,3.5,gold,Enum.Material.Wood,true)
-    end
-   -- The crown remains a structural palace platform anchored cleanly into the upper trunk.
-   local foundationLen=usingNewTree and 26 or 38
-   for _,ring in ipairs({{r=62,w=6},{r=82,w=5}}) do for i=0,7 do local a=i*math.pi/4;local q=c+V(math.cos(a)*ring.r,-2,math.sin(a)*ring.r);part(palace,"CrownFoundationSegment",V(ring.w,4,foundationLen),CFrame.lookAt(q,c),ivory,Enum.Material.Marble,true) end end
    if usingNewTree then
-    for i=0,7 do
-     local a=i*math.pi/4
-     local topP=c+V(math.cos(a)*72,-2,math.sin(a)*72)
-     local botP=V(center.X+math.cos(a)*68,top-220,center.Z+math.sin(a)*68)
-     beam(palace,"CrownPier",botP,topP,9,9,stone,Enum.Material.Slate,false)
-    end
-   end
-   -- Crown branch braces were decorative long lines that read as wires across the sky;
-   -- the collidable crown foundation and bridge remain the physical support.
-   -- Palace perimeter rails leave the bridge opening on its approach side.
-   for k=0,3 do
-    local a=k*math.pi/2;local d=V(math.cos(a),0,math.sin(a));local t=V(-d.Z,0,d.X)
-    if d:Dot(r)>.7 then
-     for _,s in ipairs({-1,1}) do beam(palace,"Balustrade",c+d*79+t*s*12+V(0,2,0),c+d*79+t*s*79+V(0,2,0),1,3.5,gold,Enum.Material.Wood,true) end
-    else beam(palace,"Balustrade",c+d*79-t*79+V(0,2,0),c+d*79+t*79+V(0,2,0),1,3.5,gold,Enum.Material.Wood,true) end
-   end
-   -- Twin mansion wings with open colonnades and pitched roofs.
-   for _,s in ipairs({-1,1}) do
-    local wing=Instance.new("Model");wing.Name=s==1 and "SovereignResidence" or "VassalGuestHall";wing.Parent=palace
-    local w=c+V(0,0,s*52)
-    part(wing,"WingFloor",V(96,1,34),CF(w+V(0,.5,0)),ivory,Enum.Material.Marble,true)
-    for _,x in ipairs({-44,-22,0,22,44}) do for _,z in ipairs({-14,14}) do column(wing,w+V(x,1,z),17,3) end end
-    for _,side in ipairs({-1,1}) do
-     part(wing,"PitchedRoof",V(100,1.5,20),CF(w+V(0,22,side*9))*CFrame.Angles(side*.38,0,0),roof,Enum.Material.Slate,true)
-    end
-    part(wing,"RoofRidge",V(102,2,2),CF(w+V(0,25,0)),gold,Enum.Material.Metal,false)
-    for _,x in ipairs({-26,0,26}) do part(wing,"Furnishing",V(12,3,5),CF(w+V(x,2.5,0)),wood,Enum.Material.Wood,true) end
-   end
-   -- The highest public room: six reserved places, no invented political powers.
-   local council=Instance.new("Model");council.Name="SummitHighCouncil";council.Parent=palace
-   cylinder(council,"CouncilFloor",c+V(0,.5,0),1,68,ivory,Enum.Material.Marble,true)
-   for i=0,11 do
-    local a=i*math.pi/6;column(council,c+V(math.cos(a)*31,1,math.sin(a)*31),31,3.5)
-   end
-   cylinder(council,"TowerCornice",c+V(0,32,0),3,72,gold,Enum.Material.Metal,true)
-   for i=0,7 do cylinder(council,"TowerRoofTier",c+V(0,35+i*4,0),4.2,68-i*8,roof,Enum.Material.Slate,true) end
-   cylinder(council,"Spire",c+V(0,72,0),16,3,gold,Enum.Material.Metal,false)
-   part(council,"CrownFinial",V(5,5,5),CF(c+V(0,82,0)),gold,Enum.Material.Metal,false,Enum.PartType.Ball)
-   cylinder(council,"CouncilTable",c+V(0,3,0),1.8,19,wood,Enum.Material.Wood,true)
-   cylinder(council,"TablePedestal",c+V(0,1.7,0),2.6,5,wood,Enum.Material.Wood,true)
-   local roles={"Sovereign","Amarith","Dreamland","Chosen Vassal I","Chosen Vassal II","Chosen Vassal III"}
-   for i,role in ipairs(roles) do
-    local a=(i-1)*math.pi/3;local pos=c+V(math.cos(a)*15,2.2,math.sin(a)*15)
-    local seat=Instance.new("Seat");seat.Name=role;seat.Size=V(4,1,4);seat.CFrame=CFrame.lookAt(pos,V(c.X,pos.Y,c.Z));seat.Anchored=true;seat.Color=i==1 and gold or wood;seat.Material=Enum.Material.Wood;seat.Parent=council
-    part(council,"SeatBack",V(4,5,.7),seat.CFrame*CFrame.new(0,2,1.7),i==1 and gold or wood,Enum.Material.Wood,true)
-    sign(council,role,pos+V(0,-1,0)+V(math.cos(a)*3,0,math.sin(a)*3))
-   end
-   sign(palace,"World Tree - Seat of the Realms",c+r*62)
-   -- Level I Root Sanctuary: a public settlement grown between the great roots.
-   local sanct=group("Root Sanctuary - Level I")
-   local teal=Color3.fromRGB(55,107,101)
-   local pathc=Color3.fromRGB(131,126,112)
-   local soil=Color3.fromRGB(139,121,91)
-   local function gY(x,z,fb) local g=groundPos(x,z); return g and g.Y or fb end
-   local function atf(cfL,x,y,z) return (cfL*CFrame.new(x,y,z)).Position end
-   local plazaDir=V(math.cos(entryAngle),0,math.sin(entryAngle))
-   local plazaDist=usingNewTree and 0 or 118
-   local plaza=center+plazaDir*plazaDist
-   local plazaY=gY(plaza.X,plaza.Z,center.Y)
-   local basinY=center.Y
-   local promR=150
-   if usingNewTree then
-    -- HK377: Gently level a lush under-root sanctuary basin so NO terrain hill or 3D grass blade
-    -- pokes through the cobblestone plaza, streams, bridges, or any building foundation.
-    -- Only executes when no player/resident buildings exist near the centre.
-    if not Construction.hasComponentsNearXZ(center.X,center.Z,360) then
-     do
-      local terrain=Workspace.Terrain
-      -- Clear hills/ridges above the sanctuary vault floor inside r=265.
-      terrain:FillCylinder(CFrame.new(center.X,basinY+68,center.Z),136,265,Enum.Material.Air)
-      -- Smooth emerald meadow floor under the outer vault.
-      terrain:FillCylinder(CFrame.new(center.X,basinY-18,center.Z),34,300,Enum.Material.LeafyGrass)
-      -- Ground (no 3D grass blades!) under the central plaza, pools, and village ring.
-      terrain:FillCylinder(CFrame.new(center.X,basinY-3,center.Z),5.2,218,Enum.Material.Ground)
-      -- Smooth clear approach corridor out through the widest 220-deg root archway.
-      -- A graded roadbed follows the same slope as the paved route.
-      local start=center+plazaDir*240
-      local finish=center+plazaDir*radius+V(0,low-basinY-1.4,0)
-      local bed=CFrame.lookAt((start+finish)*.5,finish)
-      terrain:FillBlock(bed*CF(0,59,0),V(74,128,(finish-start).Magnitude+6),Enum.Material.Air)
-      terrain:FillBlock(bed*CF(0,-15,0),V(74,24,(finish-start).Magnitude+6),Enum.Material.Ground)
-      -- Carve last. Voxel rounding on thin fills otherwise buries paving and counters.
-      terrain:FillCylinder(CFrame.new(center+V(0,62,0)),128,260,Enum.Material.Air)
-      local decor=Workspace:FindFirstChild("HeelKawnDecor")
-      if decor then
-       for _,item in ipairs(decor:GetChildren()) do
-        if item:IsA("BasePart") then
-         local d=(item.Position-center)*V(1,0,1)
-         local along=d:Dot(plazaDir)
-         if d.Magnitude<305 or (along>235 and along<radius+10 and (d-plazaDir*along).Magnitude<41) then
-          item.Transparency=1;item.CastShadow=false
-         end
-        end
-       end
-      end
-     end
-    end
-    plazaY=basinY+1.4
-    -- Helper scope keeps local register usage low inside the World Tree builder.
-    do
-     local moss=Color3.fromRGB(78,118,62)
-     local waterCol=Color3.fromRGB(58,158,166)
-     local warmAmber=Color3.fromRGB(255,200,118)
-     local bannerPurple=Color3.fromRGB(86,56,128)
-     local rightDir=V(-plazaDir.Z,0,plazaDir.X)
-     local function makeBanner(parent,basePos,facingDir,bannerCol)
-      local bf=CFrame.lookAt(basePos,basePos+facingDir)
-      part(parent,"BannerPole",V(0.8,22,0.8),bf*CF(0,11,0),darkWood,Enum.Material.Wood,true)
-      part(parent,"BannerCrossbar",V(7.6,0.6,0.6),bf*CF(0,20.5,0),gold,Enum.Material.Metal,false)
-      part(parent,"BannerCloth",V(6.2,11.5,0.22),bf*CF(0,14.5,0.2),bannerCol,Enum.Material.Fabric,false)
-      part(parent,"BannerTrim",V(6.6,0.7,0.28),bf*CF(0,8.7,0.2),gold,Enum.Material.Metal,false)
-      part(parent,"BannerEmblem",V(2.4,2.4,0.3),bf*CF(0,15.5,0.26),gold,Enum.Material.Metal,false,Enum.PartType.Ball)
-     end
-     local function makePlanter(parent,at,w,d,angle)
-      local pf=CF(at.X,plazaY,at.Z)*CFrame.Angles(0,angle,0)
-      part(parent,"PlanterWall",V(w,2.6,d),pf*CF(0,1.3,0),stone,Enum.Material.Cobblestone,true)
-      part(parent,"PlanterSoil",V(w-1.4,0.8,d-1.4),pf*CF(0,2.3,0),soil,Enum.Material.Ground,false)
-      local blossoms={Color3.fromRGB(218,128,176),Color3.fromRGB(168,132,216),Color3.fromRGB(238,196,112),Color3.fromRGB(240,236,220)}
-      for b=-1,1 do
-       part(parent,"PlanterShrub",V(3.8,3.0,3.8),pf*CF(b*(w*0.26),3.6,0),green,Enum.Material.LeafyGrass,false,Enum.PartType.Ball)
-       part(parent,"PlanterBloom",V(1.6,1.2,1.6),pf*CF(b*(w*0.26),4.9,(b%2==0) and 0.6 or -0.6),blossoms[1+math.abs(b+1)%#blossoms],Enum.Material.SmoothPlastic,false,Enum.PartType.Ball)
-      end
-     end
-     -- 1. Grand Central Raised Stone Plaza (190-stud diameter, skirted down into earth: zero grass!).
-     cylinder(sanct,"HeartstonePlaza",V(center.X,plazaY-3.0,center.Z),6.0,192,pathc,Enum.Material.Limestone,true)
-     cylinder(sanct,"HeartstoneCurb",V(center.X,plazaY-3.4,center.Z),5.8,196,stone,Enum.Material.Slate,true)
-     cylinder(sanct,"HeartstoneOuterGold",V(center.X,plazaY+0.04,center.Z),0.14,132,gold,Enum.Material.Metal,false)
-     cylinder(sanct,"HeartstoneOuterStone",V(center.X,plazaY+0.06,center.Z),0.14,126,pathc,Enum.Material.Limestone,false)
-     cylinder(sanct,"HeartstoneInnerGold",V(center.X,plazaY+0.08,center.Z),0.16,66,gold,Enum.Material.Metal,false)
-     cylinder(sanct,"HeartstoneInnerMarble",V(center.X,plazaY+0.10,center.Z),0.16,60,ivory,Enum.Material.Marble,false)
-     -- Radial golden compass inlays across the plaza floor.
-     for k=0,7 do
-      local ka=entryAngle+k*math.pi/4
-      local rayCF=CF(center.X+math.cos(ka)*48,plazaY+0.09,center.Z+math.sin(ka)*48)*CFrame.Angles(0,-ka,0)
-      part(sanct,"CompassRay_"..k,V(32,0.12,2.2),rayCF,gold,Enum.Material.Metal,false)
-     end
-     -- 2. Iconic Tiered Golden World-Tree Crystal Fountain at the very center!
-     cylinder(sanct,"FountainRim",V(center.X,plazaY+1.4,center.Z),2.8,44,ivory,Enum.Material.Marble,true)
-     cylinder(sanct,"FountainWater",V(center.X,plazaY+2.35,center.Z),0.8,39,waterCol,Enum.Material.Glass,false)
-     cylinder(sanct,"FountainBase",V(center.X,plazaY+3.8,center.Z),5.2,15,stone,Enum.Material.Slate,true)
-     cylinder(sanct,"FountainBowl",V(center.X,plazaY+6.4,center.Z),1.8,22,ivory,Enum.Material.Marble,true)
-     cylinder(sanct,"FountainUpperWater",V(center.X,plazaY+7.15,center.Z),0.5,19,waterCol,Enum.Material.Glass,false)
-     cylinder(sanct,"FountainSpirePedestal",V(center.X,plazaY+9.6,center.Z),5.6,7.5,gold,Enum.Material.Metal,true)
-     local spire=part(sanct,"HeartstoneCrystalSpire",V(5.5,15,5.5),CF(center.X,plazaY+17.5,center.Z),Color3.fromRGB(252,196,86),Enum.Material.Neon,false,Enum.PartType.Ball)
-     local sLight=Instance.new("PointLight");sLight.Color=warmAmber;sLight.Brightness=1.4;sLight.Range=52;sLight.Parent=spire
-     for k=0,5 do
-      local ca=k*math.pi/3
-      local shardCF=CF(center.X+math.cos(ca)*3.8,plazaY+13.8,center.Z+math.sin(ca)*3.8)*CFrame.Angles(0.28*math.sin(ca),ca,-0.28*math.cos(ca))
-      part(sanct,"CrystalShard_"..k,V(1.8,8.5,1.8),shardCF,Color3.fromRGB(255,212,110),Enum.Material.Neon,false)
-     end
-     local mist=Instance.new("ParticleEmitter");mist.Color=ColorSequence.new(Color3.fromRGB(255,232,168))
-     mist.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,0.8),NumberSequenceKeypoint.new(1,0.1)})
-     mist.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.35),NumberSequenceKeypoint.new(1,1)})
-     mist.Lifetime=NumberRange.new(2,3.5);mist.Rate=10;mist.Speed=NumberRange.new(1.5,3.5);mist.SpreadAngle=Vector2.new(35,35);mist.Parent=spire
-     -- 3. Spacious Cathedral Village Ring Floor (r=0..226, thick stone ring so ZERO grass pokes through!)
-     cylinder(sanct,"SanctuarySubfloor",V(center.X,plazaY-5.45,center.Z),10,460,Color3.fromRGB(75,101,65),Enum.Material.Grass,true)
-     local villageSegs=48
-     for i=0,villageSegs-1 do
-      local a1=i*math.pi*2/villageSegs
-      local a2=(i+1)*math.pi*2/villageSegs
-      local am=(a1+a2)*0.5
-      local arcLen=2*promR*math.sin(math.pi/villageSegs)+6
-      local segCF=CFrame.lookAt(V(center.X+math.cos(am)*promR,plazaY-2.8,center.Z+math.sin(am)*promR),V(center.X,plazaY-2.8,center.Z))
-      part(sanct,"VillagePromenade_"..i,V(arcLen,5.8,54),segCF,pathc,Enum.Material.Limestone,true)
-     end
-     -- 4. Flanking Crystalline Reflection Pools / Streams + Mossy Stone Waterfalls!
-     for _,sideSgn in ipairs({-1,1}) do
-      local poolA=entryAngle+sideSgn*math.pi*0.5
-      local pCenter=center+V(math.cos(poolA)*112,0,math.sin(poolA)*112)
-      local pFrame=CFrame.lookAt(V(pCenter.X,plazaY-0.8,pCenter.Z),V(center.X,plazaY-0.8,center.Z))
-      part(sanct,"PoolBasin_"..sideSgn,V(76,2.4,24),pFrame,stone,Enum.Material.Slate,true)
-      local poolWater=part(sanct,"PoolWater_"..sideSgn,V(72,0.7,20),pFrame*CF(0,1.25,0),waterCol,Enum.Material.Glass,false)
-      local wl=Instance.new("PointLight");wl.Color=Color3.fromRGB(120,218,224);wl.Brightness=1.5;wl.Range=55;wl.Parent=poolWater
-      -- Mossy rock grotto & cascading waterfall pouring into each flanking pool
-      local grotto=pFrame*CF(22*sideSgn,7,-14)
-      for j=-1,1 do
-       local h=18-math.abs(j)*5
-       local rock=grotto*CF(j*7,(h-18)*.5,0)*CFrame.Angles(0,j*.22,j*-.14)
-       part(sanct,"WaterfallRock_"..sideSgn,V(10,h,10),rock,stone,Enum.Material.Rock,true)
-       local bush=newCanopyParts[1]:Clone()
-       bush.Name="GrottoFern";bush.Size=V(12,5,11);bush.CFrame=rock*CF(0,h*.47,0)
-       bush.Color=Color3.fromRGB(82,141,98);bush.Parent=sanct
-      end
-
-      local fall=part(sanct,"Waterfall_"..sideSgn,V(10,16,0.9),grotto*CF(0,-1,5.2),Color3.fromRGB(180,236,242),Enum.Material.Glass,false)
-      fall.Transparency=0.25
-      local foam=Instance.new("ParticleEmitter");foam.Color=ColorSequence.new(Color3.fromRGB(230,248,255))
-      foam.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,1.4),NumberSequenceKeypoint.new(1,3.2)})
-      foam.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.4),NumberSequenceKeypoint.new(1,1)})
-      foam.Lifetime=NumberRange.new(0.8,1.5);foam.Rate=14;foam.Speed=NumberRange.new(2,5);foam.Parent=fall
-      -- Arched wooden footbridge crossing cleanly over each stream!
-      local brFrame=pFrame*CF(0,2.4,0)
-      for _,side in ipairs({-1,1}) do
-       beam(sanct,"BridgeRamp",atf(brFrame,0,-.25,side*14),atf(brFrame,0,-2.10,side*24),12,1.1,wood,Enum.Material.WoodPlanks,true)
-      end
-      part(sanct,"StreamBridgeDeck_"..sideSgn,V(14,1.2,30),brFrame,wood,Enum.Material.WoodPlanks,true)
-      for _,rs in ipairs({-6.5,6.5}) do
-       part(sanct,"StreamBridgeRail_"..sideSgn.."_"..rs,V(0.9,3.2,30),brFrame*CF(rs,2.0,0),darkWood,Enum.Material.Wood,true)
-       for _,rz in ipairs({-13,0,13}) do
-        part(sanct,"BridgePost_"..sideSgn.."_"..rs.."_"..rz,V(1.2,4.4,1.2),brFrame*CF(rs,2.4,rz),stone,Enum.Material.Slate,true)
-        if rz~=0 then
-         local l=part(sanct,"BridgeLantern_"..sideSgn.."_"..rs.."_"..rz,V(1.2,1.5,1.2),brFrame*CF(rs,5.1,rz),warmAmber,Enum.Material.Neon,false)
-         local bl=Instance.new("PointLight");bl.Color=warmAmber;bl.Brightness=1.2;bl.Range=32;bl.Parent=l
-        end
-       end
-      end
-     end
-     -- 5. Grand Central Plaza Flower Planters, Benches & Warm Lantern Posts
-     for k=0,7 do
-      local pa=entryAngle+k*math.pi/4+math.pi/8
-      local pat=center+V(math.cos(pa)*82,0,math.sin(pa)*82)
-      makePlanter(sanct,pat,16,5.5,-pa+math.pi/2)
-     end
-     -- 6. Grand Root Shrine Archway opposite the entrance (matching the iconic glowing tree emblem!)
-     local shrineDir=-plazaDir
-     local shrinePos=center+shrineDir*154
-     local sf=CFrame.lookAt(V(shrinePos.X,plazaY,shrinePos.Z),V(center.X,plazaY,center.Z))
-     part(sanct,"ShrineStep1",V(44,1.6,18),sf*CF(0,0.8,0),ivory,Enum.Material.Marble,true)
-     part(sanct,"ShrineStep2",V(36,1.6,14),sf*CF(0,2.4,-2),ivory,Enum.Material.Marble,true)
-     for _,sx in ipairs({-14,14}) do
-      part(sanct,"ShrinePillar_"..sx,V(5,32,5),sf*CF(sx,18,-4),stone,Enum.Material.Marble,true)
-      makeBanner(sanct,(sf*CF(sx*1.55,0,2)).Position,plazaDir,bannerPurple)
-     end
-     part(sanct,"ShrineArchBeam",V(34,5,6),sf*CF(0,34,-4),ivory,Enum.Material.Marble,true)
-     part(sanct,"ShrineCrest",V(12,12,1.4),sf*CF(0,23,-5),gold,Enum.Material.Neon,false,Enum.PartType.Ball)
-     local shL=Instance.new("PointLight");shL.Color=warmAmber;shL.Brightness=1.2;shL.Range=48;shL.Parent=part(sanct,"ShrineGlow",V(2,2,2),sf*CF(0,20,-2),warmAmber,Enum.Material.Neon,false)
-     -- The hanging lights are supported by an octagonal timber arcade.
-     local spans={}
-     for k=0,7 do
-      local angle=entryAngle+(k+.5)*math.pi/4
-      local dir=V(math.cos(angle),0,math.sin(angle))
-      local foot=V(center.X,plazaY,center.Z)+dir*74
-      local head=foot+V(0,29,0)
-      spans[k+1]=head
-      cylinder(sanct,"ArcadeFoot",foot+V(0,1.6,0),3.2,4.4,stone,Enum.Material.Slate,true)
-      cylinder(sanct,"ArcadePost",foot+V(0,15,0),28,2.2,darkWood,Enum.Material.Wood,true)
-      for _,y in ipairs({3.3,23,27.6}) do
-       cylinder(sanct,"ArcadeCollar",foot+V(0,y,0),.64,2.9,gold,Enum.Material.Metal,false)
-      end
-      cylinder(sanct,"ArcadeCapital",head,2,4.6,darkWood,Enum.Material.Wood,false)
-     end
-     for k,a in ipairs(spans) do
-      local b=spans[k%8+1]
-      local mid=(a+b)*.5
-      local dir=(b-a).Unit
-      beam(sanct,"GalleryBeam",a,b,1.95,1.6,darkWood,Enum.Material.Wood,false)
-      beam(sanct,"GalleryCornice",a+V(0,1,0),b+V(0,1,0),2.6,.52,gold,Enum.Material.Metal,false)
-      for _,side in ipairs({-1,1}) do
-       local endPos=side==1 and a or b
-       beam(sanct,"GalleryBrace",endPos-V(0,7.6,0),endPos+dir*side*9,1.25,1.2,wood,Enum.Material.Wood,false)
-       local sprig=newCanopyParts[1]:Clone()
-       sprig.Name="TrailingLaurel"
-       sprig.Size=V(10,5.8,10)
-       sprig.CFrame=CF(endPos+dir*side*3+V(0,1.2,0))*CFrame.Angles(.2,k,.08)
-       sprig.Color=Color3.fromRGB(84,142,112)
-       sprig.Parent=sanct
-      end
-      local ly=mid-V(0,5.8,0)
-      cylinder(sanct,"VaultChain_"..k,mid-V(0,2,0),4,.18,darkWood,Enum.Material.Metal,false)
-      local lantern=cylinder(sanct,"VaultLantern_"..k,ly,3.6,2.15,warmAmber,Enum.Material.Neon,false)
-      for _,dy in ipairs({-1.85,1.85}) do
-       cylinder(sanct,"CopperLanternCap",ly+V(0,dy,0),.42,2.9,gold,Enum.Material.Metal,false)
-      end
-      for j=0,3 do
-       local theta=j*math.pi/2
-       cylinder(sanct,"LanternRib",ly+V(math.cos(theta),0,math.sin(theta)),3.65,.19,darkWood,Enum.Material.Metal,false)
-      end
-      local light=Instance.new("PointLight");light.Color=warmAmber;light.Brightness=.85;light.Range=39;light.Parent=lantern
-     end
-     -- Young trees pick up the shape of the parent crown between the halls.
-     for i=1,24 do
-      local a=entryAngle+math.pi*2*i/25
-      local r=211+(i%3)*6
-      local ground=V(center.X+math.cos(a)*r,plazaY-.5,center.Z+math.sin(a)*r)
-      local h=18+(i*7)%19
+    for i=1,27 do
+      local a=entryAngle+math.pi*2*i/28+rootRng:NextNumber(-.06,.06)
+      local r=rootRng:NextNumber(94,125)
+      local ground=groundPos(center.X+math.cos(a)*r,center.Z+math.sin(a)*r)
+      if ground then
+      local h=rootRng:NextNumber(22,47)
       local trunk=newTrunk:Clone()
       trunk.Name="OrchardTrunk";trunk.Size=V(.62*h,h,.7*h)
       trunk.CFrame=CF(ground+V(0,h*.47,0))*CFrame.Angles(0,i,0)
-      trunk.Parent=sanct
+      trunk.Parent=rootGarden
       local crownPart=newCanopyParts[1]:Clone()
       crownPart.Name="OrchardCrown";crownPart.Size=V(h*.97,h*.58,h*.94)
       crownPart.CFrame=CF(ground+V(0,h*.82,0))*CFrame.Angles(0,i,0)
       crownPart.Color=Color3.fromRGB(95+i%3*19,134+i%4*8,102)
-      crownPart.Parent=sanct
-     end
-     -- 8. Grand Approach Causeway from the sunlit outer archway straight into the Heartstone Plaza!
-     local aveSteps=12
-     local function roadHeight(r)
-      return plazaY+math.clamp((r-240)/(radius-240),0,1)*(low-plazaY)
-     end
-     for s=0,aveSteps-1 do
-      local r1=92+(radius-92)*(s/aveSteps)
-      local r2=92+(radius-92)*((s+1)/aveSteps)
-      local p1=V(center.X+plazaDir.X*r1,0,center.Z+plazaDir.Z*r1)
-      local p2=V(center.X+plazaDir.X*r2,0,center.Z+plazaDir.Z*r2)
-      local y1=roadHeight(r1)
-      local y2=roadHeight(r2)
-      beam(sanct,"SanctuaryAvenue_"..s,V(p1.X,y1-3.44,p1.Z),V(p2.X,y2-3.44,p2.Z),26,7,pathc,Enum.Material.Limestone,true)
-      if s%2==1 then
-       for _,ss in ipairs({-1,1}) do
-        local lp=p1+rightDir*(ss*16)
-        cylinder(sanct,"AveLampPost_"..s.."_"..ss,V(lp.X,y1+6,lp.Z),12,1.1,darkWood,Enum.Material.Wood,true)
-        local lb=part(sanct,"AveLamp_"..s.."_"..ss,V(2.0,2.4,2.0),CF(lp.X,y1+12.8,lp.Z),warmAmber,Enum.Material.Neon,false)
-        local al=Instance.new("PointLight");al.Color=warmAmber;al.Brightness=.8;al.Range=35;al.Parent=lb
-        if s==3 or s==5 then makeBanner(sanct,V(lp.X,y1,lp.Z)+rightDir*(ss*3.5),plazaDir,teal) end
-       end
-      end
-     end
-     -- 9. Four Bustling Open-Air Market Stalls flanking the main plaza avenue
-     local stallCols={teal,Color3.fromRGB(168,68,52),Color3.fromRGB(82,118,74),bannerPurple}
-     for idx,spec in ipairs({{a=0.28,r=118},{a=-0.28,r=118},{a=0.58,r=126},{a=-0.58,r=126}}) do
-      local sa=entryAngle+spec.a
-      local sp=center+V(math.cos(sa)*spec.r,0,math.sin(sa)*spec.r)
-      local sf0=CFrame.lookAt(V(sp.X,plazaY,sp.Z),V(center.X,plazaY,center.Z))
-      part(sanct,"MarketCounter_"..idx,V(12,3.2,3.4),sf0*CF(0,1.6,0),wood,Enum.Material.WoodPlanks,true)
-      for _,sx in ipairs({-5.6,5.6}) do part(sanct,"MarketPost_"..idx.."_"..sx,V(0.7,9.5,0.7),sf0*CF(sx,4.75,0),darkWood,Enum.Material.Wood,true) end
-      part(sanct,"MarketAwning_"..idx,V(13.6,0.5,7.2),sf0*CF(0,9.5,-0.8)*CFrame.Angles(0.28,0,0),stallCols[idx],Enum.Material.Fabric,false)
-      for bay=-2,2 do
-       local awning=sf0*CF(0,9.5,-.8)*CFrame.Angles(.28,0,0)
-       part(sanct,"AwningValance",V(2.64,1.15,.22),awning*CF(bay*2.67,-.52,3.5),bay%2==0 and stallCols[idx] or ivory,Enum.Material.Fabric,false)
-       if bay%2~=0 then
-        part(sanct,"AwningStripe",V(2.65,.12,7.2),awning*CF(bay*2.67,.26,0),ivory,Enum.Material.Fabric,false)
-       end
-       part(sanct,"DisplayBowl",V(1.87,.68,1.6),sf0*CF(bay*2.12,3.38,0),stone,Enum.Material.Slate,false)
-       for _,side in ipairs({-.4,.4}) do
-        part(sanct,"DisplayFruit",V(.86,.86,.86),sf0*CF(bay*2.12+side,3.89,0),stallCols[(idx+bay)%4+1],Enum.Material.SmoothPlastic,false,Enum.PartType.Ball)
-       end
-      end
-      part(sanct,"MarketCrateA_"..idx,V(2.4,2.0,2.4),sf0*CF(-3.5,1.0,2.8),wood,Enum.Material.WoodPlanks,true)
-      part(sanct,"MarketCrateB_"..idx,V(2.2,1.8,2.2),sf0*CF(3.2,0.9,2.6),Color3.fromRGB(128,88,54),Enum.Material.WoodPlanks,true)
-     end
-     -- Keep the central sight line open.
-
-    end
-   else
-    cylinder(sanct,"ArrivalCourtyard",V(plaza.X,plazaY+0.15,plaza.Z),0.5,86,pathc,Enum.Material.Limestone,true)
-    cylinder(sanct,"SpawnMark",V(plaza.X,plazaY+0.44,plaza.Z),0.12,14,gold,Enum.Material.Metal,false)
-   end
-   if usingNewTree then
-    Workspace:SetAttribute("HKRootAvenue",plazaDir)
-    Workspace:SetAttribute("HKRootPlaza",V(center.X,plazaY,center.Z))
-    -- Four spokes link the ring to the plaza without cutting across the pools.
-    for _,angle in ipairs({.84,2.40,3.88,5.44}) do
-     local dir=V(math.cos(entryAngle+angle),0,math.sin(entryAngle+angle))
-     local origin=V(center.X,plazaY-.48,center.Z)
-     beam(sanct,"RadialWalk",origin+dir*93,origin+dir*127,12,1.05,pathc,Enum.Material.Limestone,true)
-     for _,side in ipairs({-1,1}) do
-      local offset=V(-dir.Z,0,dir.X)*side*5.8
-      beam(sanct,"WalkBorder",origin+dir*96+offset,origin+dir*123+offset,.55,1.2,stone,Enum.Material.Slate,false)
+      crownPart.Parent=rootGarden
      end
     end
    end
-   local hallDistA=usingNewTree and 178 or 196
-   local hallDistB=usingNewTree and 188 or 204
-      -- Keep the central eight studs open. Braces, glazing and shop colours frame the doorway.
-   local function dressHall(m,spec,cf,cx,cz,span,pitch,length,roofY)
-    local colors={
-     Smithy=Color3.fromRGB(161,66,42), Woodworking=Color3.fromRGB(190,129,55),
-     Cookhouse=Color3.fromRGB(176,84,44), ["Sleeping Lodge"]=Color3.fromRGB(69,88,145),
-     ["Merchant Stall"]=Color3.fromRGB(47,132,122), ["Auction House"]=Color3.fromRGB(127,68,116),
-     ["Storage Shelter"]=Color3.fromRGB(140,107,66), ["Healing Sanctuary"]=Color3.fromRGB(84,137,82),
-    }
-    local dye=colors[spec.name]
-    local function detail(name,size,x,y,z,color,mat,roll)
-     return part(m,name,size,cf*CF(x,y,z)*CFrame.Angles(0,0,roll or 0),color,mat,false)
-    end
-    local timber=Enum.Material.Wood
-    local z=-cz-.1
-    for _,side in ipairs({-1,1}) do
-     local x=side*7.7
-     detail("ShopApron",V(6.6,2.6,.6),x,2.8,z,darkWood,Enum.Material.WoodPlanks)
-     detail("WindowLintel",V(6.6,2,.6),x,9.6,z,dye,Enum.Material.Fabric)
-     detail("ShopGlass",V(6.2,4.6,.24),x,6.35,z,Color3.fromRGB(208,143,74),Enum.Material.Neon)
-     for j=-1,1 do detail("Mullion",V(.2,4.8,.42),x+j*1.48,6.35,z-.09,darkWood,timber) end
-     detail("Transom",V(6.4,.22,.46),x,7.2,z-.1,darkWood,timber)
-     detail("WindowSill",V(6.9,.36,1.2),x,4.04,z-.25,wood,timber)
-     detail("Jamb",V(.55,9.6,.8),side*4.35,6.25,z,darkWood,timber)
-     detail("KneeBrace",V(.48,3.4,.62),side*3.18,9.48,z-.05,darkWood,timber,side*.78)
-     detail("Bargeboard",V(length,.78,.7),side*span*.5,roofY,-10.3,darkWood,timber,-side*pitch)
-     detail("CopperEaves",V(.5,.6,21),side*span,10.85,0,gold,Enum.Material.Metal)
-     for j=-1,1 do detail("SideMullion",V(.42,3.5,.19),side*(cx+.45),5.8,j*1.3,darkWood,timber) end
-     detail("SideSill",V(.85,.35,5.2),side*(cx+.45),4.15,0,darkWood,timber)
-     detail("SideLintel",V(.85,.35,5.2),side*(cx+.45),7.46,0,darkWood,timber)
-    end
-    for j=0,4 do
-     detail("GableCladding",V(22-4.5*j,.92,.45),0,11.5+.91*j,z,dye,Enum.Material.WoodPlanks)
-    end
-    detail("KingPost",V(.62,5.6,.72),0,13.4,z-.26,darkWood,timber)
-    detail("RoseFrame",V(2.9,2.9,.4),0,13.47,z-.8,gold,Enum.Material.Metal,math.pi/4)
-    detail("RoseGlass",V(2.35,2.35,.42),0,13.47,z-.85,Color3.fromRGB(255,211,131),Enum.Material.Neon,math.pi/4)
-    detail("LanternBracket",V(.3,.3,2),0,10.6,z-.7,darkWood,timber)
-    for _,x in ipairs({-3.5,3.5}) do detail("SignHanger",V(.24,1.7,.24),x,12.65,-10.35,gold,Enum.Material.Metal) end
-    local board=detail("ShopSign",V(8,1.55,.25),0,11.45,-10.42,darkWood,timber)
-    local face=Instance.new("SurfaceGui")
-    face.Face=Enum.NormalId.Front;face.CanvasSize=Vector2.new(640,124);face.LightInfluence=.2;face.Parent=board
-    local label=Instance.new("TextLabel")
-    label.Size=UDim2.fromScale(.94,.9);label.Position=UDim2.fromScale(.03,.05)
-    label.Font=Enum.Font.Garamond;label.TextColor3=ivory;label.TextScaled=true
-    label.BackgroundTransparency=1;label.Text=spec.name;label.Parent=face
-    if spec.name=="Smithy" or spec.kind=="cook" then
-     detail("KilnStack",V(3,17,3),7,10,5,ivory,Enum.Material.Brick)
-     detail("ChimneyCap",V(3.7,.9,3.7),7,18.8,5,stone,Enum.Material.Slate)
-    end
-   end
-
-   local facilities={
-    {name="Smithy",kind="craft",ang=0.72,dist=hallDistA},
-    {name="Woodworking",kind="craft",ang=1.32,dist=hallDistB},
-    {name="Cookhouse",kind="cook",ang=1.96,dist=hallDistA},
-    {name="Sleeping Lodge",kind="sleep",ang=2.56,dist=hallDistB},
-    {name="Merchant Stall",kind="merchant",ang=3.72,dist=usingNewTree and 160 or hallDistA},
-    {name="Auction House",kind="auction",ang=4.32,dist=hallDistB},
-    {name="Storage Shelter",kind="storage",ang=4.96,dist=hallDistA},
-    {name="Healing Sanctuary",kind="heal",ang=5.56,dist=hallDistB},
-   }
-   for _,spec in ipairs(facilities) do
-    local a=entryAngle+spec.ang
-    local px,pz=center.X+math.cos(a)*spec.dist,center.Z+math.sin(a)*spec.dist
-    local gy=usingNewTree and plazaY or gY(px,pz,center.Y)
-    local m=group(spec.name); m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic; m.Parent=sanct; m:SetAttribute("SanctuaryRole",spec.kind)
-    local cf=usingNewTree and CFrame.lookAt(V(px,gy,pz),V(center.X,gy,center.Z)) or (CFrame.new(px,gy,pz)*CFrame.Angles(0,a+math.pi/2,0))
-    -- Grounded deep stone foundation skirt so buildings never float on slopes.
-    local hW,hD=usingNewTree and 24 or 15,usingNewTree and 18 or 11
-    part(m,"Foundation",V(hW,usingNewTree and 7.2 or 1.2,hD),cf*CFrame.new(0,usingNewTree and -2.6 or 0.5,0),stone,Enum.Material.Slate,true)
-    part(m,"Floor",V(hW-1.4,0.6,hD-1.4),cf*CFrame.new(0,1.25,0),wood,Enum.Material.WoodPlanks,true)
-    local wallH=usingNewTree and 9.5 or 4.6
-    local cX,cZ=(hW*0.5-1.1),(hD*0.5-1.1)
-    for _,sx in ipairs({-cX,cX}) do for _,sz in ipairs({-cZ,cZ}) do column(m,atf(cf,sx,1.45,sz),wallH+1.8,usingNewTree and 1.5 or 1.1) end end
-    part(m,"BackWall",V(hW-1.4,wallH,0.7),cf*CFrame.new(0,1.5+wallH*0.5,cZ),usingNewTree and Color3.fromRGB(214,202,176) or wood,usingNewTree and Enum.Material.Plaster or Enum.Material.Wood,true)
-    part(m,"SideWallL",V(0.7,wallH,hD-1.4),cf*CFrame.new(-cX,1.5+wallH*0.5,0),usingNewTree and Color3.fromRGB(214,202,176) or wood,usingNewTree and Enum.Material.Plaster or Enum.Material.Wood,true)
-    part(m,"SideWallR",V(0.7,wallH,hD-1.4),cf*CFrame.new(cX,1.5+wallH*0.5,0),usingNewTree and Color3.fromRGB(214,202,176) or wood,usingNewTree and Enum.Material.Plaster or Enum.Material.Wood,true)
-    if usingNewTree then
-     -- Warm glowing recessed side windows & porch lanterns so the entire under-root hub glows invitingly!
-     for _,sx in ipairs({-cX-0.38,cX+0.38}) do
-      part(m,"GlowWindow_"..sx,V(0.25,3.2,4.4),cf*CFrame.new(sx,5.8,0),Color3.fromRGB(215,149,77),Enum.Material.Neon,false)
-     end
-     for _,y in ipairs({8.8,10.5}) do cylinder(m,"PorchCap",atf(cf,0,y,-cZ-1.4),.26,1.84,darkWood,Enum.Material.Metal,false) end
-     local pLan=part(m,"PorchLantern",V(1.2,1.7,1.2),cf*CFrame.new(0,9.65,-cZ-1.4),Color3.fromRGB(255,204,116),Enum.Material.Neon,false)
-     local pl0=Instance.new("PointLight");pl0.Color=Color3.fromRGB(255,200,112);pl0.Brightness=.58;pl0.Range=23;pl0.Parent=pLan
-    end
-    local roofSpan=hW*0.5+1.4
-    local rp=math.atan2(usingNewTree and 5.2 or 2.6,roofSpan); local half=math.sqrt(roofSpan*roofSpan+(usingNewTree and 5.2 or 2.6)^2)+0.8
-    local roofY=1.5+wallH+(usingNewTree and 2.5 or 0.5)
-    part(m,"RoofWest",V(half,0.55,hD+2.4),cf*CFrame.new(-roofSpan*0.5,roofY,0)*CFrame.Angles(0,0,rp),teal,Enum.Material.Slate,false)
-    part(m,"RoofEast",V(half,0.55,hD+2.4),cf*CFrame.new(roofSpan*0.5,roofY,0)*CFrame.Angles(0,0,-rp),teal,Enum.Material.Slate,false)
-    part(m,"Ridge",V(0.9,0.9,hD+2.8),cf*CFrame.new(0,roofY+(usingNewTree and 2.8 or 1.3),0),gold,Enum.Material.Metal,false)
-    part(m,"FrontBeam",V(hW-0.8,0.8,0.8),cf*CFrame.new(0,1.5+wallH-0.2,-cZ),darkWood,Enum.Material.Wood,false)
-    if usingNewTree then
-     dressHall(m,spec,cf,cX,cZ,roofSpan,rp,half,roofY)
-    else
-     sign(m,spec.name,atf(cf,0,0,-cZ-2.8)+V(0,1,0))
-    end
-    if usingNewTree and spec.name=="Woodworking" then
-     for _,x in ipairs({-6,6}) do
-      part(m,"JoinersBench",V(6,1.8,3),cf*CF(x,2.4,2),wood,Enum.Material.WoodPlanks,true)
-      for j=1,3 do part(m,"SeasonedBoard",V(5.3,.24,.6),cf*CF(x,3.43,2+(j-2)*.8),ivory,Enum.Material.Wood,false) end
-     end
-    elseif spec.kind=="craft" then
-     part(m,"Workbench",V(4,1.6,2),cf*CFrame.new(-2,2.2,1),wood,Enum.Material.WoodPlanks,true)
-     part(m,"Anvil",V(1.2,0.9,1),cf*CFrame.new(2.4,2.0,-1),stone,Enum.Material.Metal,true)
-     part(m,"Forge",V(2.4,1.4,2.4),cf*CFrame.new(4.6,2.1,2.6),stone,Enum.Material.Slate,true)
-     part(m,"ForgeEmber",V(1.1,0.5,1.1),cf*CFrame.new(4.6,3.0,2.6),Color3.fromRGB(237,144,60),Enum.Material.Neon,false)
-    elseif spec.kind=="cook" then
-     part(m,"Hearth",V(3,1.6,3),cf*CFrame.new(0,2.2,2.6),stone,Enum.Material.Slate,true)
-     cylinder(m,"CookPot",atf(cf,0,3.2,2.6),0.9,1.4,Color3.fromRGB(50,44,40),Enum.Material.Metal,false)
-     part(m,"PrepTable",V(4,1.4,2),cf*CFrame.new(-3,2.1,-1),wood,Enum.Material.WoodPlanks,true)
-    elseif spec.kind=="sleep" then
-     for i,bx in ipairs({-4,0,4}) do
-      part(m,"Cot"..i,V(2.6,0.8,4.4),cf*CFrame.new(bx,1.9,1.5),wood,Enum.Material.WoodPlanks,true)
-      part(m,"Blanket"..i,V(2.4,0.3,3.2),cf*CFrame.new(bx,2.45,1.7),Color3.fromRGB(207,189,149),Enum.Material.Fabric,false)
-     end
-    elseif spec.kind=="merchant" then
-     part(m,"Counter",V(6,1.8,1.6),cf*CFrame.new(0,2.3,-2.5),wood,Enum.Material.WoodPlanks,true)
-     for i,cx in ipairs({-4,-2.6,-1.2}) do part(m,"Crate"..i,V(1.4,1.4,1.4),cf*CFrame.new(cx,2.1,2.6),Color3.fromRGB(80,57,44),Enum.Material.WoodPlanks,true) end
-    elseif spec.kind=="auction" then
-     part(m,"Dais",V(6,0.8,4),cf*CFrame.new(0,1.8,1.5),stone,Enum.Material.Slate,true)
-     part(m,"AuctionTable",V(3,1.4,1.6),cf*CFrame.new(0,2.9,1.5),wood,Enum.Material.WoodPlanks,true)
-     for _,sx in ipairs({-6.2,6.2}) do part(m,"BannerPole",V(0.25,6,0.25),cf*CFrame.new(sx,4.4,-4.2),wood,Enum.Material.Wood,false); part(m,"Banner"..sx,V(1.6,3,0.12),cf*CFrame.new(sx,4.6,-4.05),teal,Enum.Material.Fabric,false) end
-    elseif spec.kind=="storage" then
-     for i,cx in ipairs({-4.4,-2.8,-1.2,0.4,2,3.6}) do part(m,"StorageCrate"..i,V(1.5,1.5,1.5),cf*CFrame.new(cx,2.1,(i%2==0) and 2.8 or 1.2),Color3.fromRGB(80,57,44),Enum.Material.WoodPlanks,true) end
-     part(m,"Shelf",V(12,0.35,1.6),cf*CFrame.new(0,3.6,3.6),wood,Enum.Material.WoodPlanks,false)
-    elseif spec.kind=="heal" then
-     part(m,"HealingBench",V(3.4,1.2,1.6),cf*CFrame.new(1,2.0,0.6),wood,Enum.Material.WoodPlanks,true)
-     cylinder(m,"Basin",atf(cf,-2.6,2.4,1.4),0.9,1.5,stone,Enum.Material.Slate,true)
-     cylinder(m,"BasinWater",atf(cf,-2.6,2.9,1.4),0.1,1.2,Color3.fromRGB(112,154,159),Enum.Material.Glass,false)
-     for i,hx in ipairs({-4.6,4.6}) do part(m,"HerbPatch"..i,V(2.2,0.5,2.2),cf*CFrame.new(hx,1.7,-3.4),Color3.fromRGB(83,109,61),Enum.Material.Grass,false) end
-    end
-    local front=atf(cf,0,0,usingNewTree and -9 or -6)
-    local fy=usingNewTree and plazaY or gY(front.X,front.Z,gy)
-    if usingNewTree then
-     local pathStart=math.min(promR,spec.dist-19)
-     local rx,rz=center.X+math.cos(a)*pathStart,center.Z+math.sin(a)*pathStart
-     beam(sanct,"Path_"..spec.name,V(rx,plazaY-0.3,rz),V(front.X,plazaY+.45,front.Z),8.0,1.2,pathc,Enum.Material.Limestone,true)
-    else
-     beam(sanct,"Path_"..spec.name,plaza+plazaDir*38+V(0,0.16,0),V(front.X,fy+0.16,front.Z),3.2,0.28,pathc,Enum.Material.Limestone,true)
-    end
-   end
-   if not usingNewTree then
-    for i=1,16 do
-     local a=rootRng:NextNumber(0,math.pi*2); local rad=rootRng:NextNumber(64,150)
-     local x,z=center.X+math.cos(a)*rad,center.Z+math.sin(a)*rad
-     local gy=gY(x,z,center.Y)
-     local s=rootRng:NextNumber(3,7.5)
-     part(sanct,"Boulder"..i,V(s,s*0.72,s*0.9),CFrame.new(x,gy+s*0.18,z)*CFrame.Angles(rootRng:NextNumber(-0.3,0.3),a,rootRng:NextNumber(-0.2,0.2)),Color3.fromRGB(140,138,124),Enum.Material.Slate,false)
-    end
-    for i=1,24 do
-     local a=rootRng:NextNumber(0,math.pi*2); local rad=rootRng:NextNumber(56,140)
-     local x,z=center.X+math.cos(a)*rad,center.Z+math.sin(a)*rad
-     local gy=gY(x,z,center.Y)
-     cylinder(sanct,"SoilBerm"..i,V(x,gy-0.6,z),rootRng:NextNumber(1.6,3.2),rootRng:NextNumber(9,16),soil,Enum.Material.Ground,false)
-     if i%2==0 then cylinder(sanct,"GrassPatch"..i,V(x+rootRng:NextNumber(-4,4),gy+0.12,z+rootRng:NextNumber(-4,4)),0.3,rootRng:NextNumber(6,11),Color3.fromRGB(101,123,73),Enum.Material.LeafyGrass,false) end
-    end
-    for i=1,10 do
-     local a=i*math.pi/5+math.pi/10
-     local lx,lz=plaza.X+math.cos(a)*38,plaza.Z+math.sin(a)*38
-     local gy=gY(lx,lz,plazaY)
-     cylinder(sanct,"LanternPost"..i,V(lx,gy+1.05,lz),2.1,0.26,Color3.fromRGB(80,57,44),Enum.Material.Wood,true)
-     part(sanct,"Lantern"..i,V(0.42,0.42,0.5),CF(lx,gy+2.22,lz),gold,Enum.Material.Neon,false)
-    end
-   end
-   part(sanct,"NoticeBoard",V(3.2,0.3,1.5),CF(plaza.X+plazaDir.X*42-8,plazaY+2.0,plaza.Z+plazaDir.Z*42-3),wood,Enum.Material.WoodPlanks,false)
-   for _,sx in ipairs({-7,-5}) do cylinder(sanct,"NoticePost"..sx,V(plaza.X+plazaDir.X*42+sx,plazaY+1.4,plaza.Z+plazaDir.Z*42-3),2.8,0.22,Color3.fromRGB(80,57,44),Enum.Material.Wood,true) end
-   local thPos=usingNewTree and (center+plazaDir*540) or entry
-   local thY=usingNewTree and plazaY+(low-plazaY)*(540-240)/(radius-240) or gY(thPos.X,thPos.Z,center.Y)
-   local thFrame=CFrame.lookAt(V(thPos.X,thY,thPos.Z),V(center.X,thY,center.Z))
-   for _,s in ipairs({-1,1}) do part(sanct,"ThresholdPost"..s,V(2.2,14,2.2),thFrame*CFrame.new(s*14,7.0,0),stone,Enum.Material.Slate,true) end
-   part(sanct,"ThresholdLintel",V(32.0,2.2,3.0),thFrame*CFrame.new(0,14.8,0),stone,Enum.Material.Slate,false)
-   -- Keep the colossal under-root hub visually open without deleting or moving living resource nodes.
-   local clearRadius=usingNewTree and 255 or 230
-   for _,node in ipairs(world:GetChildren()) do
-    if node:IsA("BasePart") and (node:FindFirstChild("Wood") or node:FindFirstChild("Berries") or node.Name:match("^Tree%d+$") or node.Name:match("^BerryBush%d+$")) then
-     local dx,dz=node.Position.X-center.X,node.Position.Z-center.Z
-     if dx*dx+dz*dz<=clearRadius*clearRadius then node:SetAttribute("HKSanctuaryPresentationSuppressed",true) end
-    end
-   end
-   sanct:SetAttribute("VegetationPresentationClearRadius",clearRadius)
-   sign(sanct,"World Tree · Root Sanctuary",V(thPos.X,thY+17.5,thPos.Z))
-
-   -- Slice 02: provisional Community Assembly fitted to the real ascent, not the
-   -- concept file's absolute datum. This remains a physical review blockout until
-   -- native route/authority acceptance; Level III stays closed.
-   local l2=group("Community Assembly - Level II")
-   l2:SetAttribute("SliceStatus","Approved provisional native integration")
-   l2:SetAttribute("GeometryOnly",true)
-   l2:SetAttribute("AdmissionImplemented",false)
-   l2:SetAttribute("DiplomacyImplemented",false)
-   l2:SetAttribute("LevelIIIClosed",true)
-   l2:SetAttribute("CommunityCapacity",6)
-   local l2Index=15
-   local l2Deck=point(l2Index)
-   local l2Rad=radial(l2Index)
-   local l2Tan=V(-l2Rad.Z,0,l2Rad.X)
-   local l2Arrival=l2Deck+l2Tan*22
-   local l2Y=l2Deck.Y
-   -- Local Level II frame: X follows the branch tangent, Y follows the radial branch,
-   -- and Z is true world-up. All floors/roofs are oriented in this frame.
-   local function l2Pos(x,y,z) return l2Arrival+l2Tan*x+l2Rad*y+V(0,z,0) end
-   local function l2CF(x,y,z) return CFrame.lookAt(l2Pos(x,y,z),l2Pos(x,y+1,z),V(0,1,0)) end
-   local function l2Part(parent,name,size,x,y,z,color,material,solid)
-    return part(parent,name,size,l2CF(x,y,z),color,material,solid)
-   end
-   local function l2Floor(parent,name,x,y,w,d)
-    return l2Part(parent,name,V(w,0.8,d),x,y,-.4,wood,Enum.Material.WoodPlanks,true)
-   end
-   local function l2Roof(parent,name,x,y,w,d)
-    local pitch=math.atan2(3.2,w/2);local half=math.sqrt((w/2)^2+3.2^2)+0.8
-    l2Part(parent,name.."_West",V(half,0.35,d+1.0),x-w/4,y,4.8,teal,Enum.Material.Slate,false).CFrame*=CFrame.Angles(0,0,pitch)
-    l2Part(parent,name.."_East",V(half,0.35,d+1.0),x+w/4,y,4.8,teal,Enum.Material.Slate,false).CFrame*=CFrame.Angles(0,0,-pitch)
-    l2Part(parent,name.."_Ridge",V(0.5,0.5,d+1.2),x,y,6.55,gold,Enum.Material.Metal,false)
-   end
-   local function l2Hall(name,x,y,w,d,role)
-    local m=Instance.new("Model");m.Name=name;m.Parent=l2;m:SetAttribute("LevelIIFacility",true);m:SetAttribute("Role",role)
-    l2Floor(m,"Deck",x,y,w,d)
-    for _,sx in ipairs({-w/2+1,w/2-1}) do for _,sy in ipairs({-d/2+1,d/2-1}) do column(m,l2Pos(x+sx,y+sy,0),4.2,1.2) end end
-    l2Part(m,"BackBeam",V(w,0.5,0.5),x,y+d/2-0.8,4.5,wood,Enum.Material.Wood,false)
-    l2Part(m,"FrontBeam",V(w,0.5,0.5),x,y-d/2+0.8,4.5,wood,Enum.Material.Wood,false)
-    l2Roof(m,name.."_ROOF",x,y,w,d)
-    for _,side in ipairs({-1,1}) do beam(m,"Rail",l2Pos(x+side*w/2,y,0),l2Pos(x+side*w/2,y+d/2,0),.35,.35,wood,Enum.Material.Wood,true) end
-    sign(m,name,l2Pos(x,y-d/2-1.5,1.0))
-    return m
-   end
-   -- Broad, collidable bridges connect the existing ascent to every public room.
-   beam(l2,"LevelIIArrivalBridge",l2Deck+V(0,-.35,0),l2Arrival+V(0,-.35,0),7,1.0,wood,Enum.Material.WoodPlanks,true)
-   for _,side in ipairs({-1,1}) do beam(l2,"ArrivalRail",l2Deck+l2Tan*side*3.2+V(0,2,0),l2Arrival+l2Tan*side*3.2+V(0,2,0),.45,.45,gold,Enum.Material.Wood,true) end
-   part(l2,"AdmissionPostWest",V(.8,5,.8),CF(l2Arrival+l2Tan*3.4+V(0,2.5,0)),stone,Enum.Material.Slate,true)
-   part(l2,"AdmissionPostEast",V(.8,5,.8),CF(l2Arrival-l2Tan*3.4+V(0,2.5,0)),stone,Enum.Material.Slate,true)
-   part(l2,"AdmissionLintel",V(8.4,.8,1.2),CF(l2Arrival+V(0,5.3,0)),stone,Enum.Material.Slate,false)
-   sign(l2,"Community Assembly  ·  admission authority pending",l2Arrival+V(0,6.2,0))
-   local assembly=l2Hall("Grand Assembly Hall",0,10,30,24,"formal_multicommunity_deliberation")
-   local tableCenter=l2Pos(0,10,1.0)
-   cylinder(assembly,"AssemblyTable",tableCenter,1.2,14,wood,Enum.Material.Wood,true)
-   for i=0,5 do
-    local y=-7+i*2.8
-    for _,sx in ipairs({-5,5}) do
-     local seat=Instance.new("Seat");seat.Name="CommunitySeat_"..i.."_"..(sx<0 and "West" or "East");seat.Size=V(3.2,1,3.2);seat.CFrame=CFrame.lookAt(l2Pos(sx,10+y,1.2),tableCenter);seat.Anchored=true;seat.Color=wood;seat.Material=Enum.Material.Wood;seat:SetAttribute("GroupSlot",i);seat:SetAttribute("LevelIISeat",true);seat.Parent=assembly
-    end
-   end
-   local treaty=l2Hall("Treaty Gallery",-24,10,18,18,"trade_and_alliance_negotiation")
-   local mediation=l2Hall("Mediation Gallery",24,10,18,18,"dispute_and_war_negotiation")
-   local archive=l2Hall("Accord Archive",0,-12,16,14,"signed_accords_and_records")
-   for _,target in ipairs({{m=treaty,x=-24,y=10,z=0},{m=mediation,x=24,y=10,z=0},{m=archive,x=0,y=-12,z=0}}) do
-    beam(l2,"GalleryBridge",l2Arrival+l2Tan*target.x+V(0,-.35,0),l2Pos(target.x,target.y,target.z)+V(0,-.35,0),5,0.9,wood,Enum.Material.WoodPlanks,true)
-   end
-   l2Part(archive,"ArchiveDesk",V(6,1.4,2),0,-13,1.4,wood,Enum.Material.WoodPlanks,true)
-   l2Part(archive,"ArchiveLedger",V(3,.12,1.4),0,-13,2.2,Color3.fromRGB(231,213,173),Enum.Material.Fabric,false)
-   for _,side in ipairs({-1,1}) do beam(l2,"SupportBranch",l2Deck+l2Tan*side*36+V(0,8,0),l2Pos(side*24,10,0)-l2Rad*5,3,3,wood,Enum.Material.Wood,false) end
-   local l3=l2Pos(0,22,0)
-   part(l2,"LevelIIIReservedMarker",V(3,.2,3),CF(l3+V(0,.1,0)),gold,Enum.Material.Metal,false)
-   sign(l2,"Level III reserved  ·  closed",l3+V(0,1.4,0))
-   l2:SetAttribute("ArrivalY",l2Y);l2:SetAttribute("ArrivalPosition",l2Arrival);l2:SetAttribute("AscentSegment",l2Index)
-   -- Keep the civic silhouettes readable without changing gameplay collision or resource nodes.
-   -- Only visible, non-authoritative tree/root presentation parts are suppressed when their
-   -- bounds intersect the Level I/II public rooms; the trunk core and walkable geometry remain.
-   local civicBounds={sanct,l2}
-   local hiddenVisuals=0
-   local function overlapsCivic(part)
-    local p=part.Position
-    for _,model in ipairs(civicBounds) do
-     local cf,size=model:GetBoundingBox();local q=cf:PointToObjectSpace(p);local half=size*.5+V(8,8,8)
-     if math.abs(q.X)<=half.X and math.abs(q.Y)<=half.Y and math.abs(q.Z)<=half.Z then return true end
-    end
-    return false
-   end
-   for _,candidate in ipairs({tree,rootGarden}) do
-    for _,part0 in ipairs(candidate:GetDescendants()) do
-     if part0:IsA("BasePart") and part0.CanCollide==false and not part0:GetAttribute("HKWorldTreeMainMesh") and (part0:GetAttribute("HKOrganicRoot") or part0:GetAttribute("HKWorldTreePresentation") or part0.Name=="HKCanopyMesh" or part0.Name=="HKTrunkMesh") and overlapsCivic(part0) then
-      part0:SetAttribute("HKCivicPresentationSuppressed",true);part0.Transparency=1;part0.CastShadow=false;hiddenVisuals+=1
-     end
-    end
-   end
-   local unsuppressedCivicOverlaps=0
-   for _,candidate in ipairs({tree,rootGarden}) do
-    for _,part0 in ipairs(candidate:GetDescendants()) do
-     if part0:IsA("BasePart") and part0:GetAttribute("HKWorldTreePresentation")==true and not part0:GetAttribute("HKWorldTreeMainMesh") and part0.CanCollide==false and overlapsCivic(part0)
-      and (part0.Transparency<1 or part0:GetAttribute("HKCivicPresentationSuppressed")~=true) then
-      unsuppressedCivicOverlaps+=1
-     end
-    end
-   end
-   l2:SetAttribute("CivicVisualsSuppressed",hiddenVisuals)
-   l2:SetAttribute("UnsuppressedCivicOverlaps",unsuppressedCivicOverlaps)
-   Workspace:SetAttribute("HKWorldTreeTrunkSections",trunkSections)
-   Workspace:SetAttribute("HKWorldTreePrimaryBoughs",anchorCount)
-   Workspace:SetAttribute("HKWorldTreeCanopyAnchors",anchorCount)
-   Workspace:SetAttribute("HKWorldTreeCanopyMeshes",canopyMeshCount)
-   Workspace:SetAttribute("HKWorldTreePrimaryRoots",primaryRootCount)
-   Workspace:SetAttribute("HKWorldTreeSecondaryRoots",secondaryRootCount)
-   Workspace:SetAttribute("HKWorldTreeRootSections",rootSectionCount)
-   Workspace:SetAttribute("HKWorldTreeSuppressedVisuals",hiddenVisuals)
-   Workspace:SetAttribute("HKWorldTreeUnsuppressedCivicOverlaps",unsuppressedCivicOverlaps)
-   Workspace:SetAttribute("HKWorldTreePresentationRevision",378)
-   landmark:SetAttribute("Base",center);landmark:SetAttribute("Entry",entry);landmark:SetAttribute("Summit",c)
-   landmark:SetAttribute("AscentSegments",segments);landmark:SetAttribute("CouncilSeats",#roles)
-   landmark.Parent=world
-   Workspace:SetAttribute("HKWorldTreeStatus","Built - physical landmark; political integration pending")
+   local base=V(center.X,entryDeckY-.4,center.Z)
+   require(game:GetService("ReplicatedStorage").Shared.HeelKawnHeartwood).build(landmark,base,entryAngle,top)
    Workspace:SetAttribute("HKWorldTreePosition",center)
-   Workspace:SetAttribute("HKWorldTreeSummit",c)
+   Workspace:SetAttribute("HKWorldTreePrimaryBoughs",anchorCount)
+   landmark.Parent=world
   end)
   if not ok then
    if landmark then landmark:Destroy() end

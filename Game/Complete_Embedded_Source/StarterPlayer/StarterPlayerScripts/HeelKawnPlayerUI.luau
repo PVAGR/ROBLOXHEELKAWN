@@ -3,6 +3,7 @@
 -- Receives playerState updates from the server via HeelKawnCivData.
 -- Sends actions to the server via HeelKawnPlayerAction.
 
+task.defer(function() require(game:GetService("ReplicatedStorage").Shared:WaitForChild("HeelKawnHeartwood")).start() end)
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -1754,10 +1755,12 @@ task.defer(function()
     local axis=avenue or Vector3.new(.6,0,.8)
     viewpoint("World Tree  /  full crown",treeBase+axis*height*1.19+Vector3.new(-axis.Z,0,axis.X)*height*.385+Vector3.yAxis*height*.09,treeBase+Vector3.yAxis*height*.594)
     if avenue and plaza then
-     viewpoint("Root sanctuary  /  market",plaza+avenue*145+Vector3.yAxis*14,plaza+Vector3.yAxis*8)
      local side=Vector3.new(-axis.Z,0,axis.X)
-     viewpoint("Workshop street  /  smithy",plaza+axis*124+side*87+Vector3.yAxis*7,plaza+axis*134+side*118+Vector3.yAxis*7)
-     viewpoint("World Tree  /  great ascent",plaza+axis*460+Vector3.yAxis*10,plaza+axis*680+Vector3.yAxis*32)
+     viewpoint("Root grove  /  first steps",plaza+axis*154-side*31+Vector3.yAxis*7,plaza+axis*148+side*42+Vector3.yAxis*11)
+     for level=1,6 do
+      local landing=plaza+Vector3.yAxis*(treeTop.Y-plaza.Y)*(level/6)
+      viewpoint(level==6 and "Heartwood  /  summit" or "Heartwood  /  floor "..level,landing+axis*123-side*35+Vector3.yAxis*9,landing+axis*152+side*19+Vector3.yAxis*7)
+     end
     end
    elseif treeStatus then row("World Tree: "..tostring(treeStatus)) end
    local stages={"court","timber frame","roofed hall","roundtable"}

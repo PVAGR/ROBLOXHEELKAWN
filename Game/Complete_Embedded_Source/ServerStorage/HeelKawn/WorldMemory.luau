@@ -68,6 +68,7 @@ if not ReplicatedStorage:FindFirstChild("HeelKawnMode") then
  local mode=Instance.new("RemoteEvent");mode.Name="HeelKawnMode";mode.Parent=ReplicatedStorage
 end
 local WorldMemory = {}
+local authoredReports={};local reportLimit=160
 local Chronicle = {}  -- recent raw log, bounded to 500 lines
 local worldState = { year = 1, season = "Spring", day = 1, tick = 0, population = 0 }
 
@@ -266,13 +267,21 @@ local function pageUnits(units,nextId,capacity,before,search)
  local rows={}; local more=false
  before=type(before)=="number" and before or math.huge
  search=type(search)=="string" and string.lower(string.sub(search,1,80)) or ""
+ local tickLimit=tonumber(search:match("^@(%d+)$"))
+ local exact=search:match("^=(.+)$")
  for i=#units,1,-1 do
   local v=units[i]
   local label=tostring(v.actor or "unknown").." | "..tostring(v.type or "event").." | "..tostring(v.description or "")
   local meta=v.metadata or {}; local other=type(meta.otherName)=="string" and meta.otherName or ""
   local outcome=type(meta.outcome)=="string" and meta.outcome or ""
   local haystack=string.lower(label.." "..tostring(v.category or "").." "..other.." "..tostring(v.subject or "").." "..tostring(meta.said or "").." "..tostring(meta.reply or "").." "..outcome.." "..tostring(meta.attempt or "").." "..tostring(meta.relatedAttempt or ""))
-  if v.id<before and (search=="" or string.find(haystack,search,1,true)) then
+  local match
+  if tickLimit then match=type(v.tick)=="number" and v.tick<=tickLimit
+  elseif exact then match=string.lower(tostring(meta.attempt or ""))==exact or string.lower(tostring(meta.relatedAttempt or ""))==exact
+  elseif search=="!meeting" then match=v.category=="meeting"
+  elseif search=="!talk" then match=type(meta.said)=="string" and meta.said~=""
+  else match=search=="" or string.find(haystack,search,1,true) end
+  if v.id<before and match then
    if #rows>=30 then more=true; break end
    local position=v.position
    rows[#rows+1]={id=v.id,tick=v.tick,actor=v.actor,actorIdentity=v.actorIdentity,kind=v.type,category=v.category,text=string.sub(label,1,320),success=v.success,
@@ -390,7 +399,7 @@ end
 local archiveLimit=768
 local archiveRows,archiveIndex={},{}
 local archiveOmitted=0
-local authoredReports={};local reportLimit=160
+
 local archiveKinds={techniqueDiscovery=true,techniqueTeaching=true,techniqueObservationLearned=true,techniqueApplication=true,artifactCreation=true,artifactNamed=true,chestOrnamented=true,materialTrial=true,miningComparison=true,cropObservation=true,rainCatchmentBuilt=true,rainWaterApplied=true,rainExperiment=true,rainImprovement=true,rainReportReceived=true,rainHarvest=true,familyRelationship=true,familyBirth=true,familyDeath=true,familyInheritance=true,familyVocation=true,familyMaturation=true}
 local function archiveText(v,max) return type(v)=="string" and #v>0 and #v<=max end
 local function archiveInteger(v) return type(v)=="number" and v>=0 and v<9007199254740991 and v%1==0 end

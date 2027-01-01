@@ -115,11 +115,11 @@ local function button(parent,text,x,y,w,h)
 end
 local mode=button(frame,"Raw log",490,2,84,26)
 local latest=button(panel,"Latest",6,4,70,26); local older=button(panel,"Older",80,4,70,26)
-local search=Instance.new("TextBox"); search.Position=UDim2.fromOffset(156,4); search.Size=UDim2.fromOffset(250,26); search.BackgroundColor3=Color3.fromRGB(34,36,43); search.TextColor3=Color3.fromRGB(240,240,240); search.PlaceholderText="Filter actor, event, category"; search.Text=""; search.ClearTextOnFocus=false; search.TextSize=13; search.Parent=panel
+local search=Instance.new("TextBox"); search.Position=UDim2.fromOffset(156,4); search.Size=UDim2.fromOffset(250,26); search.BackgroundColor3=Color3.fromRGB(34,36,43); search.TextColor3=Color3.fromRGB(240,240,240); search.PlaceholderText="Name, event or @15000 for tick"; search.Text=""; search.ClearTextOnFocus=false; search.TextSize=13; search.Parent=panel
 local find=button(panel,"Search",410,4,76,26)
 local records=button(panel,"Records",490,4,84,26); local recordsMode=false; local biographiesMode=false; local decisionsMode=false
 local function historyMode() return decisionsMode and "decisionPage" or biographiesMode and "biographyPage" or recordsMode and "recordsPage" or "chroniclePage" end
-local list=Instance.new("ScrollingFrame"); list.Position=UDim2.fromOffset(6,36); list.Size=UDim2.new(1,-12,1,-194); list.BackgroundTransparency=1; list.ScrollBarThickness=6; list.CanvasSize=UDim2.new(); list.AutomaticCanvasSize=Enum.AutomaticSize.Y; list.Parent=panel
+local list=Instance.new("ScrollingFrame"); list.Position=UDim2.fromOffset(6,67); list.Size=UDim2.new(1,-12,1,-225); list.BackgroundTransparency=1; list.ScrollBarThickness=6; list.CanvasSize=UDim2.new(); list.AutomaticCanvasSize=Enum.AutomaticSize.Y; list.Parent=panel
 local layout=Instance.new("UIListLayout"); layout.Padding=UDim.new(0,3); layout.SortOrder=Enum.SortOrder.LayoutOrder; layout.Parent=list
 local detailScroll=Instance.new("ScrollingFrame"); detailScroll.Position=UDim2.new(0,8,1,-124);detailScroll.Size=UDim2.new(1,-16,0,120);detailScroll.BackgroundTransparency=1;detailScroll.ScrollBarThickness=5;detailScroll.CanvasSize=UDim2.new();detailScroll.AutomaticCanvasSize=Enum.AutomaticSize.Y;detailScroll.Parent=panel
 local detail=Instance.new("TextBox"); detail.Size=UDim2.new(1,-9,0,0);detail.AutomaticSize=Enum.AutomaticSize.Y;detail.BackgroundTransparency=1; detail.TextColor3=Color3.fromRGB(220,220,220); detail.TextSize=13; detail.TextWrapped=true; detail.TextXAlignment=Enum.TextXAlignment.Left; detail.TextYAlignment=Enum.TextYAlignment.Top;detail.TextEditable=false;detail.ClearTextOnFocus=false;detail.MultiLine=true; detail.Text="Observer mode required. Select a recorded event to focus its location."; detail.Parent=detailScroll
@@ -182,8 +182,8 @@ otherButton.Activated:Connect(function() if selectedRow then focusPerson(selecte
 meetingButton.Activated:Connect(function()
  local r=selectedRow
  if not r or not authorized() then return end
- if type(r.attempt)~="string" or #r.attempt>80 then detail.Text=selectedDetail(r).."\nNo searchable event identifier.";return end
- recordsMode=false;biographiesMode=false;decisionsMode=false;records.Text="Records";filter=r.attempt;search.Text=filter;lastPage=nil;request(nil)
+ if type(r.attempt)~="string" or #r.attempt>79 then detail.Text=selectedDetail(r).."\nNo searchable event identifier.";return end
+ recordsMode=false;biographiesMode=false;decisionsMode=false;records.Text="Records";filter="="..r.attempt;search.Text=filter;lastPage=nil;request(nil)
 end)
 local close=button(frame,"X",4,2,28,26); close.Activated:Connect(function() frame.Visible=false end)
 local function canShowNotice()
@@ -211,6 +211,18 @@ records.Activated:Connect(function()
  selectedRow=nil;focusRequestId+=1;detail.Text="Select a retained record.";lastPage=nil
  for _,child in ipairs(list:GetChildren()) do if child:IsA("TextButton") then child:Destroy() end end;request(nil)
 end)
+for index,name in ipairs({"All events","Meetings","Speech","Decisions","People"}) do
+ local tab=button(panel,name,6+(index-1)*114,35,110,26)
+ tab.Activated:Connect(function()
+  if not authorized() then return end
+  recordsMode=false;decisionsMode=index==4;biographiesMode=index==5
+  records.Text=decisionsMode and "Events" or biographiesMode and "Decisions" or "Records"
+  filter=index==2 and "!meeting" or index==3 and "!talk" or ""
+  search.Text=filter;lastPage=nil;selectedRow=nil;focusRequestId+=1
+  detail.Text=index==2 and "Select a meeting, then Related events to read its contributions and outcome." or "Select a record."
+  list.CanvasPosition=Vector2.zero;request(nil)
+ end)
+end
 latest.Activated:Connect(function() request(nil) end)
 older.Activated:Connect(function() if not pending and lastPage and lastPage.more and #lastPage.rows>0 then request(lastPage.rows[#lastPage.rows].id) end end)
 find.Activated:Connect(function() filter=string.sub(search.Text,1,80); request(nil) end)

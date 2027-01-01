@@ -13,6 +13,7 @@ parser=ET.XMLParser(huge_tree=True,resolve_entities=False)
 # Explicit additions only. Existing non-script structure and all existing source
 # entries must still match the verified release; unknown files remain errors.
 new_modules={
+    'ReplicatedStorage/Shared/HeelKawnHeartwood',
     'ReplicatedStorage/Shared/HeelKawnMaterials',
     'ReplicatedStorage/Shared/HeelKawnArchitectureKit',
     'ReplicatedStorage/Shared/HeelKawnSimulationLedger',
@@ -127,7 +128,7 @@ paths=set(meta['launch_sha256'])|{place.name,'REBUILD_CURRENT.py','PROMOTE_CANDI
 paths.update({'WideTerrain/Fresh371.zlib','material_maps.json'})
 paths.update('Complete_Embedded_Source/'+key+'.luau' for key in new_modules)
 launch={k:sha((base/k).read_bytes()) if (base/k).is_file() else sha((base.parent/k).read_bytes()) for k in sorted(paths)}
-meta.update(development_revision="HK379",correspondence=corr,native_verified=False,prior_manifest='MANIFEST_UNIFIED.json',
+meta.update(development_revision="HeelKawn Build 0.3",correspondence=corr,native_verified=False,prior_manifest='MANIFEST_UNIFIED.json',
     candidate_place=place.name,candidate_sha256=sha(output),source_sha256=hashes,launch_sha256=launch)
 out_manifest.write_bytes(json.dumps(meta,indent=2).encode())
 print(f'HK{corr}',len(items),'scripts,',len(terrain['pages']),'terrain pages,',len(paths),'release files ->',place.name)
