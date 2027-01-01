@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.22
+
+Sight range now changes with daylight and weather. Wolves pursue a last seen position for up to 14 seconds. Deer can revisit productive grazing and avoid recent danger. Young, exhausted or thirsty animals have shorter strides, as do animals crossing ice or moving in storms. Short-term wildlife memories reset on reload. These are game balance choices. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.21
 
 The inspector separates a site assignment from observed entries, departures, covered occupancy, completed bed rests, cooking and storage transfers. Home counts follow the current site. Body replacement, reload and large position jumps establish a fresh observation. These are site boundary observations, not proof of door traversal. Release integrity only. Gameplay review remains with Richard.

@@ -421349,7 +421349,7 @@ function LandWorks.inspectObject(node)
         if not cur or cur==Workspace then break end
         local wildlifeId=cur:GetAttribute("WildlifeId")
         if wildlifeId then
-            local lines={}; add(lines,"Behavior",cur:GetAttribute("Behavior")); add(lines,"Habitat",cur:GetAttribute("Habitat")); add(lines,"Sex",cur:GetAttribute("Sex"))
+            local lines={}; add(lines,"Behavior",cur:GetAttribute("Behavior")); add(lines,"Habitat",cur:GetAttribute("Habitat")); add(lines,"Sight range (studs)",cur:GetAttribute("SightRange")); add(lines,"Sex",cur:GetAttribute("Sex"))
             add(lines,"Age (seconds)",math.floor(cur:GetAttribute("AgeSeconds") or 0)); add(lines,"Energy",math.floor(cur:GetAttribute("Energy") or 0).."%"); add(lines,"Hydration",math.floor(cur:GetAttribute("Hydration") or 0).."%")
             return cur.Name.." #"..wildlifeId,table.concat(lines,"\n")
         end
@@ -421538,6 +421538,13 @@ function HKDiag.startWildlife()
   local delta=to-from
   return delta.Magnitude<.01 or not Workspace:Raycast(from+Vector3.new(0,1.5,0),delta,sight)
  end
+ local function sightRange(a)
+  local phase=Survival.dayPhaseAt(simTick)
+  local night=phase<.25 or phase>=.75
+  local distance=night and (a.kind=="Wolf" and 38 or 28) or 46
+  if currentWeather=="storm" then distance*=.65 elseif currentWeather=="rain" then distance*=.85 end
+  return math.max(18,distance)
+ end
  local function nearby(a,range,now)
   local threat,prey,herd; local td,pd,hd=range,range,range
   local alarm,ally,adult
@@ -421600,10 +421607,13 @@ function HKDiag.startWildlife()
      if b~=a and alive(b) then
       local d=(b.pos-p).Magnitude
       if b.kind==a.kind and d<15 then crowd=crowd+1 end
-      if a.kind=="Wolf" and b.kind=="Deer" and d<=35 and (not preyDistance or d<preyDistance) and terrainVisible(p,b.pos) then preyDistance=d end
+      if a.kind=="Wolf" and b.kind=="Deer" and d<=35 and (not preyDistance or d<preyDistance) and (b.pos-a.pos).Magnitude<=a.sightRange and sees(a.pos,b.pos) and sees(p,b.pos) then preyDistance=d end
      end
     end
     local score=ecology.siteScore(mode,{land=true,rise=rise,distance=radius,water=mode=="SeekWater" and nearWater(p),forage=forageAvailable(p,material,now),crowd=crowd,material=material,preyDistance=preyDistance})
+    if score and a.danger and now<a.dangerUntil then
+     score-=math.max(0,22-flat(a.danger-p).Magnitude)*.8
+    end
     if score and (not bestScore or score>bestScore) then best,bestScore=p,score end
    end
   end
@@ -421619,6 +421629,22 @@ function HKDiag.startWildlife()
  local function migrationDirection(a,mode,now)
   if a.goalMode~=mode then a.goal=nil; a.goalMode=mode; a.surveyAfter=0 end
   if a.goal and ((flat(a.goal-a.pos)).Magnitude<3 or now>=(a.goalUntil or 0)) then a.goal=nil end
+  -- A remembered position is only a destination. Food and prey must
+  -- still be found by the animal on arrival.
+  if not a.goal and mode=="SeekPrey" and a.lastPrey then
+   if now-a.preyAt<14 and flat(a.lastPrey-a.pos).Magnitude>=3 then
+    a.goal=a.lastPrey;a.goalUntil=a.preyAt+14
+   end
+   a.lastPrey=nil
+  end
+  if not a.goal and mode=="SeekForage" and a.pasture then
+   local dist=flat(a.pasture-a.pos).Magnitude
+   if dist>5 and dist<78 and now-a.grazedAt<120
+    and (not a.danger or now>=a.dangerUntil or flat(a.pasture-a.danger).Magnitude>22) then
+    a.goal=a.pasture;a.goalUntil=now+28
+   end
+   a.pasture=nil
+  end
   if not a.goal and mode=="SeekWater" and a.lastWater then
    if ecology.waterGoal(flat(a.lastWater-a.pos).Magnitude,now-a.waterAt) then
     a.goal=a.lastWater; a.goalUntil=now+40
@@ -422023,7 +422049,10 @@ function HKDiag.startWildlife()
     local a=animals[index]
     if alive(a) then
     a.age=a.age+dt; a.cooldown=math.max(0,a.cooldown-dt); a.breedCooldown=math.max(0,a.breedCooldown-dt)
-    local threat,threatDistance,prey,preyDistance,herd,herdDistance,crowd,ally=nearby(a,46,now)
+    a.sightRange=sightRange(a)
+    local threat,threatDistance,prey,preyDistance,herd,herdDistance,crowd,ally=nearby(a,a.sightRange,now)
+    if prey then a.lastPrey=prey.pos;a.preyAt=now end
+    if threat and threatDistance<=23 then a.danger=threat;a.dangerUntil=now+35 end
     local material=localMaterial(a.pos)
     local water=nearWater(a.pos)
     if water then a.lastWater=a.pos; a.waterAt=now end
@@ -422050,7 +422079,9 @@ function HKDiag.startWildlife()
     elseif mode=="Drink" then
      if water then a.hydration=math.min(100,a.hydration+dt*6) end
     elseif mode=="Graze" then
-     a.energy=math.min(100,a.energy+graze(a.pos,dt,material,now))
+     local eaten=graze(a.pos,dt,material,now)
+     a.energy=math.min(100,a.energy+eaten)
+     if eaten>0 and available-eaten>2 then a.pasture=a.pos;a.grazedAt=now end
     elseif mode=="Hunt" and prey and alive(prey) then
      if preyDistance<=ecology.PREY_CONTACT then
       if predatorMeal(a,prey) then deerCount=deerCount-1 end
@@ -422072,9 +422103,14 @@ function HKDiag.startWildlife()
     elseif mode=="Patrol" then direction=wander(a,now) end
     if a.kind=="Wolf" and (mode=="Patrol" or mode=="SeekPrey") and HKDiag.town and HKDiag.town.life then
      local path=HKDiag.town.life.wild(a,simTick,terrainVisible)
-     if path then direction=flat(path) end
+     if path and not a.goal then direction=flat(path) end
     end
     local stride=ecology.stride(mode,a.speed,dt)
+    local footing=(material=="Ice" or material=="Glacier") and .75 or currentWeather=="storm" and .88 or 1
+    stride*=footing*(.72+.28*math.min(1,a.age/90))
+    if mode=="Hunt" or mode=="Flee" then
+     stride*=.75+.25*math.min(1,math.min(a.energy,a.hydration)/35)
+    end
     if mode=="Hunt" and prey then stride=math.min(stride,math.max(0,direction.Magnitude-2.5))
     elseif mode=="Herd" and herd then stride=math.min(stride,math.max(0,direction.Magnitude-8))
     elseif a.goal and (mode=="SeekWater" or mode=="SeekForage" or mode=="SeekPrey") then stride=math.min(stride,direction.Magnitude) end
@@ -422100,6 +422136,7 @@ function HKDiag.startWildlife()
       end
      end
     end
+    a.model:SetAttribute("SightRange",math.floor(a.sightRange))
     a.model:SetAttribute("Behavior",a.mode); a.model:SetAttribute("Habitat",a.habitat)
     a.model:SetAttribute("Hydration",a.hydration); a.model:SetAttribute("Energy",math.max(0,a.energy)); a.model:SetAttribute("AgeSeconds",a.age)
     end -- still living after metabolic update
