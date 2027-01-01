@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.13
+
+The authorized inspector now includes the last ordinary elective, up to two competing priorities, needs and evidence at the decision, uncertainty, abandoned projects, expired work, bench outcomes and latest resident exchange. Reviews stay in the current session and never become speech. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.12
 
 Deer remember danger for five seconds and can react to a nearby witness. Juveniles favor nearby visible adults. Trailing wolves can flank a visible hunt. Solid walls block sightings and pack meal sharing. Added spacing and separate sprint gaits. Physical action review remains open. Release integrity only. Gameplay review remains with Richard.

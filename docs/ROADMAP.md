@@ -1,7 +1,7 @@
 # HeelKawn - All Existence
 
 <!-- tally -->
-**66 deliverables - 17 complete - 49 open** - Next up **E08**
+**66 deliverables - 18 complete - 48 open** - Next up **E08**
 <!-- /tally -->
 
 ## How to resume
@@ -50,7 +50,7 @@ The letters below refer to the three supplied notes, using the original text lin
 - [ ] O01 Open a meeting from a notification and read its ordered contributions, participants and recorded result after it ends.
 - [x] O02 Keep meeting records discoverable after ordinary events leave the recent event buffer, including after reload.
 - [ ] O03 At 5 and 15,000 ticks, test browsing routine and major events, historical locations, current participants and missing actors.
-- [ ] O04 Show observer-only contemplated choices, evidence, uncertainty and abandoned plans. Never publish private thoughts as speech.
+- [x] O04 Show observer-only contemplated choices, evidence, uncertainty and abandoned plans. Never publish private thoughts as speech.
 - [ ] O05 Ground dialogue and replies in witnessed facts and personal knowledge. Remove repeated fallback chatter and test refusal.
 - [ ] O06 Separate world fact, individual belief and later reports. Trace rumors, conflicting accounts and forgotten knowledge to their carriers.
 - [ ] O07 Distinguish observing, inhabiting and creator intervention. Test camera handover, permission loss and clean screenshot mode.
@@ -120,3 +120,4 @@ The letters below refer to the three supplied notes, using the original text lin
 - Build 0.10 (E09) - Woodworking P reserves 3 wood or collects the finished tool. L refunds a pending ticket to storage. The Taur log shows queue position. Cookhouse batches reserve two berries outside auction stock and hand completed meals to the merchant. Both queues pause without a keeper and persist between saves. Release integrity only. Gameplay review remains with Richard.
 - Build 0.11 (E10) - Added persistent opening balances, expected flows, actual custody, discrepancies and last fault. The hub exposes totals every 20 ticks. Keeper roles are distinct from resident accounts. Long-run review is still open. Release integrity only. Gameplay review remains with Richard.
 - Build 0.12 (M03) - Deer remember danger for five seconds and can react to a nearby witness. Juveniles favor nearby visible adults. Trailing wolves can flank a visible hunt. Solid walls block sightings and pack meal sharing. Added spacing and separate sprint gaits. Physical action review remains open. Release integrity only. Gameplay review remains with Richard.
+- Build 0.13 (O04) - The authorized inspector now includes the last ordinary elective, up to two competing priorities, needs and evidence at the decision, uncertainty, abandoned projects, expired work, bench outcomes and latest resident exchange. Reviews stay in the current session and never become speech. Release integrity only. Gameplay review remains with Richard.

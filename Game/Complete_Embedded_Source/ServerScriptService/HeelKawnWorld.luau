@@ -20291,6 +20291,32 @@ function Survival.considerCivic(person,traits)
  if not person.homeSite then own=own+.45 end
  return Survival.selectElective({{type="civic",weight=civic},{type="personal",weight=own}},function()return Person.Reason.random(Person.Reason.personOwner(person,"decision"))end).type=="civic"
 end
+-- Session-only decision evidence for the authorized observer inspector.
+-- Keep facts and relative priorities separate from dialogue and beliefs.
+function Survival.rememberChoice(p,options,selected)
+ if not selected then return end
+ local best,second
+ for _,d in ipairs(options) do
+  if d~=selected and type(d.weight)=="number" and d.weight>0 then
+   if not best or d.weight>best.weight then second=best;best=d
+   elseif not second or d.weight>second.weight then second=d end
+  end
+ end
+ local function label(d)
+  local place=d.counter or d.productionKind or d.technique
+  return tostring(d.type)..(type(place)=="string" and " / "..place or "")..string.format(" (%.2f)",d.weight or 0)
+ end
+ local other=best and label(best) or "No competing option"
+ if second then other..=", "..label(second) end
+ local evidence=Survival.workEvidenceScore(p,selected.type)
+ p.lastChoiceReview={
+  tick=simTick,choice=label(selected),other=other,
+  needs=string.format("Food %.0f%%, energy %.0f%%, warmth %.0f%%",100*p.needs.hunger,100*p.needs.energy,100*p.needs.warmth),
+  record=evidence==0 and "No current work score" or string.format("Firsthand work score %+.2f",evidence),
+  uncertainty=not best and "No alternative ranked" or
+   (math.abs((selected.weight or 0)-best.weight)<=.15*best.weight and "Close alternatives" or "Outcome unconfirmed")
+ }
+end
 local function pickTask(person)
  if Survival.escapePocket(person) then return end
  Survival.believedSupply(person)
@@ -20845,6 +20871,7 @@ local function pickTask(person)
   end
   if selected then HKDiag.genesis.record(person,selected.type,genesisReason or "weighted choice",simTick,desires); Survival.count("genesisDecision"); if genesisReason=="model-advised feasible choice" then Survival.count("genesisModelDecision") end end
  end
+ Survival.rememberChoice(person,desires,selected)
  Survival.noteOrdinaryAmbition(person,selected)
  if selected then
   person.task=Survival.taskFromDesire(person,selected)
@@ -24696,6 +24723,8 @@ function Survival.expireLivingTask(p)
  elseif t.approach and age<=320 and t.approach.deadline and simTick<=t.approach.deadline and (Survival.standingDeferred(p,t) or t.approach.travelTarget and Survival.recentTravelProgress(p,t.approach.travelTarget,simTick)) then return false
  elseif age<=50 or ((t.approach or kind=="furnish") and age<=90) then return false
  end
+ p.lastExpiredPlan={tick=simTick,action=kind,age=age,
+  reason=terrainWait and "Terrain service pending" or deferred and "Route computation pending" or (p.navigation and p.navigation.blocker) or "Task deadline reached"}
  if kind=="prefabFurniture" or kind=="prefabSupply" then Survival.count("prefabInterrupted"); p.prefabRetry=simTick+60 end
  if kind=="animalMaterialWork" then p.animalMaterialRetry=simTick+60 end
  if kind=="dressedStoneWork" then Survival.count("dressedStoneInterrupted");p.dressedStoneRetry=simTick+60 end
@@ -29428,6 +29457,36 @@ function LandWorks.inspectObject(node)
             add(lines,"Lineage",p.lineage)
             add(lines,"Current activity",p.task and p.task.type or "No current task")
             if p.task and p.taskStart then add(lines,"Activity ticks",math.max(0,simTick-p.taskStart)) end
+            local review=p.lastChoiceReview
+            if review then
+             add(lines,"Last elective at tick "..review.tick,review.choice)
+             add(lines,"Other priorities (relative weights)",review.other)
+             add(lines,"Conditions then",review.needs)
+             add(lines,"Evidence at selection",review.record.." / "..review.uncertainty)
+            end
+            local abandoned=p.spark and p.spark.projects
+            if abandoned then
+             for _,kind in ipairs(Person.Reason.sortedKeys(abandoned)) do
+              local q=abandoned[kind]
+              if q.status=="abandoned" then add(lines,"Abandoned / "..kind,tostring(q.reason or q.detail or "Cause not recorded")) end
+             end
+            end
+            local expired=p.lastExpiredPlan
+            if expired then
+             add(lines,"Last expired plan",tostring(expired.action).." after "..expired.age.." ticks / "..tostring(expired.reason).." at tick "..expired.tick)
+            end
+            if p.lastBenchUndertaking then
+             local bench=p.lastBenchUndertaking
+             add(lines,"Last bench visit",tostring(bench.phase).." / "..tostring(bench.reason or "No further detail"))
+            end
+            if HKDiag.sanctuaryState and p.identityKey and not p.isPlayer then
+             local a=HKDiag.sanctuaryState.accounts["resident:"..p.identityKey]
+             if a then
+              add(lines,"Personal balance",a.credit.." Taur")
+              local row=a.receipts and a.receipts[1]
+              if row then add(lines,"Latest exchange",row.summary.." at tick "..row.tick) end
+             end
+            end
             local decision=p.observedDecision; if decision then add(lines,"Last decision",tostring(decision.selected or "unknown").." / "..tostring(decision.reason or "").." (tick "..tostring(decision.tick or "?")..")") end
             local brain=p.spark and p.spark.genesis; local reflection=brain and brain.lastDecision; local result=brain and brain.lastOutcome
             if brain and brain.adjustment then add(lines,"Last change of priorities",brain.adjustment.reason.." (tick "..brain.adjustment.tick..")") end
