@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.7
+
+Rebuilt the mismatched observer scripts and fixed feed callback scope. The desktop BAT now calls UPDATE_AND_START_HEELKAWN.bat. Verified Git fetch, exit 0 on --check, 905 runtime files, one private Studio instance and local Qwen loading. An unavailable remote falls back to the integrity-checked local release. Diverged branches still stop safely.
+
 ## HeelKawn Build 0.6
 
 Personal Inventory now shows a private Taur balance and 20 recent receipts with tick, counter, inventory changes and ending balance. TEST_SANCTUARY.py passed capacity, isolation, rejection and history limit checks. The Studio handler test used a simulated customer. Native controls are tracked by E05.

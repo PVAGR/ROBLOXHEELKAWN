@@ -1,7 +1,7 @@
 # HeelKawn - All Existence
 
 <!-- tally -->
-**65 deliverables - 11 complete - 54 open** - Next up **E05**
+**66 deliverables - 12 complete - 54 open** - Next up **E05**
 <!-- /tally -->
 
 ## How to resume
@@ -29,6 +29,8 @@ The letters below refer to the three supplied notes, using the original text lin
 - [x] B05 Configure 600 daylight seconds and 300 night seconds in Config.luau. See T01 for the live clock.
 - [x] B06 Expose meeting, speech, decision, person and tick filters. Six isolated Chronicle query checks passed.
 - [x] B07 Consolidate the three note sets into this resumable register and link it from the README.
+
+- [x] B08 Run the desktop updater against GitHub, verify the local package and open the private place through a single launcher.
 
 ## 02 - Taur and the sanctuary economy - current instruction, B, C 3968-4165
 
@@ -111,3 +113,4 @@ The letters below refer to the three supplied notes, using the original text lin
 - 01 - [Build history](../DEVELOPMENT_STATUS.md), [stair probe](../Game/TEST_HEARTWOOD_STUDIO.luau), [transaction test](../Game/TEST_SANCTUARY.py). Existing tests establish the baseline. The broader campaigns remain open.
 - Build 0.5 (E01 E02) - Taur replaces the old currency label. TEST_SANCTUARY.py spends and restores a legacy balance of 17 without changing the locker. Isolated Studio sale, cooldown, JSON reload and buyback passed. 24 regressions and 905 launcher files verified. Managed player reload remains E05.
 - Build 0.6 (E03 E04) - Personal Inventory now shows a private Taur balance and 20 recent receipts with tick, counter, inventory changes and ending balance. TEST_SANCTUARY.py passed capacity, isolation, rejection and history limit checks. The Studio handler test used a simulated customer. Native controls are tracked by E05.
+- Build 0.7 (B08) - Rebuilt the mismatched observer scripts and fixed feed callback scope. The desktop BAT now calls UPDATE_AND_START_HEELKAWN.bat. Verified Git fetch, exit 0 on --check, 905 runtime files, one private Studio instance and local Qwen loading. An unavailable remote falls back to the integrity-checked local release. Diverged branches still stop safely.

@@ -1615,17 +1615,24 @@ task.defer(function()
  local stamp=Instance.new("TextLabel"); stamp.Position=UDim2.new(0,8,1,-25); stamp.Size=UDim2.new(1,-16,0,22); stamp.BackgroundTransparency=1; stamp.TextColor3=COL_TEXT_DIM; stamp.TextSize=11; stamp.TextXAlignment=Enum.TextXAlignment.Left; stamp.Text="Select an object"; stamp.Parent=detail
  local selection=nil; local lastRequest=0
  local showDecision=false; local decisionBubble=nil
- local thoughtToggle=Instance.new("TextButton"); thoughtToggle.Size=UDim2.fromOffset(195,27); thoughtToggle.Position=UDim2.fromOffset(0,-30); thoughtToggle.BackgroundColor3=COL_BTN_OBSERVER; thoughtToggle.TextColor3=COL_TEXT; thoughtToggle.TextSize=12; thoughtToggle.Text="Decision bubble: off"; thoughtToggle.Parent=group
- local function clearDecisionBubble() if decisionBubble then decisionBubble:Destroy(); decisionBubble=nil end end
- thoughtToggle.Activated:Connect(function() showDecision=not showDecision; thoughtToggle.Text=showDecision and "Decision bubble: on" or "Decision bubble: off"; if not showDecision then clearDecisionBubble() end end)
+  local thoughtToggle=Instance.new("TextButton"); thoughtToggle.Size=UDim2.fromOffset(195,27); thoughtToggle.Position=UDim2.fromOffset(0,-30); thoughtToggle.BackgroundColor3=COL_BTN_OBSERVER; thoughtToggle.TextColor3=COL_TEXT; thoughtToggle.TextSize=12; thoughtToggle.Text="Thought bubbles: off"; thoughtToggle.Parent=group
+  local function clearDecisionBubble() if decisionBubble then decisionBubble:Destroy(); decisionBubble=nil end end
+  thoughtToggle.Activated:Connect(function() showDecision=not showDecision; thoughtToggle.Text=showDecision and "Thought bubbles: on" or "Thought bubbles: off"; if not showDecision then clearDecisionBubble() end end)
  local function displayDecision(data)
   if not showDecision or player:GetAttribute("HeelKawnObserverMode")~=true or type(data.decision)~="table" or typeof(data.decisionModel)~="Instance" then clearDecisionBubble();return end
   local head=data.decisionModel:FindFirstChild("Head"); if not head or not head:IsA("BasePart") then clearDecisionBubble();return end
   if not decisionBubble or decisionBubble.Adornee~=head then
-   clearDecisionBubble(); local bubble=Instance.new("BillboardGui"); bubble.Name="ObservedDecision"; bubble.Adornee=head; bubble.Size=UDim2.fromOffset(270,66); bubble.StudsOffset=Vector3.new(0,5.5,0); bubble.MaxDistance=90; bubble.AlwaysOnTop=true; bubble.Parent=player.PlayerGui
+    clearDecisionBubble(); local bubble=Instance.new("BillboardGui"); bubble.Name="ObservedDecision"; bubble.Adornee=head; bubble.Size=UDim2.fromOffset(270,110); bubble.StudsOffset=Vector3.new(0,5.5,0); bubble.MaxDistance=90; bubble.AlwaysOnTop=true; bubble.Parent=player.PlayerGui
    local label=Instance.new("TextLabel");label.Name="Decision";label.Size=UDim2.fromScale(1,1);label.BackgroundColor3=COL_BG;label.BackgroundTransparency=.12;label.TextColor3=COL_TEXT;label.TextSize=13;label.TextWrapped=true;label.Parent=bubble;decisionBubble=bubble
   end
   decisionBubble.Decision.Text="Last decision · tick "..tostring(data.decision.tick).."\n"..tostring(data.decision.selected).." — "..tostring(data.decision.reason)
+  local aim=data.decision.intention
+  if type(aim)=="table" then
+   local extra=""
+   if type(aim.goal)=="string" and aim.goal~="" then extra=extra.."\nLast model goal: "..aim.goal end
+   if type(aim.prediction)=="string" and aim.prediction~="" then extra=extra.." — expecting "..aim.prediction end
+   if extra~="" then decisionBubble.Decision.Text=decisionBubble.Decision.Text..extra end
+  end
  end
 
  local function requestInspection()
@@ -1919,7 +1926,7 @@ task.defer(function()
  end
  worldToggle.Activated:Connect(toggleWorld)
  screenGui.Parent.HeelKawnUINavigation.Event:Connect(function(command)
-  if command=="World" then toggleWorld() elseif command=="Inspector" then detail.Visible=not detail.Visible;if detail.Visible and not selection then title.Text="World inspection";body.Text="Use Free camera in observer mode and select an object.";stamp.Text="Select an object" end elseif command=="FreeObserver" then toggle() elseif command=="DecisionBubbles" then showDecision=not showDecision;if not showDecision then clearDecisionBubble() end end
+  if command=="World" then toggleWorld() elseif command=="Inspector" then detail.Visible=not detail.Visible;if detail.Visible and not selection then title.Text="World inspection";body.Text="Use Free camera in observer mode and select an object.";stamp.Text="Select an object" end elseif command=="FreeObserver" then toggle() elseif command=="DecisionBubbles" then showDecision=not showDecision;thoughtToggle.Text=showDecision and "Thought bubbles on" or "Thought bubbles off";if not showDecision then clearDecisionBubble() end end
  end)
  civDataEvent.OnClientEvent:Connect(function(d) if type(d)=="table" and InterfacePolicy.acceptOverview(simulating,worldPanel.Visible,d.type) and InterfacePolicy.matchesOverviewRequest(overviewSession,d.requestId) then data=d; refresh() end end)
  task.spawn(function() while worldPanel.Parent do task.wait(3); worldToggle.Visible=simulating and not screenGui:GetAttribute("HUDHidden"); if not simulating or screenGui:GetAttribute("HUDHidden") then worldPanel.Visible=false; data=nil elseif worldPanel.Visible then requestOverview() end end end)

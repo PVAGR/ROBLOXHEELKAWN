@@ -180,10 +180,10 @@ placeButton.Activated:Connect(function() focusRequestId+=1;focusRecorded(selecte
 personButton.Activated:Connect(function() if selectedRow then focusPerson(selectedRow.actorIdentity) end end)
 otherButton.Activated:Connect(function() if selectedRow then focusPerson(selectedRow.otherIdentity) end end)
 meetingButton.Activated:Connect(function()
- local r=selectedRow
- if not r or not authorized() then return end
- if type(r.attempt)~="string" or #r.attempt>79 then detail.Text=selectedDetail(r).."\nNo searchable event identifier.";return end
- recordsMode=false;biographiesMode=false;decisionsMode=false;records.Text="Records";filter="="..r.attempt;search.Text=filter;lastPage=nil;request(nil)
+	local r=selectedRow
+	if not r or not authorized() then return end
+	if type(r.attempt)~="string" or #r.attempt>79 then detail.Text=selectedDetail(r).."\nNo searchable event identifier.";return end
+	recordsMode=false;biographiesMode=false;decisionsMode=false;records.Text="Records";filter="="..r.attempt;search.Text=filter;lastPage=nil;request(nil)
 end)
 local close=button(frame,"X",4,2,28,26); close.Activated:Connect(function() frame.Visible=false end)
 local function canShowNotice()
@@ -191,13 +191,54 @@ local function canShowNotice()
  return not core or (core:GetAttribute("InterfaceShowNotices")~=false and not core:GetAttribute("InterfaceModal"))
 end
 local notice=button(gui,"",0,0,620,60); notice.Name="ChronicleLatestEvent"; notice.AnchorPoint=Vector2.new(0.5,1); notice.Position=UDim2.new(.5,0,1,-80); notice.Visible=false; notice.TextTruncate=Enum.TextTruncate.None;notice.TextWrapped=true;notice.TextSize=15;notice.TextYAlignment=Enum.TextYAlignment.Center;notice.TextXAlignment=Enum.TextXAlignment.Center
+-- Living feed: chronological WorldBox-style notices for ordinary and significant events.
+local feed=Instance.new("ScrollingFrame"); feed.Name="LivingFeed"; feed.AnchorPoint=Vector2.new(0.5,1); feed.Position=UDim2.new(.5,0,1,-80); feed.Size=UDim2.new(.94,0,0,150); feed.BackgroundTransparency=1; feed.ScrollBarThickness=3; feed.CanvasSize=UDim2.new(); feed.AutomaticCanvasSize=Enum.AutomaticSize.Y; feed.ScrollingDirection=Enum.ScrollingDirection.Y; feed.BorderSizePixel=0; feed.Visible=false; feed.Parent=gui
+local maxFeed=Instance.new("UISizeConstraint");maxFeed.MaxSize=Vector2.new(620,190);maxFeed.Parent=feed
+local feedLayout=Instance.new("UIListLayout"); feedLayout.Padding=UDim.new(0,2); feedLayout.SortOrder=Enum.SortOrder.LayoutOrder; feedLayout.Parent=feed
+local feedHead=Instance.new("TextLabel"); feedHead.Name="FeedHead"; feedHead.Size=UDim2.new(1,0,0,18); feedHead.BackgroundTransparency=1; feedHead.TextColor3=Color3.fromRGB(255,215,130); feedHead.TextSize=13; feedHead.Font=Enum.Font.GothamBold; feedHead.TextXAlignment=Enum.TextXAlignment.Left; feedHead.Text="LATEST EVENTS"; feedHead.Parent=feed
+local feedRows={}
+local lastMeeting=0
+local function openEventRow(r)
+	if not r or not authorized() then return end
+	recordsMode=false;biographiesMode=false;decisionsMode=false; records.Text="Records"
+	panel.Visible=true;scroll.Visible=false;mode.Text="Raw log"
+	frame.Visible=true;notice.Visible=false;feed.Visible=false;lastPage=nil
+	if r.category=="meeting" and type(r.attempt)=="string" and #r.attempt<=79 then
+		filter="="..r.attempt; search.Text=filter
+	else filter=""; search.Text="" end
+	request(nil)
+	selectRow(r)
+end
 local latestEvent,noticeEvent=nil,nil
 notice.Activated:Connect(function()
- if not authorized() then return end
- recordsMode=false;biographiesMode=false;decisionsMode=false; records.Text="Records";filter="";search.Text="";panel.Visible=true;scroll.Visible=false;mode.Text="Raw log";frame.Visible=true;notice.Visible=false;lastPage=nil;request(nil)
- local r=noticeEvent
- if r then selectRow(r) end
+	if not authorized() then return end
+	local r=noticeEvent or (feedRows[1] and feedRows[1].rowData)
+	openEventRow(r)
 end)
+local function rebuildFeed(data)
+	for _,child in ipairs(feed:GetChildren()) do if child:IsA("TextButton") then child:Destroy() end end
+	feedRows={}
+	local rows=table.clone(data.rows or {})
+ if noticeEvent and noticeEvent.category=="meeting" then
+  local found=false
+  for i=1,math.min(8,#rows) do if rows[i].id==noticeEvent.id then found=true end end
+  if not found then table.insert(rows,1,noticeEvent) end
+ end
+	for index=1,math.min(8,#rows) do
+		local r=rows[index]
+		local row=Instance.new("TextButton"); row.Size=UDim2.new(1,-4,0,38); row.BackgroundColor3=Color3.fromRGB(25,25,32); row.Text=""; row.LayoutOrder=index; row.Parent=feed
+		local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(0,6); c.Parent=row
+		local badge=Instance.new("TextLabel"); badge.Name="Badge"; badge.Size=UDim2.new(0,74,1,0); badge.BackgroundTransparency=1; badge.TextColor3=r.category=="meeting" and Color3.fromRGB(255,180,80) or Color3.fromRGB(140,160,180); badge.TextSize=11; badge.Font=Enum.Font.GothamBold; badge.TextXAlignment=Enum.TextXAlignment.Left; badge.Text=(r.category=="meeting" and "MEETING" or string.upper(tostring(r.category or "event"))):sub(1,10); badge.Parent=row
+		local body=Instance.new("TextLabel"); body.Name="Body"; body.Position=UDim2.new(0,78,0,2); body.Size=UDim2.new(1,-82,1,-4); body.BackgroundTransparency=1; body.TextColor3=Color3.fromRGB(235,235,235); body.TextSize=12; body.TextWrapped=true; body.TextXAlignment=Enum.TextXAlignment.Left; body.TextYAlignment=Enum.TextYAlignment.Center; body.Text="Tick "..tostring(r.tick or 0).." | "..string.sub(tostring(r.text or ""),1,110); body.Parent=row
+		row.Activated:Connect(function() openEventRow(r) end)
+		feedRows[#feedRows+1]={row=row,rowData=r,meeting=r.category=="meeting"}
+		if r.category=="meeting" and r.id>lastMeeting then
+			lastMeeting=r.id
+			task.spawn(function() for i=1,4 do row.BackgroundColor3=Color3.fromRGB(70,50,20); task.wait(.12); row.BackgroundColor3=Color3.fromRGB(25,25,32); task.wait(.12) end end)
+		end
+	end
+	feedHead.Text="LATEST EVENTS ("..math.min(8,#rows).." shown)"
+end
 mode.Activated:Connect(function()
  panel.Visible=not panel.Visible; scroll.Visible=not panel.Visible; mode.Text=panel.Visible and "Raw log" or "History"
  if panel.Visible then request(nil) else content.Text=table.concat(lines,"\n"):sub(-90000); header.Text="RAW LOG: "..#lines.." retained lines" end
@@ -232,7 +273,7 @@ local function render(data)
  lastPage=data; header.Text=decisionsMode and ("OBSERVED DECISIONS | "..data.retained.." retained") or biographiesMode and ("HEELKAWNIAN PEOPLE | "..data.retained.." biographies") or recordsMode and ("HEELKAWNIAN RECORDS | "..data.retained.."/"..data.capacity.." | omitted "..data.omitted) or ("CHRONICLE | "..tostring(data.retained).." retained | "..tostring(data.evicted or 0).." older omitted")
  for _,child in ipairs(list:GetChildren()) do if child:IsA("TextButton") then child:Destroy() end end
  for index,row in ipairs(data.rows or {}) do
-  local r=row; local b=button(list,"",0,0,1,45); b.LayoutOrder=index; b.Size=UDim2.new(1,-8,0,biographiesMode and 130 or recordsMode and 72 or 45); b.TextWrapped=true; b.TextXAlignment=Enum.TextXAlignment.Left
+  local r=row; local b=button(list,"",0,0,1,45); b.LayoutOrder=filter:sub(1,1)=="=" and -index or index; b.Size=UDim2.new(1,-8,0,biographiesMode and 130 or recordsMode and 72 or 45); b.TextWrapped=true; b.TextXAlignment=Enum.TextXAlignment.Left
   local state=r.success==true and "Completed" or r.success==false and "Ended / failed" or "Recorded"
   b.Text="Tick "..tostring(r.tick).." | "..tostring(r.category or "event").." / "..state.." | "..r.text
   b.Activated:Connect(function() selectRow(r)
@@ -244,27 +285,29 @@ end
 civ.OnClientEvent:Connect(function(data)
  if not pending or type(data)~="table" or data.type~=historyMode() or not authorized() or data.requestId~=requestId or data.before~=before or data.search~=filter then return end
  pending=false
- if data.type=="chroniclePage" and before==nil and filter=="" then
-  local r=data.rows and data.rows[1]
-  if r and (not latestEvent or r.id>latestEvent.id) then
-   local previous=latestEvent and latestEvent.id or 0
-   local preferred=r
-   for _,row in ipairs(data.rows) do if row.id>previous and row.category=="meeting" then preferred=row;break end end
-   local message=preferred.text or "Recorded event";local cut=utf8.offset(message,150)
-   latestEvent=r;noticeEvent=preferred;notice.Text="Tick "..tostring(preferred.tick).." | "..(cut and message:sub(1,cut-1).." ... (click for full event)" or message);notice.Visible=not frame.Visible and canShowNotice()
-  end
- end
+	if data.type=="chroniclePage" and before==nil and filter=="" then
+		local r=data.rows and data.rows[1]
+		if r and (not latestEvent or r.id>latestEvent.id) then
+			local previous=latestEvent and latestEvent.id or 0
+			local preferred=r
+			for _,row in ipairs(data.rows) do if row.id>previous and row.category=="meeting" then preferred=row;break end end
+			local message=preferred.text or "Recorded event";local cut=utf8.offset(message,150)
+			latestEvent=r;noticeEvent=preferred;notice.Text="Tick "..tostring(preferred.tick).." | "..(cut and message:sub(1,cut-1).." ... (click for full event)" or message)
+		end
+		rebuildFeed(data)
+		feed.Visible=not frame.Visible and authorized() and canShowNotice()
+	end
  if panel.Visible and frame.Visible then render(data) end
 end)
-scroll.Visible=false; header.Text="LIVING CHRONICLE"; local function toggle() frame.Visible=not frame.Visible; notice.Visible=false; if frame.Visible then if panel.Visible then request(nil) else content.Text=table.concat(lines,"\n"):sub(-90000) end end end
+scroll.Visible=false; header.Text="LIVING CHRONICLE"; local function toggle() frame.Visible=not frame.Visible; feed.Visible=false;notice.Visible=false; if frame.Visible then if panel.Visible then request(nil) else content.Text=table.concat(lines,"\n"):sub(-90000) end end end
 btn.Activated:Connect(toggle)
 task.spawn(function() local nav=gui.Parent:WaitForChild("HeelKawnUINavigation",60);if nav then nav.Event:Connect(function(command) if command=="Chronicle" then toggle() end end) end end)
-player:GetAttributeChangedSignal("HeelKawnObserverMode"):Connect(function() if not authorized() then requestId+=1; pending=false; focusRequestId+=1;selectedRow=nil;notice.Visible=false;latestEvent=nil;noticeEvent=nil;lastPage=nil;lines={};content.Text=""; for _,child in ipairs(list:GetChildren()) do if child:IsA("TextButton") then child:Destroy() end end; detail.Text="Enter Observer Mode to read factual history." elseif frame.Visible and panel.Visible then request(nil) end end)
+player:GetAttributeChangedSignal("HeelKawnObserverMode"):Connect(function() if not authorized() then requestId+=1; pending=false; focusRequestId+=1;selectedRow=nil;notice.Visible=false;feed.Visible=false;feedRows={};lastMeeting=0;for _,v in ipairs(feed:GetChildren()) do if v:IsA("TextButton") then v:Destroy() end end;latestEvent=nil;noticeEvent=nil;lastPage=nil;lines={};content.Text=""; for _,child in ipairs(list:GetChildren()) do if child:IsA("TextButton") then child:Destroy() end end; detail.Text="Enter Observer Mode to read factual history." elseif frame.Visible and panel.Visible then request(nil) end end)
 task.spawn(function()
- while gui.Parent do
-  task.wait(3)
-  if not canShowNotice() then notice.Visible=false elseif noticeEvent and authorized() and not frame.Visible then notice.Visible=true end
-  if not authorized() then notice.Visible=false
+	while gui.Parent do
+		task.wait(3)
+		if frame.Visible or not canShowNotice() then feed.Visible=false elseif authorized() and not frame.Visible then feed.Visible=true end
+		if not authorized() then feed.Visible=false
   elseif frame.Visible and panel.Visible then
    if pending then
     if not queued and os.clock()-lastSent>=3 then send() end

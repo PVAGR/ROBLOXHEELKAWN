@@ -29468,7 +29468,12 @@ function LandWorks.inspectObject(node)
             local study=state.study and state.study.intent; if study then add(lines,"Learning",study.technique or study.status) end
             local known=0; for _ in pairs(p.craftKnowledge or {}) do known+=1 end; add(lines,"Known techniques",known)
             if p.homeSite or p.shelterSite then local s=p.homeSite or p.shelterSite; add(lines,"Habitat site",string.format("%.0f, %.0f | %.0fx%.0f studs",s.x,s.z,s.hx*2,s.hz*2)) end
-            return p:fullName(),table.concat(lines,"\n"),p.observedDecision,p.model
+            local dec=p.observedDecision
+            if dec then
+             local brain=p.spark and p.spark.genesis
+             if brain and type(brain.intention)=="table" then dec=table.clone(dec); dec.intention={goal=tostring(brain.intention.goal or "") , prediction=tostring(brain.intention.prediction or "") , action=tostring(brain.intention.action or "")} end
+            end
+            return p:fullName(),table.concat(lines,"\n"),dec,p.model
         end
     end
     local cur=node

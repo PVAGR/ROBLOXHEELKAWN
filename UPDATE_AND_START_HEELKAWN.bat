@@ -30,9 +30,8 @@ git fetch origin main
 if errorlevel 1 (
     echo.
     echo GitHub could not be fetched. No local files were overwritten.
-    echo If Git requested credentials, sign in with your GitHub account and retry.
-    pause
-    exit /b 3
+    echo Checking the installed build for offline play.
+    goto release_check
 )
 
 rem If this checkout already contains origin/main, preserve local work and play it.
@@ -77,7 +76,9 @@ if defined HK_STASH_REF (
     echo Restoring preserved local work...
     git stash apply --index "%HK_STASH_REF%"
     if errorlevel 1 goto stash_conflict
-    git stash drop "%HK_STASH_REF%"
+    git rev-parse --verify refs/stash | findstr /x "%HK_STASH_REF%" >nul
+    if errorlevel 1 goto stash_drop_failed
+    git stash drop "stash@{0}"
     if errorlevel 1 goto stash_drop_failed
 )
 
@@ -114,14 +115,14 @@ where py >nul 2>&1
 if not errorlevel 1 (
     py -3 -B launch_unified.py --check
     if errorlevel 1 goto integrity_failed
-    call "%REPO_ROOT%START_HEELKAWN.bat" %*
-    exit /b %ERRORLEVEL%
+    goto launch
 )
 
 where python >nul 2>&1
 if errorlevel 1 goto no_python
 python -B launch_unified.py --check
 if errorlevel 1 goto integrity_failed
+:launch
 call "%REPO_ROOT%START_HEELKAWN.bat" %*
 exit /b %ERRORLEVEL%
 
@@ -138,7 +139,8 @@ exit /b 9
 
 :integrity_failed
 echo.
-echo The pulled release failed its integrity check. HeelKawn was not started.
+echo Installed files differ from the verified release. No files were discarded.
+git status --short
 pause
 exit /b 4
 
