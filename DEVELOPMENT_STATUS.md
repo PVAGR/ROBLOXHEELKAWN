@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.18
+
+The resident inspector displays the last observed net change in carried supplies. Events and Decisions open exact identity history, including recorded conversation partners. Existing activity, relationships, interrupted plans and possessions are shown alongside it. Net changes do not infer a cause. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.17
 
 Station visits leave personal observations. Conversations can transmit them twice with source, carrier identities, trust weighting and observation time. The inspector flags different accounts. Reports stop influencing station choice at 160 ticks, never grant access and cannot reveal unknown sites. Broader rumor work remains open. Release integrity only. Gameplay review remains with Richard.

@@ -1,7 +1,7 @@
 # HeelKawn - All Existence
 
 <!-- tally -->
-**66 deliverables - 18 complete - 48 open** - Next up **E08**
+**66 deliverables - 19 complete - 47 open** - Next up **E08**
 <!-- /tally -->
 
 ## How to resume
@@ -54,7 +54,7 @@ The letters below refer to the three supplied notes, using the original text lin
 - [ ] O05 Ground dialogue and replies in witnessed facts and personal knowledge. Remove repeated fallback chatter and test refusal.
 - [ ] O06 Separate world fact, individual belief and later reports. Trace rumors, conflicting accounts and forgotten knowledge to their carriers.
 - [ ] O07 Distinguish observing, inhabiting and creator intervention. Test camera handover, permission loss and clean screenshot mode.
-- [ ] O08 Make the inspector explain current goals, interruptions, relationships, possessions and last material change with clickable evidence.
+- [x] O08 Make the inspector explain current goals, interruptions, relationships, possessions and last material change with clickable evidence.
 - [ ] O09 Test inventory, crafting, building, field book and history panels at phone and desktop sizes with keyboard, touch and controller.
 
 ## 04 - Minds and physical life - C 3517-4513, 6339-7160 and 9705-11453
@@ -125,3 +125,4 @@ The letters below refer to the three supplied notes, using the original text lin
 - Build 0.15 (O05) - Residents can discuss their own recent exchanges and bench outcomes. Recent lines are suppressed per listener, ambient repetition has a cooldown and an invitation with no fresh topic gives no bond or practice credit. Refusal review is open. Release integrity only. Gameplay review remains with Richard.
 - Build 0.16 (A06) - Nearby deer and wolves lower their heads for grazing and drinking, scan while idle and change posture in a chase. Local poses use scaled rest offsets and screen visibility. The broader art and character work remains open. Release integrity only. Gameplay review remains with Richard.
 - Build 0.17 (O06) - Station visits leave personal observations. Conversations can transmit them twice with source, carrier identities, trust weighting and observation time. The inspector flags different accounts. Reports stop influencing station choice at 160 ticks, never grant access and cannot reveal unknown sites. Broader rumor work remains open. Release integrity only. Gameplay review remains with Richard.
+- Build 0.18 (O08) - The resident inspector displays the last observed net change in carried supplies. Events and Decisions open exact identity history, including recorded conversation partners. Existing activity, relationships, interrupted plans and possessions are shown alongside it. Net changes do not infer a cause. Release integrity only. Gameplay review remains with Richard.

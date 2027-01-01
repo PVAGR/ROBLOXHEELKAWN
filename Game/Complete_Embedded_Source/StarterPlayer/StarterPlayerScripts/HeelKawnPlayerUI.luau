@@ -1676,6 +1676,25 @@ task.defer(function()
  local body=Instance.new("TextLabel"); body.Size=UDim2.new(1,-10,0,0); body.AutomaticSize=Enum.AutomaticSize.Y; body.BackgroundTransparency=1; body.TextColor3=COL_TEXT; body.Font=Enum.Font.Gotham; body.TextSize=13; body.TextWrapped=true; body.TextXAlignment=Enum.TextXAlignment.Left; body.TextYAlignment=Enum.TextYAlignment.Top; body.Parent=scroll
  local stamp=Instance.new("TextLabel"); stamp.Position=UDim2.new(0,8,1,-25); stamp.Size=UDim2.new(1,-16,0,22); stamp.BackgroundTransparency=1; stamp.TextColor3=COL_TEXT_DIM; stamp.TextSize=11; stamp.TextXAlignment=Enum.TextXAlignment.Left; stamp.Text="Select an object"; stamp.Parent=detail
  local selection=nil; local lastRequest=0
+ local historyTarget,historyKey
+ local links=Instance.new("Frame")
+ links.Parent=detail;links.BackgroundTransparency=1;links.Visible=false
+ links.Size=UDim2.fromOffset(144,24);links.Position=UDim2.new(1,-150,1,-27)
+ for index,name in ipairs({"Events","Decisions"}) do
+  local link=Instance.new("TextButton")
+  link.Text=name;link.Font=Enum.Font.GothamBold;link.TextSize=11
+  link.Size=UDim2.fromOffset(70,23);link.Position=UDim2.fromOffset(73*(index-1),0)
+  link.TextColor3=COL_TEXT;link.BackgroundColor3=COL_BTN;link.Parent=links
+  link.Activated:Connect(function()
+   if not selection or selection~=historyTarget or not historyKey then return end
+   local chronicle=screenGui.Parent:FindFirstChild("HeelKawnChronicle")
+   local open=chronicle and chronicle:FindFirstChild("InspectHistory")
+   if open then open:Fire(historyKey,index==2) end
+  end)
+ end
+ stamp:GetPropertyChangedSignal("Text"):Connect(function()
+  if not selection or selection~=historyTarget then links.Visible=false end
+ end)
  local showDecision=false; local decisionBubble=nil
   local thoughtToggle=Instance.new("TextButton"); thoughtToggle.Size=UDim2.fromOffset(195,27); thoughtToggle.Position=UDim2.fromOffset(0,-30); thoughtToggle.BackgroundColor3=COL_BTN_OBSERVER; thoughtToggle.TextColor3=COL_TEXT; thoughtToggle.TextSize=12; thoughtToggle.Text="Thought bubbles: off"; thoughtToggle.Parent=group
   local function clearDecisionBubble() if decisionBubble then decisionBubble:Destroy(); decisionBubble=nil end end
@@ -1704,7 +1723,9 @@ task.defer(function()
  civDataEvent.OnClientEvent:Connect(function(data)
   if type(data)=="table" and data.type=="inspectObject" and data.target==selection and detail.Visible then
    if scroll:GetAttribute("InspectionTargetChanged") then scroll.CanvasPosition=Vector2.zero; scroll:SetAttribute("InspectionTargetChanged",false) end
-   title.Text=tostring(data.title); body.Text=tostring(data.text); stamp.Text="Live record | tick "..tostring(data.tick); displayDecision(data)
+   historyTarget=selection;historyKey=data.identity
+   links.Visible=type(historyKey)=="string" and #historyKey>0 and #historyKey<=79
+   title.Text=tostring(data.title); body.Text=tostring(data.text); stamp.Text="Tick "..tostring(data.tick); displayDecision(data)
   end
  end)
  local free,simulating,pending=false,false,false

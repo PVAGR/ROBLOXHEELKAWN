@@ -356561,6 +356561,18 @@ local function openEventRow(r)
 	request(nil)
 	selectRow(r)
 end
+local inspectHistory=Instance.new("BindableEvent")
+inspectHistory.Name="InspectHistory";inspectHistory.Parent=gui
+inspectHistory.Event:Connect(function(key,decisions)
+ if not authorized() or type(key)~="string" or #key==0 or #key>79 then return end
+ recordsMode=false;biographiesMode=false;decisionsMode=decisions==true
+ panel.Visible=true;scroll.Visible=false;mode.Text="Raw log";records.Text="Records"
+ frame.Visible=true;notice.Visible=false;feed.Visible=false
+ lastPage=nil;selectedRow=nil;focusRequestId+=1
+ filter="#"..key;search.Text=filter;list.CanvasPosition=Vector2.zero
+ detail.Text="Loading records for this resident..."
+ request(nil)
+end)
 local latestEvent,noticeEvent=nil,nil
 notice.Activated:Connect(function()
 	if not authorized() then return end
@@ -356644,6 +356656,8 @@ local function render(data)
    if entry.outcome and entry.outcome~="" and entry.outcome~=entry.detail then table.insert(minutes,entry.outcome) end
   end
   detail.Text=table.concat(minutes,"\n")
+ elseif filter:sub(1,1)=="#" then
+  detail.Text="Select a record above to inspect this resident's history."
  end
  older.Active=data.more==true; older.AutoButtonColor=data.more==true
 end
@@ -359083,6 +359097,25 @@ task.defer(function()
  local body=Instance.new("TextLabel"); body.Size=UDim2.new(1,-10,0,0); body.AutomaticSize=Enum.AutomaticSize.Y; body.BackgroundTransparency=1; body.TextColor3=COL_TEXT; body.Font=Enum.Font.Gotham; body.TextSize=13; body.TextWrapped=true; body.TextXAlignment=Enum.TextXAlignment.Left; body.TextYAlignment=Enum.TextYAlignment.Top; body.Parent=scroll
  local stamp=Instance.new("TextLabel"); stamp.Position=UDim2.new(0,8,1,-25); stamp.Size=UDim2.new(1,-16,0,22); stamp.BackgroundTransparency=1; stamp.TextColor3=COL_TEXT_DIM; stamp.TextSize=11; stamp.TextXAlignment=Enum.TextXAlignment.Left; stamp.Text="Select an object"; stamp.Parent=detail
  local selection=nil; local lastRequest=0
+ local historyTarget,historyKey
+ local links=Instance.new("Frame")
+ links.Parent=detail;links.BackgroundTransparency=1;links.Visible=false
+ links.Size=UDim2.fromOffset(144,24);links.Position=UDim2.new(1,-150,1,-27)
+ for index,name in ipairs({"Events","Decisions"}) do
+  local link=Instance.new("TextButton")
+  link.Text=name;link.Font=Enum.Font.GothamBold;link.TextSize=11
+  link.Size=UDim2.fromOffset(70,23);link.Position=UDim2.fromOffset(73*(index-1),0)
+  link.TextColor3=COL_TEXT;link.BackgroundColor3=COL_BTN;link.Parent=links
+  link.Activated:Connect(function()
+   if not selection or selection~=historyTarget or not historyKey then return end
+   local chronicle=screenGui.Parent:FindFirstChild("HeelKawnChronicle")
+   local open=chronicle and chronicle:FindFirstChild("InspectHistory")
+   if open then open:Fire(historyKey,index==2) end
+  end)
+ end
+ stamp:GetPropertyChangedSignal("Text"):Connect(function()
+  if not selection or selection~=historyTarget then links.Visible=false end
+ end)
  local showDecision=false; local decisionBubble=nil
   local thoughtToggle=Instance.new("TextButton"); thoughtToggle.Size=UDim2.fromOffset(195,27); thoughtToggle.Position=UDim2.fromOffset(0,-30); thoughtToggle.BackgroundColor3=COL_BTN_OBSERVER; thoughtToggle.TextColor3=COL_TEXT; thoughtToggle.TextSize=12; thoughtToggle.Text="Thought bubbles: off"; thoughtToggle.Parent=group
   local function clearDecisionBubble() if decisionBubble then decisionBubble:Destroy(); decisionBubble=nil end end
@@ -359111,7 +359144,9 @@ task.defer(function()
  civDataEvent.OnClientEvent:Connect(function(data)
   if type(data)=="table" and data.type=="inspectObject" and data.target==selection and detail.Visible then
    if scroll:GetAttribute("InspectionTargetChanged") then scroll.CanvasPosition=Vector2.zero; scroll:SetAttribute("InspectionTargetChanged",false) end
-   title.Text=tostring(data.title); body.Text=tostring(data.text); stamp.Text="Live record | tick "..tostring(data.tick); displayDecision(data)
+   historyTarget=selection;historyKey=data.identity
+   links.Visible=type(historyKey)=="string" and #historyKey>0 and #historyKey<=79
+   title.Text=tostring(data.title); body.Text=tostring(data.text); stamp.Text="Tick "..tostring(data.tick); displayDecision(data)
   end
  end)
  local free,simulating,pending=false,false,false
@@ -420196,6 +420231,7 @@ local function processTick()
  if HKDiag.river then HKDiag.river.step(simTick);HKDiag.deep.step(simTick,currentWeather);HKDiag.town.step(simTick) end
 	Footpaths.process()
 
+ for _,p in ipairs(people) do if p.alive then Survival.observeMaterials(p) end end
 	-- Phase 9: Passive KP from high-skill NPCs + clear weather bonus
 	local kpGain = 0
 	for _, person in ipairs(people) do
@@ -421013,6 +421049,25 @@ function HKDiag.quickReport(asTable)
 end
 -- Read-only observer snapshot. Selection is an actual replicated instance,
 -- not arbitrary user-supplied object IDs or commands.
+-- Net inventory movement between observations. Do not infer a cause from
+-- a coincident task, or create a second event for every unit harvested.
+function Survival.observeMaterials(p)
+ if not p.inventory or not p.spark or p.isPlayer then return end
+ local last=p.observedAmounts
+ if not last then last={};p.observedAmounts=last end
+ local changes
+ for _,item in ipairs({"wood","stone","berries","food","fiber","rawhide","leather","earth","berrySeeds","treeSeeds"}) do
+  local n=p.inventory[item] or 0
+  if type(n)=="number" then
+   if last[item] and n~=last[item] then
+    changes=changes or {}
+    table.insert(changes,string.format("%+.3g %s",n-last[item],item))
+   end
+   last[item]=n
+  end
+ end
+ if changes then p.spark.lastMaterialObservation={tick=simTick,summary=table.concat(changes,", ")} end
+end
 function LandWorks.inspectObject(node)
     local function pct(v) return tostring(math.floor(math.clamp(tonumber(v) or 0,0,1)*100+0.5)).."%" end
     local function add(lines,k,v) if v~=nil then table.insert(lines,k..": "..tostring(v)) end end
@@ -421070,6 +421125,8 @@ function LandWorks.inspectObject(node)
             if turn then add(lines,"Last station turn",turn.kind.." #"..turn.id.." / waited "..turn.waited.." ticks at tick "..turn.tick) end
             local wait=p.lastStationWait
             if wait and (not turn or turn.tick<wait.tick) then add(lines,"Last queue",wait.kind.." #"..wait.id.." at tick "..wait.tick) end
+            local movement=p.spark and p.spark.lastMaterialObservation
+            if movement then add(lines,"Last net supplies at tick "..movement.tick,movement.summary) end
             local review=p.lastChoiceReview
             if review then
              add(lines,"Last elective at tick "..review.tick,review.choice)
@@ -421164,7 +421221,7 @@ function LandWorks.inspectObject(node)
              local brain=p.spark and p.spark.genesis
              if brain and type(brain.intention)=="table" then dec=table.clone(dec); dec.intention={goal=tostring(brain.intention.goal or "") , prediction=tostring(brain.intention.prediction or "") , action=tostring(brain.intention.action or "")} end
             end
-            return p:fullName(),table.concat(lines,"\n"),dec,p.model
+            return p:fullName(),table.concat(lines,"\n"),dec,p.model,p.identityKey
         end
     end
     local cur=node
@@ -423230,8 +423287,8 @@ playerActionEvent.OnServerEvent:Connect(function(player, action, ...)
         local now=os.clock(); if now-(actor.lastInspectorRequest or -100)<0.45 then return end; actor.lastInspectorRequest=now
         local node=select(1,...)
         if typeof(node)~="Instance" or not node:IsDescendantOf(Workspace) then return end
-        local title,text,decision,model=LandWorks.inspectObject(node)
-        civDataEvent:FireClient(player,{type="inspectObject",target=node,title=title,text=text,tick=simTick,decision=decision,decisionModel=model})
+        local title,text,decision,model,identity=LandWorks.inspectObject(node)
+        civDataEvent:FireClient(player,{type="inspectObject",target=node,title=title,text=text,tick=simTick,decision=decision,decisionModel=model,identity=identity})
     elseif action == "export" then
 		if HKDiag.enabled then
 			local now = os.clock()
@@ -426542,6 +426599,7 @@ end
 local function pageUnits(units,nextId,capacity,before,search,history)
  local rows={}; local more=false
  before=type(before)=="number" and before or math.huge
+ local personKey=type(search)=="string" and search:match("^#(.+)$")
  search=type(search)=="string" and string.lower(string.sub(search,1,80)) or ""
  local tickLimit=tonumber(search:match("^@(%d+)$"))
  local exact=search:match("^=(.+)$")
@@ -426557,7 +426615,8 @@ local function pageUnits(units,nextId,capacity,before,search,history)
   local outcome=type(meta.outcome)=="string" and meta.outcome or ""
   local haystack=string.lower(label.." "..tostring(v.category or "").." "..other.." "..tostring(v.subject or "").." "..tostring(meta.said or "").." "..tostring(meta.reply or "").." "..outcome.." "..tostring(meta.attempt or "").." "..tostring(meta.relatedAttempt or ""))
   local match
-  if tickLimit then match=type(v.tick)=="number" and v.tick<=tickLimit
+  if personKey then match=v.actorIdentity==personKey or meta.otherIdentity==personKey
+  elseif tickLimit then match=type(v.tick)=="number" and v.tick<=tickLimit
   elseif exact then match=string.lower(tostring(meta.attempt or ""))==exact or string.lower(tostring(meta.relatedAttempt or ""))==exact
   elseif search=="!meeting" then match=v.category=="meeting"
   elseif search=="!talk" then match=type(meta.said)=="string" and meta.said~=""

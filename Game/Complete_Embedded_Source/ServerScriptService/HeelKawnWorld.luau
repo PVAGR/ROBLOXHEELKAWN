@@ -28738,6 +28738,7 @@ local function processTick()
  if HKDiag.river then HKDiag.river.step(simTick);HKDiag.deep.step(simTick,currentWeather);HKDiag.town.step(simTick) end
 	Footpaths.process()
 
+ for _,p in ipairs(people) do if p.alive then Survival.observeMaterials(p) end end
 	-- Phase 9: Passive KP from high-skill NPCs + clear weather bonus
 	local kpGain = 0
 	for _, person in ipairs(people) do
@@ -29555,6 +29556,25 @@ function HKDiag.quickReport(asTable)
 end
 -- Read-only observer snapshot. Selection is an actual replicated instance,
 -- not arbitrary user-supplied object IDs or commands.
+-- Net inventory movement between observations. Do not infer a cause from
+-- a coincident task, or create a second event for every unit harvested.
+function Survival.observeMaterials(p)
+ if not p.inventory or not p.spark or p.isPlayer then return end
+ local last=p.observedAmounts
+ if not last then last={};p.observedAmounts=last end
+ local changes
+ for _,item in ipairs({"wood","stone","berries","food","fiber","rawhide","leather","earth","berrySeeds","treeSeeds"}) do
+  local n=p.inventory[item] or 0
+  if type(n)=="number" then
+   if last[item] and n~=last[item] then
+    changes=changes or {}
+    table.insert(changes,string.format("%+.3g %s",n-last[item],item))
+   end
+   last[item]=n
+  end
+ end
+ if changes then p.spark.lastMaterialObservation={tick=simTick,summary=table.concat(changes,", ")} end
+end
 function LandWorks.inspectObject(node)
     local function pct(v) return tostring(math.floor(math.clamp(tonumber(v) or 0,0,1)*100+0.5)).."%" end
     local function add(lines,k,v) if v~=nil then table.insert(lines,k..": "..tostring(v)) end end
@@ -29612,6 +29632,8 @@ function LandWorks.inspectObject(node)
             if turn then add(lines,"Last station turn",turn.kind.." #"..turn.id.." / waited "..turn.waited.." ticks at tick "..turn.tick) end
             local wait=p.lastStationWait
             if wait and (not turn or turn.tick<wait.tick) then add(lines,"Last queue",wait.kind.." #"..wait.id.." at tick "..wait.tick) end
+            local movement=p.spark and p.spark.lastMaterialObservation
+            if movement then add(lines,"Last net supplies at tick "..movement.tick,movement.summary) end
             local review=p.lastChoiceReview
             if review then
              add(lines,"Last elective at tick "..review.tick,review.choice)
@@ -29706,7 +29728,7 @@ function LandWorks.inspectObject(node)
              local brain=p.spark and p.spark.genesis
              if brain and type(brain.intention)=="table" then dec=table.clone(dec); dec.intention={goal=tostring(brain.intention.goal or "") , prediction=tostring(brain.intention.prediction or "") , action=tostring(brain.intention.action or "")} end
             end
-            return p:fullName(),table.concat(lines,"\n"),dec,p.model
+            return p:fullName(),table.concat(lines,"\n"),dec,p.model,p.identityKey
         end
     end
     local cur=node
@@ -31772,8 +31794,8 @@ playerActionEvent.OnServerEvent:Connect(function(player, action, ...)
         local now=os.clock(); if now-(actor.lastInspectorRequest or -100)<0.45 then return end; actor.lastInspectorRequest=now
         local node=select(1,...)
         if typeof(node)~="Instance" or not node:IsDescendantOf(Workspace) then return end
-        local title,text,decision,model=LandWorks.inspectObject(node)
-        civDataEvent:FireClient(player,{type="inspectObject",target=node,title=title,text=text,tick=simTick,decision=decision,decisionModel=model})
+        local title,text,decision,model,identity=LandWorks.inspectObject(node)
+        civDataEvent:FireClient(player,{type="inspectObject",target=node,title=title,text=text,tick=simTick,decision=decision,decisionModel=model,identity=identity})
     elseif action == "export" then
 		if HKDiag.enabled then
 			local now = os.clock()

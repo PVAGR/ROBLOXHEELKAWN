@@ -209,6 +209,18 @@ local function openEventRow(r)
 	request(nil)
 	selectRow(r)
 end
+local inspectHistory=Instance.new("BindableEvent")
+inspectHistory.Name="InspectHistory";inspectHistory.Parent=gui
+inspectHistory.Event:Connect(function(key,decisions)
+ if not authorized() or type(key)~="string" or #key==0 or #key>79 then return end
+ recordsMode=false;biographiesMode=false;decisionsMode=decisions==true
+ panel.Visible=true;scroll.Visible=false;mode.Text="Raw log";records.Text="Records"
+ frame.Visible=true;notice.Visible=false;feed.Visible=false
+ lastPage=nil;selectedRow=nil;focusRequestId+=1
+ filter="#"..key;search.Text=filter;list.CanvasPosition=Vector2.zero
+ detail.Text="Loading records for this resident..."
+ request(nil)
+end)
 local latestEvent,noticeEvent=nil,nil
 notice.Activated:Connect(function()
 	if not authorized() then return end
@@ -292,6 +304,8 @@ local function render(data)
    if entry.outcome and entry.outcome~="" and entry.outcome~=entry.detail then table.insert(minutes,entry.outcome) end
   end
   detail.Text=table.concat(minutes,"\n")
+ elseif filter:sub(1,1)=="#" then
+  detail.Text="Select a record above to inspect this resident's history."
  end
  older.Active=data.more==true; older.AutoButtonColor=data.more==true
 end

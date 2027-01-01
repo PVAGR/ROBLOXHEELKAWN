@@ -275,6 +275,7 @@ end
 local function pageUnits(units,nextId,capacity,before,search,history)
  local rows={}; local more=false
  before=type(before)=="number" and before or math.huge
+ local personKey=type(search)=="string" and search:match("^#(.+)$")
  search=type(search)=="string" and string.lower(string.sub(search,1,80)) or ""
  local tickLimit=tonumber(search:match("^@(%d+)$"))
  local exact=search:match("^=(.+)$")
@@ -290,7 +291,8 @@ local function pageUnits(units,nextId,capacity,before,search,history)
   local outcome=type(meta.outcome)=="string" and meta.outcome or ""
   local haystack=string.lower(label.." "..tostring(v.category or "").." "..other.." "..tostring(v.subject or "").." "..tostring(meta.said or "").." "..tostring(meta.reply or "").." "..outcome.." "..tostring(meta.attempt or "").." "..tostring(meta.relatedAttempt or ""))
   local match
-  if tickLimit then match=type(v.tick)=="number" and v.tick<=tickLimit
+  if personKey then match=v.actorIdentity==personKey or meta.otherIdentity==personKey
+  elseif tickLimit then match=type(v.tick)=="number" and v.tick<=tickLimit
   elseif exact then match=string.lower(tostring(meta.attempt or ""))==exact or string.lower(tostring(meta.relatedAttempt or ""))==exact
   elseif search=="!meeting" then match=v.category=="meeting"
   elseif search=="!talk" then match=type(meta.said)=="string" and meta.said~=""
