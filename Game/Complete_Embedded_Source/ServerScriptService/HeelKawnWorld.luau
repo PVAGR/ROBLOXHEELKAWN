@@ -19190,6 +19190,49 @@ end
 -- Queue only after physical arrival. A ticket never owns materials or grants
 -- permission to craft. Replaced bodies, abandoned tasks and old stations
 -- cannot hold a turn. Each active cook rotates after a single portion.
+-- One firsthand observation or attributed report per source and site.
+-- Never use an account to unlock an unknown station or authorize access.
+function Survival.stationAccount(p,c,busy,source,heard)
+ local spark=p:sparkState()
+ local rows=spark.stationAccounts or {}
+ spark.stationAccounts=rows
+ local origin=heard and heard.origin or p.identityKey
+ if not origin or not p.identityKey then return end
+ if heard then
+  if origin==p.identityKey or heard.hops>=2 or not heard.epoch or table.find(heard.chain,p.identityKey) then return end
+ elseif not c or not Construction.validIncarnation(c.incarnation) then return end
+ local tick=heard and heard.tick or simTick
+ local id=heard and heard.id or c.id
+ local epoch=heard and heard.epoch or c.incarnation
+ for i=#rows,1,-1 do
+  local old=rows[i]
+  if simTick-old.tick>480 then
+   table.remove(rows,i)
+  elseif old.id==id and old.epoch==epoch and old.origin==origin then
+   if old.tick>=tick then return end
+   table.remove(rows,i)
+  end
+ end
+ local chain=heard and table.clone(heard.chain) or {}
+ table.insert(chain,p.identityKey)
+ local trust=source and Person.relationshipFor(p,source)
+ table.insert(rows,1,{id=id,epoch=epoch,kind=heard and heard.kind or c.type,
+  origin=origin,who=heard and heard.who or p:fullName(),chain=chain,
+  tick=tick,received=simTick,busy=busy,hops=#chain-1,
+  confidence=heard and heard.confidence*math.clamp((trust and trust.trust or 50)/100,.2,.9) or 1})
+ if #rows>8 then table.remove(rows) end
+end
+function Survival.stationBelief(p,c)
+ local score,total=0,0
+ for _,r in ipairs(p.spark and p.spark.stationAccounts or {}) do
+  if r.id==c.id and r.epoch==c.incarnation and simTick-r.tick<160 then
+   local w=r.confidence*math.clamp(1-(simTick-r.tick)/160,0,1)
+   score+=w*(r.busy and 1 or -1)
+   total+=w
+  end
+ end
+ return math.clamp(score/math.max(1,total),-1,1)
+end
 Survival.stationTurns=setmetatable({},{__mode="k"})
 function Survival.stationTurn(p,t,c)
  local reach=c.type=="hearth" and 7 or 9
@@ -19217,9 +19260,11 @@ function Survival.stationTurn(p,t,c)
  here.tick=simTick
  if q.used~=simTick and q.line[1]==here then
   table.remove(q.line,1);q.used=simTick
+  Survival.stationAccount(p,c,simTick>here.since)
   p.lastStationTurn={id=c.id,kind=c.type,tick=simTick,waited=simTick-here.since}
   return true
  end
+ if here.since==simTick then Survival.stationAccount(p,c,true) end
  p.lastStationWait={id=c.id,incarnation=c.incarnation,tick=simTick,kind=c.type}
  Survival.routeStop(p)
  return false
@@ -19242,11 +19287,8 @@ function Survival.productionStation(p,kind,maxDistance)
   local w=Survival.workshop;local ref=w and w.rows and w.rows[6];local extra=w and w.expansion and w.rows and w.rows[7]
   local dedicated=kind=="workbench" and ((ref and ref.id==c.id and ref.incarnation==c.incarnation) or (extra and extra.id==c.id and extra.incarnation==c.incarnation))
   local bonus=dedicated and (currentWeather=="rain" or currentWeather=="storm") and 14 or dedicated and 10 or 6
-  local wait=p.lastStationWait
-  local congestion=0
-  if wait and wait.id==c.id and wait.incarnation==c.incarnation then
-   congestion=12*math.clamp(1-(simTick-wait.tick)/160,0,1)
-  end
+  local belief=Survival.stationBelief(p,c)
+  local congestion=belief*(belief>0 and 12 or 3)
   if d+congestion>score+bonus then return end
   local merit=d+congestion-(Survival.productionCover(p,c) and bonus or 0)
   if merit<score or merit==score and best and c.id<best.id then best,score=c,merit end
@@ -21683,6 +21725,14 @@ function Survival.socialTopic(p,respondingTo,listener)
  -- Speak from the person's own recorded circumstances, not the global world state.
  local spark=p.spark or {}; local history=spark.conversationTopics or {}
  local topics={}
+ for _,r in ipairs(spark.stationAccounts or {}) do
+  if listener and r.hops<2 and simTick-r.tick<160 and not table.find(r.chain,listener.identityKey) then
+   local what=r.busy and "had to wait at the " or "got a turn straight away at the "
+   local who=r.hops==0 and "I " or ("I heard "..r.who.." ")
+   table.insert(topics,{kind="station",message=who..what..r.kind..".",priority=8,evidence=r})
+   break
+  end
+ end
  local a=HKDiag.sanctuaryState and p.identityKey and HKDiag.sanctuaryState.accounts["resident:"..p.identityKey]
  local receipt=a and a.receipts and a.receipts[1]
  if receipt and simTick>=receipt.tick and simTick-receipt.tick<=300 then
@@ -21783,6 +21833,8 @@ function Survival.socialRespond(p,t)
   end
  end
  for _,rel in ipairs({ar,br}) do rel.bond=math.min(100,(rel.bond or 0)+(Config.NPC_CHAT_BOND_GAIN or .3)); rel.lastConversationTick=simTick end
+ if ak=="station" then Survival.stationAccount(p,nil,ae.busy,a,ae) end
+ if bk=="station" then Survival.stationAccount(a,nil,be.busy,p,be) end
  a:addChat(simTick,p:fullName(),bm); p:addChat(simTick,a:fullName(),am)
  local pos=a.model.PrimaryPart.Position
  WorldMemory.storeMemoryUnit({tick=simTick,type="social_conversation",category=(a.gatheringRecent and p.gatheringRecent and Survival.gatheringConversation(a,p)) and "meeting" or "social",actor=a:fullName(),actorIdentity=a.identityKey,subject=p:fullName(),description="Reciprocal conversation with "..p:fullName(),success=true,position={x=pos.X,y=pos.Y,z=pos.Z},metadata={otherName=p:fullName(),otherIdentity=p.identityKey,said=am,reply=bm,attempt=o.id,topicKind=ak,replyKind=bk,topicEvidence=ae,replyEvidence=be,outcome="Both chose to converse; no agreement or learning implied"}})
@@ -29545,6 +29597,17 @@ function LandWorks.inspectObject(node)
             add(lines,"Lineage",p.lineage)
             add(lines,"Current activity",p.task and p.task.type or "No current task")
             if p.task and p.taskStart then add(lines,"Activity ticks",math.max(0,simTick-p.taskStart)) end
+            local recent={}
+            for _,r in ipairs(p.spark and p.spark.stationAccounts or {}) do
+             local age=simTick-r.tick
+             local key=tostring(r.id).."/"..tostring(r.epoch)
+             local status=age>=160 and "Expired" or r.hops==0 and "Firsthand" or "Reported"
+             if age<160 then
+              if recent[key]~=nil and recent[key]~=r.busy then add(lines,"Different accounts",r.kind.." #"..r.id.." / conditions may have changed") end
+              recent[key]=r.busy
+             end
+             add(lines,status.." at tick "..r.tick,r.who.." / "..r.kind.." #"..r.id.." / "..(r.busy and "waited" or "immediate turn").." / "..table.concat(r.chain," > "))
+            end
             local turn=p.lastStationTurn
             if turn then add(lines,"Last station turn",turn.kind.." #"..turn.id.." / waited "..turn.waited.." ticks at tick "..turn.tick) end
             local wait=p.lastStationWait

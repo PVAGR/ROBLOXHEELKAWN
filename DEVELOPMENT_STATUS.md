@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.17
+
+Station visits leave personal observations. Conversations can transmit them twice with source, carrier identities, trust weighting and observation time. The inspector flags different accounts. Reports stop influencing station choice at 160 ticks, never grant access and cannot reveal unknown sites. Broader rumor work remains open. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.16
 
 Nearby deer and wolves lower their heads for grazing and drinking, scan while idle and change posture in a chase. Local poses use scaled rest offsets and screen visibility. The broader art and character work remains open. Release integrity only. Gameplay review remains with Richard.
