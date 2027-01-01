@@ -393077,10 +393077,8 @@ function syncResourceVisual(node,value,kind)
 end
 function bindResourceVisual(node,value,kind)
  syncResourceVisual(node,value,kind)
- local last=value.Value
  value:GetPropertyChangedSignal("Value"):Connect(function()
-  if kind=="wood" and last>0 and value.Value<=0 then HKDiag.town.veil.loss(node.Position) end
-  last=value.Value
+  if kind=="stone" and value.Value<=0 then LandWorks.hideStone(node) end
   syncResourceVisual(node,value,kind)
  end)
 end
@@ -394635,7 +394633,7 @@ function LandWorks.clearArea(pos, radius, planting)
 		for _, b in ipairs(setl.buildings or {}) do if horizontal(b.part,2) then return false,"Too close to a settlement building" end end
 	end
 	for _, list in ipairs({trees,bushes,stones}) do
-		for _, part in ipairs(list) do if horizontal(part,planting and 3 or 1) then return false,"Too close to a living or resource node" end end
+		for _, part in ipairs(list) do if not part:GetAttribute("ExhaustedStone") and horizontal(part,planting and 3 or 1) then return false,"Too close to a living or resource node" end end
 	end
 	return true
 end
@@ -394955,6 +394953,8 @@ function LandWorks.plant(person,pos)
 	if not root or (root.Position-base).Magnitude>LandWorks.reach+1 then return false,"Move closer to the planting site" end
 	local id=LandWorks.nextTree; LandWorks.nextTree+=1
 	LandWorks.spawnTree(id,base,0,0,person.name,simTick)
+ local forest=person:sparkState().forestry
+ if forest then forest.replant=math.max(0,(forest.replant or 0)-1) end
 	person.inventory.treeSeeds-=1; person.needs.energy=math.max(0,person.needs.energy-Config.TREE_PLANT_ENERGY)
 	person:gainSkill("farming",0.5)
 	LandWorks.record(person,"plantTree",{category="forestry",action="plant",treeId=id,x=base.X,y=base.Y,z=base.Z},person:fullName().." planted tree "..id)
@@ -395213,9 +395213,10 @@ function LandWorks.growForest()
 			local previous=r.age
 			r.age=math.min(400,r.age+(worldSeason=="Winter" and 12 or (currentWeather=="drought" and 15 or (currentWeather=="rain" or currentWeather=="storm") and 35 or 25)))
 			if r.age~=previous then LandWorks.resizeTree(r) end
-			if r.age>=125 then
+			if r.age>=125 and previous<400 then
 				local cap=math.min(6,math.floor(r.age/65))
-				r.part.Wood.Value=math.min(cap,r.part.Wood.Value+1)
+				local prior=previous<125 and 0 or math.floor(previous/65)
+				r.part.Wood.Value=math.min(cap,r.part.Wood.Value+math.max(0,cap-prior))
 			end
 		end
 	end
@@ -396065,7 +396066,9 @@ function Survival.commitNodeMine(p,node,tool,cost,mult)
  local before=p.inventory.stone or 0; local energy=p.needs.energy; local durability=tool and tool.durability
  local accepted=p:addItem("stone",amount)
  if accepted~=amount or p.inventory.stone~=before+amount then p.inventory.stone=before; return 0 end
+ if stock==amount then pcall(LandWorks.collapse,node,true) end
  node.Stone.Value=stock-amount
+ if stock==amount then LandWorks.hideStone(node) end
  if tool then Survival.wearArtifact(p,tool); p.needs.energy=math.max(0,energy-cost); Survival.count("toolNodeUses") end
  if not pcall(Survival.recordMiningMeasurement,p,node,tool,amount,before,stock,energy,durability,capacity,mult) then Survival.count("physicalMeasurementErrors") end
  Survival.workbenchPurposeMine(p,tool,node,amount,energy,durability,capacity,stock,mult)
@@ -398938,6 +398941,17 @@ Survival.dropLimits={rawhide=10,leather=10,dressedStone=10,sunlightBerries=10,lu
 function Survival.renderPile(r)
  local part=Instance.new("Part"); r.part=part; part.Name="Dropped "..r.item; part.Anchored=true; part.CanCollide=false; part.CanTouch=false; part.Material=Enum.Material.SmoothPlastic; part.Color=Color3.fromRGB(158,130,84)
  part.Size=Vector3.new(1.6,0.6,1.6)
+ if r.item=="wood" or r.item=="fiber" then
+  part.Shape=Enum.PartType.Cylinder;part.Material=Enum.Material.Wood
+  local log=r.item=="wood"
+  part.Name=log and "Fallen log" or "Bark sticks"
+  part.Size=log and Vector3.new(2.1,.65,.65) or Vector3.new(1.5,.25,.25)
+  part.Orientation=Vector3.new(0,r.id*47%180,0)
+  part.Color=log and Color3.fromRGB(112,68,40) or Color3.fromRGB(184,132,73)
+ elseif r.item=="treeSeeds" then
+  part.Name="Tree seedlings";part.Shape=Enum.PartType.Ball;part.Material=Enum.Material.Grass
+  part.Color=Color3.fromRGB(127,186,64);part.Size=Vector3.new(.74,.86,.74)
+ end
  if r.item=="rawhide" or r.item=="leather" then
   part.Size=Vector3.new(1.45,.25,1.05); part.Color=r.item=="rawhide" and Color3.fromRGB(171,139,103) or Color3.fromRGB(111,70,44)
  end
@@ -399209,12 +399223,59 @@ function LandWorks.replantRootball(person,hit,key)
  Survival.count("bushesTransplanted"); LandWorks.record(person,"survivalCraft",{category="vegetation",action="transplant",identity=root.identity,cropId=r.id},person:fullName().." replanted a living berry bush")
  return true,"Berry bush relocated; existing fruit and growth state preserved"
 end
-function LandWorks.stagePlantDrops(person,node,resource)
+-- Animate a noninteractive copy. The source leaves the economy immediately.
+function LandWorks.collapse(node,stone)
+ local parts={node}
+ for _,v in ipairs(node:GetDescendants()) do if v:IsA("BasePart") then table.insert(parts,v) end end
+ local origin=node.Position
+ local ground=groundPos(origin.X,origin.Z) or (origin-Vector3.yAxis*node.Size.Y*.5)
+ local ghost=Instance.new("Model");ghost.Name=stone and "Rockfall" or "Falling timber"
+ for _,v in ipairs(parts) do
+  if v.Transparency<1 then
+   local part=v:Clone()
+   for _,child in ipairs(part:GetChildren()) do
+    if not (child:IsA("DataModelMesh") or child:IsA("SurfaceAppearance") or child:IsA("Decal")) then child:Destroy() end
+   end
+   part.Anchored=true;part.CanCollide=false;part.CanTouch=false;part.CanQuery=false
+   part.Parent=ghost
+  end
+ end
+ ghost.WorldPivot=CFrame.new(ground);ghost.Parent=world
+ game:GetService("Debris"):AddItem(ghost,3)
+ local direction=Random.new():NextNumber(0,math.pi*2)
+ local axis=Vector3.new(math.cos(direction),0,math.sin(direction))
+ task.spawn(function()
+  local start=os.clock()
+  while ghost.Parent do
+   local t=math.min(1,(os.clock()-start)/(stone and .65 or 1.45))
+   if stone then
+    ghost:PivotTo(CFrame.new(ground-Vector3.yAxis*(node.Size.Y*t*t))*CFrame.fromAxisAngle(axis,t*.8))
+   else
+    ghost:PivotTo(CFrame.new(ground)*CFrame.fromAxisAngle(axis,math.min(1,t*t*1.7)*1.5))
+   end
+   if t>.72 then
+    for _,part in ipairs(ghost:GetChildren()) do part.Transparency=math.max(part.Transparency,(t-.72)/.28) end
+   end
+   if t>=1 then break end
+   task.wait(.05)
+  end
+  ghost:Destroy()
+ end)
+end
+function LandWorks.hideStone(node)
+ node:SetAttribute("ExhaustedStone",true)
+ local function hide(v)
+  v.Transparency=1;v.CanCollide=false;v.CanTouch=false;v.CanQuery=false
+ end
+ hide(node)
+ for _,v in ipairs(node:GetDescendants()) do if v:IsA("BasePart") then hide(v) end end
+end
+function LandWorks.stagePlantDrops(person,node,resource,outputs)
  local root=person.model and person.model.PrimaryPart
  if not root then return nil,"No character" end
  local site=groundPos(node.Position.X,node.Position.Z)
  if not site or math.abs(site.Y-root.Position.Y)>8 then return nil,"Need accessible ground for recovered material" end
- local yields=LandWorks.vegetationYield(resource,node:GetAttribute("GrowthScale"))
+ local yields=outputs or LandWorks.vegetationYield(resource,node:GetAttribute("GrowthScale"))
  if #Survival.piles+#yields>128 then return nil,"World pile limit reached; plant retained" end
  local rows={}
  for i,y in ipairs(yields) do
@@ -399230,6 +399291,32 @@ function LandWorks.stagePlantDrops(person,node,resource)
  end
  return rows
 end
+function LandWorks.fell(person,node)
+ if node.Wood.Value>0 or not node.Parent then return end
+ local yields={}
+ for _,item in ipairs({"wood","fiber","treeSeeds"}) do
+  table.insert(yields,{item=item,amount=Person.Reason.random("ecology",4)})
+ end
+ local rows=LandWorks.stagePlantDrops(person,node,"wood",yields)
+ if rows then
+  local mind=person:sparkState();mind.vegetationDrops=mind.vegetationDrops or {}
+  for _,r in ipairs(rows) do
+   table.insert(Survival.piles,r)
+   table.insert(mind.vegetationDrops,{id=r.id,item=r.item,x=r.pos.X,y=r.pos.Y,z=r.pos.Z,tick=simTick})
+  end
+  Survival.nextPile+=#rows
+  while #mind.vegetationDrops>12 do table.remove(mind.vegetationDrops,1) end
+ else
+  -- Pile capacity or invalid ground cannot block the felling itself.
+  for _,r in ipairs(yields) do person:addItem(r.item,r.amount) end
+ end
+ if HKDiag.town and HKDiag.town.veil then pcall(HKDiag.town.veil.loss,node.Position) end
+ pcall(LandWorks.collapse,node,false)
+ LandWorks.removePlantRecord(node,"wood")
+ local forest=person:sparkState().forestry
+ if forest then forest.replant=math.min(6,(forest.replant or 0)+1);forest.nextReview=simTick+4 end
+ Survival.count("treesFelled")
+end
 function LandWorks.removeVegetation(person,node,resource,selected,observedHit)
  if node and SurvivalBerryItem(node)~="berries" then return false,"Celestial berry propagation is not yet available" end
  if resource~="wood" and resource~="berries" then return false,"Aim at a tree or berry bush" end
@@ -399237,6 +399324,7 @@ function LandWorks.removeVegetation(person,node,resource,selected,observedHit)
  if not node or not node.Parent or not table.find(list,node) or LandWorks.removedPlants[node.Name] then return false,"Plant no longer exists" end
  local value=node:FindFirstChild(resource=="wood" and "Wood" or "Berries")
  if not value or value.Value>0 then return false,"Harvest renewable resources first" end
+ if resource=="wood" and node:GetAttribute("PlantedTree") then return false,"Let the sapling grow" end
  local tool=LandWorks.vegetationTool(person,resource,selected)
  if not tool then return false,"A working "..(resource=="wood" and "axe" or "sickle").." is required" end
  local owner=LandWorks.vegetationOwner(node)
@@ -400173,7 +400261,7 @@ local function playerForage(person, preferred, tool)
 end
 
 local function playerChop(person, preferred, tool)
- if preferred and preferred.Wood.Value<=0 then return false,"Timber is depleted; wait for regrowth" end
+ if preferred and preferred.Wood.Value<=0 then return false,"Wait for this sapling to mature" end
 	local pos = getCharPos(person)
 	if not pos then return false, "No character" end
 	local best, bestD = nil, math.huge
@@ -400191,7 +400279,7 @@ local function playerChop(person, preferred, tool)
 		best.Wood.Value -= 1
 		gathered += 1
 	end
-	if gathered > 0 then person:addItem("treeSeeds", 1); person:addItem("fiber",1) end
+	if gathered>0 and best.Wood.Value>0 then person:addItem("fiber",1) end
 	if gathered==0 then return false,"Inventory full" end
  if tool then Survival.wearArtifact(person,tool); person.needs.energy=math.max(0,person.needs.energy-0.004); Survival.count("axeHarvests") end
 	local q=best.Position; person:sparkObserve(simTick,"wood",best.Name,q.X,q.Y,q.Z,best.Wood.Value,true)
@@ -400204,7 +400292,9 @@ local function playerChop(person, preferred, tool)
 		effects = { amount = gathered, resource = "wood", source = best.Name, category = "chop", alignmentDelta = Config.ALIGNMENT_GAIN_GATHER },
 	})
 	Survival.journeyStep(person,"wood")
- return true, "Chopped " .. gathered .. " wood"
+ local felled=best.Wood.Value==0
+ if felled then LandWorks.fell(person,best) end
+ return true, "Chopped " .. gathered .. " wood"..(felled and " / Gather logs, sticks and seedlings" or "")
 end
 
 function LandWorks.useVegetationTool(person,node,resource,selected,deliberate,observedHit)
@@ -405672,8 +405762,7 @@ function doChop(person)
 			gathered += 1
 		end
 		if gathered > 0 then
-         if project or commissionFiber then person:addItem("fiber",1); person:addItem("treeSeeds",1)
-         else person:addItem("treeSeeds", 1); person:addItem("fiber",1) end
+         person:addItem("fiber",1)
         end
 		if gathered==0 then person.task=nil; Survival.count("gatherCapacityBlocks"); return end
         if tool then Survival.wearArtifact(person,tool); person.needs.energy=math.max(0,person.needs.energy-0.004); Survival.count("axeHarvests") end
@@ -405696,6 +405785,7 @@ function doChop(person)
 			logMessage = person:fullName() .. " gathered " .. gathered .. " wood from " .. t.Name,
 			effects = { amount = gathered, resource = "wood", source = t.Name, category = "chop", alignmentDelta = Config.ALIGNMENT_GAIN_GATHER },
 		})
+        LandWorks.fell(person,t)
 		person.task = nil
 	end
 end
@@ -407491,7 +407581,7 @@ function LandWorks.vegetationPickupDesires(person,desires,traits)
   local a=known[i]; local pos=Vector3.new(a.x,a.y,a.z); local distance=(root.Position-pos).Magnitude
   if simTick-a.tick>600 then table.remove(known,i)
   elseif (a.retryAfter or 0)<=simTick and person:freeFor(a.item)>0 then
-   local utility=(a.item=="wood" and 0.45 or a.item=="berrySeeds" and 0.25 or 0.12)*(0.5+traits.industriousness)/(1+distance/30)
+   local utility=(a.item=="treeSeeds" and 3 or a.item=="wood" and 2 or a.item=="fiber" and 1.3 or a.item=="berrySeeds" and 0.25 or 0.12)*(0.5+traits.industriousness)/(1+distance/30)
    if utility>score then best,score=a,utility end
   end
  end
@@ -409386,12 +409476,12 @@ function Survival.forestryPlan(p,modelReview)
  if home then center=Vector3.new(home.x,home.groundY,home.z) end
  local obs,mature=LandWorks.woodlandObservation(p,center); if not obs then return nil end
  local g,m=Survival.cwMember(p)
- local demand=(pool.wood or 0)<25 or p.shelterSite~=nil or (g and g.project.status~="usable") or (f and (f.lastHarvestDistance or 0)>40 and simTick-(f.lastTimberTick or -999)>0 and simTick-(f.lastTimberTick or -999)<800)
+ local demand=(f and f.replant and f.replant>0) or (pool.wood or 0)<25 or p.shelterSite~=nil or (g and g.project.status~="usable") or (f and (f.lastHarvestDistance or 0)>40 and simTick-(f.lastTimberTick or -999)>0 and simTick-(f.lastTimberTick or -999)<800)
  if not f then f={started=simTick,trees={},planted=0,harvested=0}; state.forestry=f end
  f.nextReview=simTick+65; f.observation=obs; f.demand=demand==true; f.seedReserve=p.inventory.treeSeeds or 0
  local project=state.projects.forestry
  if not demand then f.barrier=nil; if project then p:sparkProjectStatus(simTick,"forestry","paused","Timber reserve sufficient; review later") end; return nil end
- if mature and (p.inventory.wood or 0)<5 and p:freeFor("wood")>0 then
+ if mature and not ((f.replant or 0)>0 and (p.inventory.treeSeeds or 0)>0) and (p.inventory.wood or 0)<5 and p:freeFor("wood")>0 then
   f.barrier=nil; return {type="chop",resourceTarget=mature,forestry=true},"Harvest mature timber near settlement"
  end
  if obs.young>=12 or obs.planted>=24 or (obs.planted>=12 and obs.wood>=70) then
@@ -420180,32 +420270,9 @@ local function processTick()
 	if counters.treeRegrow >= 25 then  -- every 25 ticks (~2.5 days at 1x)
 		counters.treeRegrow = 0
 		LandWorks.growForest()
-		for _, t in ipairs(trees) do
-			local v = t:FindFirstChild("Wood")
-			if v and not t:GetAttribute("PlantedTree") and v.Value < 3 then
-				local envMult = EnvironmentAlignment.getRegrowthMultiplier(t.Position.X, t.Position.Z) * getHarmonyMult(Config.HARMONY_REGROWTH_MULT) * getModeMult("regrowth")
-				local gained = 0
-				if Person.Reason.random("ecology") < envMult then gained = 1 end
-				if envMult > 1 and Person.Reason.random("ecology") < (envMult - 1) then gained = gained + 1 end
-				if gained > 0 then v.Value = math.min(3, v.Value + gained) end
-			end
-		end
 	end
-
-	counters.stoneRegrow += 1
-	if counters.stoneRegrow >= 40 then
-		counters.stoneRegrow = 0
-		for _, s in ipairs(stones) do
-			local v = s:FindFirstChild("Stone")
-			if v and v.Value < 3 then
-				local envMult = EnvironmentAlignment.getRegrowthMultiplier(s.Position.X, s.Position.Z) * getHarmonyMult(Config.HARMONY_REGROWTH_MULT) * getModeMult("regrowth")
-				local gained = 0
-				if Person.Reason.random("ecology") < envMult then gained = 1 end
-				if envMult > 1 and Person.Reason.random("ecology") < (envMult - 1) then gained = gained + 1 end
-				if gained > 0 then v.Value = math.min(3, v.Value + gained) end
-			end
-		end
-	end
+	-- Surface deposits are finite. Replacement timber comes from planting.
+	counters.stoneRegrow=0
 
 	-- Building passive effects (warmth from Well/Hearth, alignment from Shrine)
 	tickStructureEffects()

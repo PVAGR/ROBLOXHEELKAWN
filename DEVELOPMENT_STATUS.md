@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.26
+
+Natural wood and surface stone stop refilling. Planted trees add timber as they mature. Final chops remove the tree and roll 1 to 4 each of log, stick and seedling pickups using wood, fiber and tree seed inventory types. At the pile limit or without valid ground, drops go directly to available pack space. Foresters remember replacement demand. Spent rock disappears but keeps its save identity. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.25
 
 Observer tools group eight labeled actions. Councils, Plans and Audit move into that menu during observation. Events start on the right with two visible rows. The side button moves the dock and minus or plus adjusts between collapsed and six rows. Layout choices last for this session. Release integrity only. Gameplay review remains with Richard.
