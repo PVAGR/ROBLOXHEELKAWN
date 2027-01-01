@@ -151,14 +151,77 @@ end
 -- Receipts are private. Snapshot the actual inventory changes, including
 -- ingredients consumed by tool and treatment services that charge no coins.
 local tracked={"wood","stone","berries","fiber","food"}
+-- Count only assets in sanctuary custody. Kitchen and tool tickets hold
+-- inputs until completion. Locker transfers never count as stall sales.
+local function countAssets(state)
+ local totals=table.clone(state.stock)
+ totals.Taur=0
+ totals.berries+=2*#(state.kitchen or {})
+ local players,residents,lockers,orders=0,0,0,0
+ for key,a in pairs(state.accounts) do
+  totals.Taur+=a.credit
+  if string.sub(key,1,9)=="resident:" then residents+=a.credit else players+=a.credit end
+  lockers+=a.stored
+  if a.pickaxe then orders+=1 end
+ end
+ totals.wood+=lockers+orders*3
+ return totals,players,residents,lockers,orders
+end
+local function books(state,tick)
+ if not state.books then
+  local opening=countAssets(state)
+  state.books={since=tick,opening=opening,expected=table.clone(opening),issued=0,spent=0,
+   sales=0,purchases=0,tools=0,meals=0,discrepancies=0}
+ end
+ return state.books
+end
+function Trade.audit(state,tick)
+ local b=books(state,tick)
+ local actual,players,residents,lockers,orders=countAssets(state)
+ local errors={}
+ for _,k in ipairs({"Taur","wood","stone","berries","fiber","food"}) do
+  local delta=actual[k]-b.expected[k]
+  if delta~=0 then table.insert(errors,k.." "..string.format("%+d",delta)) end
+ end
+ local mismatch=table.concat(errors,", ")
+ if mismatch~="" and mismatch~=b.mismatch then
+  b.discrepancies+=1
+  b.lastFault={tick=tick,change=mismatch}
+ end
+ b.mismatch=mismatch
+ b.last={tick=tick,actual=actual,players=players,residents=residents,lockerWood=lockers,orders=orders}
+ return b
+end
 function Trade.act(state,p,key,name,secondary,api)
+ local b=books(state,api.tick())
  local a=account(state,key)
  local balance,stored=a.credit,a.stored
  local before={}
  for _,item in ipairs(tracked) do before[item]=p.inventory[item] or 0 end
+ local lotItem,lotPrice
+ if name=="Auction House" then lotItem,lotPrice=lot(state,api.tick()) end
  local ok,line=transact(state,p,key,name,secondary,api)
  if not ok then return false,line end
+ local deltaCoins=0
+ if goods[name] then
+  deltaCoins=secondary and -1 or 1
+  b.expected[goods[name]]+=deltaCoins
+ elseif name=="Merchant Stall" then
+  deltaCoins=-2;b.expected.food-=1
+ elseif name=="Auction House" then
+  deltaCoins=-lotPrice;b.expected[lotItem]-=2
+ elseif name=="Storage Shelter" then
+  b.expected.wood+=secondary and -1 or 1
+ elseif name=="Woodworking" and a.pickaxe=="queued" then
+  b.expected.wood+=3
+ end
+ b.expected.Taur+=deltaCoins
+ if deltaCoins>0 then b.issued+=deltaCoins;b.sales+=1 end
+ if deltaCoins<0 then b.spent-=deltaCoins;b.purchases+=1 end
  local changes={}
+ if name=="Woodworking" and a.pickaxe==nil and not secondary then
+  b.tools+=1;b.expected.wood-=3
+ end
  for _,item in ipairs(tracked) do
   local delta=(p.inventory[item] or 0)-before[item]
   if delta~=0 then table.insert(changes,string.format("%+d %s",delta,item)) end
@@ -186,6 +249,7 @@ function Trade.new()
 end
 function Trade.plan(state,tick,staff)
  if state.productionTick==tick then return end
+ local b=books(state,tick)
  state.productionTick=tick
  local stock=state.stock
  state.kitchen=state.kitchen or {}
@@ -196,6 +260,7 @@ function Trade.plan(state,tick,staff)
    if kitchen[1]<=0 then
     table.remove(kitchen,1)
     stock.food+=1;state.cooked+=1
+    b.expected.berries-=2;b.expected.food+=1;b.meals+=1
    end
   end
   local held=state.lot=="berries" and 2 or 0
@@ -260,6 +325,8 @@ local function keeper(hub,d,i)
  local l=Instance.new("TextLabel");l.Size=UDim2.fromScale(1,1);l.BackgroundColor3=rgb(27,36,33);l.BackgroundTransparency=.18
  l.Font=Enum.Font.Garamond;l.TextColor3=rgb(255,229,176);l.TextSize=17;l.TextWrapped=true;l.Parent=g
  m.WorldPivot=d.frame;m.Parent=hub
+ m:SetAttribute("Role","Sanctuary attendant")
+ m:SetAttribute("IndependentResident",false)
  d.body=m;d.head=head;d.label=l;d.prompts={};d.index=i
 end
 function Trade.open(hub,stations,saved,api)
@@ -349,6 +416,17 @@ function Trade.open(hub,stations,saved,api)
   end
   hub:SetAttribute("CompletedTrades",state.trades)
   hub:SetAttribute("MealsPrepared",state.cooked)
+  if tick%20==0 or not state.books.last then
+   local b=Trade.audit(state,tick)
+   hub:SetAttribute("TaurIssued",b.issued)
+   hub:SetAttribute("TaurSpent",b.spent)
+   hub:SetAttribute("ResidentTaur",b.last.residents)
+   hub:SetAttribute("PlayerTaur",b.last.players)
+   hub:SetAttribute("LockerWood",b.last.lockerWood)
+   hub:SetAttribute("PickaxeOrders",b.last.orders)
+   hub:SetAttribute("AuditDifference",b.mismatch)
+   hub:SetAttribute("AuditIncidents",b.discrepancies)
+  end
  end
  -- Residents consider only counters they can see. An offer is neither a
  -- reservation nor payment. Re-evaluate it after walking to the counter.

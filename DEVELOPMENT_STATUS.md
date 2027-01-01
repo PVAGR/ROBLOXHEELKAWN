@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.11
+
+Added persistent opening balances, expected flows, actual custody, discrepancies and last fault. The hub exposes totals every 20 ticks. Keeper roles are distinct from resident accounts. Long-run review is still open. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.10
 
 Woodworking P reserves 3 wood or collects the finished tool. L refunds a pending ticket to storage. The Taur log shows queue position. Cookhouse batches reserve two berries outside auction stock and hand completed meals to the merchant. Both queues pause without a keeper and persist between saves. Release integrity only. Gameplay review remains with Richard.

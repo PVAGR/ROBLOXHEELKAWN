@@ -52,7 +52,7 @@
     "ServerStorage/HeelKawn/ResidentMind": "de92eb7cc34070117e9d75fe5b888206ea5682ae3e33380374d9e3b177327a2c",
     "ServerStorage/HeelKawn/RiverCouncil": "ae6016754fb4c3c9015f4ce0e4142fcb0e3a9b64dc4da02a3a24a7aa98249fea",
     "ServerStorage/HeelKawn/Sanctuary": "57e9cbfdfc7548b6d2413af72e10feb5c99eb75c34e68d80a1b2807d5d3d3df6",
-    "ServerStorage/HeelKawn/SanctuaryTrade": "f77906b55177ebb34786cc896b0029455085ec41c982a6e2aba6f9c4fdfc66af",
+    "ServerStorage/HeelKawn/SanctuaryTrade": "1a2f3e91a05dc29829275b9a4d9347f75cbaa12d0e5f637786b919da24520c32",
     "ServerStorage/HeelKawn/Stewardship": "26b3f6b44754245a79cded284ee6644e8afa6051737d42d208b370e8ef80bd3b",
     "ServerStorage/HeelKawn/TerrainStrips": "fee8f227990608f09af5edce2d224a33d18a466469eb4e2297939d51a505c463",
     "ServerStorage/HeelKawn/Township": "26dd304843b3f067cfd19249e1bd2bfd092ece7fab86f99ec2a85181c3bddf68",
@@ -164,7 +164,7 @@
     "Complete_Embedded_Source/ServerStorage/HeelKawn/ResidentMind.luau": "de92eb7cc34070117e9d75fe5b888206ea5682ae3e33380374d9e3b177327a2c",
     "Complete_Embedded_Source/ServerStorage/HeelKawn/RiverCouncil.luau": "ae6016754fb4c3c9015f4ce0e4142fcb0e3a9b64dc4da02a3a24a7aa98249fea",
     "Complete_Embedded_Source/ServerStorage/HeelKawn/Sanctuary.luau": "57e9cbfdfc7548b6d2413af72e10feb5c99eb75c34e68d80a1b2807d5d3d3df6",
-    "Complete_Embedded_Source/ServerStorage/HeelKawn/SanctuaryTrade.luau": "fca4604f79c6da7e05697c90fea4c2dea287627b833b0da42e099057d729a865",
+    "Complete_Embedded_Source/ServerStorage/HeelKawn/SanctuaryTrade.luau": "255d21397ddddcb8520273fe532d8fb9037ebbd368f4de46e44d59f23bd1bdaf",
     "Complete_Embedded_Source/ServerStorage/HeelKawn/Stewardship.luau": "26b3f6b44754245a79cded284ee6644e8afa6051737d42d208b370e8ef80bd3b",
     "Complete_Embedded_Source/ServerStorage/HeelKawn/TerrainStrips.luau": "fee8f227990608f09af5edce2d224a33d18a466469eb4e2297939d51a505c463",
     "Complete_Embedded_Source/ServerStorage/HeelKawn/Township.luau": "26dd304843b3f067cfd19249e1bd2bfd092ece7fab86f99ec2a85181c3bddf68",
@@ -376,7 +376,7 @@
     "Genesis_Source/verify_black_box.py": "e1f336a5d148d044fe9af296c714b603730152886294347951f60ea2075aca40",
     "Genesis_Source/work_evidence.py": "11d9f60cf9e44c7fb4766b6af6d13f1ba7ff0bfb4e26037bf1b20fa7831b5040",
     "Genesis_Source/world_history.py": "e6573d7611501526a022de9cfc4d74fe6f11d316daa8f4637c48330b12539ec2",
-    "HeelKawn_315_BeyondTheVeil.rbxlx": "c39e05f337a70a0b585805810cd47458c2442e4b340041bbd33d7a8e73f86707",
+    "HeelKawn_315_BeyondTheVeil.rbxlx": "2839d3574b3d893b22937ce1f576a7a817a2816de2206c3f5facceafc01fbe09",
     "MANIFEST_312.json": "cb98ebd7f3a2dda34fe6eece051f0494152a284a70c056dc4559ceaeb5219ea1",
     "MANIFEST_313.json": "385a503d9a839e29cdcb46f3f10f910c7f18433405375dec29201ecfc7962293",
     "MANIFEST_314.json": "fb5e7455d71b7dad8d0afc8926c8f890246256d157ba4289e891818f02e456b7",
@@ -466,7 +466,7 @@
     "REBUILD_330.py": "6f329f2a4ef76d812ca858f2c93b182b734ca862ae985cafff54da08ff057515",
     "REBUILD_331.py": "647b7486c3a07f4da099f4f3bacd5505ebcd54220a5777ea4f6e4c0ede0d2145",
     "REBUILD_332.py": "9a665849951b596b963c0319a7d0efaaa3da716e08fed6216b08d7ea01ffc78e",
-    "REBUILD_CURRENT.py": "e1b1a98e0e81a4fb1a66c9a6a387d0f4580e3228581df4630685e5640a6cc2c5",
+    "REBUILD_CURRENT.py": "ebfb5234f3d1179b10377764b49d571ae19f50514dca6c47f68872714f71ae88",
     "RESTORE_QWEN.bat": "9ba525c491c7be91d7b8d0d6390cebe518da272968c037da986c1cf88fe89c53",
     "RESUME_WORLD.bat": "61ac27d11a59c3ced8cc15bf52e678966235fe17f385f20d38704ccb96bfa8bf",
     "RETURN_WORLD.py": "5258efb2a3d49e77d790ec5b96290f57d47e33a6676d4010d44975b4034fb661",
@@ -999,8 +999,8 @@
     "verify_release.py": "3d3d48c0deb53f76ac8f17cbb5a76195dbdce9d2cf18204cea46f3a7b64fc039",
     "world_menu.py": "149c94aa76321d65af8b5e7312e24d179b4b5d0d32feb149c7cf31c375b73343"
   },
-  "candidate_sha256": "c39e05f337a70a0b585805810cd47458c2442e4b340041bbd33d7a8e73f86707",
+  "candidate_sha256": "2839d3574b3d893b22937ce1f576a7a817a2816de2206c3f5facceafc01fbe09",
   "bridge_disabled": false,
   "prior_manifest": "MANIFEST_UNIFIED.json",
-  "development_revision": "HeelKawn Build 0.10"
+  "development_revision": "HeelKawn Build 0.11"
 }
