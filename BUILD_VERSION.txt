@@ -1,6 +1,6 @@
-HeelKawn development revision: HK376
+HeelKawn development revision: HK378
 Base: HK364 consolidated ROBLOXHEELKAWN repository, with profile-371 geography release.
-Focus: client PBR materials for trees, architecture, fixtures and cloth.
+Focus: World Tree root sanctuary, village assemblies and observer cameras.
 Legacy compatibility correspondence: 347 (unchanged).
 Native Windows Roblox Studio managed-world verification: restored disposable world through the permanent launcher, observed resident activity, construction, Chronicle and Qwen response with 3 applied choices. Retry-safe visual integration and stale ResidentMind interest correction implemented. Offline Lua autonomy tests remain unavailable because liblua5.4.so.0 is not installed. Permanent modular architecture recovery added: authoritative construction visuals now receive non-colliding roof/wall/foundation skins and focused detail coverage; no whole-house blueprint restored. Startup regression corrected: Construction.luau extra `end` caused `Construction:257 Expected <eof>, got 'end'` through HeelKawnWorld:73. Permanent launcher native gate passed: private place opened, Play initialized, First Light completed, Observe entered, Kernel initialized, terrain/biome/environment systems completed, autosave active, and 10 residents present without startup errors. Release integrity verified 896 runtime files. Broader integration improvements remain next.
 Slice 02 Community Assembly: provisional native geometry integrated; diplomacy/access acceptance remains open.
@@ -22,3 +22,4 @@ HK373 World Tree art pass (2026-12-31, native verified): composition rebuilt fro
 HK375 (GitHub baseline 54e3c88): 49.782 s from Studio Play and 7.594 s from New Game to confirmed Observe in the isolated test. Geography 45/45. Verified 899 runtime files. No real saves used for deletion tests.
 Art only - HeelKawn Materials 01 in Art/Materials. Nine PBR assets verified in Blender 5.3.1. Gameplay revision unchanged.
 HK376 - Nine PBR sets on eleven MaterialService variants. Studio Play sample test passed. Launcher verified 901 runtime files.
+HK378 - Recovered desktop colossal tree and sanctuary on the PBR release. Studio fresh-world route checks passed. Legacy compatibility remains 347.

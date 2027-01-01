@@ -513,7 +513,17 @@ local function raise(i)
    local f=b*ang(0,math.pi*(n+.5)/6,0)*cf(0,0,18.5)
    part(m,"Pillar",f*cf(0,7,0),v(1.08,14,1.08),timber)
    for _,y in ipairs({1,13}) do part(m,"Gilt band",f*cf(0,y,0),v(1.55,.62,1.55),amber,M.Metal) end
-   part(m,"Beam",f*ang(0,math.pi/12,0)*cf(-4.79,14,0),v(10.2,.76,1),timber)
+   -- Connect each pair of posts along the chord, including the closing bay.
+   local nextPost=b*ang(0,math.pi*(n+1.5)/6,0)*cf(0,0,18.5)
+   local a0,a1=f.Position+v(0,14,0),nextPost.Position+v(0,14,0)
+   local frame=CFrame.lookAt((a0+a1)*.5,a1)
+   part(m,"Beam",frame,v(1,.76,(a1-a0).Magnitude+.25),timber)
+   if i<=3 then
+    part(m,"Stone shoe",f*cf(0,.82,0),v(1.85,1.52,1.85),slate,M.Slate)
+    for _,side in ipairs({-1,1}) do
+     part(m,"Eave brace",frame*cf(0,-1.28,side*3.49)*ang(side*.79,0,0),v(.58,.58,3.75),timber)
+    end
+   end
    if n%2==0 then
     part(m,"Banner",f*cf(0,10,-.7),v(3.2,6,.2),paint[i],M.Fabric)
     part(m,"Guild star",f*cf(0,10,-.86)*ang(0,0,.79),v(1.45,1.45,.18),ivory,M.Metal)
@@ -525,6 +535,21 @@ local function raise(i)
    local f=b*ang(0,math.pi*j/6,0)
    part(m,"Clerestory",f*cf(0,16,15.4)*ang(.38,0,0),v(11.45,.76,12.9),paint[i],M.Slate)
    part(m,"Gold eaves",f*cf(0,13.6,21.35),v(11.55,.44,.44),amber,M.Metal)
+  end
+  if i<=3 then
+   -- Open sides preserve access to the records board and seated council.
+   for j=0,11 do
+    local f=b*ang(0,math.pi*j/6,0)
+    local seam=f*ang(0,math.pi/12,0)
+    part(m,"Copper seam",seam*cf(0,16.41,15.92)*ang(.367,0,0),v(.33,.38,13.44),amber,M.Metal)
+    part(m,"Fascia",f*cf(0,13.22,21.35),v(11.5,.64,.46),timber)
+    part(m,"Village frieze",f*cf(0,12.62,21.35),v(11.4,.72,.21),paint[i],M.SmoothPlastic)
+    part(m,"Lantern panel",f*cf(0,20,8.72),v(4.64,2.55,.24),rgb(184,118,64),M.Neon)
+    part(m,"Lantern stile",seam*cf(0,20,9.02),v(.45,3.4,.46),timber)
+    part(m,"Lantern hood",f*cf(0,22.5,5.4)*ang(.28,0,0),v(5.4,.48,9.8),paint[i],M.Slate)
+   end
+   circle(m,"Peak collar",b*cf(0,24,0),3.2,.85,amber,M.Metal)
+   part(m,"Peak finial",b*cf(0,25.4,0)*ang(0,0,.785),v(2,2,.67),amber,M.Metal)
   end
   circle(m,"Open skylight rim",b*cf(0,18.5,0),19,.6,timber)
   circle(m,"Lantern glass",b*cf(0,19,0),17,.6,amber,M.Glass).Transparency=.5

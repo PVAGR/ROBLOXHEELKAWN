@@ -1,5 +1,15 @@
 # HeelKawn development status
 
+## HK378 - World Tree and village assemblies
+
+HeelKawn Live uses the Documents checkout. The World Tree changes from the separate desktop HK377 host are integrated here, retaining the GitHub PBR sets, First Light and verified terrain cache. The desktop terrain generator changes are outside this release. The desktop checkout remains intact.
+
+- Choose Observe world, then World overview and World. The crown, market, smithy and ascent rows frame different parts of the landmark. Village rows follow the actual stages of The Fork, Emberfell and Lapis Ford.
+- The v02 crown uses seven canopy meshes. The main tree requires the two Roblox mesh assets and retains a Greatwood fallback. Built-over sites can move the landmark. The root sanctuary includes eight public halls, four market stalls, an eight-bay lantern arcade, two pools with bridges, an orchard and a paved approach. Public scenery does not grant free production, resources or resident housing.
+- Resident work still pays for construction. Corrected the assembly chord joints and added braces, friezes and clerestories to existing labor stages in the three villages. The extra trim has no collision.
+- Native Studio Play with an isolated, fresh profile 371 world reached Running, base near (0,46,0), summit near (0,2228,0), seven canopy meshes and zero flagged unsuppressed civic overlaps. [Route probe](docs/EVIDENCE/HK378Walk.luau) checked eight doorways and found eight no-jump paths. All 641 approach samples hit solid paving with maximum step under 0.49 studs. The observer response returned three named districts. The release passed 24 offline tests and verified 901 files. Existing saves, all fallback sites, complete ascent traversal and long-term settlement behavior remain unverified.
+- Studio views include the [crown](docs/EVIDENCE/HK378-Vista.jpg), [market](docs/EVIDENCE/HK378-Arcade.jpg) and [smithy](docs/EVIDENCE/HK378-Smithy.jpg). At The Fork the simulation advanced from [frame](docs/EVIDENCE/HK378-Frame.jpg) to [roofed assembly](docs/EVIDENCE/HK378-Hall.jpg) during testing. Captures used temporary observer cameras and streaming focus in a disposable world.
+
 ## HK376 - HeelKawn PBR materials (2027-01-01)
 
 Launch START_HEELKAWN.bat and press Play in the place it opens. Inspect tree trunks, timber, stone, hearths, metal fittings and cloth. The client selects matching variants for visible parts at startup and on streaming. It preserves authored variants, textured meshes, decals and global terrain defaults. The game needs access to Roblox image assets.
