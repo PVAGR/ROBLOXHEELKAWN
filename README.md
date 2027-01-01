@@ -1,6 +1,6 @@
 # HeelKawn — All Existence
 
-**Permanent Roblox development repository | HK364 gameplay candidate | Richard Torres**
+**Permanent Roblox development repository | HeelKawn Build 0.1 | Richard Torres**
 
 This repository is private development material, not a published Roblox experience or an open-source license. The goal is a persistent living universe driven by independent inhabitants, physical consequences, knowledge and history. They are all Truman.
 

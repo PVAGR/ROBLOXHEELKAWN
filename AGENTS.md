@@ -1,6 +1,6 @@
 # HeelKawn permanent developer instructions
 
-Read `00_READ_FIRST.md`, the latest entry of `DEVELOPMENT_STATUS.md`, and `HEELKAWN_MASTER_HANDOFF.md` before changing relevant systems. `BUILD_VERSION.txt` identifies the actual development revision; legacy runtime labels are not the revision.
+Read `00_READ_FIRST.md`, the latest entry of `DEVELOPMENT_STATUS.md`, and `HEELKAWN_MASTER_HANDOFF.md` before changing relevant systems. `BUILD_VERSION.txt` identifies the active `HeelKawn Build X.Y` number (incrementing with every verified update); legacy HK### and runtime labels are historical provenance, not the active build.
 
 - This folder is the permanent authoritative local repository. Update it in place. Do not create new numbered folders or ZIPs unless Richard explicitly asks for an export.
 - Preserve all existing saves, approved assets, canon, resident autonomy, stable identities, resource conservation, and Genesis intelligence. Never publish, upload assets, or touch unrelated files without permission.

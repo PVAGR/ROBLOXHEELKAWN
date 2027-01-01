@@ -1,6 +1,8 @@
 # HeelKawn development status
 
-## HK378 — Work-adjacent voluntary conversation (offline verified, promoted; native relaunch pending)
+## HeelKawn Build 0.1 — Work-adjacent voluntary conversation (offline verified, promoted; native relaunch pending)
+
+- Active versioning is now `HeelKawn Build 0.1` in `BUILD_VERSION.txt`, incrementing with every verified promoted update. Legacy HK### headings below are historical provenance, not the current build number; internal compatibility correspondence remains 347.
 
 - Root cause from live tick-5,000 milestone and server position probe: 11 residents cluster in 3 tight camps (3–4 people within ~100 studs), yet `socialOpportunityReviews=2093` produced only `socialInitiationOptions=74` (3.5%), `socialNoAvailablePeer=1605`, `socialPeerUnavailableCandidates=2759`, and `gatheringArrivals=1`. `Survival.socialPeerAvailable(b)` excluded every resident with an active local work task even when two residents stood side by side.
 - Change in `HeelKawnWorld.luau`: added `SOCIAL_COPRESENT_TASKS` (`gardenTend`, `roam`, `sparkLeisure`, `gatheringVisit`) and optional initiator argument to `socialPeerAvailable(b,a)`. A co-located `gardenTend` peer is now a candidate only when `Survival.socialContact(a,b)` already proves physical co-presence (<=5 studs, same ground level, clear raycast, both `socialReady`); no perception radius was widened, no reply is forced, and idle/leisure/gathering rules, readiness, 150-tick cooldown and pending-offer guards are unchanged. Updated both `socialOption` call sites and the `socialInvite` recheck; offer expiry `24->40` ticks so a nearby worker can reach a natural step boundary. `socialRespond` now calls `finishTaskTransition` + `routeStop` and counts `socialCoPresentConversation` if it interrupts a `gardenTend` task.
