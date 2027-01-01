@@ -1,6 +1,8 @@
 # HeelKawn — All Existence
 
-**Permanent Roblox development repository | HeelKawn Build 0.1 | Richard Torres**
+[Development checklist and next increment](docs/ROADMAP.md)
+
+**Permanent Roblox development repository | HeelKawn Build 0.4 | Richard Torres**
 
 This repository is private development material, not a published Roblox experience or an open-source license. The goal is a persistent living universe driven by independent inhabitants, physical consequences, knowledge and history. They are all Truman.
 

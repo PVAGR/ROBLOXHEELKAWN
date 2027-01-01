@@ -1,0 +1,111 @@
+# HeelKawn ? All Existence
+
+<!-- tally -->
+**65 deliverables ? 7 complete ? 58 open** ? Next up **E01**
+<!-- /tally -->
+
+## How to resume
+
+Read the next unchecked item in the active increment, then check the latest [development status](../DEVELOPMENT_STATUS.md). Each box is one acceptance test or deliverable. Partial implementations stay open. These counts describe work packages, not a percentage of the finished universe. Keep approved assets and saves intact. New work must respect individual knowledge, voluntary participation, physical access and conservation of resources.
+
+For each increment, update the evidence and boxes, run `python Game/check_roadmap.py --update` from the repository root, test the changed behavior, rebuild and promote runtime changes, verify the launcher, commit the scoped files, push main and compare the remote commit. Never commit private worlds or chat exports.
+
+## Source map
+
+The letters below refer to the three supplied notes, using the original text line numbers. Repeated correspondence is counted once. Earlier build claims are historical evidence. The latest instructions retain the staffed sanctuary and internal stairs, use Taur, and keep ordinary settlements independent of the hub.
+
+| Source | Coverage |
+| --- | --- |
+| A ? Priority reports and world bibles | Lines 1?29 cover five diagnostics and the observer request. Lines 30?1333, 1334?2696 and 2697?3788 cover landscape, character, cosmology, visual memory, asset preservation and approval. |
+| B ? Creator vision | Lines 1, 3 and 5 cover accelerated lifetimes, experimentation, equal access, government, books, free will, hosting, legacy and resident parity. |
+| C ? Headquarters history | Lines 1?3516 give the principles and earlier reviews. Lines 3517?6253 cover development mandate 007 and technical recovery. Lines 6254?9704 cover the Living World and Renaissance. Lines 9705?13605 cover the canon transfer. Lines 13606?18400 cover the Art of Living, medicine, living halls and residents. Lines 18401?24025 cover situated action, identity, continuity, family care and repeated correspondence. |
+
+## 01 ? Preserve the playable baseline ? A, C
+
+- [x] B01 Recover a usable private release with launcher integrity checks. Build 0.4 verified 905 runtime files.
+- [x] B02 Retain the hollow climb, five intermediate floors and summit. Studio support and entrance probes passed in GroveWalk03.
+- [x] B03 Restore the ground-floor sanctuary with eight halls and four counters. Studio counted 12 attendants and 17 prompts.
+- [x] B04 Persist the grove seed and branch positions. Twelve resource locations and three council markers matched on reload.
+- [x] B05 Configure 600 daylight seconds and 300 night seconds in Config.luau. See T01 for the live clock.
+- [x] B06 Expose meeting, speech, decision, person and tick filters. Six isolated Chronicle query checks passed.
+- [x] B07 Consolidate the three note sets into this resumable register and link it from the README.
+
+## 02 ? Taur and the sanctuary economy ? current instruction, B, C 3968?4165
+
+- [ ] E01 Name the coin Taur on every sanctuary price, balance and transaction. Preserve old balances one for one.
+- [ ] E02 Prove that sale, buyback, cooking, auction and rejection use the same units and that a saved balance reloads.
+- [ ] E03 Show a private, live Taur balance outside the temporary vendor message. Hide it in Observer mode.
+- [ ] E04 Give each successful transaction a dated, itemized receipt. Verify independent accounts and a bounded history.
+- [ ] E05 Confirm a player sale, purchase and locker withdrawal through actual controls across a managed world reload.
+- [ ] E06 Give interested residents the same exchange rules with stable identities, personal budgets, reach and refusal.
+- [ ] E07 Let suppliers discover shortages, choose a route, deliver carried goods and receive payment exactly once.
+- [ ] E08 Test a full production cycle from harvest through cooking to purchase, consumption and renewed demand without creator intervention.
+- [ ] E09 Give workshops input reservations, queues, handoffs and recovery after interruption or keeper absence.
+- [ ] E10 Audit coin issuance, spending, stock, loss and ownership across a long run. Distinguish sanctuary attendants from independent citizens.
+
+## 03 ? Observer, memory and dialogue ? A 13, C 4246?4361 and 10317?10355
+
+- [ ] O01 Open a meeting from a notification and read its ordered contributions, participants and recorded result after it ends.
+- [ ] O02 Keep meeting records discoverable after ordinary events leave the recent event buffer, including after reload.
+- [ ] O03 At 5 and 15,000 ticks, test browsing routine and major events, historical locations, current participants and missing actors.
+- [ ] O04 Show observer-only contemplated choices, evidence, uncertainty and abandoned plans. Never publish private thoughts as speech.
+- [ ] O05 Ground dialogue and replies in witnessed facts and personal knowledge. Remove repeated fallback chatter and test refusal.
+- [ ] O06 Separate world fact, individual belief and later reports. Trace rumors, conflicting accounts and forgotten knowledge to their carriers.
+- [ ] O07 Distinguish observing, inhabiting and creator intervention. Test camera handover, permission loss and clean screenshot mode.
+- [ ] O08 Make the inspector explain current goals, interruptions, relationships, possessions and last material change with clickable evidence.
+- [ ] O09 Test inventory, crafting, building, field book and history panels at phone and desktop sizes with keyboard, touch and controller.
+
+## 04 ? Minds and physical life ? C 3517?4513, 6339?7160 and 9705?11453
+
+- [ ] M01 Compare world health, movement, occupancy, construction blockers and settlement production from the same seeded run.
+- [ ] M02 Trace a multi-step ambition through interruption, rest, failure, revised method and voluntary continuation.
+- [ ] M03 Require line of sight, distance and valid footing for physical actions. Test walls, roofs, doors, slopes, bridges and vertical routes.
+- [ ] M04 Separate a shelter claim from sleeping, storage, cooking and repeated home use. Record actual entry and departure.
+- [ ] M05 Verify paid modular construction, human-scale openings, structural support, roof joins, repair, expansion and decay.
+- [ ] M06 Show residents cooperating on one physical project without double-paying or forcing a shared goal.
+- [ ] M07 Exercise independent farms, seed renewal, water, harvest, preservation, fuel, spoilage and stock buffers under shortage and surplus.
+- [ ] M08 Verify illness transmission, medicinal plants, remedy preparation, treatment and recovery without a population-wide cure.
+- [ ] M09 Trace artisans from practice through failure, tool wear, teaching, experimentation and invention with measurable outcomes.
+- [ ] M10 Preserve the ability to reject an idea. Compare a predicted outcome to a real trial and archive both the successful and failed attempts.
+- [ ] M11 Test reciprocal offers, trust, assistance, disagreement and promises across separation and reunion.
+- [ ] M12 Verify optional resident inference under timeout and offline operation. Generated narration cannot create authoritative facts.
+
+## 05 ? Identity, generations and society ? B, C 13937?24025
+
+- [ ] S01 Test stable identities across direct control, observation, disconnect, rejoin, death and stale commands.
+- [ ] S02 Demonstrate voluntary households, caregiving, childhood learning, aging and succession without predetermined family outcomes.
+- [ ] S03 Trace inheritance, grief, migration, displaced families and lost or recovered knowledge through two generations.
+- [ ] S04 Let communities form, merge, move or decline from local conditions. Remove remaining dependencies on exactly three founding groups.
+- [ ] S05 Prove actual use of halls, kitchens, stores, wells and workshops. Derive paths from observed traffic.
+- [ ] S06 Follow a petition from an eligible assembly through deliberation, votes, recorded decision, implementation and dissent.
+- [ ] S07 Compare alternate governance, public services and distribution experiments from identical starting conditions.
+- [ ] S08 Audit player and resident access to professions, trade, research, institutions, publishing and ordinary leisure.
+
+## 06 ? Land, art and memory ? A 30?3788, C 13899?14275
+
+- [ ] A01 Verify beaches, grass, snow, desert, forests, caves and sacred regions against climate, elevation, resources and old saves.
+- [ ] A02 Confirm World, Sun and Moon Tree identities, the Veil, Amarith and Dreamland terminology with the creator before adding lore.
+- [ ] A03 Create an approved botanical family with growth, seasonal, damaged, harvested and regrown states including the first medicinal plant.
+- [ ] A04 Validate Blender masters, PBR maps, scale, pivots, collision, levels of detail and provenance for the first approved asset set.
+- [ ] A05 Track proposed, approved, superseded and rejected designs. Preserve source versions and creator feedback in the art library.
+- [ ] A06 Show age, occupation, material history and regional culture through clothing, movement, tools and architecture.
+- [ ] A07 Let terrain scars, abandoned buildings, repaired heirlooms and monuments visibly retain their history.
+- [ ] A08 Review atmosphere, lighting, silhouette, ambient sound and camera readability in weather, at night and on low-end devices.
+- [ ] A09 Model proposed spiritual ideas, including Asha, Druj, Aether, Zamin, karma and the Doors, separately from verified physical rules.
+
+## 07 ? Laboratory, access and continuity ? B, C 10515?11453 and 18400?24025
+
+- [ ] T01 Measure daylight and night at 1? and accelerated speeds against simulation ticks, lighting, calendar and saved clock.
+- [ ] T02 Run controlled and unassisted campaigns with snapshots, stuck-action counts, frame times, memory and checkpoint size.
+- [ ] T03 Compare deterministic replay with divergent world seeds. Record causal evidence for different outcomes.
+- [ ] T04 Build a Torres Laboratory notebook with hypotheses, equipment, conditions, measurements, repeat trials and export.
+- [ ] T05 Validate bounded water, gravity, materials, body and field experiments. Label speculative models and avoid real-world validity claims.
+- [ ] T06 Let players and residents write, attribute, preserve and rediscover books, designs and experiment reports across generations.
+- [ ] T07 Test an accelerated lifetime, alternate careers and branching saves with clear time conversion and safe rollback.
+- [ ] T08 Evaluate local hosting, world portability, multiplayer consent, privacy and optional publication of selected discoveries.
+- [ ] T09 Benchmark larger populations and accessible low-bandwidth play while preserving individual identity and history.
+- [ ] T10 Document backup recovery, schema migration, source ownership and a reproducible successor handoff for the next maintainer.
+
+## Evidence log
+
+- 01 ? [Build history](../DEVELOPMENT_STATUS.md), [stair probe](../Game/TEST_HEARTWOOD_STUDIO.luau), [transaction test](../Game/TEST_SANCTUARY.py). Existing tests establish the baseline. The broader campaigns remain open.
