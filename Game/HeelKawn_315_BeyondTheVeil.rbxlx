@@ -419060,6 +419060,12 @@ do
     local hub,stations=require(ServerStorage.HeelKawn.Sanctuary)(landmark,base,entryAngle,newCanopyParts)
     local trade=require(ServerStorage.HeelKawn.SanctuaryTrade)
     HKDiag.sanctuary=trade.open(hub,stations,HKDiag.sanctuaryState,{
+     supplied=function(p,item)
+      local plan=p.spark.productionAim
+      Survival.productionNote(p,plan,"Bought 1 "..item.." for 1 Taur")
+      p.productionReview=math.min(p.productionReview or simTick,simTick+5)
+      p.productionReserve={cost=table.clone(plan.cost),untilTick=math.min(plan.expires,simTick+150)}
+     end,
      available=function(p)
       return not HKDiag.saving and not HKDiag.resting and not Workspace:GetAttribute("HKTitle") and Survival.helpLiving(p)
      end,
@@ -461842,6 +461848,17 @@ function Trade.open(hub,stations,saved,api)
    end
   else
    local item=goods[d.name]
+   local plan=p.spark and p.spark.productionAim
+   if item and plan and not plan.finished and plan.expires>api.tick() then
+    local need=plan.cost[item] or 0
+    local have=inv[item] or 0
+    local spendable=coins-(p.needs.hunger<.65 and 2 or 0)
+    local reserved=state.lot==item and 2 or 0
+    if need>have and spendable>=1 and state.stock[item]>reserved and p:freeFor(item)>=1 then
+     return 2.5+math.min(2,need-have),plan.started
+    end
+    if need>=have then return nil end
+   end
    if item and coins<8 and state.stock[item]<6 and (inv[item] or 0)>(keep[item] or 0) then
     return (6-state.stock[item])*.45+(coins<2 and 1 or 0)
    end
@@ -461856,9 +461873,9 @@ function Trade.open(hub,stations,saved,api)
   for _,d in ipairs(stations) do
    if (goods[d.name] or d.name=="Merchant Stall") and visible(p,d,64) then
     keep=keep or api.keep(p)
-    local weight=interest(p,d,a,keep)
+    local weight,order=interest(p,d,a,keep)
     if weight then
-     table.insert(options,{type="sanctuaryTrade",weight=weight,counter=d.name,customer=p.identityKey,
+     table.insert(options,{type="sanctuaryTrade",weight=weight,counter=d.name,customer=p.identityKey,buyForAim=order,
       offered=tick,target=(d.frame*F(0,3,-6.8)).Position})
     end
    end
@@ -461875,11 +461892,14 @@ function Trade.open(hub,stations,saved,api)
    if not move(p,(d.frame*F(0,3,-6.8)).Position,2) then return false end
    if not visible(p,d,10.5) then return true end
   end
-  if not interest(p,d,a,api.keep(p)) then return true end
-  local ok,line=Trade.act(state,p,key,d.name,false,api)
+  local weight,order=interest(p,d,a,api.keep(p))
+  -- An expired purchase cannot silently turn into a sale on arrival.
+  if not weight or order~=t.buyForAim then return true end
+  local ok,line=Trade.act(state,p,key,d.name,order~=nil,api)
   if ok then
    a=state.accounts[key]
    a.lastVisit=tick;a.nextVisit=tick+24
+   if order and api.supplied then api.supplied(p,goods[d.name]) end
    state.trades+=1
    d.body:SetAttribute("Activity","Serving")
    d.untilTime=os.clock()+3

@@ -27567,6 +27567,12 @@ do
     local hub,stations=require(ServerStorage.HeelKawn.Sanctuary)(landmark,base,entryAngle,newCanopyParts)
     local trade=require(ServerStorage.HeelKawn.SanctuaryTrade)
     HKDiag.sanctuary=trade.open(hub,stations,HKDiag.sanctuaryState,{
+     supplied=function(p,item)
+      local plan=p.spark.productionAim
+      Survival.productionNote(p,plan,"Bought 1 "..item.." for 1 Taur")
+      p.productionReview=math.min(p.productionReview or simTick,simTick+5)
+      p.productionReserve={cost=table.clone(plan.cost),untilTick=math.min(plan.expires,simTick+150)}
+     end,
      available=function(p)
       return not HKDiag.saving and not HKDiag.resting and not Workspace:GetAttribute("HKTitle") and Survival.helpLiving(p)
      end,

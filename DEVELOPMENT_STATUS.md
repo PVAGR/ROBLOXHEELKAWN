@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.20
+
+Residents with active aims can choose to buy missing ingredients at a visible stall. Hungry residents retain two Taur for food. On arrival the server checks the same aim, need, funds, auction reserves and pack space. Purchases appear in the production history and trigger a fresh review. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.19
 
 A saved production aim keeps up to six steps for 480 ticks. Supplies prompt an earlier review. Recent unproductive methods lose weight, and feasible alternatives still compete against other plans. Inspect the production aim for changes of direction and outputs. A full rest and recovery playthrough remains open. Release integrity only. Gameplay review remains with Richard.
