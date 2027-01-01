@@ -281,9 +281,12 @@ function M.apply(geo,t,folder,report)
  local function open(p) return openPage(folder,p) end
  local start=os.clock()
  local function yieldBudget()
-  if os.clock()-start>.016 then task.wait();start=os.clock() end
+  if os.clock()-start>.10 then task.wait();start=os.clock() end
  end
- for n,p in ipairs(pages) do open(p);yieldBudget();if n%10==0 then report(n,#pages*10) end end
+ -- HK378: skip decompressing the 229 unused baked chart pages on fresh profile-371 worlds.
+ if not generateProfile371Procedural then
+  for n,p in ipairs(pages) do open(p);yieldBudget();if n%10==0 then report(n,#pages*10) end end
+ end
  t:Clear()
  require(script.Parent.GreatRange).shelf(t,yieldBudget)
  local regions=geo.getGenerationRegions()
