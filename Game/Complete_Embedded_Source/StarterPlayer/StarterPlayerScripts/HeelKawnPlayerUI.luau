@@ -1,4 +1,66 @@
 -- HeelKawn Player UI
+-- Local posture layer. The server owns travel, needs, attacks and collision.
+-- Rebuild offsets from the original unit-scale rig as young animals grow.
+task.defer(function()
+ local folder
+ local rigs={}
+ local nextScan=0
+ local last=0
+ game:GetService("RunService").RenderStepped:Connect(function()
+  local now=os.clock()
+  local camera=workspace.CurrentCamera
+  if not camera or now-last<1/30 then return end
+  local dt=math.min(.12,now-last)
+  last=now
+  if now>=nextScan then
+   nextScan=now+.8
+   local world=workspace:FindFirstChild("HeelKawnWorld")
+   folder=world and world:FindFirstChild("Wildlife")
+   for model in pairs(rigs) do if not folder or model.Parent~=folder then rigs[model]=nil end end
+   if not folder then return end
+   for _,model in ipairs(folder:GetChildren()) do
+    local id=model:GetAttribute("WildlifeId")
+    if id and model:IsA("Model") and model.PrimaryPart then
+     local rig=rigs[model] or {phase=id*2.39996,pitch=0}
+     rig.parts={}
+     for _,part in ipairs(model:GetChildren()) do
+      local rest=part:GetAttribute("RestPose")
+      if rest then rig.parts[part]=rest end
+     end
+     rigs[model]=rig
+    end
+   end
+  end
+  for model,rig in pairs(rigs) do
+   local body=model.PrimaryPart
+   if not body or not model.Parent then continue end
+   local base=body.CFrame
+   if (camera.CFrame.Position-base.Position).Magnitude>155 then continue end
+   local _,visible=camera:WorldToViewportPoint(base.Position)
+   if not visible then continue end
+   local mode=model:GetAttribute("Behavior")
+   local deer=model:GetAttribute("Species")=="Deer"
+   local eating=mode=="Drink" or mode=="Graze"
+   local fast=mode=="Hunt" or mode=="Flee"
+   local t=now+rig.phase
+   local target=eating and ((deer and -82 or -76)+3*math.sin(t*3.6))
+    or mode=="Rest" and -14 or mode=="Hunt" and -10 or 0
+   rig.pitch+=(target-rig.pitch)*(1-math.exp(-dt*(fast and 10 or 5)))
+   local scale=model:GetScale()
+   local neck=CFrame.new(0,0,-.9*scale)
+   local yaw=math.rad((fast and 2 or eating and 5 or 13)*math.sin(t*1.25))
+   local head=base*neck*CFrame.Angles(0,yaw,0)*CFrame.Angles(math.rad(rig.pitch+1.5*math.sin(t*2)),0,0)*neck:Inverse()
+   local tail=base*CFrame.new(0,.15*scale,1.36*scale)
+    *CFrame.Angles(math.rad(mode=="Flee" and -36 or 0),math.rad((fast and 10 or 18)*math.sin(t*2.9)),0)
+    *CFrame.new(0,-.15*scale,-1.36*scale)
+   for part,rest in pairs(rig.parts) do
+    if part.Parent==model then
+     part.CFrame=(part.Name=="Tail" and tail or head)*CFrame.new(rest.Position*scale)*rest.Rotation
+    end
+   end
+  end
+ end)
+end)
 -- Shows needs bars, inventory, alignment, action buttons, and mode toggle.
 -- Receives playerState updates from the server via HeelKawnCivData.
 -- Sends actions to the server via HeelKawnPlayerAction.

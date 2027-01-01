@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.16
+
+Nearby deer and wolves lower their heads for grazing and drinking, scan while idle and change posture in a chase. Local poses use scaled rest offsets and screen visibility. The broader art and character work remains open. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.15
 
 Residents can discuss their own recent exchanges and bench outcomes. Recent lines are suppressed per listener, ambient repetition has a cooldown and an invitation with no fresh topic gives no bond or practice credit. Refusal review is open. Release integrity only. Gameplay review remains with Richard.

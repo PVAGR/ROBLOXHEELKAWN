@@ -29987,13 +29987,18 @@ function HKDiag.startWildlife()
   local pale=deer and Color3.fromRGB(205,177,132) or Color3.fromRGB(155,160,163)
   local function part(name,size,offset,color,rotation)
    local p=Instance.new("Part"); p.Name=name; p.Size=size; p.Anchored=true; p.CanCollide=false; p.CanTouch=false; p.Material=Enum.Material.SmoothPlastic; p.Color=color
-   p.CFrame=CFrame.new(offset)*(rotation or CFrame.identity); p.Parent=model
+   p.CFrame=CFrame.new(offset)*(rotation or CFrame.identity)
+   if name=="Neck" or name=="Head" or name=="Muzzle" or name=="Nose" or name=="Ear" or name=="Eye" or name=="InnerEar" or name=="Tail" then
+    p:SetAttribute("RestPose",p.CFrame)
+   end
+   p.Parent=model
    if name=="Body" or name=="Chest" or name=="Neck" or name=="Head" or name=="Muzzle" or name=="Ear" or name=="Tail" then
     local mesh=Instance.new("SpecialMesh"); mesh.MeshType=Enum.MeshType.Sphere; mesh.Scale=Vector3.new(1,1,1); mesh.Parent=p
    end
    return p
   end
   local body=part("Body",Vector3.new(1.45,1.25,2.8),Vector3.zero,coat)
+  model:SetAttribute("Species",kind)
   part("Chest",Vector3.new(1.2,1.1,0.8),Vector3.new(0,0,-1),pale)
   part("Neck",Vector3.new(0.65,deer and 1.45 or 0.8,0.75),Vector3.new(0,0.55,-1.2),coat,CFrame.Angles(math.rad(-25),0,0))
   part("Head",Vector3.new(0.85,0.75,0.95),Vector3.new(0,deer and 1.25 or 0.65,-1.55),coat)
@@ -30002,7 +30007,9 @@ function HKDiag.startWildlife()
   part("Nose",Vector3.new(0.42,0.22,0.15),Vector3.new(0,hy-0.12,-2.47),dark)
   for _,side in ipairs({-1,1}) do
    part("Ear",Vector3.new(0.23,0.6,0.32),Vector3.new(side*0.43,hy+0.45,-1.45),coat,CFrame.Angles(0,0,side*math.rad(-25)))
-   part("Eye",Vector3.new(0.08,0.13,0.15),Vector3.new(side*0.43,hy+0.08,-1.83),Color3.fromRGB(25,23,20))
+   part("Eye",Vector3.new(0.08,0.13,0.15),Vector3.new(side*0.365,hy+0.08,-1.77),Color3.fromRGB(25,23,20))
+   local inner=part("InnerEar",Vector3.new(.12,.34,.065),Vector3.new(side*.43,hy+.45,-1.59),deer and Color3.fromRGB(184,132,111) or pale,CFrame.Angles(0,0,side*math.rad(-25)))
+   inner.Shape=Enum.PartType.Ball;inner.CanQuery=false
   end
   local legs={}
   for _,x in ipairs({-0.48,0.48}) do for _,z in ipairs({-0.95,0.95}) do
