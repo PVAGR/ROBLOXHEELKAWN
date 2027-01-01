@@ -27337,7 +27337,7 @@ do
     Workspace:SetAttribute("HKWorldTreeStatus","Visible landmark only - no safe physical ascent site; settlements preserved")
     return
    end
-   local low=entryDeckY
+   local low=usingNewTree and (center.Y+1.4) or entryDeckY
    assert(top>low+100,"World Tree height invalid")
    local ivory=Color3.fromRGB(229,220,192)
    local gold=Color3.fromRGB(188,146,67)
@@ -27371,17 +27371,21 @@ do
     cylinder(parent,"Capital",at+V(0,h-.5,0),1.2,d*1.55,gold,Enum.Material.Metal,false)
     cylinder(parent,"Plinth",at+V(0,.5,0),1,d*1.6,stone,Enum.Material.Slate,true)
    end
-   -- A real solid trunk core, not an invisible full-canopy collision box.
-   -- HK377: lift TrunkCore above the ~107-stud cathedral root vault so players and residents roam freely under the roots.
-   local coreStart=usingNewTree and (center.Y+120) or center.Y
-   local coreDiam=usingNewTree and (42*(scale/28)*2.0) or (42*(scale/28))
-   cylinder(landmark,"TrunkCore",V(center.X,(coreStart+top)/2,center.Z),top-coreStart,coreDiam,wood,Enum.Material.Wood,true).Transparency=1
-   local ascent=group("The Great Ascent")
-   local darkWood=Color3.fromRGB(72,46,28)
-   local rProfile={
-    {0.00,radius},{0.08,590},{0.18,380},{0.34,365},
-    {0.49,680},{0.64,980},{0.78,560},{0.90,260},{1.00,98},
-   }
+-- A real solid trunk core, not an invisible full-canopy collision box.
+    -- HK379: the core is narrowed so the carved interior spiral, its station floors
+    -- and the living grove inside the trunk are walkable. The exterior mesh remains
+    -- the approved silhouette; nothing is added outside the tree.
+    local coreStart=usingNewTree and (center.Y+120) or center.Y
+    local coreDiam=usingNewTree and (28*(scale/28)) or (42*(scale/28))
+    cylinder(landmark,"TrunkCore",V(center.X,(coreStart+top)/2,center.Z),top-coreStart,coreDiam,wood,Enum.Material.Wood,true).Transparency=1
+    local ascent=group("The Inner Spiral")
+    local darkWood=Color3.fromRGB(72,46,28)
+    local warmWood=Color3.fromRGB(122,82,50)
+    local interiorRadius=220
+    local rProfile={
+     {0.00,interiorRadius},{0.10,212},{0.24,202},{0.40,188},
+     {0.56,172},{0.72,154},{0.86,136},{1.00,118},
+    }
    local function ascentRadius(u)
     if not usingNewTree then return radius end
     if u<=0 then return rProfile[1][2] end
@@ -27404,74 +27408,124 @@ do
     local a=entryAngle+i/segments*turns*2*math.pi
     return V(math.cos(a),0,math.sin(a))
    end
-   local deckWidth=usingNewTree and 20 or 14
-   local deckHalf=deckWidth*.5-0.3
-   for i=0,segments-1 do
-    local a,b=point(i),point(i+1)
-    beam(ascent,"AscentDeck",a-V(0,.9,0),b-V(0,.9,0),deckWidth,1.8,wood,Enum.Material.WoodPlanks,true)
-    local ra,rb=radial(i),radial(i+1)
-    if usingNewTree and i>=12 and i<=segments-8 and i%4==0 then
-     local ri=ascentRadius(i/segments)
-     local innerR=math.min(260,ri*0.58)
-     local inPt=V(center.X+ra.X*innerR,a.Y-58,center.Z+ra.Z*innerR)
-     beam(ascent,"CorbelBrace",a-V(0,1.8,0),inPt,6.0,6.0,darkWood,Enum.Material.Wood,false)
-    end
-    -- Keep guards only at the four landings; do not draw continuous sky wires.
-    local landing=(i%30<=3 or i%30>=27)
-    if landing and (not usingNewTree or i%30~=0) then
-     beam(ascent,"LandingOuterGuard",a+ra*deckHalf+V(0,2,0),b+rb*deckHalf+V(0,2,0),.9,3.2,gold,Enum.Material.Wood,true)
-     beam(ascent,"LandingInnerGuard",a-ra*deckHalf+V(0,2,0),b-rb*deckHalf+V(0,2,0),.9,3.2,wood,Enum.Material.Wood,true)
-    end
-   end
-   -- Walkable connection to real ground / outer archway plaza, with no teleport or forced spawn.
-   if usingNewTree then
-    local approachStart=point(0)+radial(0)*48
-    local gApp=groundPos(approachStart.X,approachStart.Z)
-    beam(ascent,"GroundApproach",V(approachStart.X,(gApp and gApp.Y or low)-0.4,approachStart.Z),point(0)-V(0,0.9,0),deckWidth,1.8,stone,Enum.Material.Slate,true)
-   else
-    beam(ascent,"GroundApproach",entry+V(0,-.7,0),point(0)+radial(0)*55-V(0,.7,0),14,1.4,stone,Enum.Material.Slate,true)
-   end
-   local ascentColliderCount,landingGuardCount=0,0
-   for _,a in ipairs(ascent:GetDescendants()) do
-    if a:IsA("BasePart") and a.CanCollide then ascentColliderCount+=1 end
-    if a.Name=="LandingOuterGuard" or a.Name=="LandingInnerGuard" then landingGuardCount+=1 end
-   end
-   Workspace:SetAttribute("HKWorldTreeAscentColliders",ascentColliderCount)
-   Workspace:SetAttribute("HKWorldTreeLandingGuards",landingGuardCount)
-   local names={"First Hearth - Arrival Sanctuary","Artisan Terrace - Trade and Craft","Hall of Learning - Library","Crown Gardens - Public Terrace"}
-   for j=0,3 do
-    local i=j*30;local p=point(i);local r=radial(i);local at=p+r*31
-    local m=group(names[j+1]);local tangent=V(-r.Z,0,r.X)
-    local frame=CFrame.lookAt(at,at+r)
-    part(m,"TerraceFloor",V(62,1.2,48),frame*CFrame.new(0,-.6,0),ivory,Enum.Material.Slate,true)
-    -- The platform begins 6 studs outside the ramp centerline, overlapping its edge.
-    for _,s in ipairs({-1,1}) do
-     part(m,"SideBalustrade",V(1,3,50),frame*CFrame.new(s*30,1.5,0),gold,Enum.Material.Wood,true)
-     column(m,at+tangent*s*25+r*17,12,2.5)
-    end
-    if j==0 then
-     for _,side in ipairs({-1,1}) do part(m,"EntryBalustrade",V(22,3,1),frame*CFrame.new(side*20,1.5,-24.5),gold,Enum.Material.Wood,true) end
-    else part(m,"OuterBalustrade",V(62,3,1),frame*CFrame.new(0,1.5,-24.5),gold,Enum.Material.Wood,true) end
-    sign(m,names[j+1],at+r*15+tangent*18)
-    for k=-1,1 do
-     if j~=0 or k~=0 then
-     local q=at+tangent*k*15+r*9
-     if j==3 then
-      part(m,"Planter",V(8,1.5,8),CF(q+V(0,.75,0)),stone,Enum.Material.Slate,true)
-      part(m,"GardenFoliage",V(6,4,6),CF(q+V(0,3,0)),green,Enum.Material.Grass,false,Enum.PartType.Ball)
+local deckWidth=usingNewTree and 18 or 14
+    local deckHalf=deckWidth*.5-0.3
+    -- A treaded spiral, not a smooth ramp: every second segment is a tread,
+    -- the rest are stringers/risers. Radial brackets and a warm lantern rhythm
+    -- keep the carved interior readable and walkable.
+    for i=0,segments-1 do
+     local a,b=point(i),point(i+1)
+     local ra,rb=radial(i),radial(i+1)
+     if i%2==0 then
+      local mid=(a+b)*.5
+      beam(ascent,"SpiralTread",mid-V(0,.55,0),mid+V(0,-.55,0),deckWidth,1.4,wood,Enum.Material.WoodPlanks,true)
      else
-      part(m,j==1 and "FutureCraftCounter" or j==2 and "ReadingDesk" or "WelcomeBench",V(9,2.8,4),CF(q+V(0,1.4,0)),wood,Enum.Material.WoodPlanks,true)
+      beam(ascent,"SpiralStringer",a-V(0,.9,0),b-V(0,.9,0),1.2,1.8,darkWood,Enum.Material.Wood,true)
      end
+     if usingNewTree and i%6==0 then
+      local ri=ascentRadius(i/segments)
+      local inR=ri-34
+      local inPt=V(center.X+ra.X*inR,a.Y-1,center.Z+ra.Z*inR)
+      beam(ascent,"InteriorBracket",a-V(0,1.4,0),inPt,5,5,warmWood,Enum.Material.Wood,false)
+     end
+     if usingNewTree and i%4==0 then
+      for _,side in ipairs({-1,1}) do
+       local pos=a+ra*side*(deckHalf+0.2)+V(0,1.0,0)
+       part(ascent,"RailingPost",V(.55,3.2,.55),CF(pos),gold,Enum.Material.Wood,true)
+      end
+      beam(ascent,"RailingRail",a+ra*(deckHalf+1)+V(0,2.8,0),b+rb*(deckHalf+1)+V(0,2.8,0),.7,1.0,gold,Enum.Material.Wood,true)
+     end
+     if usingNewTree and i%10==0 then
+      local lp=a+ra*(deckHalf+3)+V(0,2.6,0)
+      part(ascent,"LanternPost",V(.22,2.6,.22),CF(lp),darkWood,Enum.Material.Wood,true)
+      part(ascent,"Lantern",V(.5,.5,.5),CF(lp+V(0,1.4,0)),gold,Enum.Material.Neon,false)
      end
     end
-   end
+    -- The root door is inside the trunk base; the old outer archway approach is removed.
+    if usingNewTree then
+     local baseDoor=group("Base Door")
+     part(baseDoor,"RootFloor",V(70,1.2,70),CFrame.new(center.X,low-0.6,center.Z),stone,Enum.Material.Slate,true)
+     beam(baseDoor,"RootApproach",center+V(0,low,0),point(0)-V(0,.9,0),deckWidth,1.8,stone,Enum.Material.Slate,true)
+    else
+     beam(ascent,"LegacyApproach",entry+V(0,-.7,0),point(0)+radial(0)*55-V(0,.7,0),14,1.4,stone,Enum.Material.Slate,true)
+    end
+    local function addInteriorTree(parent,name,baseY,height,radius,angle)
+     local x=center.X+math.cos(angle)*radius
+     local z=center.Z+math.sin(angle)*radius
+     cylinder(parent,name.."Trunk",V(x,baseY+height/2,z),height,5,wood,Enum.Material.Wood,true)
+     part(parent,name.."Canopy",V(26,20,26),CF(x,baseY+height,z),green,Enum.Material.LeafyGrass,false,Enum.PartType.Ball)
+     part(parent,name.."CanopyLow",V(18,14,18),CF(x,baseY+height-16,z),Color3.fromRGB(92,132,74),Enum.Material.LeafyGrass,false,Enum.PartType.Ball)
+    end
+    if usingNewTree then
+    local stationSteps=15
+    local stationNames={"Root Door","Hearth of First Light","Weaver's Landing","Archivist's Floor","Garden Terrace","Observatory Ring","Crown Landing","Summit"}
+    local function addStationGreenery(m,p)
+     local meadow=Color3.fromRGB(104,150,74)
+     for k=0,2 do
+      local a=k*2.1+0.4
+      local q=p+Vector3.new(math.cos(a)*50,0,math.sin(a)*50)
+      part(m,"MeadowPatch",V(24,0.5,24),CFrame.new(q.X,p.Y+0.25,q.Z),meadow,Enum.Material.Grass,false)
+     end
+     for k=1,6 do
+      local a=k*0.83+1.1
+      local q=p+Vector3.new(math.cos(a)*30,0,math.sin(a)*30)
+      cylinder(m,"GrassTuft",q+V(0,1.3,0),2.6,1.4,Color3.fromRGB(96,140,70),Enum.Material.Grass,false)
+     end
+     for k=0,1 do
+      local a=(k*2.4)+2.2
+      local q=p+Vector3.new(math.cos(a)*50,0,math.sin(a)*50)
+      part(m,"PlanterBox",V(8,1.6,8),CFrame.new(q.X,p.Y+0.8,q.Z),stone,Enum.Material.Slate,true)
+      part(m,"PlanterSoil",V(6.4,0.8,6.4),CFrame.new(q.X,p.Y+1.9,q.Z),Color3.fromRGB(120,100,72),Enum.Material.Ground,false)
+      part(m,"PlanterShrub",V(4,3.4,4),CFrame.new(q.X,p.Y+3.6,q.Z),green,Enum.Material.LeafyGrass,false,Enum.PartType.Ball)
+      part(m,"PlanterBloom",V(1.6,1.2,1.6),CFrame.new(q.X,p.Y+5.1,q.Z+(k==0 and 1.2 or -1.2)),Color3.fromRGB(226,150,188),Enum.Material.SmoothPlastic,false,Enum.PartType.Ball)
+     end
+    end
+    for j=1,8 do
+     local i=j*stationSteps;local p=point(i);local r=radial(i)
+     local m=group("Station "..j.." - "..stationNames[j])
+     part(m,"StationFloor",V(110,1.4,110),CFrame.new(p.X,p.Y-0.7,p.Z),ivory,Enum.Material.Slate,true)
+     for k=0,7 do
+      local a0=k*math.pi/4
+      local p0=p+V(math.cos(a0)*55,2,math.sin(a0)*55)
+      local p1=p+V(math.cos(a0+math.pi/4)*55,2,math.sin(a0+math.pi/4)*55)
+      beam(m,"StationRail",p0,p1,.7,1.0,gold,Enum.Material.Wood,true)
+     end
+     -- A ring of interior trees grows out of each station floor.
+     for k=-1,1 do
+      local ta=math.atan2(r.Z,r.X)+(k*0.22)
+      local tr=205+k*18
+      addInteriorTree(m,"StationTree_"..j.."_"..(k+2),p.Y-1,70+(j%4)*18,tr,ta)
+     end
+     part(m,"StationLantern",V(.7,.7,.7),CF(p+r*62+V(0,3.2,0)),gold,Enum.Material.Neon,false)
+     part(m,"StationBench",V(10,2.6,4),CF(p-r*40+V(0,1.3,0)),wood,Enum.Material.WoodPlanks,true)
+     sign(m,"Station "..j.." · "..stationNames[j],p+r*70+V(0,1,0))
+     if j>=2 then addStationGreenery(m,p) end
+    end
+    end
+    local ascentColliderCount,landingGuardCount,stationCount,treeCount=0,0,0,0
+    for _,a in ipairs(ascent:GetDescendants()) do
+     if a:IsA("BasePart") and a.CanCollide then ascentColliderCount+=1 end
+     if a.Name=="RailingPost" or a.Name=="RailingRail" then landingGuardCount+=1 end
+    end
+    for _,a in ipairs(landmark:GetDescendants()) do
+     if a:IsA("BasePart") and a.Name:match("^StationTree_.*Trunk$") then treeCount+=1 end
+    end
+    for _,a in ipairs(landmark:GetChildren()) do
+     if a:IsA("Model") and a.Name:match("^Station ") then stationCount+=1 end
+    end
+    Workspace:SetAttribute("HKWorldTreeAscentColliders",ascentColliderCount)
+    Workspace:SetAttribute("HKWorldTreeLandingGuards",landingGuardCount)
+    Workspace:SetAttribute("HKWorldTreeStations",stationCount)
+    Workspace:SetAttribute("HKWorldTreeInteriorTrees",treeCount)
+-- The eight interior stations, groves and root door were built above; the
+    -- old exterior terraces are intentionally absent so the route stays inside the trunk.
    local palace=group("Imperial Crown Palace")
    local c=V(center.X,top,center.Z);local last=point(segments);local r=radial(segments)
-   beam(palace,"CrownBridge",last-V(0,.7,0),c+r*75-V(0,.7,0),18,1.4,ivory,Enum.Material.Slate,true)
-   for _,s in ipairs({-1,1}) do
-    local side=V(-r.Z,0,r.X)*s*8.5
-    beam(palace,"BridgeRail",last+side+V(0,2,0),c+r*75+side+V(0,2,0),1,3.5,gold,Enum.Material.Wood,true)
-   end
+beam(palace,"CrownBridge",last-V(0,.7,0),c-V(0,.7,0),18,1.4,ivory,Enum.Material.Slate,true)
+    for _,s in ipairs({-1,1}) do
+     local side=V(-r.Z,0,r.X)*s*8.5
+     beam(palace,"BridgeRail",last+side+V(0,2,0),c+side+V(0,2,0),1,3.5,gold,Enum.Material.Wood,true)
+    end
    -- The crown remains a structural palace platform anchored cleanly into the upper trunk.
    local foundationLen=usingNewTree and 26 or 38
    for _,ring in ipairs({{r=62,w=6},{r=82,w=5}}) do for i=0,7 do local a=i*math.pi/4;local q=c+V(math.cos(a)*ring.r,-2,math.sin(a)*ring.r);part(palace,"CrownFoundationSegment",V(ring.w,4,foundationLen),CFrame.lookAt(q,c),ivory,Enum.Material.Marble,true) end end
@@ -28028,7 +28082,7 @@ do
    local l2Deck=point(l2Index)
    local l2Rad=radial(l2Index)
    local l2Tan=V(-l2Rad.Z,0,l2Rad.X)
-   local l2Arrival=usingNewTree and (l2Deck+l2Rad*25) or (l2Deck-l2Rad*25)
+   local l2Arrival=l2Deck+l2Tan*22
    local l2Y=l2Deck.Y
    -- Local Level II frame: X follows the branch tangent, Y follows the radial branch,
    -- and Z is true world-up. All floors/roofs are oriented in this frame.

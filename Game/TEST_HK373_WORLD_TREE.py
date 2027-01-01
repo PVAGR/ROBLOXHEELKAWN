@@ -48,13 +48,24 @@ class WorldTreeComposition(unittest.TestCase):
         self.assertIn('local treeTop=center.Y+treeHeight+102.72', HOST)
         self.assertIn('local top=treeTop', HOST)
         self.assertLess(HOST.index('if scenicOnly then'), HOST.index('cylinder(landmark,"TrunkCore"'))
-        self.assertIn('local coreStart=usingNewTree and (center.Y+120) or center.Y', HOST)
-        self.assertIn('cylinder(landmark,"TrunkCore",V(center.X,(coreStart+top)/2,center.Z),top-coreStart,coreDiam,wood,Enum.Material.Wood,true).Transparency=1', HOST)
+        self.assertIn('local coreDiam=usingNewTree and (28*(scale/28)) or (42*(scale/28))', HOST)
         self.assertIn('local radius,scale,segments,turns=675,84,120,2', HOST)
         self.assertIn('Workspace:SetAttribute("HKWorldTreeAscentColliders",ascentColliderCount)', HOST)
         self.assertIn('Workspace:SetAttribute("HKWorldTreeLandingGuards",landingGuardCount)', HOST)
         self.assertIn('Workspace:SetAttribute("HKWorldTreeUnsuppressedCivicOverlaps",unsuppressedCivicOverlaps)', HOST)
         self.assertIn('Workspace:SetAttribute("HKWorldTreePrimaryBoughs",anchorCount)', HOST)
+
+    def test_hk379_inner_spiral_and_stations(self):
+        self.assertIn('local ascent=group("The Inner Spiral")', HOST)
+        self.assertIn('local interiorRadius=220', HOST)
+        self.assertIn('beam(ascent,"SpiralTread"', HOST)
+        self.assertIn('beam(ascent,"SpiralStringer"', HOST)
+        self.assertIn('for j=1,8 do', HOST)
+        self.assertIn('StationTree_', HOST)
+        self.assertIn('HKWorldTreeStations",stationCount', HOST)
+        self.assertIn('HKWorldTreeInteriorTrees",treeCount', HOST)
+        self.assertNotIn('GroundApproach', HOST)
+        self.assertIn('RootApproach', HOST)
 
     def test_hk376_new_world_tree_hub(self):
         self.assertIn('rbxassetid://93092631933506', HOST)

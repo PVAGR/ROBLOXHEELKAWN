@@ -16,6 +16,7 @@ new_modules={
     'ReplicatedStorage/Shared/HeelKawnMaterials',
     'ReplicatedStorage/Shared/HeelKawnArchitectureKit',
     'ReplicatedStorage/Shared/HeelKawnSimulationLedger',
+    'ReplicatedStorage/Shared/CommunityBuildingKit',
 }
 
 def sha(data): return hashlib.sha256(data).hexdigest()

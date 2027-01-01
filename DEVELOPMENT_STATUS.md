@@ -400,3 +400,11 @@ The launcher-managed disposable world was restored natively through the permanen
 - Range-371 worlds: tree at (0,0), same spot on every load; built-over centres fall back to the previous search.
 - Resource nodes within 80 studs move to 92 studs, with their visuals. Quantities unchanged.
 - Verified: offline suites 14/14, Studio compile. Not verified: native playtest, ascent walk, appearance.
+
+## HK379 — Internal World Tree Spiral (2027-01-01, offline build and promotion verified; native playtest pending)
+
+- Replaced the exterior helical deck with a carved interior spiral (`The Inner Spiral`) at `interiorRadius=220 → 118`, 120 segments / 2 turns, alternating treads/stringers, radial brackets, gold railings and warm lanterns.
+- Added 8 interior stations/floors (Root Door through Summit) with 110×110 floors, perimeter railings, benches, signs, and greenery (meadow patches, grass tufts, planters with shrubs/blooms) from station 2 onward; 3 interior trees per station form a living grove.
+- Removed the old exterior ground approach for the new tree; it uses an inside root door/root approach. The fallback Greatwood path keeps a legacy outside approach. `TrunkCore` was narrowed so the interior is walkable. L2 is fitted inside station 1; the crown bridge now terminates at the palace floor, not outside the tree.
+- Offline verification: Luau parser OK; `TEST_HK373_WORLD_TREE` 6/6; candidate 903 verified; promoted 902 verified; `launch_unified.py --check` 902. Rollback backup `.release_backup/20270101-081627`.
+- Not verified: native Play ascent walk/collision/visual occlusion. The approved trunk mesh is opaque; if Studio shows the interior hidden inside the bark, a Studio art pass is required to open/line the trunk. Global grass/snow/desert rebalance is not included because it requires regenerating the Fresh371 terrain cache in Studio (`docs/FRESH_TERRAIN.md`); this release adds local station greenery only.
