@@ -407730,6 +407730,7 @@ end
 function Survival.taskFromDesire(person,d)
  local t={}; for k,v in pairs(d) do if k~="weight" and k~="intentKind" and k~="intentReason" and k~="supplyReview" and k~="timberReview" then t[k]=v end end
  if t.type=="knowledgeLearn" then t.lessonSelectedTick=simTick end
+ if t.productionKind then Survival.productionChoice(person,t) end
  if d.returnBenchId and d.productionKind=="tool" and d.productionCost then
   if d.benchFollowUp then Survival.count("benchFollowUpChoices") end
   person.productionReserve={cost=table.clone(d.productionCost),untilTick=simTick+150}
@@ -411161,12 +411162,61 @@ function Survival.productionOptions(p,traits)
  end
  return options
 end
+-- A resident remembers the goal, not a stale route or a claim on a station.
+-- Every continuation has to compete with newly feasible options.
+function Survival.productionNote(p,plan,what)
+ plan.history=plan.history or {}
+ table.insert(plan.history,{tick=simTick,detail=what})
+ if #plan.history>6 then table.remove(plan.history,1) end
+end
+function Survival.productionChoice(p,t)
+ if not p.spark or not t.productionCost or (t.productionKind~="tool" and t.productionKind~="meal") then return end
+ local plan=p.spark.productionAim
+ if not plan or plan.finished or plan.kind~=t.productionKind or simTick>=plan.expires then
+  plan={kind=t.productionKind,started=simTick,expires=simTick+480,cost=table.clone(t.productionCost)}
+  p.spark.productionAim=plan
+ end
+ t.aimStarted=plan.started
+ plan.action=t.type
+ plan.station=t.componentId
+ plan.before={}
+ for item in pairs(plan.cost) do plan.before[item]=p.inventory[item] or 0 end
+ Survival.productionNote(p,plan,"Chose "..t.type..(t.componentId and " #"..tostring(t.componentId) or ""))
+end
+function Survival.productionEnd(p,t)
+ local plan=p.spark and p.spark.productionAim
+ if not plan or plan.finished or not t.aimStarted or plan.started~=t.aimStarted then return end
+ t.aimStarted=nil
+ local made=(t.mealsPreparedInVisit or 0)>0 or (t.benchAttempt and t.benchAttempt.phase=="paid_output")
+ if made then
+  plan.finished=simTick
+  Survival.productionNote(p,plan,t.type=="cookMeal" and "Prepared "..t.mealsPreparedInVisit.." meal(s)" or "Produced a tool")
+  return
+ end
+ local gain=false
+ for item,n in pairs(plan.before) do if (p.inventory[item] or 0)>n then gain=true end end
+ local nextTask=p.task and p.task.type
+ local reason=gain and "Obtained supplies" or nextTask and "Switched to "..nextTask
+  or (t.benchAttempt and t.benchAttempt.phase) or "Stopped without output"
+ Survival.productionNote(p,plan,reason)
+ if gain then p.productionReview=math.min(p.productionReview or simTick,simTick+6)
+ elseif not nextTask then plan.failed=t.type;plan.retry=simTick+90 end
+end
 function Survival.productionOpportunity(p,traits)
  if not Survival.helpAutonomous(p) or p.isChild or p.needs.energy<.35 or p.needs.hunger<math.max(.45,Config.EAT_HUNGER) or p.needs.warmth<.18 or simTick<(p.productionReview or 0) then return nil end
  local artisan=p.spark and p.spark.artisan
  if artisan and ((artisan.order and artisan.order.status=="accepted") or (artisan.request and artisan.request.status=="accepted")) then return nil end
  p.productionReview=simTick+55
  local options=Survival.productionOptions(p,traits); if #options==0 then return nil end
+ local plan=p.spark and p.spark.productionAim
+ for _,d in ipairs(options) do
+  if p.stallRetry and (p.stallRetry[d.type] or 0)>simTick then
+   d.weight=0
+  elseif plan and not plan.finished and plan.expires>simTick and plan.kind==d.productionKind then
+   local repeatFailure=plan.failed==d.type and (plan.retry or 0)>simTick
+   d.weight*=repeatFailure and .35 or 1.65
+  end
+ end
  options[#options+1]={type="continuePlans",weight=2.8}
  Survival.count("productionReviews")
  local d=Survival.selectElective(options,function() return Person.Reason.random(Person.Reason.personOwner(p,"decision")) end)
@@ -415956,6 +416006,7 @@ function Survival.benchAttempt(p,t,c,phase,reason)
  end
 end
 function Survival.finishTaskTransition(p,old)
+ if old and old~=p.task and old.aimStarted then Survival.productionEnd(p,old) end
  if old and old~=p.task and HKDiag.town and HKDiag.town.life then
   if old.type=="villageDuty" and p.model then p.model:SetAttribute("NPCAction",nil) end
   if old.publicTrace or old.duty=="raiseHall" then HKDiag.town.life.finish(p,old,simTick) end
@@ -421125,6 +421176,11 @@ function LandWorks.inspectObject(node)
             if turn then add(lines,"Last station turn",turn.kind.." #"..turn.id.." / waited "..turn.waited.." ticks at tick "..turn.tick) end
             local wait=p.lastStationWait
             if wait and (not turn or turn.tick<wait.tick) then add(lines,"Last queue",wait.kind.." #"..wait.id.." at tick "..wait.tick) end
+            local aim=p.spark and p.spark.productionAim
+            if aim then
+             add(lines,"Production aim",aim.kind.." / "..(aim.finished and "completed" or aim.expires<=simTick and "lapsed" or "under consideration"))
+             for _,entry in ipairs(aim.history or {}) do add(lines,"Tick "..entry.tick,entry.detail) end
+            end
             local movement=p.spark and p.spark.lastMaterialObservation
             if movement then add(lines,"Last net supplies at tick "..movement.tick,movement.summary) end
             local review=p.lastChoiceReview

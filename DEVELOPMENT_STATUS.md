@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.19
+
+A saved production aim keeps up to six steps for 480 ticks. Supplies prompt an earlier review. Recent unproductive methods lose weight, and feasible alternatives still compete against other plans. Inspect the production aim for changes of direction and outputs. A full rest and recovery playthrough remains open. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.18
 
 The resident inspector displays the last observed net change in carried supplies. Events and Decisions open exact identity history, including recorded conversation partners. Existing activity, relationships, interrupted plans and possessions are shown alongside it. Net changes do not infer a cause. Release integrity only. Gameplay review remains with Richard.
