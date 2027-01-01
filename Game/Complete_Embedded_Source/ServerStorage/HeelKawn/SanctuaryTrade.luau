@@ -1,0 +1,255 @@
+-- Server-only. The ledger is plain checkpoint data. No trade payload comes from a client.
+local Trade={}
+local V,F,rgb=Vector3.new,CFrame.new,Color3.fromRGB
+local goods={Timber="wood",Stone="stone",Berries="berries",Fiber="fiber"}
+local supply={"wood","stone","berries","fiber"}
+local function account(state,key)
+ local a=state.accounts[key]
+ if not a then a={credit=0,stored=0};state.accounts[key]=a end
+ return a
+end
+local function lot(state,tick)
+ local item=state.lot
+ if not item or tick>=state.expires or state.stock[item]<2 then return nil end
+ return item,math.max(2,4-math.floor((tick-state.opened)/12))
+end
+local function plans(name,state,tick)
+ local stack=goods[name]
+ if stack then
+  return "Sell 1 "..stack.." for 1 mark","Buy 1 "..stack.." for 1 mark",state.stock[stack].." available"
+ elseif name=="Auction House" then
+  local item,price=lot(state,tick)
+  if item then return "Take 2 "..item.." for "..price.." marks",nil,"Price drops every 12 ticks" end
+  return "Check next lot",nil,"Awaiting surplus"
+ elseif name=="Sleeping Lodge" then return "Rest for 1 wood",nil,"Recover energy"
+ elseif name=="Smithy" then return "Repair most worn tool",nil,"Uses its normal repair materials"
+ elseif name=="Woodworking" then return "Make pickaxe for 3 wood",nil,"Wooden tools"
+ elseif name=="Cookhouse" then return "Eat for 2 berries",nil,"Prepared meals: "..state.stock.food
+ elseif name=="Healing Sanctuary" then return "Treat for 1 fiber + 1 berry",nil,"Wounds and warmth"
+ elseif name=="Storage Shelter" then return "Store 1 wood","Withdraw 1 wood","Personal storage"
+ else return "Buy meal for 2 marks",nil,state.stock.food.." meals available" end
+end
+local function take(p,key,n)
+ if (p.inventory[key] or 0)<n then return false end
+ p.inventory[key]-=n;return true
+end
+local function purchase(p,a,stock,item,n,cost)
+ if not item or stock[item]<n then return false,"Awaiting deliveries" end
+ if a.credit<cost then return false,"Sell supplies at the stalls for marks" end
+ if p:freeFor(item)<n then return false,"Pack full" end
+ p.inventory[item]=(p.inventory[item] or 0)+n
+ stock[item]-=n;a.credit-=cost
+ return true,"Bought "..n.." "..item.." for "..cost.." marks"
+end
+local function repair(p,api)
+ local tool,limit,cost
+ for _,v in ipairs(p.inventory.tools or {}) do
+  local max,materials=api.repairSpec(v.type)
+  if max and materials and v.durability and v.durability<(v.maxDurability or max) and (not tool or v.durability<tool.durability) then
+   tool,limit,cost=v,v.maxDurability or max,materials
+  end
+ end
+ if not tool then return false,"No worn field tool" end
+ for item,n in pairs(cost) do if (p.inventory[item] or 0)<n then return false,"Repair needs "..n.." "..item end end
+ p:ensureArtifact(tool,limit)
+ for item,n in pairs(cost) do p.inventory[item]-=n end
+ tool.durability=limit;tool.repairs=(tool.repairs or 0)+1
+ tool.lastRepair={actor="Root Sanctuary Smithy",tick=api.tick(),materials=table.clone(cost)}
+ return true,"Repaired "..tool.type
+end
+function Trade.act(state,p,key,name,secondary,api)
+ local stock=state.stock
+ local a=account(state,key)
+ local item=goods[name]
+ if item then
+  if secondary then
+   if state.lot==item and stock[item]<=2 then return false,"Final pair reserved for auction" end
+   return purchase(p,a,stock,item,1,1)
+  end
+  if stock[item]>=40 then return false,"Store full" end
+  if not take(p,item,1) then return false,"Bring 1 "..item end
+  stock[item]+=1;a.credit+=1
+  return true,"Sold 1 "..item.." for 1 mark"
+ elseif name=="Merchant Stall" then
+  return purchase(p,a,stock,"food",1,2)
+ elseif name=="Auction House" then
+  local lotItem,cost=lot(state,api.tick())
+  if not lotItem then return false,"No surplus lot" end
+  local ok,line=purchase(p,a,stock,lotItem,2,cost)
+  if ok then state.lot=nil;state.expires=api.tick()+12 end
+  return ok,line
+ elseif name=="Woodworking" then return api.craft(p)
+ elseif name=="Smithy" then return repair(p,api)
+ elseif name=="Storage Shelter" then
+  if secondary then
+   if a.stored==0 then return false,"Your locker is empty" end
+   if p:addItem("wood",1)~=1 then return false,"Pack full" end
+   a.stored-=1
+  else
+   if a.stored>=30 then return false,"Locker full" end
+   if not take(p,"wood",1) then return false,"Bring wood" end
+   a.stored+=1
+  end
+  return true,"Locker holds "..a.stored.." wood"
+ elseif name=="Sleeping Lodge" then
+  if p.needs.energy>=.98 then return false,"Already rested" end
+  if not take(p,"wood",1) then return false,"Bring 1 wood for the fire" end
+  p.needs.energy=math.min(1,p.needs.energy+.45)
+  return true,"Rested by the fire"
+ elseif name=="Cookhouse" then
+  if p.needs.hunger>=.98 then return false,"Already full" end
+  if not take(p,"berries",2) then return false,"Bring 2 berries" end
+  p.needs.hunger=math.min(1,p.needs.hunger+.55)
+  return true,"Ate a hot meal"
+ elseif name=="Healing Sanctuary" then
+  local hum=p.model:FindFirstChildOfClass("Humanoid")
+  if not hum or hum.Health<=0 then return false,"Cannot treat" end
+  if hum.Health>=hum.MaxHealth and p.needs.warmth>=.98 then return false,"No treatment needed" end
+  if (p.inventory.berries or 0)<1 or not take(p,"fiber",1) then return false,"Bring 1 fiber and 1 berry" end
+  p.inventory.berries-=1;hum.Health=math.min(hum.MaxHealth,hum.Health+25)
+  p.needs.warmth=math.min(1,p.needs.warmth+.45)
+  return true,"Treated and warmed"
+ end
+ return false,"Closed"
+end
+function Trade.new()
+ return {stock={wood=0,stone=0,fiber=0,berries=0,food=0},accounts={},expires=0,cooked=0,trades=0}
+end
+function Trade.plan(state,tick)
+ local stock=state.stock
+ if tick%8==0 and stock.berries>=2 and stock.food<6 and (state.lot~="berries" or stock.berries>=4) then
+  stock.berries-=2;stock.food+=1;state.cooked+=1
+ end
+ if tick>=state.expires then
+  local best
+  for _,item in ipairs(supply) do
+   if stock[item]>=3 and (not best or stock[item]>stock[best]) then best=item end
+  end
+  state.lot=best;state.opened=tick;state.expires=tick+(best and 36 or 4)
+ elseif state.lot and stock[state.lot]<2 then state.lot=nil;state.expires=tick+4 end
+end
+local function keeper(hub,d,i)
+ local m=Instance.new("Model");m.Name=d.name.." attendant";m.ModelStreamingMode=Enum.ModelStreamingMode.Atomic
+ local brass=rgb(211,146,66)
+ local shade=({rgb(65,118,103),rgb(107,83,138),rgb(160,72,47),rgb(50,96,131)})[1+i%4]
+ local function shape(name,x,y,z,w,h,depth,col,mat)
+  local p=Instance.new("Part");p.Name=name;p.Anchored=true;p.CanTouch=false;p.CanCollide=false;p.CanQuery=false
+  p.Size=V(w,h,depth);p.CFrame=d.frame*F(x,y,z);p.Color=col;p.Material=mat or Enum.Material.Metal;p.Parent=m
+  return p
+ end
+ for _,side in ipairs({-1,1}) do
+  shape("Boot",side*.53,.55,0,.72,1.1,.85,brass)
+  shape("Joint",side*1.12,2.1,0,.46,1.45,.55,brass)
+  shape("Hand",side*1.12,1.43,-.23,.55,.55,.84,shade)
+ end
+ shape("Coat",0,2,0,1.82,2.1,1.14,shade,Enum.Material.Wood)
+ shape("Sash",0,1.38,0,1.93,.24,1.23,brass)
+ local head=shape("Mask",0,3.9,0,1.75,1.6,1.42,rgb(67,43,34),Enum.Material.Wood)
+ for _,side in ipairs({-1,1}) do
+  shape("Eye",side*.38,4,-.73,.24,.34,.12,rgb(255,216,121),Enum.Material.Neon)
+ end
+ shape("Cap",0,4.89,0,1.92,.48,1.62,shade)
+ shape("Brim",0,4.65,0,2.48,.16,2.04,brass)
+ -- Merchandise appears only for units in the ledger. Keep the display fixed
+ -- to the counter when the attendant turns to a customer.
+ if goods[d.name] then
+  d.display={}
+  local palette={Timber=rgb(141,88,45),Stone=rgb(112,121,132),Fiber=rgb(185,149,76),Berries=rgb(181,44,57)}
+  for unit=1,5 do
+   local piece=shape("Stock sample",2.12*(unit-3),4.12,-3,1.08,.87,.93,palette[d.name],Enum.Material.SmoothPlastic)
+   if d.name=="Berries" then piece.Shape=Enum.PartType.Ball
+   elseif d.name=="Stone" then piece.Material=Enum.Material.Slate
+   elseif d.name=="Timber" then piece.Material=Enum.Material.Wood;piece.Shape=Enum.PartType.Cylinder;piece.Size=V(1.5,.75,.75)
+   else piece.Material=Enum.Material.Fabric end
+   piece.Transparency=1;piece.Parent=hub;d.display[unit]=piece
+  end
+ end
+ local g=Instance.new("BillboardGui");g.Size=UDim2.fromOffset(230,48);g.StudsOffsetWorldSpace=V(0,3,0);g.MaxDistance=44;g.Parent=head
+ local l=Instance.new("TextLabel");l.Size=UDim2.fromScale(1,1);l.BackgroundColor3=rgb(27,36,33);l.BackgroundTransparency=.18
+ l.Font=Enum.Font.Garamond;l.TextColor3=rgb(255,229,176);l.TextSize=17;l.TextWrapped=true;l.Parent=g
+ m.WorldPivot=d.frame;m.Parent=hub
+ d.body=m;d.head=head;d.label=l;d.prompts={};d.index=i
+end
+function Trade.open(hub,stations,saved,api)
+ local state=saved or Trade.new()
+ local cooldown={}
+ local function refresh(d,tick)
+  local first,second,note=plans(d.name,state,tick)
+  if d.display then
+   for i,p in ipairs(d.display) do p.Transparency=i<=state.stock[goods[d.name]] and 0 or 1 end
+  end
+  for j,prompt in ipairs(d.prompts) do prompt.ActionText=j==1 and first or second end
+  if os.clock()>(d.untilTime or 0) then d.label.Text=d.name.."\n"..note end
+ end
+ for i,d in ipairs(stations) do
+  keeper(hub,d,i)
+  local _,second=plans(d.name,state,api.tick())
+  for j=1,second and 2 or 1 do
+   local prompt=Instance.new("ProximityPrompt")
+   prompt.Name="Service"..j;prompt.ObjectText=d.name;prompt.MaxActivationDistance=10;prompt.RequiresLineOfSight=false
+   prompt.KeyboardKeyCode=j==1 and Enum.KeyCode.P or Enum.KeyCode.L
+   prompt.GamepadKeyCode=j==1 and Enum.KeyCode.ButtonX or Enum.KeyCode.ButtonY
+   prompt.UIOffset=Vector2.new(0,second and (j==1 and -32 or 34) or 0)
+   prompt.HoldDuration=.42;prompt.Parent=d.head;d.prompts[j]=prompt
+   local held={}
+   if d.kind=="auction" then
+    prompt.PromptButtonHoldBegan:Connect(function(player)
+     held[player.UserId]=state.lot and state.opened or nil
+    end)
+   end
+   prompt.Triggered:Connect(function(player)
+    if d.kind=="auction" and state.lot and held[player.UserId]~=state.opened then return end
+    held[player.UserId]=nil
+    local p=api.person(player)
+    local root=p and p.model and p.model.PrimaryPart
+    local human=p and p.model and p.model:FindFirstChildOfClass("Humanoid")
+    local now=os.clock()
+    if not root or not human or human.Health<=0 or (root.Position-d.head.Position).Magnitude>10.5 or now<(cooldown[player.UserId] or 0) then return end
+    local ray=RaycastParams.new();ray.FilterType=Enum.RaycastFilterType.Exclude;ray.FilterDescendantsInstances={p.model,d.body};ray.RespectCanCollide=true
+    if workspace:Raycast(root.Position+V(0,1,0),d.head.Position-root.Position-V(0,1,0),ray) then return end
+    cooldown[player.UserId]=now+.7
+    local key=tostring(player.UserId)
+    local ok,line=Trade.act(state,p,key,d.name,j==2,api)
+    if ok then state.trades+=1;api.record(p,d.name,line) end
+    d.label.Text=line.."\n"..account(state,key).credit.." marks";d.untilTime=now+4
+    d.body:SetAttribute("Activity",ok and "Serving" or "Advising")
+    for _,other in ipairs(stations) do refresh(other,api.tick()) end
+   end)
+  end
+  refresh(d,api.tick())
+ end
+ local function step(tick)
+  if tick%2~=0 or not hub.Parent then return end
+  local cooked=state.cooked
+  Trade.plan(state,tick)
+  local players=game:GetService("Players"):GetPlayers()
+  for _,d in ipairs(stations) do
+   local nearest,range=nil,18
+   for _,player in ipairs(players) do
+    local root=player.Character and player.Character.PrimaryPart
+    if root then
+     local dist=(root.Position-d.head.Position).Magnitude
+     if dist<range then nearest=root;range=dist end
+    end
+   end
+   local busy=os.clock()<(d.untilTime or 0)
+   local job=goods[d.name] and state.stock[goods[d.name]]==0 and "Seeking supplies" or "Tending counter"
+   if d.name=="Cookhouse" and state.cooked>cooked then job="Preparing meal"
+   elseif d.name=="Auction House" and state.lot then job="Calling bids" end
+   if not busy then d.body:SetAttribute("Activity",nearest and "Greeting" or job) end
+   local pose=d.frame
+   if nearest then
+    local target=V(nearest.Position.X,pose.Y,nearest.Position.Z)
+    if (target-pose.Position).Magnitude>.5 then pose=CFrame.lookAt(pose.Position,target) end
+   else
+    pose*=F(math.sin(tick*.18+d.index)*.65,0,0)*CFrame.Angles(0,.32*math.cos(tick*.23+d.index),0)
+   end
+   d.body:PivotTo(pose)
+   refresh(d,tick)
+  end
+  hub:SetAttribute("CompletedTrades",state.trades)
+  hub:SetAttribute("MealsPrepared",state.cooked)
+ end
+ return {state=state,step=step}
+end
+return Trade

@@ -1756,6 +1756,12 @@ task.defer(function()
     viewpoint("World Tree  /  full crown",treeBase+axis*height*1.19+Vector3.new(-axis.Z,0,axis.X)*height*.385+Vector3.yAxis*height*.09,treeBase+Vector3.yAxis*height*.594)
     if avenue and plaza then
      local side=Vector3.new(-axis.Z,0,axis.X)
+     local court=workspace:GetAttribute("HKSanctuaryCenter")
+     if court then
+      viewpoint("Root Sanctuary  /  fountain",court+axis*66+Vector3.yAxis*23,court+Vector3.yAxis*5)
+      viewpoint("Root Sanctuary  /  market",court+axis*47+side*6+Vector3.yAxis*6,court+axis*65+side*19+Vector3.yAxis*4)
+      viewpoint("Root Sanctuary  /  workshops",court+axis*48+side*57+Vector3.yAxis*7,court+axis*79+side*69+Vector3.yAxis*6)
+     end
      viewpoint("Root grove  /  first steps",plaza+axis*154-side*31+Vector3.yAxis*7,plaza+axis*148+side*42+Vector3.yAxis*11)
      for level=1,6 do
       local landing=plaza+Vector3.yAxis*(treeTop.Y-plaza.Y)*(level/6)

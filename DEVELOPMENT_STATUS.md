@@ -1,5 +1,13 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.4
+
+The public Root Sanctuary returns beneath the spiral. Original heartstone court, stream bridges, galleries and shrine fit within the grove. Eight full-size buildings and four counters have rule-based service bots. These helpers are separate from the autonomous resident population and do not count as citizens. No village gets a free blueprint.
+
+In Play, approach an attendant. Hold P for the first action and L for the second when offered. Deliver wood, stone, berries or fiber to stock the market and earn one mark per unit. The kitchen converts pairs of delivered berries into meals. The merchant sells them for two marks. Surplus lots of two drop from four marks to two. The lodge uses firewood for rest, the healer uses berries and fiber, the smith repairs a worn field tool with its normal materials, the joiner offers wooden pickaxe crafting, and the storekeeper holds personal wood deposits. Stock, per-user accounts and the open lot travel in the checkpoint. There is no autonomous supply caravan. Observer mode has fountain, market and workshop camera views.
+
+Studio Play verified the open hub in SanctuaryTest04, the running simulation, 12 attendants and the unobstructed spiral. The final Edit build and launcher include stock displays and the revised auction floor. The initial Play session received the P and L remap live. The server handler passed an isolated Studio check with a simulated customer, covering range, cooldown, sale, display, JSON round trip and buyback. A real player purchase and a full checkpoint reload with trades remain unverified. Offline transaction tests, 24 regression tests, Luau compilation and launcher integrity passed for 905 runtime files.
+
 ## HeelKawn Build 0.3
 
 The climb starts among the root trees and makes twelve turns inside the trunk. Server ramps, guards and six decks support traversal. The client draws nearby treads, framing, lighting and resting bays and hides the opaque exterior mesh while inside. In Observer mode use World overview to visit the first steps, five intermediate floors and summit. The approved exterior mesh itself is unchanged.

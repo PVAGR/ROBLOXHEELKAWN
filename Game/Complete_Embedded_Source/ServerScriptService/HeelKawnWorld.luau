@@ -26097,6 +26097,7 @@ function serializeWorld()
 		activeQuests = activeQuests,
 		consequenceChains = consequenceChains,
 	}
+ if HKDiag.sanctuaryState then snapshot.sanctuary=HKDiag.sanctuaryState end
  if HKDiag.river then snapshot.riverCouncil=HKDiag.river.state;snapshot.deepRoad=HKDiag.deep.state end
  snapshot.rangeProfile=HKDiag.rangeLayout
  snapshot.creatorBoard=HKDiag.creatorBoard.export(HKDiag.creatorLetters)
@@ -26184,6 +26185,7 @@ Footpaths.paint = function(key,saved)
 end
 
 function deserializeWorld(data)
+ HKDiag.sanctuaryState=data.sanctuary
  HKDiag.deepSaved=data.deepRoad; HKDiag.riverSaved=data.riverCouncil;HKDiag.returning=true
  if type(data.creatorBoard)=="table" and data.creatorBoard.hk291Absent==true and next(data.creatorBoard,"hk291Absent")==nil then data.creatorBoard=nil end
  if WorldSave.localEnabled() then
@@ -26975,7 +26977,7 @@ do
      local dx,dz=node.Position.X-center.X,node.Position.Z-center.Z
      local d=math.sqrt(dx*dx+dz*dz)
      local angle=math.atan2(dz,dx)
-     if not scenicOnly and node.Parent and d>128 and d<184 and (angle-entryAngle+.22)%(math.pi*2)<2.65 then
+     if not scenicOnly and node.Parent and (d<139 or (d<184 and (angle-entryAngle+.22)%(math.pi*2)<2.65)) then
        local r=196+(movedNodes*29)%47
        local x,z=center.X+math.cos(angle)*r,center.Z+math.sin(angle)*r
       local from,to=groundPos(node.Position.X,node.Position.Z),groundPos(x,z)
@@ -27322,10 +27324,10 @@ do
    if usingNewTree then
     for i=1,27 do
       local a=entryAngle+math.pi*2*i/28+rootRng:NextNumber(-.06,.06)
-      local r=rootRng:NextNumber(94,125)
+      local r=rootRng:NextNumber(132,136)
       local ground=groundPos(center.X+math.cos(a)*r,center.Z+math.sin(a)*r)
-      if ground then
-      local h=rootRng:NextNumber(22,47)
+      if ground and (a-entryAngle)%(math.pi*2)<5.98 then
+      local h=rootRng:NextNumber(20,32)
       local trunk=newTrunk:Clone()
       trunk.Name="OrchardTrunk";trunk.Size=V(.62*h,h,.7*h)
       trunk.CFrame=CF(ground+V(0,h*.47,0))*CFrame.Angles(0,i,0)
@@ -27340,6 +27342,27 @@ do
    end
    local base=V(center.X,entryDeckY-.4,center.Z)
    require(game:GetService("ReplicatedStorage").Shared.HeelKawnHeartwood).build(landmark,base,entryAngle,top)
+   -- Public architecture is isolated from the ascent and the private economy.
+   local hubOK,hubError=pcall(function()
+    local hub,stations=require(ServerStorage.HeelKawn.Sanctuary)(landmark,base,entryAngle,newCanopyParts)
+    local trade=require(ServerStorage.HeelKawn.SanctuaryTrade)
+    HKDiag.sanctuary=trade.open(hub,stations,HKDiag.sanctuaryState,{
+     person=function(pl)
+      local p=playerPeople[pl]
+      if p and p.alive and not p.observerMode and pl.Character==p.model and HKDiag.residentDirectAllowed(pl,p,"sanctuary") and not HKDiag.saving and not HKDiag.resting and not Workspace:GetAttribute("HKTitle") then return p end
+     end,
+     tick=function() return simTick end,
+     craft=function(p) return Survival.craftFieldTool(p,"woodPickaxe") end,
+     repairSpec=Survival.repairSpec,
+     record=function(p,name,line)
+      local root=p.model.PrimaryPart
+      WorldMemory.storeMemoryUnit({tick=simTick,type="sanctuary_trade",category="trade",actor=p:fullName(),actorIdentity=p.identityKey,description=name.." / "..line,success=true,position={x=root.Position.X,y=root.Position.Y,z=root.Position.Z}})
+     end,
+    })
+    HKDiag.sanctuaryState=HKDiag.sanctuary.state
+   end)
+   Workspace:SetAttribute("HKSanctuaryStatus",hubOK and "Open" or tostring(hubError):sub(1,220))
+   if not hubOK then warn("[Sanctuary] "..tostring(hubError)) end
    Workspace:SetAttribute("HKWorldTreePosition",center)
    Workspace:SetAttribute("HKWorldTreePrimaryBoughs",anchorCount)
    landmark.Parent=world
@@ -28118,6 +28141,7 @@ local function processTick()
     end
 	simTick += 1
 	Kernel.updateTick(simTick)
+ if HKDiag.sanctuary then HKDiag.sanctuary.step(simTick) end
 	-- Live heartbeat from the actual running server, not an Edit-mode require.
 	if simTick == 1 or simTick % 25 == 0 then
 		Workspace:SetAttribute("HeelKawnLiveTick", simTick)

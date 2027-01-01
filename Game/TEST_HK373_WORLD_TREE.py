@@ -54,7 +54,10 @@ class WorldTreeComposition(unittest.TestCase):
         self.assertIn('for j=1,5 do', module)
         self.assertIn('LocalTransparencyModifier=inside', module)
         self.assertIn('Workspace:SetAttribute("HKWorldTreePrimaryBoughs",anchorCount)', HOST)
-        for obsolete in ('TrunkCore','MarketAwning_', 'VillagePromenade_', 'Imperial Crown Palace','GroundApproach','ascentRadius'):
+        hub = (ROOT / "Complete_Embedded_Source/ServerStorage/HeelKawn/Sanctuary.luau").read_text()
+        for feature in ("HeartstonePlaza", "MarketAwning_", "VillagePromenade_", "ShrineCrest", "Healing Sanctuary"):
+            self.assertIn(feature, hub)
+        for obsolete in ('TrunkCore', 'Imperial Crown Palace','GroundApproach','ascentRadius'):
             self.assertNotIn(obsolete, HOST[HOST.index('local function chooseWorldTreeSite()'):HOST.index('HKStartup.mark("world_tree_end")')])
 
     def test_hk376_new_world_tree_hub(self):
