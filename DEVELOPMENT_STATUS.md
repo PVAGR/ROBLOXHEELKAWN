@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.15
+
+Residents can discuss their own recent exchanges and bench outcomes. Recent lines are suppressed per listener, ambient repetition has a cooldown and an invitation with no fresh topic gives no bond or practice credit. Refusal review is open. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.14
 
 Autonomous cooks and bench experimenters wait for a turn after physical arrival. They recheck sight, footing, reach and station identity. Multi-portion cooks rotate after one portion. Abandoned tickets expire and remembered congestion temporarily favors other stations. The observer sees wait times. Queues for physical access are rebuilt on arrival after reload. Release integrity only. Gameplay review remains with Richard.

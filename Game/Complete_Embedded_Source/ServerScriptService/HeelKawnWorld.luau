@@ -21670,7 +21670,7 @@ function Survival.socialInvite(p,t)
  WorldMemory.storeMemoryUnit({tick=simTick,type="social_invitation",category="social",actor=p:fullName(),actorIdentity=p.identityKey,subject=b:fullName(),description="Invited "..b:fullName().." to talk; awaiting independent response",position={x=pos.X,y=pos.Y,z=pos.Z},metadata={otherName=b:fullName(),otherIdentity=b.identityKey,attempt=o.id,outcome="Pending response"}})
  return true
 end
-function Survival.socialTopic(p,respondingTo)
+function Survival.socialTopic(p,respondingTo,listener)
  local named
  for _,a in ipairs(p.inventory and p.inventory.tools or {}) do
   if type(a.personalName)=="string" and a.personalName~="" and type(a.id)=="string" and a.namedByIdentity==p.identityKey and type(a.namedTick)=="number" and a.namedTick<=simTick and (not named or a.namedTick>named.namedTick or (a.namedTick==named.namedTick and a.id<named.id)) then named=a end
@@ -21682,7 +21682,18 @@ function Survival.socialTopic(p,respondingTo)
  end
  -- Speak from the person's own recorded circumstances, not the global world state.
  local spark=p.spark or {}; local history=spark.conversationTopics or {}
- local topics={{kind="ordinary",message="I wanted to spend some time talking.",priority=5}}
+ local topics={}
+ local a=HKDiag.sanctuaryState and p.identityKey and HKDiag.sanctuaryState.accounts["resident:"..p.identityKey]
+ local receipt=a and a.receipts and a.receipts[1]
+ if receipt and simTick>=receipt.tick and simTick-receipt.tick<=300 then
+  table.insert(topics,{kind="trade",priority=6,message="At the "..receipt.place.." counter I "..string.lower(receipt.summary:sub(1,1))..receipt.summary:sub(2)..".",
+   evidence={tick=receipt.tick,place=receipt.place,goods=receipt.goods}})
+ end
+ local bench=p.lastBenchUndertaking
+ if bench and bench.ended and simTick-bench.ended<=300 and (bench.phase=="paid_output" or bench.phase=="attempt_failed") then
+  table.insert(topics,{kind="workbench",priority=7,message=bench.phase=="paid_output" and "I made something at the workbench." or "I tried working at the bench, but that attempt failed.",
+   evidence={tick=bench.ended,component=bench.component,phase=bench.phase}})
+ end
  local project,projectKind
  for kind,q in pairs(spark.projects or {}) do
   if type(kind)=="string" and type(q)=="table" and (q.status=="blocked" or q.status=="paused" or q.status=="active" or q.status=="completed") and type(q.lastTick)=="number" and q.lastTick<=simTick and simTick-q.lastTick<=900 then
@@ -21715,7 +21726,20 @@ function Survival.socialTopic(p,respondingTo)
  elseif type(needs.warmth)=="number" and needs.warmth<.50 then topics[#topics+1]={kind="condition",message="I am feeling cold.",priority=4,evidence={need="warmth",value=needs.warmth,tick=simTick}} end
  if named then topics[#topics+1]={kind="artistic",message="I named my tool "..named.personalName..".",artifact=named.id,priority=1} end
  if best then topics[#topics+1]={kind="practice",message="I have successfully practiced "..best..".",technique=best,priority=2} end
- if #topics>1 then table.remove(topics,1) end
+ local recent=p.recentSpoken or {}
+ local function repeated(message)
+  for _,row in ipairs(recent) do
+   if listener and row.listener==listener.identityKey and row.message==message and simTick-row.tick<450 then return true end
+  end
+  return false
+ end
+ for i=#topics,1,-1 do if repeated(topics[i].message) then table.remove(topics,i) end end
+ if #topics==0 then
+  local replies={trade="What did you think of the price?",workbench="What would you try next?",project="What is the next step?",practice="How did you learn to do that?",condition="Would you like a break?",ordinary="I have a moment to listen."}
+  local msg=respondingTo and (replies[respondingTo] or "Tell me a little more.") or "Do you have a moment to talk?"
+  if repeated(msg) then return nil end
+  topics[1]={kind="ordinary",message=msg,priority=5}
+ end
  table.sort(topics,function(a,b)
   if a.kind~=b.kind then
    if a.kind==respondingTo then return true end
@@ -21735,7 +21759,19 @@ function Survival.socialRespond(p,t)
  if (ar and (ar.trust or 50)<35) or (br and (br.trust or 50)<35) then Survival.socialFinishOffer(o,"trust_changed"); return false end
  ar=Person.relationshipFor(a,p,true); br=Person.relationshipFor(p,a,true)
  if not ar or not br then return false end
- local am,at,ac,ak,ae=Survival.socialTopic(a); local bm,bt,bc,bk,be=Survival.socialTopic(p,ak)
+ local am,at,ac,ak,ae=Survival.socialTopic(a,nil,p)
+ local bm,bt,bc,bk,be=Survival.socialTopic(p,ak,a)
+ if not am or not bm then
+  Survival.socialFinishOffer(o,"no_fresh_topic")
+  p.socialVisitRetry=simTick+60
+  return false
+ end
+ for _,line in ipairs({{a,p,am},{p,a,bm}}) do
+  local actor=line[1]
+  actor.recentSpoken=actor.recentSpoken or {}
+  table.insert(actor.recentSpoken,{listener=line[2].identityKey,message=line[3],tick=simTick})
+  if #actor.recentSpoken>12 then table.remove(actor.recentSpoken,1) end
+ end
  -- Consume the offer before recording anything; repeated dispatch cannot replay it.
  local oldTask=p.task
  Survival.socialFinishOffer(o,"conversation"); a.task=nil; p.task=nil; p.socialVisitRetry=simTick+150
@@ -28097,7 +28133,10 @@ do
         local intent={gardenRelease="I am considering relinquishing a crop that has grown poorly.",gardenInvite=t and t.action=="sow" and "I am offering someone a place to grow their own crop." or "I am inviting someone to help restore my garden soil.",gardenAssist=t and t.action=="sow" and "I have chosen to sow my own seed in an offered garden." or "I have chosen to help restore a garden with bark fiber.",agricultureResearch="I want to investigate how water affects growing crops.",agricultureCompare="I am comparing my observations of crop growth.",agricultureOffer="I want to share something I observed about soil.",agricultureListen="I am listening to a farmer's observations.",construct="I'm working on shelter.",furnish="I'm trying to make something useful.",chop="I'm looking for timber.",mine="I'm gathering stone.",forage="I'm looking for food.",homeRest="I'm heading for shelter to rest.",seekShelter="I'm looking for protection from the weather.",bedRest="I need to rest at a bed.",gardenTend=t and t.gardenMode=="rainBuild" and "I want to try storing rain for dry soil." or t and t.gardenMode=="rainWater" and "I want to water my crop with collected rain." or t and t.gardenMode=="rainInspect" and "I want to see what changed in my garden." or t and t.gardenMode=="amend" and "I am considering restoring the soil with bark fiber." or t and t.gardenMode=="inspect" and "I want to see whether the soil has recovered." or t and t.gardenMode=="fallow" and "I am considering leaving a garden to recover." or "I'm tending a garden.",deliver="I'm carrying supplies.",roam="I'm walking around.",founderTravel="I'm traveling toward the gathering."}
         if kind and intent[kind] then return intent[kind] end
         if currentWeather=="storm" then return "It's stormy out." end
-        return "Hello, "..listener.name.."."
+        if kind=="sanctuaryTrade" and t.counter then return "I'm on my way to the "..t.counter.." counter." end
+        if kind=="cookMeal" then return "I'm preparing a meal." end
+        if kind=="benchCraft" then return "I'm trying an idea at the workbench." end
+        return nil
     end
 
     function Survival.socialPresent(a,b,am,bm)
@@ -28123,8 +28162,12 @@ do
 				if #nearby > 0 and Person.Reason.random("dialogue") < (Config.NPC_CHAT_CHANCE or 0.12) then
 					local other = nearby[Person.Reason.random("dialogue",#nearby)]
 					if other.alive and other.model and other.model.Parent and Survival.studyVisible(person,other,Config.NPC_CHAT_RANGE or 15) then
-						conversationsStarted += 1
-						local msg = generateContextualChat(person, other)
+                        local msg = generateContextualChat(person, other)
+                        if not msg then continue end
+                        person.ambientTimes=person.ambientTimes or {}
+                        if simTick-(person.ambientTimes[msg] or -1000)<240 then continue end
+                        person.ambientTimes[msg]=simTick
+                        conversationsStarted += 1
 						chatEvent:FireAllClients(person.model, msg)
 
                         -- Ambient remarks do not imply consent or a reciprocal conversation.
