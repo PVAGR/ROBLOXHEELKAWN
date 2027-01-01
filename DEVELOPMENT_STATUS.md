@@ -1,5 +1,15 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.3
+
+The climb starts among the root trees and makes twelve turns inside the trunk. Server ramps, guards and six decks support traversal. The client draws nearby treads, framing, lighting and resting bays and hides the opaque exterior mesh while inside. In Observer mode use World overview to visit the first steps, five intermediate floors and summit. The approved exterior mesh itself is unchanged.
+
+Profile 371 gains grass and leafy grass on lowland snow, sand and sandstone before terrain edits replay. Beach level and peaks retain their materials. The survival climate simulation is unchanged. The root market, workshops, palace, solid core, graded basin and exterior road have been retired. The three founding populations and survey regions remain. New settlements choose local camp positions near resources for the two river branches and save their positions. New worlds keep a grove seed for resource spacing. The first hall course now waits for local demand, readiness and supplies. Paid stages and the existing civic hall design remain.
+
+Observer Chronicle supports direct meeting, speech, decision and people views, exact related-event IDs and @tick upper bounds on retained events. Replies favor a topic both participants have evidence for. This does not provide unlimited history or generative dialogue.
+
+Verification included 24 offline tests, six Chronicle pagination/filter checks, the Luau compiler, 904 candidate files, 903 runtime files and Studio Play in the existing private session. TEST_HEARTWOOD_STUDIO.luau checks 1,728 staircase points, 192 threshold points and six unobstructed entrances. All passed on the new world. Floor visibility was checked by camera. Full avatar ascent and long-term civic development remain unverified.
+
 ## HK378 - World Tree and village assemblies
 
 HeelKawn Live uses the Documents checkout. The World Tree changes from the separate desktop HK377 host are integrated here, retaining the GitHub PBR sets, First Light and verified terrain cache. The desktop terrain generator changes are outside this release. The desktop checkout remains intact.

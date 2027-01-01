@@ -359116,7 +359116,7 @@ task.defer(function()
    elseif treeStatus then row("World Tree: "..tostring(treeStatus)) end
    local stages={"court","timber frame","roofed hall","roundtable"}
    for _,district in ipairs(data.assemblies or {}) do
-    row(district.name.."  /  "..(stages[district.stage] or "assembly site"),function()
+    if (district.stage or 0)>0 then row(district.name.."  /  "..(stages[district.stage] or "assembly site"),function()
      if not simulating then return end
      watchingAssembly=false;veilFollow=nil;selection=nil
      locate(district.position)
@@ -359125,7 +359125,7 @@ task.defer(function()
      pitch,yaw=CFrame.lookAt(pos,district.position+Vector3.yAxis*9):ToOrientation()
      playerActionEvent:FireServer("observerStream",pos)
      title.Text=district.name;body.Text="Assembly court";stamp.Text="Observer camera"
-    end)
+    end) end
    end
    if workspace:GetAttribute("HKChartArea") then
     local function coast(z)
@@ -367260,7 +367260,7 @@ local function disc(m,y,r,col)
 end
 local function glow(m,p,color)
  local stone=piece(m,"Sap",F(p),V(1.25,2.4,1.25),color,Enum.Material.Neon)
- local l=Instance.new("PointLight");l.Brightness=1.65;l.Range=44;l.Color=color;l.Parent=stone
+ local l=Instance.new("PointLight");l.Brightness=1.05;l.Range=44;l.Color=color;l.Parent=stone
 end
 function H.point(base,height,a,i)
  local leg=math.floor(i/L)
@@ -367318,6 +367318,9 @@ local function strut(m,p,q,w)
  piece(m,"Root brace",CFrame.lookAt((p+q)*.5,q),V(w,w,(p-q).Magnitude+w*.35),oak)
 end
 local function floor(m,c,a,level,draw)
+ if level==6 then
+  piece(m,"End rail",frame(c+radial(a)*R,a)*F(0,2,0),V(20,4,.7),draw and oak or nil)
+ end
  disc(m,c,140,draw and oak or nil)
  for j=0,N-1 do
   local angle=a+arc*(j+.5)
@@ -367415,7 +367418,7 @@ function H.start()
    active=inside
    for _,p in ipairs(parts) do p.LocalTransparencyModifier=inside and 1 or 0 end
   end
-  local near=d.Magnitude<390 or inside
+  local near=(d.Magnitude<315 and d.Y<88) or inside
   local function section(key,show,make)
    if show and not sections[key] then
     local m=Instance.new("Model");m.Name="Carved "..key
@@ -392911,14 +392914,44 @@ for i = 1, Config.STONE_COUNT do
 end
 
 do
+ -- Only new worlds opt into scattered groves. The seed travels with the
+ -- council checkpoint, so a renamed save never reshuffles a depleted node.
+ local saved=WorldSave.preloaded and WorldSave.preloaded.data
+ local river=saved and saved.riverCouncil
+ HKDiag.groveSeed=river and river.groveSeed
+ if WorldGeo.isFreshWorld() and HKDiag.rangeLayout==371 then
+  HKDiag.groveSeed=Random.new():NextInteger(1,1000000000)
+ end
  for i,d in ipairs({{-1150,-720},{1630,-720},{400,1300}}) do
   if mainlandHalf>2400 then local s=math.sqrt(3);d[1],d[2]=d[1]*s,d[2]*s end
+  local random=HKDiag.groveSeed and Random.new(HKDiag.groveSeed+i)
+  local pockets,placed={},{}
+  if random then
+   for j=1,9 do
+    local angle=(j+random:NextNumber(-.32,.32))*math.pi*2/9
+    local distance=random:NextNumber(105,174)
+    pockets[j]=Vector2.new(math.cos(angle),math.sin(angle))*distance
+   end
+  end
   for k=1,60 do
    local rad=119+(k%4)*5;local angle=k*2.399963
    local x,z=math.cos(angle)*rad,math.sin(angle)*rad
    if k<=12 then
     local side=k%2==0 and 1 or -1
     x=side*(13+math.floor((k-1)/4)*5);z=k%4<2 and 24 or 32
+   end
+   if random then
+    for attempt=1,18 do
+     local center=k<=12 and Vector2.new(x,z) or pockets[1+(k-13)%#pockets]
+     local spread=k<=12 and 11 or 35
+     local trial=center+Vector2.new(random:NextNumber(-spread,spread),random:NextNumber(-spread,spread))
+     local clear=trial.Magnitude>(k<=12 and 18 or 82)
+     for _,other in ipairs(placed) do
+      if (trial-other).Magnitude<(k<=12 and 6 or 11) then clear=false;break end
+     end
+     if clear and groundPos(d[1]+trial.X,d[2]+trial.Y) then x,z=trial.X,trial.Y;break end
+    end
+    table.insert(placed,Vector2.new(x,z))
    end
    local pos=groundPos(d[1]+x,d[2]+z)
    if pos then
@@ -418022,6 +418055,7 @@ end
 if not Config.RESIDENT_PREVIEW then
  HKDiag.river=require(ServerStorage.HeelKawn.RiverCouncil)
  HKDiag.river.init({
+  groveSeed=HKDiag.groveSeed,resources={trees,bushes,stones},
   tick=simTick,rangeProfile=HKDiag.rangeLayout,letters=HKDiag.creatorLetters,saved=HKDiag.riverSaved,world=world,people=people,branches=settlements,center=stockpilePart.Position-Vector3.new(0,.25,0),pool=stockpile,
   ground=groundPos,marker=createSettlementMarker,refresh=updateStockpileVisuals,record=WorldMemory.log,
   clear=function(pos,r) return not Construction.hasComponentsNearXZ(pos.X,pos.Z,r) end,
@@ -444920,6 +444954,7 @@ function R.init(c)
  local scale=math.sqrt(3);local large=c.rangeProfile==371
  local site=function(x,z) if large then return x*scale,z*scale end;return x,z end
  local s=c.saved or {v=1,turn=1,next=c.tick+24,news={{},{},{}},projects={},surveys={},edges={},ids={}}
+ if not c.saved then s.groveSeed=c.groveSeed end
  R.state=s
  assert(s.v==1 and type(s.ids)=="table","Unknown river council snapshot")
  R.towns[1]={id="founding",name="The Fork",pool=c.pool,center=c.center}
@@ -444948,6 +444983,36 @@ function R.init(c)
    for _,o in ipairs({{0,0},{20,0},{0,20},{-20,0},{0,-20},{-24,24},{24,24}}) do
     local g=c.ground(d[2]+o[1],d[3]+o[2])
     if g and c.clear(g,9) then site=g;break end
+   end
+   -- Within the surveyed reach choose a dry, open camp near resources.
+   -- Once founded, the branch position itself is authoritative on reload.
+   if s.groveSeed and c.resources then
+    local best=-math.huge
+    local rng=Random.new(s.groveSeed+index*73)
+    for n=1,18 do
+     local x,z=d[2]+rng:NextNumber(-42,42),d[3]+rng:NextNumber(-32,24)
+     local g=c.ground(x,z)
+     if g and c.clear(g,25) then
+      local score=0
+      for _,offset in ipairs({{0,-42},{-20,-42},{20,-42},{0,-62},{0,20}}) do
+       local hit=c.ground(x+offset[1],z+offset[2])
+       if not hit or math.abs(hit.Y-g.Y)>2 then score=-math.huge;break end
+      end
+      for _,nodes in ipairs(c.resources) do
+       local nearest=180
+       for _,node in ipairs(nodes) do
+        if node.Parent and math.abs(node.Position.X-x)<180 then
+         local delta=node.Position-g
+         local dist=math.sqrt(delta.X^2+delta.Z^2)
+         if dist<13 or delta.X^2+(delta.Z+42)^2<23^2 then score=-math.huge;break end
+         nearest=math.min(nearest,dist)
+        end
+       end
+       score-=nearest
+      end
+      if score>best then best=score;site=g end
+     end
+    end
    end
    branch={name=d[1],id=#c.branches+1,position=site,marker=c.marker(site,1),members={},structures={},buildings={},stockpile={wood=0,stone=0,food=0},stage=0,tierIndex=1,growthCounter=0}
    table.insert(c.branches,branch)
@@ -450329,14 +450394,27 @@ local function choose(p,i,a,tick)
  end
  return api.purpose(p,i,k,a)
 end
+-- An unstarted hall competes with immediate household work. Wait for a
+-- settled builder and a local surplus, or a real request for public records.
+local function civicNeed(i,h,p)
+ if h.labor>0 then return true end
+ if p.constructWorkId or p.needs.hunger<.7 or p.needs.energy<.6 then return false end
+ local stock=store(i)
+ local timber=(stock.wood or 0)+(p.inventory.wood or 0)
+ if timber<2 then return false end
+ if (h.letters or 0)>0 or h.review then return true end
+ if not p.homeSite or timber<4 then return false end
+ local neighbors=t.R.census(i)
+ return #neighbors>=2 and ((stock.food or 0)>0 or (stock.stone or 0)+(p.inventory.stone or 0)>0)
+end
 function L.assign(p,tick)
  if not suitable(p) or (p.lifeRetry or 0)>tick then return end
  local i=t.index(p);local h=district(i);local a=mandate(i,tick)
- if i<=3 and h.labor<24 and not a and tick>=(h.civicNext or 42) and (not h.workerAt or tick>h.workerAt) then
+ if i<=3 and h.labor<24 and not a and tick>=(h.civicNext or 0) and (not h.workerAt or tick>h.workerAt) and civicNeed(i,h,p) then
   local kind=(h.labor==4 or h.labor==16) and "stone" or "wood"
   local stock=store(i)
   local has=(p.inventory[kind] or 0)+stock[kind]>0
-  if has or tick>=(h.seek or 90) then
+  if has or (h.labor>0 and tick>=(h.seek or 0)) then
    local job
    if has then
     job=dutyTask(p,i,"raiseHall",t.halls[i].pos+v(0,3,11))

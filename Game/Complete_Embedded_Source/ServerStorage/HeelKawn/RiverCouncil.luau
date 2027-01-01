@@ -211,6 +211,7 @@ function R.init(c)
  local scale=math.sqrt(3);local large=c.rangeProfile==371
  local site=function(x,z) if large then return x*scale,z*scale end;return x,z end
  local s=c.saved or {v=1,turn=1,next=c.tick+24,news={{},{},{}},projects={},surveys={},edges={},ids={}}
+ if not c.saved then s.groveSeed=c.groveSeed end
  R.state=s
  assert(s.v==1 and type(s.ids)=="table","Unknown river council snapshot")
  R.towns[1]={id="founding",name="The Fork",pool=c.pool,center=c.center}
@@ -239,6 +240,36 @@ function R.init(c)
    for _,o in ipairs({{0,0},{20,0},{0,20},{-20,0},{0,-20},{-24,24},{24,24}}) do
     local g=c.ground(d[2]+o[1],d[3]+o[2])
     if g and c.clear(g,9) then site=g;break end
+   end
+   -- Within the surveyed reach choose a dry, open camp near resources.
+   -- Once founded, the branch position itself is authoritative on reload.
+   if s.groveSeed and c.resources then
+    local best=-math.huge
+    local rng=Random.new(s.groveSeed+index*73)
+    for n=1,18 do
+     local x,z=d[2]+rng:NextNumber(-42,42),d[3]+rng:NextNumber(-32,24)
+     local g=c.ground(x,z)
+     if g and c.clear(g,25) then
+      local score=0
+      for _,offset in ipairs({{0,-42},{-20,-42},{20,-42},{0,-62},{0,20}}) do
+       local hit=c.ground(x+offset[1],z+offset[2])
+       if not hit or math.abs(hit.Y-g.Y)>2 then score=-math.huge;break end
+      end
+      for _,nodes in ipairs(c.resources) do
+       local nearest=180
+       for _,node in ipairs(nodes) do
+        if node.Parent and math.abs(node.Position.X-x)<180 then
+         local delta=node.Position-g
+         local dist=math.sqrt(delta.X^2+delta.Z^2)
+         if dist<13 or delta.X^2+(delta.Z+42)^2<23^2 then score=-math.huge;break end
+         nearest=math.min(nearest,dist)
+        end
+       end
+       score-=nearest
+      end
+      if score>best then best=score;site=g end
+     end
+    end
    end
    branch={name=d[1],id=#c.branches+1,position=site,marker=c.marker(site,1),members={},structures={},buildings={},stockpile={wood=0,stone=0,food=0},stage=0,tierIndex=1,growthCounter=0}
    table.insert(c.branches,branch)

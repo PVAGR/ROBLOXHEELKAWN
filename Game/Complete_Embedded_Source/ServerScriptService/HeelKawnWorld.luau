@@ -1648,14 +1648,44 @@ for i = 1, Config.STONE_COUNT do
 end
 
 do
+ -- Only new worlds opt into scattered groves. The seed travels with the
+ -- council checkpoint, so a renamed save never reshuffles a depleted node.
+ local saved=WorldSave.preloaded and WorldSave.preloaded.data
+ local river=saved and saved.riverCouncil
+ HKDiag.groveSeed=river and river.groveSeed
+ if WorldGeo.isFreshWorld() and HKDiag.rangeLayout==371 then
+  HKDiag.groveSeed=Random.new():NextInteger(1,1000000000)
+ end
  for i,d in ipairs({{-1150,-720},{1630,-720},{400,1300}}) do
   if mainlandHalf>2400 then local s=math.sqrt(3);d[1],d[2]=d[1]*s,d[2]*s end
+  local random=HKDiag.groveSeed and Random.new(HKDiag.groveSeed+i)
+  local pockets,placed={},{}
+  if random then
+   for j=1,9 do
+    local angle=(j+random:NextNumber(-.32,.32))*math.pi*2/9
+    local distance=random:NextNumber(105,174)
+    pockets[j]=Vector2.new(math.cos(angle),math.sin(angle))*distance
+   end
+  end
   for k=1,60 do
    local rad=119+(k%4)*5;local angle=k*2.399963
    local x,z=math.cos(angle)*rad,math.sin(angle)*rad
    if k<=12 then
     local side=k%2==0 and 1 or -1
     x=side*(13+math.floor((k-1)/4)*5);z=k%4<2 and 24 or 32
+   end
+   if random then
+    for attempt=1,18 do
+     local center=k<=12 and Vector2.new(x,z) or pockets[1+(k-13)%#pockets]
+     local spread=k<=12 and 11 or 35
+     local trial=center+Vector2.new(random:NextNumber(-spread,spread),random:NextNumber(-spread,spread))
+     local clear=trial.Magnitude>(k<=12 and 18 or 82)
+     for _,other in ipairs(placed) do
+      if (trial-other).Magnitude<(k<=12 and 6 or 11) then clear=false;break end
+     end
+     if clear and groundPos(d[1]+trial.X,d[2]+trial.Y) then x,z=trial.X,trial.Y;break end
+    end
+    table.insert(placed,Vector2.new(x,z))
    end
    local pos=groundPos(d[1]+x,d[2]+z)
    if pos then
@@ -26759,6 +26789,7 @@ end
 if not Config.RESIDENT_PREVIEW then
  HKDiag.river=require(ServerStorage.HeelKawn.RiverCouncil)
  HKDiag.river.init({
+  groveSeed=HKDiag.groveSeed,resources={trees,bushes,stones},
   tick=simTick,rangeProfile=HKDiag.rangeLayout,letters=HKDiag.creatorLetters,saved=HKDiag.riverSaved,world=world,people=people,branches=settlements,center=stockpilePart.Position-Vector3.new(0,.25,0),pool=stockpile,
   ground=groundPos,marker=createSettlementMarker,refresh=updateStockpileVisuals,record=WorldMemory.log,
   clear=function(pos,r) return not Construction.hasComponentsNearXZ(pos.X,pos.Z,r) end,

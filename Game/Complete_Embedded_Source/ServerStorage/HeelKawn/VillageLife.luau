@@ -336,14 +336,27 @@ local function choose(p,i,a,tick)
  end
  return api.purpose(p,i,k,a)
 end
+-- An unstarted hall competes with immediate household work. Wait for a
+-- settled builder and a local surplus, or a real request for public records.
+local function civicNeed(i,h,p)
+ if h.labor>0 then return true end
+ if p.constructWorkId or p.needs.hunger<.7 or p.needs.energy<.6 then return false end
+ local stock=store(i)
+ local timber=(stock.wood or 0)+(p.inventory.wood or 0)
+ if timber<2 then return false end
+ if (h.letters or 0)>0 or h.review then return true end
+ if not p.homeSite or timber<4 then return false end
+ local neighbors=t.R.census(i)
+ return #neighbors>=2 and ((stock.food or 0)>0 or (stock.stone or 0)+(p.inventory.stone or 0)>0)
+end
 function L.assign(p,tick)
  if not suitable(p) or (p.lifeRetry or 0)>tick then return end
  local i=t.index(p);local h=district(i);local a=mandate(i,tick)
- if i<=3 and h.labor<24 and not a and tick>=(h.civicNext or 42) and (not h.workerAt or tick>h.workerAt) then
+ if i<=3 and h.labor<24 and not a and tick>=(h.civicNext or 0) and (not h.workerAt or tick>h.workerAt) and civicNeed(i,h,p) then
   local kind=(h.labor==4 or h.labor==16) and "stone" or "wood"
   local stock=store(i)
   local has=(p.inventory[kind] or 0)+stock[kind]>0
-  if has or tick>=(h.seek or 90) then
+  if has or (h.labor>0 and tick>=(h.seek or 0)) then
    local job
    if has then
     job=dutyTask(p,i,"raiseHall",t.halls[i].pos+v(0,3,11))

@@ -23,7 +23,7 @@ local function disc(m,y,r,col)
 end
 local function glow(m,p,color)
  local stone=piece(m,"Sap",F(p),V(1.25,2.4,1.25),color,Enum.Material.Neon)
- local l=Instance.new("PointLight");l.Brightness=1.65;l.Range=44;l.Color=color;l.Parent=stone
+ local l=Instance.new("PointLight");l.Brightness=1.05;l.Range=44;l.Color=color;l.Parent=stone
 end
 function H.point(base,height,a,i)
  local leg=math.floor(i/L)
@@ -81,6 +81,9 @@ local function strut(m,p,q,w)
  piece(m,"Root brace",CFrame.lookAt((p+q)*.5,q),V(w,w,(p-q).Magnitude+w*.35),oak)
 end
 local function floor(m,c,a,level,draw)
+ if level==6 then
+  piece(m,"End rail",frame(c+radial(a)*R,a)*F(0,2,0),V(20,4,.7),draw and oak or nil)
+ end
  disc(m,c,140,draw and oak or nil)
  for j=0,N-1 do
   local angle=a+arc*(j+.5)
@@ -178,7 +181,7 @@ function H.start()
    active=inside
    for _,p in ipairs(parts) do p.LocalTransparencyModifier=inside and 1 or 0 end
   end
-  local near=d.Magnitude<390 or inside
+  local near=(d.Magnitude<315 and d.Y<88) or inside
   local function section(key,show,make)
    if show and not sections[key] then
     local m=Instance.new("Model");m.Name="Carved "..key

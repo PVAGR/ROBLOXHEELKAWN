@@ -1765,7 +1765,7 @@ task.defer(function()
    elseif treeStatus then row("World Tree: "..tostring(treeStatus)) end
    local stages={"court","timber frame","roofed hall","roundtable"}
    for _,district in ipairs(data.assemblies or {}) do
-    row(district.name.."  /  "..(stages[district.stage] or "assembly site"),function()
+    if (district.stage or 0)>0 then row(district.name.."  /  "..(stages[district.stage] or "assembly site"),function()
      if not simulating then return end
      watchingAssembly=false;veilFollow=nil;selection=nil
      locate(district.position)
@@ -1774,7 +1774,7 @@ task.defer(function()
      pitch,yaw=CFrame.lookAt(pos,district.position+Vector3.yAxis*9):ToOrientation()
      playerActionEvent:FireServer("observerStream",pos)
      title.Text=district.name;body.Text="Assembly court";stamp.Text="Observer camera"
-    end)
+    end) end
    end
    if workspace:GetAttribute("HKChartArea") then
     local function coast(z)
