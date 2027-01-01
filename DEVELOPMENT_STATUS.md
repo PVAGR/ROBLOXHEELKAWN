@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## Art - HeelKawn Materials 01 (2027-01-01)
+
+[Art/Materials](Art/Materials/README.md) includes nine original tileable PBR materials, a Blender asset catalog, previews and rebuild scripts. Blender 5.3.1 reopened the isolated library and verified thumbnails, shader connections and 36 packed 1K maps against their PNGs. No Studio playtest or gameplay changes.
+
 ## HK373 — World Tree Greatwood composition, temperate site bias, and Blender master proposal (2026-12-31, native verified)
 
 - Task 1 (commit `642c8be`): `HKWorldTreePresentation` rebuilt as presentation-only from approved `GreatwoodTreeTemplate` meshes only (`trunk_geom`, `branches_geom`, `leaves_geom`): 3 continuous full-height overlapping braided trunk spans with baked bark/root flare and taper (no stacked collar repeats), 2 `branches_geom` whorls carrying 8 named primary-bough sectors/anchor points across varied heights/angles, 8 named `CanopyAnchor_*` points each parented to 2 overlapping `leaves_geom` clusters (16 total, varied scale/rotation/tint, zero floating), and 10 major + 20 secondary ground ridges (70 `trunk_geom` root sections, bottoms shifted to terrain `ground+0.60`). `OrganicRootGarden` is `ModelStreamingMode.Persistent` so all 70 roots replicate to client at distance.
