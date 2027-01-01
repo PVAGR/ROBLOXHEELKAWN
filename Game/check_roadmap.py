@@ -10,9 +10,9 @@ ids = [row[1] for row in rows]
 if not rows or len(set(ids)) != len(rows) or len(rows) != source.count("- ["):
     raise SystemExit("Missing, duplicate or malformed work item")
 todo = [key for state, key, _ in rows if state == " "]
-summary = f"**{len(rows)} deliverables ? {len(rows)-len(todo)} complete ? {len(todo)} open**"
+summary = f"**{len(rows)} deliverables - {len(rows)-len(todo)} complete - {len(todo)} open**"
 if todo:
-    summary += f" ? Next up **{todo[0]}**"
+    summary += f" - Next up **{todo[0]}**"
 updated = re.sub(r"<!-- tally -->.*?<!-- /tally -->", "<!-- tally -->\n"+summary+"\n<!-- /tally -->", source, flags=re.S)
 if "--update" in sys.argv:
     path.write_text(updated, encoding="utf8")

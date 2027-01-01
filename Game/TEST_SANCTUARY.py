@@ -18,6 +18,16 @@ function p:ensureArtifact(tool,n) tool.maxDurability=n end
 local hum={Health=60,MaxHealth=100}
 p.model={FindFirstChildOfClass=function()return hum end}
 local function act(name,alt,key) return Trade.act(s,p,key or "owner",name,alt,api) end
+assert(Trade.coins(1)=="1 Taur" and Trade.coins(12)=="12 Taur")
+local legacy=Trade.new()
+legacy.accounts.old={credit=17,stored=3}
+legacy.stock.stone=1
+local oldPack={inventory={},freeFor=p.freeFor}
+local bought,receipt=Trade.act(legacy,oldPack,"old","Stone",true,api)
+assert(bought and receipt=="Bought 1 stone for 1 Taur")
+assert(legacy.accounts.old.credit==16 and legacy.accounts.old.stored==3)
+local sold,sale=Trade.act(legacy,oldPack,"old","Stone",false,api)
+assert(sold and sale=="Sold 1 stone for 1 Taur" and legacy.accounts.old.credit==17)
 assert(not act("Timber",true))
 assert(act("Berries") and act("Berries"))
 Trade.plan(s,8)

@@ -1,5 +1,9 @@
 -- Server-only. The ledger is plain checkpoint data. No trade payload comes from a client.
 local Trade={}
+-- The existing credit field stores whole Taur. Do not reset or rescale old saves.
+function Trade.coins(amount)
+ return tostring(amount).." Taur"
+end
 local V,F,rgb=Vector3.new,CFrame.new,Color3.fromRGB
 local goods={Timber="wood",Stone="stone",Berries="berries",Fiber="fiber"}
 local supply={"wood","stone","berries","fiber"}
@@ -16,10 +20,10 @@ end
 local function plans(name,state,tick)
  local stack=goods[name]
  if stack then
-  return "Sell 1 "..stack.." for 1 mark","Buy 1 "..stack.." for 1 mark",state.stock[stack].." available"
+  return "Sell 1 "..stack.." for "..Trade.coins(1),"Buy 1 "..stack.." for "..Trade.coins(1),state.stock[stack].." available"
  elseif name=="Auction House" then
   local item,price=lot(state,tick)
-  if item then return "Take 2 "..item.." for "..price.." marks",nil,"Price drops every 12 ticks" end
+  if item then return "Take 2 "..item.." for "..Trade.coins(price),nil,"Price drops every 12 ticks" end
   return "Check next lot",nil,"Awaiting surplus"
  elseif name=="Sleeping Lodge" then return "Rest for 1 wood",nil,"Recover energy"
  elseif name=="Smithy" then return "Repair most worn tool",nil,"Uses its normal repair materials"
@@ -27,7 +31,7 @@ local function plans(name,state,tick)
  elseif name=="Cookhouse" then return "Eat for 2 berries",nil,"Prepared meals: "..state.stock.food
  elseif name=="Healing Sanctuary" then return "Treat for 1 fiber + 1 berry",nil,"Wounds and warmth"
  elseif name=="Storage Shelter" then return "Store 1 wood","Withdraw 1 wood","Personal storage"
- else return "Buy meal for 2 marks",nil,state.stock.food.." meals available" end
+ else return "Buy meal for "..Trade.coins(2),nil,state.stock.food.." meals available" end
 end
 local function take(p,key,n)
  if (p.inventory[key] or 0)<n then return false end
@@ -35,11 +39,11 @@ local function take(p,key,n)
 end
 local function purchase(p,a,stock,item,n,cost)
  if not item or stock[item]<n then return false,"Awaiting deliveries" end
- if a.credit<cost then return false,"Sell supplies at the stalls for marks" end
+ if a.credit<cost then return false,"Sell supplies at the stalls for Taur" end
  if p:freeFor(item)<n then return false,"Pack full" end
  p.inventory[item]=(p.inventory[item] or 0)+n
  stock[item]-=n;a.credit-=cost
- return true,"Bought "..n.." "..item.." for "..cost.." marks"
+ return true,"Bought "..n.." "..item.." for "..Trade.coins(cost)
 end
 local function repair(p,api)
  local tool,limit,cost
@@ -69,7 +73,7 @@ function Trade.act(state,p,key,name,secondary,api)
   if stock[item]>=40 then return false,"Store full" end
   if not take(p,item,1) then return false,"Bring 1 "..item end
   stock[item]+=1;a.credit+=1
-  return true,"Sold 1 "..item.." for 1 mark"
+  return true,"Sold 1 "..item.." for "..Trade.coins(1)
  elseif name=="Merchant Stall" then
   return purchase(p,a,stock,"food",1,2)
  elseif name=="Auction House" then
@@ -211,7 +215,7 @@ function Trade.open(hub,stations,saved,api)
     local key=tostring(player.UserId)
     local ok,line=Trade.act(state,p,key,d.name,j==2,api)
     if ok then state.trades+=1;api.record(p,d.name,line) end
-    d.label.Text=line.."\n"..account(state,key).credit.." marks";d.untilTime=now+4
+    d.label.Text=line.."\n"..Trade.coins(account(state,key).credit);d.untilTime=now+4
     d.body:SetAttribute("Activity",ok and "Serving" or "Advising")
     for _,other in ipairs(stations) do refresh(other,api.tick()) end
    end)

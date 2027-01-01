@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.5
+
+Taur replaces the old currency label. TEST_SANCTUARY.py spends and restores a legacy balance of 17 without changing the locker. Isolated Studio sale, cooldown, JSON reload and buyback passed. 24 regressions and 905 launcher files verified. Managed player reload remains E05.
+
 ## HeelKawn Build 0.4
 
 The public Root Sanctuary returns beneath the spiral. Original heartstone court, stream bridges, galleries and shrine fit within the grove. Eight full-size buildings and four counters have rule-based service bots. These helpers are separate from the autonomous resident population and do not count as citizens. No village gets a free blueprint.
