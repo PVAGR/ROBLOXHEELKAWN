@@ -360329,7 +360329,58 @@ task.defer(function()
  local function meter(i,value) local m=meters[i]; value=math.clamp(value or 0,0,1); m.fill.Size=UDim2.new(value,0,1,0); m.text.Text=m.name.."  "..math.floor(value*100).."%";m.text.TextColor3=value<.2 and Color3.fromRGB(244,142,105) or cream end
  local prompt=label(screenGui,"",0,0,600,80,14); prompt.Name="InteractionPrompt"; prompt.AnchorPoint=Vector2.new(0.5,1); prompt.Position=UDim2.new(0.5,0,1,-128); prompt.TextStrokeTransparency=0.35
  local slots={}; local pack=frame("PersonalPack",screenGui,0,0,528,440); pack.AnchorPoint=Vector2.new(0.5,0.5); pack.Position=UDim2.fromScale(0.5,0.48); pack.Visible=false; pack.Active=true; pack.ZIndex=30
- local heading=label(pack,"PERSONAL INVENTORY",14,8,420,28,20); heading.TextColor3=gold; heading.TextXAlignment=Enum.TextXAlignment.Left
+ local heading=label(pack,"PERSONAL INVENTORY",14,8,263,28,19); heading.TextColor3=gold; heading.TextXAlignment=Enum.TextXAlignment.Left
+ do
+  local panel=frame("TaurLedger",pack,10,40,508,392)
+  panel.ZIndex=65;panel.Active=true;panel.Visible=false
+  local title=label(panel,"Sanctuary receipts",12,6,482,26,17)
+  title.ZIndex=66;title.TextColor3=gold
+  local rows=Instance.new("ScrollingFrame")
+  rows.Size=UDim2.fromOffset(482,342);rows.Position=UDim2.fromOffset(13,38);rows.ZIndex=66
+  rows.BackgroundTransparency=1;rows.ScrollBarThickness=5;rows.CanvasSize=UDim2.new()
+  rows.AutomaticCanvasSize=Enum.AutomaticSize.Y;rows.Parent=panel
+  local content=label(rows,"",0,0,470,0,14)
+  content.ZIndex=67;content.AutomaticSize=Enum.AutomaticSize.Y;content.TextXAlignment=Enum.TextXAlignment.Left
+  local wallet=button(pack,"Taur",280,8,144,28,function()
+   panel.Visible=not panel.Visible
+   if panel.Visible then playerActionEvent:FireServer("sanctuaryWallet") end
+  end)
+  wallet.ZIndex=38;wallet.TextColor3=gold;wallet.Visible=false
+  local toast=label(screenGui,"",0,0,420,52,16)
+  toast.Name="TaurReceipt";toast.AnchorPoint=Vector2.new(.5,0);toast.Position=UDim2.fromScale(.5,.2)
+  toast.BackgroundColor3=cell;toast.BackgroundTransparency=.06;toast.Visible=false;toast.ZIndex=70;rounded(toast)
+  local serial=0
+  local function hide()
+   panel.Visible=false;wallet.Visible=false;toast.Visible=false;content.Text="";wallet.Text="Taur"
+  end
+  player:GetAttributeChangedSignal("HeelKawnObserverMode"):Connect(hide)
+  pack:GetPropertyChangedSignal("Visible"):Connect(function() if not pack.Visible then panel.Visible=false end end)
+  civDataEvent.OnClientEvent:Connect(function(data)
+   if type(data)~="table" then return end
+   if player:GetAttribute("HeelKawnObserverMode")==true then hide();return end
+   if data.type=="playerState" then
+    if type(data.sanctuaryBalance)=="number" then
+     wallet.Visible=true;wallet.Text=tostring(data.sanctuaryBalance).." Taur  /  Log"
+    end
+    return
+   end
+   if data.type~="sanctuaryWallet" then return end
+   wallet.Visible=true;wallet.Text=tostring(data.balance).." Taur  /  Log"
+   title.Text="Last 20 receipts    /    "..data.stored.." wood in storage"
+   local text={}
+   for _,row in ipairs(data.receipts or {}) do
+    table.insert(text,string.format("Tick %d    %s    %s    %d Taur remaining",row.tick,row.place,string.format("%+d Taur",row.delta),row.balance))
+    table.insert(text,row.summary.."    "..row.goods.."\n")
+   end
+   content.Text=#text>0 and table.concat(text,"\n") or "No receipts yet. Sell wood, stone, berries or fiber at the market to earn Taur."
+   rows.CanvasPosition=Vector2.zero
+   if data.message then
+    serial+=1;local token=serial
+    toast.Text=data.message.."\nBalance   "..data.balance.." Taur";toast.Visible=true
+    task.delay(3,function() if serial==token then toast.Visible=false end end)
+   end
+  end)
+ end
  local cap=label(pack,"Pockets | 0 / 6 slots",14,40,500,24,14); cap.TextXAlignment=Enum.TextXAlignment.Left
  local scroll=Instance.new("ScrollingFrame"); scroll.Size=UDim2.fromOffset(500,196); scroll.Position=UDim2.fromOffset(14,70); scroll.BackgroundTransparency=1; scroll.BorderSizePixel=0; scroll.ScrollBarThickness=4; scroll.CanvasSize=UDim2.new(); scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y; scroll.ScrollingDirection=Enum.ScrollingDirection.Y; scroll.Parent=pack
  local layout=Instance.new("UIGridLayout"); layout.CellSize=UDim2.fromOffset(94,58); layout.CellPadding=UDim2.fromOffset(5,5); layout.SortOrder=Enum.SortOrder.LayoutOrder; layout.Parent=scroll
@@ -418635,6 +418686,10 @@ do
      tick=function() return simTick end,
      craft=function(p) return Survival.craftFieldTool(p,"woodPickaxe") end,
      repairSpec=Survival.repairSpec,
+     feedback=function(pl,line,wallet)
+      wallet.message=line
+      if civDataEvent then civDataEvent:FireClient(pl,wallet) end
+     end,
      record=function(p,name,line)
       local root=p.model.PrimaryPart
       WorldMemory.storeMemoryUnit({tick=simTick,type="sanctuary_trade",category="trade",actor=p:fullName(),actorIdentity=p.identityKey,description=name.." / "..line,success=true,position={x=root.Position.X,y=root.Position.Y,z=root.Position.Z}})
@@ -422280,6 +422335,7 @@ task.spawn(function()
                 civDataEvent:FireClient(player, {
                     torchBurning=Survival.night() and person.inventory.torchEquipped==true and (person.inventory.torchFuel or 0)>0,
 					type = "playerState",
+                    sanctuaryBalance=not person.observerMode and HKDiag.sanctuary and HKDiag.sanctuary.wallet(player,false).balance or nil,
                     hearthBar=person.hearthBar,
                     firstJourney=person.firstJourney or {},
                     horseTamed=HKDiag.town and HKDiag.town.beasts and HKDiag.town.beasts:owned(person.identityKey,"horse")~=nil,
@@ -422705,6 +422761,14 @@ playerActionEvent.OnServerEvent:Connect(function(player, action, ...)
         local data=HKDiag.creatorBoard.page(HKDiag.creatorLetters,before,village,mode);data.village=village;data.placed=live;data.mode=mode
         if not live then data.status="Board not yet built in this village" end
         data.type="creatorBoardPage";data.requestId=requestId;civDataEvent:FireClient(player,data)
+    elseif action=="sanctuaryWallet" then
+        local actor=playerPeople[player]
+        if not actor or not actor.alive or actor.observerMode or actor.model~=player.Character or not HKDiag.sanctuary then return end
+        if not HKDiag.residentDirectAllowed(player,actor,action) then return end
+        local now=os.clock()
+        if now-(actor.lastWalletRequest or -1)<.4 then return end
+        actor.lastWalletRequest=now
+        civDataEvent:FireClient(player,HKDiag.sanctuary.wallet(player,true))
     elseif action=="chronicleFocus" then
         -- Observer-only: resolve a recorded actor identity to its current live position.
         local actor=playerPeople[player]
@@ -460821,7 +460885,7 @@ local function repair(p,api)
  tool.lastRepair={actor="Root Sanctuary Smithy",tick=api.tick(),materials=table.clone(cost)}
  return true,"Repaired "..tool.type
 end
-function Trade.act(state,p,key,name,secondary,api)
+local function transact(state,p,key,name,secondary,api)
  local stock=state.stock
  local a=account(state,key)
  local item=goods[name]
@@ -460875,6 +460939,32 @@ function Trade.act(state,p,key,name,secondary,api)
   return true,"Treated and warmed"
  end
  return false,"Closed"
+end
+-- Receipts are private. Snapshot the actual inventory changes, including
+-- ingredients consumed by tool and treatment services that charge no coins.
+local tracked={"wood","stone","berries","fiber","food"}
+function Trade.act(state,p,key,name,secondary,api)
+ local a=account(state,key)
+ local balance,stored=a.credit,a.stored
+ local before={}
+ for _,item in ipairs(tracked) do before[item]=p.inventory[item] or 0 end
+ local ok,line=transact(state,p,key,name,secondary,api)
+ if not ok then return false,line end
+ local changes={}
+ for _,item in ipairs(tracked) do
+  local delta=(p.inventory[item] or 0)-before[item]
+  if delta~=0 then table.insert(changes,string.format("%+d %s",delta,item)) end
+ end
+ if a.stored~=stored then table.insert(changes,string.format("%+d stored",a.stored-stored)) end
+ a.receipts=a.receipts or {}
+ table.insert(a.receipts,1,{tick=api.tick(),place=name,summary=line,goods=table.concat(changes,", "),delta=a.credit-balance,balance=a.credit})
+ if #a.receipts>20 then table.remove(a.receipts) end
+ return true,line
+end
+function Trade.wallet(state,key,details)
+ local a=state and state.accounts[key]
+ return {type="sanctuaryWallet",balance=a and a.credit or 0,stored=a and a.stored or 0,
+  receipts=details and a and a.receipts or nil}
 end
 function Trade.new()
  return {stock={wood=0,stone=0,fiber=0,berries=0,food=0},accounts={},expires=0,cooked=0,trades=0}
@@ -460975,7 +461065,8 @@ function Trade.open(hub,stations,saved,api)
     local key=tostring(player.UserId)
     local ok,line=Trade.act(state,p,key,d.name,j==2,api)
     if ok then state.trades+=1;api.record(p,d.name,line) end
-    d.label.Text=line.."\n"..Trade.coins(account(state,key).credit);d.untilTime=now+4
+    d.label.Text=ok and "Order completed" or "Ask at the counter";d.untilTime=now+3
+    if api.feedback then api.feedback(player,line,Trade.wallet(state,key,true)) end
     d.body:SetAttribute("Activity",ok and "Serving" or "Advising")
     for _,other in ipairs(stations) do refresh(other,api.tick()) end
    end)
@@ -461014,7 +461105,9 @@ function Trade.open(hub,stations,saved,api)
   hub:SetAttribute("CompletedTrades",state.trades)
   hub:SetAttribute("MealsPrepared",state.cooked)
  end
- return {state=state,step=step}
+ return {state=state,step=step,wallet=function(player,details)
+  return Trade.wallet(state,tostring(player.UserId),details)
+ end}
 end
 return Trade
 ]]></ProtectedString>

@@ -1,7 +1,7 @@
 # HeelKawn - All Existence
 
 <!-- tally -->
-**65 deliverables - 9 complete - 56 open** - Next up **E03**
+**65 deliverables - 11 complete - 54 open** - Next up **E05**
 <!-- /tally -->
 
 ## How to resume
@@ -34,8 +34,8 @@ The letters below refer to the three supplied notes, using the original text lin
 
 - [x] E01 Name the coin Taur on every sanctuary price, balance and transaction. Preserve old balances one for one.
 - [x] E02 Prove that sale, buyback, cooking, auction and rejection use the same units and that a saved balance reloads.
-- [ ] E03 Show a private, live Taur balance outside the temporary vendor message. Hide it in Observer mode.
-- [ ] E04 Give each successful transaction a dated, itemized receipt. Verify independent accounts and a bounded history.
+- [x] E03 Show a private, live Taur balance outside the temporary vendor message. Hide it in Observer mode.
+- [x] E04 Give each successful transaction a dated, itemized receipt. Verify independent accounts and a bounded history.
 - [ ] E05 Confirm a player sale, purchase and locker withdrawal through actual controls across a managed world reload.
 - [ ] E06 Give interested residents the same exchange rules with stable identities, personal budgets, reach and refusal.
 - [ ] E07 Let suppliers discover shortages, choose a route, deliver carried goods and receive payment exactly once.
@@ -110,3 +110,4 @@ The letters below refer to the three supplied notes, using the original text lin
 
 - 01 - [Build history](../DEVELOPMENT_STATUS.md), [stair probe](../Game/TEST_HEARTWOOD_STUDIO.luau), [transaction test](../Game/TEST_SANCTUARY.py). Existing tests establish the baseline. The broader campaigns remain open.
 - Build 0.5 (E01 E02) - Taur replaces the old currency label. TEST_SANCTUARY.py spends and restores a legacy balance of 17 without changing the locker. Isolated Studio sale, cooldown, JSON reload and buyback passed. 24 regressions and 905 launcher files verified. Managed player reload remains E05.
+- Build 0.6 (E03 E04) - Personal Inventory now shows a private Taur balance and 20 recent receipts with tick, counter, inventory changes and ending balance. TEST_SANCTUARY.py passed capacity, isolation, rejection and history limit checks. The Studio handler test used a simulated customer. Native controls are tracked by E05.

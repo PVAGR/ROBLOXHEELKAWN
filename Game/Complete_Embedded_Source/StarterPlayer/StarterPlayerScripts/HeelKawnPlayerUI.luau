@@ -2978,7 +2978,58 @@ task.defer(function()
  local function meter(i,value) local m=meters[i]; value=math.clamp(value or 0,0,1); m.fill.Size=UDim2.new(value,0,1,0); m.text.Text=m.name.."  "..math.floor(value*100).."%";m.text.TextColor3=value<.2 and Color3.fromRGB(244,142,105) or cream end
  local prompt=label(screenGui,"",0,0,600,80,14); prompt.Name="InteractionPrompt"; prompt.AnchorPoint=Vector2.new(0.5,1); prompt.Position=UDim2.new(0.5,0,1,-128); prompt.TextStrokeTransparency=0.35
  local slots={}; local pack=frame("PersonalPack",screenGui,0,0,528,440); pack.AnchorPoint=Vector2.new(0.5,0.5); pack.Position=UDim2.fromScale(0.5,0.48); pack.Visible=false; pack.Active=true; pack.ZIndex=30
- local heading=label(pack,"PERSONAL INVENTORY",14,8,420,28,20); heading.TextColor3=gold; heading.TextXAlignment=Enum.TextXAlignment.Left
+ local heading=label(pack,"PERSONAL INVENTORY",14,8,263,28,19); heading.TextColor3=gold; heading.TextXAlignment=Enum.TextXAlignment.Left
+ do
+  local panel=frame("TaurLedger",pack,10,40,508,392)
+  panel.ZIndex=65;panel.Active=true;panel.Visible=false
+  local title=label(panel,"Sanctuary receipts",12,6,482,26,17)
+  title.ZIndex=66;title.TextColor3=gold
+  local rows=Instance.new("ScrollingFrame")
+  rows.Size=UDim2.fromOffset(482,342);rows.Position=UDim2.fromOffset(13,38);rows.ZIndex=66
+  rows.BackgroundTransparency=1;rows.ScrollBarThickness=5;rows.CanvasSize=UDim2.new()
+  rows.AutomaticCanvasSize=Enum.AutomaticSize.Y;rows.Parent=panel
+  local content=label(rows,"",0,0,470,0,14)
+  content.ZIndex=67;content.AutomaticSize=Enum.AutomaticSize.Y;content.TextXAlignment=Enum.TextXAlignment.Left
+  local wallet=button(pack,"Taur",280,8,144,28,function()
+   panel.Visible=not panel.Visible
+   if panel.Visible then playerActionEvent:FireServer("sanctuaryWallet") end
+  end)
+  wallet.ZIndex=38;wallet.TextColor3=gold;wallet.Visible=false
+  local toast=label(screenGui,"",0,0,420,52,16)
+  toast.Name="TaurReceipt";toast.AnchorPoint=Vector2.new(.5,0);toast.Position=UDim2.fromScale(.5,.2)
+  toast.BackgroundColor3=cell;toast.BackgroundTransparency=.06;toast.Visible=false;toast.ZIndex=70;rounded(toast)
+  local serial=0
+  local function hide()
+   panel.Visible=false;wallet.Visible=false;toast.Visible=false;content.Text="";wallet.Text="Taur"
+  end
+  player:GetAttributeChangedSignal("HeelKawnObserverMode"):Connect(hide)
+  pack:GetPropertyChangedSignal("Visible"):Connect(function() if not pack.Visible then panel.Visible=false end end)
+  civDataEvent.OnClientEvent:Connect(function(data)
+   if type(data)~="table" then return end
+   if player:GetAttribute("HeelKawnObserverMode")==true then hide();return end
+   if data.type=="playerState" then
+    if type(data.sanctuaryBalance)=="number" then
+     wallet.Visible=true;wallet.Text=tostring(data.sanctuaryBalance).." Taur  /  Log"
+    end
+    return
+   end
+   if data.type~="sanctuaryWallet" then return end
+   wallet.Visible=true;wallet.Text=tostring(data.balance).." Taur  /  Log"
+   title.Text="Last 20 receipts    /    "..data.stored.." wood in storage"
+   local text={}
+   for _,row in ipairs(data.receipts or {}) do
+    table.insert(text,string.format("Tick %d    %s    %s    %d Taur remaining",row.tick,row.place,string.format("%+d Taur",row.delta),row.balance))
+    table.insert(text,row.summary.."    "..row.goods.."\n")
+   end
+   content.Text=#text>0 and table.concat(text,"\n") or "No receipts yet. Sell wood, stone, berries or fiber at the market to earn Taur."
+   rows.CanvasPosition=Vector2.zero
+   if data.message then
+    serial+=1;local token=serial
+    toast.Text=data.message.."\nBalance   "..data.balance.." Taur";toast.Visible=true
+    task.delay(3,function() if serial==token then toast.Visible=false end end)
+   end
+  end)
+ end
  local cap=label(pack,"Pockets | 0 / 6 slots",14,40,500,24,14); cap.TextXAlignment=Enum.TextXAlignment.Left
  local scroll=Instance.new("ScrollingFrame"); scroll.Size=UDim2.fromOffset(500,196); scroll.Position=UDim2.fromOffset(14,70); scroll.BackgroundTransparency=1; scroll.BorderSizePixel=0; scroll.ScrollBarThickness=4; scroll.CanvasSize=UDim2.new(); scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y; scroll.ScrollingDirection=Enum.ScrollingDirection.Y; scroll.Parent=pack
  local layout=Instance.new("UIGridLayout"); layout.CellSize=UDim2.fromOffset(94,58); layout.CellPadding=UDim2.fromOffset(5,5); layout.SortOrder=Enum.SortOrder.LayoutOrder; layout.Parent=scroll

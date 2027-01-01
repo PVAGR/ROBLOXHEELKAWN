@@ -50,7 +50,20 @@ assert(act("Sleeping Lodge") and p.needs.energy>.8)
 assert(act("Cookhouse") and p.needs.hunger>.9)
 assert(act("Smithy") and p.inventory.tools[1].durability==50 and p.inventory.stone==0)
 assert(not act("Smithy"))
-print("Sanctuary transactions passed")
+local wallet=Trade.wallet(legacy,"old",true)
+assert(wallet.balance==17 and wallet.stored==3 and #wallet.receipts==2)
+assert(wallet.receipts[1].delta==1 and wallet.receipts[2].goods=="+1 stone")
+assert(Trade.wallet(legacy,"other",true).receipts==nil)
+assert(Trade.wallet(legacy,"old",false).receipts==nil)
+assert(not Trade.act(legacy,oldPack,"old","Timber",true,api))
+assert(#wallet.receipts==2)
+for i=1,12 do
+ tick+=1
+ assert(Trade.act(legacy,oldPack,"old","Stone",true,api))
+ assert(Trade.act(legacy,oldPack,"old","Stone",false,api))
+end
+assert(#wallet.receipts==20 and wallet.receipts[1].tick==tick and wallet.receipts[20].tick==tick-9)
+print("Sanctuary transactions and private receipts passed")
 """
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder:

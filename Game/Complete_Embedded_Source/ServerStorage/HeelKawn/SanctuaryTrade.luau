@@ -61,7 +61,7 @@ local function repair(p,api)
  tool.lastRepair={actor="Root Sanctuary Smithy",tick=api.tick(),materials=table.clone(cost)}
  return true,"Repaired "..tool.type
 end
-function Trade.act(state,p,key,name,secondary,api)
+local function transact(state,p,key,name,secondary,api)
  local stock=state.stock
  local a=account(state,key)
  local item=goods[name]
@@ -115,6 +115,32 @@ function Trade.act(state,p,key,name,secondary,api)
   return true,"Treated and warmed"
  end
  return false,"Closed"
+end
+-- Receipts are private. Snapshot the actual inventory changes, including
+-- ingredients consumed by tool and treatment services that charge no coins.
+local tracked={"wood","stone","berries","fiber","food"}
+function Trade.act(state,p,key,name,secondary,api)
+ local a=account(state,key)
+ local balance,stored=a.credit,a.stored
+ local before={}
+ for _,item in ipairs(tracked) do before[item]=p.inventory[item] or 0 end
+ local ok,line=transact(state,p,key,name,secondary,api)
+ if not ok then return false,line end
+ local changes={}
+ for _,item in ipairs(tracked) do
+  local delta=(p.inventory[item] or 0)-before[item]
+  if delta~=0 then table.insert(changes,string.format("%+d %s",delta,item)) end
+ end
+ if a.stored~=stored then table.insert(changes,string.format("%+d stored",a.stored-stored)) end
+ a.receipts=a.receipts or {}
+ table.insert(a.receipts,1,{tick=api.tick(),place=name,summary=line,goods=table.concat(changes,", "),delta=a.credit-balance,balance=a.credit})
+ if #a.receipts>20 then table.remove(a.receipts) end
+ return true,line
+end
+function Trade.wallet(state,key,details)
+ local a=state and state.accounts[key]
+ return {type="sanctuaryWallet",balance=a and a.credit or 0,stored=a and a.stored or 0,
+  receipts=details and a and a.receipts or nil}
 end
 function Trade.new()
  return {stock={wood=0,stone=0,fiber=0,berries=0,food=0},accounts={},expires=0,cooked=0,trades=0}
@@ -215,7 +241,8 @@ function Trade.open(hub,stations,saved,api)
     local key=tostring(player.UserId)
     local ok,line=Trade.act(state,p,key,d.name,j==2,api)
     if ok then state.trades+=1;api.record(p,d.name,line) end
-    d.label.Text=line.."\n"..Trade.coins(account(state,key).credit);d.untilTime=now+4
+    d.label.Text=ok and "Order completed" or "Ask at the counter";d.untilTime=now+3
+    if api.feedback then api.feedback(player,line,Trade.wallet(state,key,true)) end
     d.body:SetAttribute("Activity",ok and "Serving" or "Advising")
     for _,other in ipairs(stations) do refresh(other,api.tick()) end
    end)
@@ -254,6 +281,8 @@ function Trade.open(hub,stations,saved,api)
   hub:SetAttribute("CompletedTrades",state.trades)
   hub:SetAttribute("MealsPrepared",state.cooked)
  end
- return {state=state,step=step}
+ return {state=state,step=step,wallet=function(player,details)
+  return Trade.wallet(state,tostring(player.UserId),details)
+ end}
 end
 return Trade

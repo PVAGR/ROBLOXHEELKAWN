@@ -27354,6 +27354,10 @@ do
      tick=function() return simTick end,
      craft=function(p) return Survival.craftFieldTool(p,"woodPickaxe") end,
      repairSpec=Survival.repairSpec,
+     feedback=function(pl,line,wallet)
+      wallet.message=line
+      if civDataEvent then civDataEvent:FireClient(pl,wallet) end
+     end,
      record=function(p,name,line)
       local root=p.model.PrimaryPart
       WorldMemory.storeMemoryUnit({tick=simTick,type="sanctuary_trade",category="trade",actor=p:fullName(),actorIdentity=p.identityKey,description=name.." / "..line,success=true,position={x=root.Position.X,y=root.Position.Y,z=root.Position.Z}})
@@ -30999,6 +31003,7 @@ task.spawn(function()
                 civDataEvent:FireClient(player, {
                     torchBurning=Survival.night() and person.inventory.torchEquipped==true and (person.inventory.torchFuel or 0)>0,
 					type = "playerState",
+                    sanctuaryBalance=not person.observerMode and HKDiag.sanctuary and HKDiag.sanctuary.wallet(player,false).balance or nil,
                     hearthBar=person.hearthBar,
                     firstJourney=person.firstJourney or {},
                     horseTamed=HKDiag.town and HKDiag.town.beasts and HKDiag.town.beasts:owned(person.identityKey,"horse")~=nil,
@@ -31424,6 +31429,14 @@ playerActionEvent.OnServerEvent:Connect(function(player, action, ...)
         local data=HKDiag.creatorBoard.page(HKDiag.creatorLetters,before,village,mode);data.village=village;data.placed=live;data.mode=mode
         if not live then data.status="Board not yet built in this village" end
         data.type="creatorBoardPage";data.requestId=requestId;civDataEvent:FireClient(player,data)
+    elseif action=="sanctuaryWallet" then
+        local actor=playerPeople[player]
+        if not actor or not actor.alive or actor.observerMode or actor.model~=player.Character or not HKDiag.sanctuary then return end
+        if not HKDiag.residentDirectAllowed(player,actor,action) then return end
+        local now=os.clock()
+        if now-(actor.lastWalletRequest or -1)<.4 then return end
+        actor.lastWalletRequest=now
+        civDataEvent:FireClient(player,HKDiag.sanctuary.wallet(player,true))
     elseif action=="chronicleFocus" then
         -- Observer-only: resolve a recorded actor identity to its current live position.
         local actor=playerPeople[player]

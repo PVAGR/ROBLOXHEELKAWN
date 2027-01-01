@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.6
+
+Personal Inventory now shows a private Taur balance and 20 recent receipts with tick, counter, inventory changes and ending balance. TEST_SANCTUARY.py passed capacity, isolation, rejection and history limit checks. The Studio handler test used a simulated customer. Native controls are tracked by E05.
+
 ## HeelKawn Build 0.5
 
 Taur replaces the old currency label. TEST_SANCTUARY.py spends and restores a legacy balance of 17 without changing the locker. Isolated Studio sale, cooldown, JSON reload and buyback passed. 24 regressions and 905 launcher files verified. Managed player reload remains E05.
