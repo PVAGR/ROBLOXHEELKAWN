@@ -166,6 +166,15 @@ end
 --   }
 
 local memoryUnits = {}
+-- Observer minutes survive ordinary history turnover without reintroducing
+-- expired facts to a resident's memory or any decision-making index.
+local olderMeetings={}
+local MEETING_MAX=256
+local function archiveMeeting(row)
+ if row.category~="meeting" then return end
+ olderMeetings[#olderMeetings+1]=row
+ if #olderMeetings>MEETING_MAX then table.remove(olderMeetings,1) end
+end
 local memoryUnitById = {}
 local nextMemoryId = 1
 local decisionUnits, nextDecisionId = {}, 1
@@ -224,7 +233,7 @@ function WorldMemory.storeMemoryUnit(unit)
 	-- Ring buffer: trim oldest when over cap
 	if #memoryUnits > MEMORY_UNIT_MAX then
 		local oldest = table.remove(memoryUnits, 1)
-		if oldest then memoryUnitById[oldest.id] = nil; unindexFact(oldest) end
+		if oldest then archiveMeeting(oldest);memoryUnitById[oldest.id] = nil; unindexFact(oldest) end
 	end
 
 	return stored.id
@@ -263,14 +272,19 @@ function WorldMemory.queryMemory(filters)
 end
 
 -- Read-only bounded projection of the existing factual memory, not a second ledger.
-local function pageUnits(units,nextId,capacity,before,search)
+local function pageUnits(units,nextId,capacity,before,search,history)
  local rows={}; local more=false
  before=type(before)=="number" and before or math.huge
  search=type(search)=="string" and string.lower(string.sub(search,1,80)) or ""
  local tickLimit=tonumber(search:match("^@(%d+)$"))
  local exact=search:match("^=(.+)$")
- for i=#units,1,-1 do
-  local v=units[i]
+ local extras=history and #history or 0
+ local retained=#units+extras
+ for i=retained,1,-1 do
+  local v=i>extras and units[i-extras] or history[i]
+  if v.id>=before then continue end
+  if search=="!meeting" and v.category~="meeting" then continue end
+  if tickLimit and (type(v.tick)~="number" or v.tick>tickLimit) then continue end
   local label=tostring(v.actor or "unknown").." | "..tostring(v.type or "event").." | "..tostring(v.description or "")
   local meta=v.metadata or {}; local other=type(meta.otherName)=="string" and meta.otherName or ""
   local outcome=type(meta.outcome)=="string" and meta.outcome or ""
@@ -289,10 +303,10 @@ local function pageUnits(units,nextId,capacity,before,search)
     detail=v.category=="meeting" and string.sub(tostring(v.description or ""),1,1600) or nil,participants=v.category=="meeting" and copyFactValue(meta.participants) or nil,other=other,otherIdentity=type(meta.otherIdentity)=="string" and meta.otherIdentity or nil,outcome=string.sub(outcome,1,320),attempt=type(meta.attempt)=="string" and string.sub(meta.attempt,1,256) or nil,said=type(meta.said)=="string" and string.sub(meta.said,1,v.category=="meeting" and 1600 or 320) or nil,reply=type(meta.reply)=="string" and string.sub(meta.reply,1,320) or nil}
   end
  end
- return {rows=rows,more=more,oldest=units[1] and units[1].id or 0,retained=#units,nextId=nextId,capacity=capacity,evicted=math.max(0,nextId-1-#units)}
+ return {rows=rows,more=more,oldest=extras>0 and history[1].id or units[1] and units[1].id or 0,retained=retained,nextId=nextId,capacity=capacity,evicted=math.max(0,nextId-1-retained)}
 end
 function WorldMemory.chroniclePage(before,search)
- return pageUnits(memoryUnits,nextMemoryId,MEMORY_UNIT_MAX,before,search)
+ return pageUnits(memoryUnits,nextMemoryId,MEMORY_UNIT_MAX+MEETING_MAX,before,search,olderMeetings)
 end
 -- Existing diagnostic decisions, persisted separately so they do not evict world facts.
 function WorldMemory.recordDecision(person,decision)
@@ -576,6 +590,7 @@ function WorldMemory.exportState()
 		chronicle = Chronicle,
         historicalArchive = archiveExport(),
 		memoryUnits = memoryUnits,
+        olderMeetings = olderMeetings,
         decisionUnits = decisionUnits, nextDecisionId = nextDecisionId,
 		nextMemoryId = nextMemoryId,
 		worldState = worldState,
@@ -600,6 +615,14 @@ function WorldMemory.importState(state)
 	Chronicle = state.chronicle or {}
 	memoryUnits = state.memoryUnits or {}
 	nextMemoryId = state.nextMemoryId or 1
+ olderMeetings={}
+ local cutoff=memoryUnits[1] and memoryUnits[1].id or nextMemoryId
+ local previous=0
+ for _,row in ipairs(type(state.olderMeetings)=="table" and state.olderMeetings or {}) do
+  if type(row)=="table" and row.category=="meeting" and type(row.id)=="number" and row.id%1==0 and row.id>previous and row.id<cutoff and type(row.metadata)=="table" then
+   archiveMeeting(copyFactValue(row));previous=row.id
+  end
+ end
 	if state.worldState then
 		for k, v in pairs(state.worldState) do
 			worldState[k] = v

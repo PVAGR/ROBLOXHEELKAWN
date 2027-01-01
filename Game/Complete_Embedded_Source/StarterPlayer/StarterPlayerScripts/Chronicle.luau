@@ -215,7 +215,10 @@ notice.Activated:Connect(function()
 	local r=noticeEvent or (feedRows[1] and feedRows[1].rowData)
 	openEventRow(r)
 end)
+local lastFeedId=nil
 local function rebuildFeed(data)
+ if lastFeedId==data.nextId then return end
+ lastFeedId=data.nextId
 	for _,child in ipairs(feed:GetChildren()) do if child:IsA("TextButton") then child:Destroy() end end
 	feedRows={}
 	local rows=table.clone(data.rows or {})
@@ -279,7 +282,17 @@ local function render(data)
   b.Activated:Connect(function() selectRow(r)
   end)
  end
- if #data.rows==0 then detail.Text="No matching retained events." end
+ if #data.rows==0 then detail.Text="No matching retained events."
+ elseif filter:sub(1,1)=="=" and data.rows[1].category=="meeting" then
+  local minutes={}
+  if data.more then table.insert(minutes,"Earlier contributions are available under Older.") end
+  for i=#data.rows,1,-1 do
+   local entry=data.rows[i]
+   table.insert(minutes,"Tick "..entry.tick.."  /  "..(entry.actor or "Unknown").."  /  "..(entry.detail or entry.text))
+   if entry.outcome and entry.outcome~="" and entry.outcome~=entry.detail then table.insert(minutes,entry.outcome) end
+  end
+  detail.Text=table.concat(minutes,"\n")
+ end
  older.Active=data.more==true; older.AutoButtonColor=data.more==true
 end
 civ.OnClientEvent:Connect(function(data)
@@ -302,7 +315,7 @@ end)
 scroll.Visible=false; header.Text="LIVING CHRONICLE"; local function toggle() frame.Visible=not frame.Visible; feed.Visible=false;notice.Visible=false; if frame.Visible then if panel.Visible then request(nil) else content.Text=table.concat(lines,"\n"):sub(-90000) end end end
 btn.Activated:Connect(toggle)
 task.spawn(function() local nav=gui.Parent:WaitForChild("HeelKawnUINavigation",60);if nav then nav.Event:Connect(function(command) if command=="Chronicle" then toggle() end end) end end)
-player:GetAttributeChangedSignal("HeelKawnObserverMode"):Connect(function() if not authorized() then requestId+=1; pending=false; focusRequestId+=1;selectedRow=nil;notice.Visible=false;feed.Visible=false;feedRows={};lastMeeting=0;for _,v in ipairs(feed:GetChildren()) do if v:IsA("TextButton") then v:Destroy() end end;latestEvent=nil;noticeEvent=nil;lastPage=nil;lines={};content.Text=""; for _,child in ipairs(list:GetChildren()) do if child:IsA("TextButton") then child:Destroy() end end; detail.Text="Enter Observer Mode to read factual history." elseif frame.Visible and panel.Visible then request(nil) end end)
+player:GetAttributeChangedSignal("HeelKawnObserverMode"):Connect(function() if not authorized() then requestId+=1; pending=false; focusRequestId+=1;selectedRow=nil;notice.Visible=false;feed.Visible=false;feedRows={};lastMeeting=0;lastFeedId=nil;for _,v in ipairs(feed:GetChildren()) do if v:IsA("TextButton") then v:Destroy() end end;latestEvent=nil;noticeEvent=nil;lastPage=nil;lines={};content.Text=""; for _,child in ipairs(list:GetChildren()) do if child:IsA("TextButton") then child:Destroy() end end; detail.Text="Enter Observer Mode to read factual history." elseif frame.Visible and panel.Visible then request(nil) end end)
 task.spawn(function()
 	while gui.Parent do
 		task.wait(3)

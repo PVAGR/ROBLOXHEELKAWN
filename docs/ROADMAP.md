@@ -1,7 +1,7 @@
 # HeelKawn - All Existence
 
 <!-- tally -->
-**66 deliverables - 12 complete - 54 open** - Next up **E05**
+**66 deliverables - 13 complete - 53 open** - Next up **E05**
 <!-- /tally -->
 
 ## How to resume
@@ -48,7 +48,7 @@ The letters below refer to the three supplied notes, using the original text lin
 ## 03 - Observer, memory and dialogue - A 13, C 4246-4361 and 10317-10355
 
 - [ ] O01 Open a meeting from a notification and read its ordered contributions, participants and recorded result after it ends.
-- [ ] O02 Keep meeting records discoverable after ordinary events leave the recent event buffer, including after reload.
+- [x] O02 Keep meeting records discoverable after ordinary events leave the recent event buffer, including after reload.
 - [ ] O03 At 5 and 15,000 ticks, test browsing routine and major events, historical locations, current participants and missing actors.
 - [ ] O04 Show observer-only contemplated choices, evidence, uncertainty and abandoned plans. Never publish private thoughts as speech.
 - [ ] O05 Ground dialogue and replies in witnessed facts and personal knowledge. Remove repeated fallback chatter and test refusal.
@@ -114,3 +114,4 @@ The letters below refer to the three supplied notes, using the original text lin
 - Build 0.5 (E01 E02) - Taur replaces the old currency label. TEST_SANCTUARY.py spends and restores a legacy balance of 17 without changing the locker. Isolated Studio sale, cooldown, JSON reload and buyback passed. 24 regressions and 905 launcher files verified. Managed player reload remains E05.
 - Build 0.6 (E03 E04) - Personal Inventory now shows a private Taur balance and 20 recent receipts with tick, counter, inventory changes and ending balance. TEST_SANCTUARY.py passed capacity, isolation, rejection and history limit checks. The Studio handler test used a simulated customer. Native controls are tracked by E05.
 - Build 0.7 (B08) - Rebuilt the mismatched observer scripts and fixed feed callback scope. The desktop BAT now calls UPDATE_AND_START_HEELKAWN.bat. Verified Git fetch, exit 0 on --check, 905 runtime files, one private Studio instance and local Qwen loading. An unavailable remote falls back to the integrity-checked local release. Diverged branches still stop safely.
+- Build 0.8 (O02) - TEST_CHRONICLE_RETENTION.py verified a 15,000-event fixture, exact meeting IDs, chronological paging, outcomes, participants, and legacy reload. Up to 256 older meeting entries survive outside the 5,000 recent facts and stay out of resident decision indexes. The clickable feed selects the recorded place. Native meeting notification acceptance is still open.
