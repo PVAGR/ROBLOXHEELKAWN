@@ -211,7 +211,14 @@ local function lobby(remote)
   remote:FireServer("worldAudit",page)
  end
  local function tab(x,txt,fn)
-  return button(bar,x,5,78,32,txt,14,rgb(48,80,80),ink,fn)
+  local b=button(bar,x,5,78,32,txt,14,rgb(48,80,80),ink,fn)
+  local pl=game:GetService("Players").LocalPlayer
+  local function sync() b.Visible=not pl:GetAttribute("HeelKawnObserverMode") end
+  pl:GetAttributeChangedSignal("HeelKawnObserverMode"):Connect(sync);sync()
+  pg:GetAttributeChangedSignal("Observe"..txt):Connect(function()
+   if pl:GetAttribute("HeelKawnObserverMode") then fn() end
+  end)
+  return b
  end
  local build=rect(title,0,0,676,480,bg,14)
  build.Visible=false;build.Active=true;build.AnchorPoint=Vector2.new(.5,.5);build.Position=UDim2.fromScale(.5,.5)

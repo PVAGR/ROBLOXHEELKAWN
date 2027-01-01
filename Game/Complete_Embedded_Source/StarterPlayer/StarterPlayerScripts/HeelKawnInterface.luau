@@ -88,10 +88,29 @@ if RunService:IsStudio() then
  table.insert(mainItems,{"Creator","Diagnostics"})
  table.insert(mainItems,{"Companions","Companions"})
 end
+local observeItems={
+ {"FreeObserver","Fly & inspect [V]\nClick a person or place"},
+ {"World","World overview\nVillages and wildlife"},
+ {"Chronicle","Event history\nRead or revisit a scene"},
+ {"Councils","Councils\nDecisions and herds"},
+ {"Plans","Village plans\nBrowse projects"},
+ {"Audit","World audit\nCheck world records"},
+ {"Journal","Journal [M]\nNotes and guides"},
+ {"Guide","Controls [H]\nLearn the keys"}
+}
 local buttons={}
 for _,v in ipairs(mainItems) do
- local key=v[1];buttons[key]=button(header,v[2],function() nav:Fire(key) end)
+ local key=v[1];buttons[key]=button(header,v[2],function() expanded=false;if resize then resize() end;nav:Fire(key) end)
 end
+for _,v in ipairs(observeItems) do
+ local key=v[1]
+ if not buttons[key] then buttons[key]=button(header,v[2],function()
+  expanded=false;resize();pg:SetAttribute("Observe"..key,os.clock())
+ end) end
+end
+player:GetAttributeChangedSignal("HeelKawnObserverMode"):Connect(function()
+ expanded=false;if resize then resize() end
+end)
 buttons.Settings=settingsButton
 local journal=frame(root,"Journal");journal.Visible=false;journal.AnchorPoint=Vector2.new(.5,.5);journal.Size=UDim2.fromOffset(752,470)
 local jt=label(journal,"JOURNAL",19);jt.TextColor3=gold;jt.Position=UDim2.fromOffset(16,8);jt.Size=UDim2.fromOffset(600,30)
@@ -340,7 +359,9 @@ end
 selectPage("Life")
 resize=function()
  local w,h=root.AbsoluteSize.X,root.AbsoluteSize.Y;if w<10 or h<10 then return end
- layout=P.layout(w,h,current==nil or current=="Inventory",preferences,#mainItems,expanded)
+ local observing=player:GetAttribute("HeelKawnObserverMode")==true
+ local items=observing and observeItems or mainItems
+ layout=P.layout(w,h,current==nil or current=="Inventory",preferences,#items,expanded)
  headerScale.Scale=layout.toolbarScale
  header.Size=UDim2.fromOffset(layout.deckWidth,layout.header)
  identity.Position=UDim2.fromOffset(9,3);identity.Size=UDim2.new(.31,-12,0,30);identity.TextSize=13
@@ -355,8 +376,19 @@ resize=function()
  if layout.deckWidth<660 then mode.Text="Mode";settingsButton.Text="Settings";field.Text="Book";close.Text="Close" else field.Text="Field book [N]";close.Text="Close [X]" end
  field.Position=close.Position;field.Size=close.Size;field.TextSize=12;field.Visible=current==nil
  field.BackgroundColor3=green;field:SetAttribute("BaseColor",green)
- menu.Text=expanded and "Hide menu" or "Menu"
- for i,v in ipairs(mainItems) do local b=buttons[v[1]];local c=(i-1)%layout.columns;local r=math.floor((i-1)/layout.columns);b.Position=UDim2.new(c/layout.columns,4,0,layout.buttonTop+r*layout.rowStep);b.Size=UDim2.new(1/layout.columns,-8,0,layout.buttonHeight);b.TextSize=preferences.toolbarDensity=="compact" and 11 or 12;b.Visible=expanded end
+ menu.Text=expanded and "Close menu" or observing and "Observer tools" or "Menu"
+ for _,b in pairs(buttons) do b.Visible=false end
+ local cols=observing and math.min(4,layout.columns) or layout.columns
+ local step=observing and 49 or layout.rowStep
+ if observing and expanded then header.Size=UDim2.fromOffset(layout.deckWidth,layout.buttonTop+math.ceil(#items/cols)*step+4) end
+ for i,v in ipairs(items) do
+  local b=buttons[v[1]]
+  local col=(i-1)%cols;local row=math.floor((i-1)/cols)
+  b.Position=UDim2.new(col/cols,4,0,layout.buttonTop+row*step)
+  b.Size=UDim2.new(1/cols,-8,0,observing and 45 or layout.buttonHeight)
+  b.Text=v[2];b.TextSize=observing and 12 or preferences.toolbarDensity=="compact" and 11 or 12
+  b.Visible=expanded
+ end
  sizeFor(journal,752,470)
  local fixed={DeepRoad={764,494},RiverHall={800,510},Origins={724,492},FieldBook={724,448},Inventory={528,440},Craft={454,538},Trade={474,498},World={780,550},Inspector={310,420},Chronicle={580,430},Guide={620,456},Settings={620,664},Relationships={420,460}}
  for k,d in pairs(fixed) do local e=entries[k];if e and e.node.Parent then

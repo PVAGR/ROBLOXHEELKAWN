@@ -356546,17 +356546,47 @@ local function canShowNotice()
 end
 local notice=button(gui,"",0,0,620,60); notice.Name="ChronicleLatestEvent"; notice.AnchorPoint=Vector2.new(0.5,1); notice.Position=UDim2.new(.5,0,1,-80); notice.Visible=false; notice.TextTruncate=Enum.TextTruncate.None;notice.TextWrapped=true;notice.TextSize=15;notice.TextYAlignment=Enum.TextYAlignment.Center;notice.TextXAlignment=Enum.TextXAlignment.Center
 -- Living feed: chronological WorldBox-style notices for ordinary and significant events.
-local feed=Instance.new("ScrollingFrame"); feed.Name="LivingFeed"; feed.AnchorPoint=Vector2.new(0.5,1); feed.Position=UDim2.new(.5,0,1,-80); feed.Size=UDim2.new(.94,0,0,150); feed.BackgroundTransparency=1; feed.ScrollBarThickness=3; feed.CanvasSize=UDim2.new(); feed.AutomaticCanvasSize=Enum.AutomaticSize.Y; feed.ScrollingDirection=Enum.ScrollingDirection.Y; feed.BorderSizePixel=0; feed.Visible=false; feed.Parent=gui
-local maxFeed=Instance.new("UISizeConstraint");maxFeed.MaxSize=Vector2.new(620,190);maxFeed.Parent=feed
-local feedLayout=Instance.new("UIListLayout"); feedLayout.Padding=UDim.new(0,2); feedLayout.SortOrder=Enum.SortOrder.LayoutOrder; feedLayout.Parent=feed
-local feedHead=Instance.new("TextLabel"); feedHead.Name="FeedHead"; feedHead.Size=UDim2.new(1,0,0,18); feedHead.BackgroundTransparency=1; feedHead.TextColor3=Color3.fromRGB(255,215,130); feedHead.TextSize=13; feedHead.Font=Enum.Font.GothamBold; feedHead.TextXAlignment=Enum.TextXAlignment.Left; feedHead.Text="LATEST EVENTS"; feedHead.Parent=feed
+local dock=Instance.new("Frame")
+dock.Name="EventDock";dock.Visible=false;dock.BackgroundColor3=Color3.fromRGB(16,37,36)
+dock.BackgroundTransparency=.09;dock.BorderSizePixel=0;dock.Parent=gui
+Instance.new("UICorner",dock).CornerRadius=UDim.new(0,10)
+local rim=Instance.new("UIStroke",dock);rim.Color=Color3.fromRGB(174,150,94);rim.Transparency=.48
+local feed=Instance.new("ScrollingFrame")
+feed.Name="LivingFeed";feed.Position=UDim2.fromOffset(5,32);feed.Size=UDim2.new(1,-10,1,-37)
+feed.BackgroundTransparency=1;feed.ScrollBarThickness=3;feed.CanvasSize=UDim2.new()
+feed.AutomaticCanvasSize=Enum.AutomaticSize.Y;feed.ScrollingDirection=Enum.ScrollingDirection.Y
+feed.BorderSizePixel=0;feed.Parent=dock
+local feedLayout=Instance.new("UIListLayout",feed)
+feedLayout.Padding=UDim.new(0,3);feedLayout.SortOrder=Enum.SortOrder.LayoutOrder
+local feedHead=Instance.new("TextLabel",dock)
+feedHead.Position=UDim2.fromOffset(10,0);feedHead.Size=UDim2.new(1,-141,0,32)
+feedHead.BackgroundTransparency=1;feedHead.TextColor3=Color3.fromRGB(241,206,137)
+feedHead.TextSize=12;feedHead.Font=Enum.Font.GothamBold;feedHead.TextXAlignment=Enum.TextXAlignment.Left
+feedHead.Text="WORLD EVENTS"
+local side=button(dock,"Left",0,3,44,25);side.Position=UDim2.new(1,-128,0,3)
+local less=button(dock,"-",0,3,34,25);less.Position=UDim2.new(1,-80,0,3)
+local moreRows=button(dock,"+",0,3,36,25);moreRows.Position=UDim2.new(1,-42,0,3)
+local right=true
+local count=2
+local function fitDock()
+ local size=gui.AbsoluteSize
+ local n=math.min(count,math.max(1,math.floor((size.Y-230)/47)))
+ dock.Size=UDim2.fromOffset(math.min(math.max(245,size.X*.215),338,size.X-16),n==0 and 32 or 37+n*47)
+ dock.AnchorPoint=Vector2.new(right and 1 or 0,.5)
+ dock.Position=UDim2.new(right and 1 or 0,right and -12 or 12,.57,0)
+ feed.Visible=n>0;side.Text=right and "Left" or "Right"
+end
+side.Activated:Connect(function()right=not right;fitDock()end)
+less.Activated:Connect(function()count=math.max(0,count-1);fitDock()end)
+moreRows.Activated:Connect(function()count=math.min(6,count+1);fitDock()end)
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitDock);fitDock()
 local feedRows={}
 local lastMeeting=0
 local function openEventRow(r)
 	if not r or not authorized() then return end
 	recordsMode=false;biographiesMode=false;decisionsMode=false; records.Text="Records"
 	panel.Visible=true;scroll.Visible=false;mode.Text="Raw log"
-	frame.Visible=true;notice.Visible=false;feed.Visible=false;lastPage=nil
+	frame.Visible=true;notice.Visible=false;dock.Visible=false;lastPage=nil
 	if r.category=="meeting" and type(r.attempt)=="string" and #r.attempt<=79 then
 		filter="="..r.attempt; search.Text=filter
 	else filter=""; search.Text="" end
@@ -356569,7 +356599,7 @@ inspectHistory.Event:Connect(function(key,decisions)
  if not authorized() or type(key)~="string" or #key==0 or #key>79 then return end
  recordsMode=false;biographiesMode=false;decisionsMode=decisions==true
  panel.Visible=true;scroll.Visible=false;mode.Text="Raw log";records.Text="Records"
- frame.Visible=true;notice.Visible=false;feed.Visible=false
+ frame.Visible=true;notice.Visible=false;dock.Visible=false
  lastPage=nil;selectedRow=nil;focusRequestId+=1
  filter="#"..key;search.Text=filter;list.CanvasPosition=Vector2.zero
  detail.Text="Loading records for this resident..."
@@ -356595,18 +356625,30 @@ local function rebuildFeed(data)
  end
 	for index=1,math.min(8,#rows) do
 		local r=rows[index]
-		local row=Instance.new("TextButton"); row.Size=UDim2.new(1,-4,0,38); row.BackgroundColor3=Color3.fromRGB(25,25,32); row.Text=""; row.LayoutOrder=index; row.Parent=feed
-		local c=Instance.new("UICorner"); c.CornerRadius=UDim.new(0,6); c.Parent=row
-		local badge=Instance.new("TextLabel"); badge.Name="Badge"; badge.Size=UDim2.new(0,74,1,0); badge.BackgroundTransparency=1; badge.TextColor3=r.category=="meeting" and Color3.fromRGB(255,180,80) or Color3.fromRGB(140,160,180); badge.TextSize=11; badge.Font=Enum.Font.GothamBold; badge.TextXAlignment=Enum.TextXAlignment.Left; badge.Text=(r.category=="meeting" and "MEETING" or string.upper(tostring(r.category or "event"))):sub(1,10); badge.Parent=row
-		local body=Instance.new("TextLabel"); body.Name="Body"; body.Position=UDim2.new(0,78,0,2); body.Size=UDim2.new(1,-82,1,-4); body.BackgroundTransparency=1; body.TextColor3=Color3.fromRGB(235,235,235); body.TextSize=12; body.TextWrapped=true; body.TextXAlignment=Enum.TextXAlignment.Left; body.TextYAlignment=Enum.TextYAlignment.Center; body.Text="Tick "..tostring(r.tick or 0).." | "..string.sub(tostring(r.text or ""),1,110); body.Parent=row
+  local row=Instance.new("TextButton")
+  row.Size=UDim2.new(1,-4,0,44);row.BackgroundColor3=Color3.fromRGB(32,59,54)
+  row.Text="";row.LayoutOrder=index;row.Parent=feed
+  Instance.new("UICorner",row).CornerRadius=UDim.new(0,6)
+  local tag=Instance.new("TextLabel",row)
+  tag.Position=UDim2.fromOffset(8,1);tag.Size=UDim2.new(1,-16,0,16)
+  tag.BackgroundTransparency=1;tag.TextColor3=Color3.fromRGB(225,194,124)
+  tag.TextSize=10;tag.Font=Enum.Font.GothamBold;tag.TextXAlignment=Enum.TextXAlignment.Left
+  tag.Text=string.upper(tostring(r.category or "event")).."    /    "..tostring(r.tick)
+  local body=Instance.new("TextLabel",row)
+  body.Position=UDim2.fromOffset(8,16);body.Size=UDim2.new(1,-16,0,27)
+  body.BackgroundTransparency=1;body.TextColor3=Color3.fromRGB(235,239,219);body.TextSize=11
+  body.Font=Enum.Font.Gotham;body.TextWrapped=true;body.TextTruncate=Enum.TextTruncate.AtEnd
+  body.TextXAlignment=Enum.TextXAlignment.Left
+  local text=tostring(r.text or "")
+  body.Text=text:match("^.- | .- | (.+)$") or text
 		row.Activated:Connect(function() openEventRow(r) end)
 		feedRows[#feedRows+1]={row=row,rowData=r,meeting=r.category=="meeting"}
 		if r.category=="meeting" and r.id>lastMeeting then
 			lastMeeting=r.id
-			task.spawn(function() for i=1,4 do row.BackgroundColor3=Color3.fromRGB(70,50,20); task.wait(.12); row.BackgroundColor3=Color3.fromRGB(25,25,32); task.wait(.12) end end)
+			task.spawn(function() for i=1,4 do row.BackgroundColor3=Color3.fromRGB(70,50,20); task.wait(.12); row.BackgroundColor3=Color3.fromRGB(32,59,54); task.wait(.12) end end)
 		end
 	end
-	feedHead.Text="LATEST EVENTS ("..math.min(8,#rows).." shown)"
+	feedHead.Text="WORLD EVENTS"
 end
 mode.Activated:Connect(function()
  panel.Visible=not panel.Visible; scroll.Visible=not panel.Visible; mode.Text=panel.Visible and "Raw log" or "History"
@@ -356703,19 +356745,19 @@ civ.OnClientEvent:Connect(function(data)
 			latestEvent=r;noticeEvent=preferred;notice.Text="Tick "..tostring(preferred.tick).." | "..(cut and message:sub(1,cut-1).." ... (click for full event)" or message)
 		end
 		rebuildFeed(data)
-		feed.Visible=not frame.Visible and authorized() and canShowNotice()
+		dock.Visible=not frame.Visible and authorized() and canShowNotice()
 	end
  if panel.Visible and frame.Visible then render(data) end
 end)
-scroll.Visible=false; header.Text="LIVING CHRONICLE"; local function toggle() frame.Visible=not frame.Visible; feed.Visible=false;notice.Visible=false; if frame.Visible then if panel.Visible then request(nil) else content.Text=table.concat(lines,"\n"):sub(-90000) end end end
+scroll.Visible=false; header.Text="LIVING CHRONICLE"; local function toggle() frame.Visible=not frame.Visible; dock.Visible=false;notice.Visible=false; if frame.Visible then if panel.Visible then request(nil) else content.Text=table.concat(lines,"\n"):sub(-90000) end end end
 btn.Activated:Connect(toggle)
 task.spawn(function() local nav=gui.Parent:WaitForChild("HeelKawnUINavigation",60);if nav then nav.Event:Connect(function(command) if command=="Chronicle" then toggle() end end) end end)
-player:GetAttributeChangedSignal("HeelKawnObserverMode"):Connect(function() if not authorized() then requestId+=1; pending=false; focusRequestId+=1;selectedRow=nil;notice.Visible=false;feed.Visible=false;feedRows={};lastMeeting=0;lastFeedId=nil;for _,v in ipairs(feed:GetChildren()) do if v:IsA("TextButton") then v:Destroy() end end;latestEvent=nil;noticeEvent=nil;lastPage=nil;lines={};content.Text=""; for _,child in ipairs(list:GetChildren()) do if child:IsA("TextButton") then child:Destroy() end end; detail.Text="Enter Observer Mode to read factual history." elseif frame.Visible and panel.Visible then request(nil) end end)
+player:GetAttributeChangedSignal("HeelKawnObserverMode"):Connect(function() if not authorized() then requestId+=1; pending=false; focusRequestId+=1;selectedRow=nil;notice.Visible=false;dock.Visible=false;feedRows={};lastMeeting=0;lastFeedId=nil;for _,v in ipairs(feed:GetChildren()) do if v:IsA("TextButton") then v:Destroy() end end;latestEvent=nil;noticeEvent=nil;lastPage=nil;lines={};content.Text=""; for _,child in ipairs(list:GetChildren()) do if child:IsA("TextButton") then child:Destroy() end end; detail.Text="Enter Observer Mode to read factual history." elseif frame.Visible and panel.Visible then request(nil) end end)
 task.spawn(function()
 	while gui.Parent do
 		task.wait(3)
-		if frame.Visible or not canShowNotice() then feed.Visible=false elseif authorized() and not frame.Visible then feed.Visible=true end
-		if not authorized() then feed.Visible=false
+		if frame.Visible or not canShowNotice() then dock.Visible=false elseif authorized() and not frame.Visible then dock.Visible=true end
+		if not authorized() then dock.Visible=false
   elseif frame.Visible and panel.Visible then
    if pending then
     if not queued and os.clock()-lastSent>=3 then send() end
@@ -363047,10 +363089,29 @@ if RunService:IsStudio() then
  table.insert(mainItems,{"Creator","Diagnostics"})
  table.insert(mainItems,{"Companions","Companions"})
 end
+local observeItems={
+ {"FreeObserver","Fly & inspect [V]\nClick a person or place"},
+ {"World","World overview\nVillages and wildlife"},
+ {"Chronicle","Event history\nRead or revisit a scene"},
+ {"Councils","Councils\nDecisions and herds"},
+ {"Plans","Village plans\nBrowse projects"},
+ {"Audit","World audit\nCheck world records"},
+ {"Journal","Journal [M]\nNotes and guides"},
+ {"Guide","Controls [H]\nLearn the keys"}
+}
 local buttons={}
 for _,v in ipairs(mainItems) do
- local key=v[1];buttons[key]=button(header,v[2],function() nav:Fire(key) end)
+ local key=v[1];buttons[key]=button(header,v[2],function() expanded=false;if resize then resize() end;nav:Fire(key) end)
 end
+for _,v in ipairs(observeItems) do
+ local key=v[1]
+ if not buttons[key] then buttons[key]=button(header,v[2],function()
+  expanded=false;resize();pg:SetAttribute("Observe"..key,os.clock())
+ end) end
+end
+player:GetAttributeChangedSignal("HeelKawnObserverMode"):Connect(function()
+ expanded=false;if resize then resize() end
+end)
 buttons.Settings=settingsButton
 local journal=frame(root,"Journal");journal.Visible=false;journal.AnchorPoint=Vector2.new(.5,.5);journal.Size=UDim2.fromOffset(752,470)
 local jt=label(journal,"JOURNAL",19);jt.TextColor3=gold;jt.Position=UDim2.fromOffset(16,8);jt.Size=UDim2.fromOffset(600,30)
@@ -363299,7 +363360,9 @@ end
 selectPage("Life")
 resize=function()
  local w,h=root.AbsoluteSize.X,root.AbsoluteSize.Y;if w<10 or h<10 then return end
- layout=P.layout(w,h,current==nil or current=="Inventory",preferences,#mainItems,expanded)
+ local observing=player:GetAttribute("HeelKawnObserverMode")==true
+ local items=observing and observeItems or mainItems
+ layout=P.layout(w,h,current==nil or current=="Inventory",preferences,#items,expanded)
  headerScale.Scale=layout.toolbarScale
  header.Size=UDim2.fromOffset(layout.deckWidth,layout.header)
  identity.Position=UDim2.fromOffset(9,3);identity.Size=UDim2.new(.31,-12,0,30);identity.TextSize=13
@@ -363314,8 +363377,19 @@ resize=function()
  if layout.deckWidth<660 then mode.Text="Mode";settingsButton.Text="Settings";field.Text="Book";close.Text="Close" else field.Text="Field book [N]";close.Text="Close [X]" end
  field.Position=close.Position;field.Size=close.Size;field.TextSize=12;field.Visible=current==nil
  field.BackgroundColor3=green;field:SetAttribute("BaseColor",green)
- menu.Text=expanded and "Hide menu" or "Menu"
- for i,v in ipairs(mainItems) do local b=buttons[v[1]];local c=(i-1)%layout.columns;local r=math.floor((i-1)/layout.columns);b.Position=UDim2.new(c/layout.columns,4,0,layout.buttonTop+r*layout.rowStep);b.Size=UDim2.new(1/layout.columns,-8,0,layout.buttonHeight);b.TextSize=preferences.toolbarDensity=="compact" and 11 or 12;b.Visible=expanded end
+ menu.Text=expanded and "Close menu" or observing and "Observer tools" or "Menu"
+ for _,b in pairs(buttons) do b.Visible=false end
+ local cols=observing and math.min(4,layout.columns) or layout.columns
+ local step=observing and 49 or layout.rowStep
+ if observing and expanded then header.Size=UDim2.fromOffset(layout.deckWidth,layout.buttonTop+math.ceil(#items/cols)*step+4) end
+ for i,v in ipairs(items) do
+  local b=buttons[v[1]]
+  local col=(i-1)%cols;local row=math.floor((i-1)/cols)
+  b.Position=UDim2.new(col/cols,4,0,layout.buttonTop+row*step)
+  b.Size=UDim2.new(1/cols,-8,0,observing and 45 or layout.buttonHeight)
+  b.Text=v[2];b.TextSize=observing and 12 or preferences.toolbarDensity=="compact" and 11 or 12
+  b.Visible=expanded
+ end
  sizeFor(journal,752,470)
  local fixed={DeepRoad={764,494},RiverHall={800,510},Origins={724,492},FieldBook={724,448},Inventory={528,440},Craft={454,538},Trade={474,498},World={780,550},Inspector={310,420},Chronicle={580,430},Guide={620,456},Settings={620,664},Relationships={420,460}}
  for k,d in pairs(fixed) do local e=entries[k];if e and e.node.Parent then
@@ -364192,7 +364266,14 @@ local function lobby(remote)
   remote:FireServer("worldAudit",page)
  end
  local function tab(x,txt,fn)
-  return button(bar,x,5,78,32,txt,14,rgb(48,80,80),ink,fn)
+  local b=button(bar,x,5,78,32,txt,14,rgb(48,80,80),ink,fn)
+  local pl=game:GetService("Players").LocalPlayer
+  local function sync() b.Visible=not pl:GetAttribute("HeelKawnObserverMode") end
+  pl:GetAttributeChangedSignal("HeelKawnObserverMode"):Connect(sync);sync()
+  pg:GetAttributeChangedSignal("Observe"..txt):Connect(function()
+   if pl:GetAttribute("HeelKawnObserverMode") then fn() end
+  end)
+  return b
  end
  local build=rect(title,0,0,676,480,bg,14)
  build.Visible=false;build.Active=true;build.AnchorPoint=Vector2.new(.5,.5);build.Position=UDim2.fromScale(.5,.5)

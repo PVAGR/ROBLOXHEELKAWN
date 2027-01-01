@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.25
+
+Observer tools group eight labeled actions. Councils, Plans and Audit move into that menu during observation. Events start on the right with two visible rows. The side button moves the dock and minus or plus adjusts between collapsed and six rows. Layout choices last for this session. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.24
 
 Opening a meeting from the feed shows attendees, time-ordered contributions and replies, plus the recorded closing result when available. Full minutes returns to the transcript after selecting a contribution. Long meetings stay paginated. Native notification review remains open. Release integrity only. Gameplay review remains with Richard.
