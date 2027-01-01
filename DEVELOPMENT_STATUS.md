@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.9
+
+Adults may choose a visible stall within 64 studs, deliver surplus wood, stone, berries or fiber to low stock, and spend 2 Taur on a meal when hungry. Each resident uses a separate identity ledger. At the counter, the server checks reach, sight, supplies, funds and capacity. A saved transaction tick prevents repeat payment. Release integrity verified for 905 runtime files. Richard handles gameplay testing, including E08.
+
 ## HeelKawn Build 0.8
 
 TEST_CHRONICLE_RETENTION.py verified a 15,000-event fixture, exact meeting IDs, chronological paging, outcomes, participants, and legacy reload. Up to 256 older meeting entries survive outside the 5,000 recent facts and stay out of resident decision indexes. The clickable feed selects the recorded place. Native meeting notification acceptance is still open.

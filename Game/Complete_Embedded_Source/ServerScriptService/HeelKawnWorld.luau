@@ -20812,6 +20812,7 @@ local function pickTask(person)
    if dist>24 then d.weight=d.weight*math.clamp(1.15-dist/220,0.3,1) end
   end
  end
+ if HKDiag.sanctuary then HKDiag.sanctuary.offers(person,desires) end
  local pool=Survival.believedSupply(person); local cap=Survival.stockCapacityFor(person)
  for i=#desires,1,-1 do
   local d=desires[i]; local inv=person.inventory
@@ -24072,6 +24073,12 @@ local function executeTask(person)
  HKDiag.genesis.resident.begin(person,t,t.type,t.destination,simTick,t.genesisExact and t.genesisExact.entered)
  -- Sample only after pre-dispatch checks and exact entry validation.
  HKDiag.genesis.shadowCall("sample",person,t,simTick)
+ if t.type=="sanctuaryTrade" then
+  if not HKDiag.sanctuary or HKDiag.sanctuary.visit(person,t,moveTo) then
+   person.task=nil;Survival.routeStop(person)
+  end
+  return
+ end
  if t.type=="wildlifeHunt" then if HKDiag.huntStep then HKDiag.huntStep(person,t) else person.task=nil end; return end
  if t.type=="familyDecision" then Survival.familyStep(person,t); return end
  if t.type=="familyVisit" then Survival.familyVisitStep(person,t,moveTo); return end
@@ -27347,6 +27354,18 @@ do
     local hub,stations=require(ServerStorage.HeelKawn.Sanctuary)(landmark,base,entryAngle,newCanopyParts)
     local trade=require(ServerStorage.HeelKawn.SanctuaryTrade)
     HKDiag.sanctuary=trade.open(hub,stations,HKDiag.sanctuaryState,{
+     available=function(p)
+      return not HKDiag.saving and not HKDiag.resting and not Workspace:GetAttribute("HKTitle") and Survival.helpLiving(p)
+     end,
+     keep=function(p)
+      local r=Survival.adultExperimentReserve(p)
+      local cost=Survival.unpaidFurnitureCost(p,simTick) or {}
+      r.wood=math.max(8,r.wood)
+      r.stone=math.max(6,r.stone)
+      r.berries=math.max(10,cost.berries or 0)
+      r.fiber=math.max(6,r.fiber,cost.fiber or 0)
+      return r
+     end,
      person=function(pl)
       local p=playerPeople[pl]
       if p and p.alive and not p.observerMode and pl.Character==p.model and HKDiag.residentDirectAllowed(pl,p,"sanctuary") and not HKDiag.saving and not HKDiag.resting and not Workspace:GetAttribute("HKTitle") then return p end

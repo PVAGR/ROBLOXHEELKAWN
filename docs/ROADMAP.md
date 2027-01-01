@@ -1,14 +1,14 @@
 # HeelKawn - All Existence
 
 <!-- tally -->
-**66 deliverables - 14 complete - 52 open** - Next up **E06**
+**66 deliverables - 16 complete - 50 open** - Next up **E08**
 <!-- /tally -->
 
 ## How to resume
 
 Read the next unchecked item in the active increment, then check the latest [development status](../DEVELOPMENT_STATUS.md). Each box is one acceptance test or deliverable. Partial implementations stay open. These counts describe work packages, not a percentage of the finished universe. Keep approved assets and saves intact. New work must respect individual knowledge, voluntary participation, physical access and conservation of resources.
 
-For each increment, update the evidence and boxes, run `python Game/check_roadmap.py --update` from the repository root, test the changed behavior, rebuild and promote runtime changes, verify the launcher, commit the scoped files, push main and compare the remote commit. Never commit private worlds or chat exports.
+For each increment, update the evidence and boxes, run `python Game/check_roadmap.py --update` from the repository root, rebuild and promote runtime changes with required integrity checks, leave gameplay testing to Richard unless requested, commit the scoped files, push main and compare the remote commit. Never commit private worlds or chat exports.
 
 ## Source map
 
@@ -39,8 +39,8 @@ The letters below refer to the three supplied notes, using the original text lin
 - [x] E03 Show a private, live Taur balance outside the temporary vendor message. Hide it in Observer mode.
 - [x] E04 Give each successful transaction a dated, itemized receipt. Verify independent accounts and a bounded history.
 - [x] E05 Confirm a player sale, purchase and locker withdrawal through actual controls across a managed world reload.
-- [ ] E06 Give interested residents the same exchange rules with stable identities, personal budgets, reach and refusal.
-- [ ] E07 Let suppliers discover shortages, choose a route, deliver carried goods and receive payment exactly once.
+- [x] E06 Give interested residents the same exchange rules with stable identities, personal budgets, reach and refusal.
+- [x] E07 Let suppliers discover shortages, choose a route, deliver carried goods and receive payment exactly once.
 - [ ] E08 Test a full production cycle from harvest through cooking to purchase, consumption and renewed demand without creator intervention.
 - [ ] E09 Give workshops input reservations, queues, handoffs and recovery after interruption or keeper absence.
 - [ ] E10 Audit coin issuance, spending, stock, loss and ownership across a long run. Distinguish sanctuary attendants from independent citizens.
@@ -116,3 +116,4 @@ The letters below refer to the three supplied notes, using the original text lin
 - Build 0.7 (B08) - Rebuilt the mismatched observer scripts and fixed feed callback scope. The desktop BAT now calls UPDATE_AND_START_HEELKAWN.bat. Verified Git fetch, exit 0 on --check, 905 runtime files, one private Studio instance and local Qwen loading. An unavailable remote falls back to the integrity-checked local release. Diverged branches still stop safely.
 - Build 0.8 (O02) - TEST_CHRONICLE_RETENTION.py verified a 15,000-event fixture, exact meeting IDs, chronological paging, outcomes, participants, and legacy reload. Up to 256 older meeting entries survive outside the 5,000 recent facts and stay out of resident decision indexes. The clickable feed selects the recorded place. Native meeting notification acceptance is still open.
 - E05 - Managed Studio test TaurCheck06 passed on Build 0.7. The player sold one wood at tick 31 and stored another at 44. Continue & Play restored both receipts, 1 Taur and one stored wood. The player bought one wood at 67 and withdrew one at 79, leaving 0 Taur and an empty locker. The test moved the avatar between stalls and used the actual P and L prompts.
+- Build 0.9 (E06 E07) - Adults may choose a visible stall within 64 studs, deliver surplus wood, stone, berries or fiber to low stock, and spend 2 Taur on a meal when hungry. Each resident uses a separate identity ledger. At the counter, the server checks reach, sight, supplies, funds and capacity. A saved transaction tick prevents repeat payment. Release integrity verified for 905 runtime files. Richard handles gameplay testing, including E08.

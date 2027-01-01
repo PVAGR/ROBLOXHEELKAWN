@@ -281,7 +281,84 @@ function Trade.open(hub,stations,saved,api)
   hub:SetAttribute("CompletedTrades",state.trades)
   hub:SetAttribute("MealsPrepared",state.cooked)
  end
- return {state=state,step=step,wallet=function(player,details)
+ -- Residents consider only counters they can see. An offer is neither a
+ -- reservation nor payment. Re-evaluate it after walking to the counter.
+ local counters={}
+ for _,d in ipairs(stations) do counters[d.name]=d end
+ local function eligible(p)
+  return api.available and api.available(p) and not p.isPlayer and not p.isChild
+   and type(p.identityKey)=="string" and p.identityKey~=""
+   and p.inventory.delegatedCargo==nil and p.needs.energy>.32 and p.needs.warmth>.35
+ end
+ local function visible(p,d,limit)
+  if not d or not d.head.Parent or not d.body.Parent then return false end
+  local pos=p.model.PrimaryPart.Position
+  if (pos-d.head.Position).Magnitude>limit then return false end
+  local ray=RaycastParams.new()
+  ray.FilterType=Enum.RaycastFilterType.Exclude
+  ray.FilterDescendantsInstances={p.model,d.body}
+  ray.RespectCanCollide=true
+  local eye=pos+V(0,1,0)
+  return not workspace:Raycast(eye,d.head.Position-eye,ray)
+ end
+ local function interest(p,d,a,keep)
+  local coins=a and a.credit or 0
+  local inv=p.inventory
+  if d.name=="Merchant Stall" then
+   if coins>=2 and state.stock.food>0 and p.needs.hunger<.75
+    and (inv.food or 0)==0 and (inv.berries or 0)<2 and p:freeFor("food")>=1 then
+    return 3+(1-p.needs.hunger)*3
+   end
+  else
+   local item=goods[d.name]
+   if item and coins<8 and state.stock[item]<6 and (inv[item] or 0)>(keep[item] or 0) then
+    return (6-state.stock[item])*.45+(coins<2 and 1 or 0)
+   end
+  end
+ end
+ local function offers(p,options)
+  if not eligible(p) then return end
+  local tick=api.tick()
+  local a=state.accounts["resident:"..p.identityKey]
+  if a and tick<(a.nextVisit or 0) then return end
+  local keep
+  for _,d in ipairs(stations) do
+   if (goods[d.name] or d.name=="Merchant Stall") and visible(p,d,64) then
+    keep=keep or api.keep(p)
+    local weight=interest(p,d,a,keep)
+    if weight then
+     table.insert(options,{type="sanctuaryTrade",weight=weight,counter=d.name,customer=p.identityKey,
+      offered=tick,target=(d.frame*F(0,3,-6.8)).Position})
+    end
+   end
+  end
+ end
+ local function visit(p,t,move)
+  local d=counters[t.counter]
+  local tick=api.tick()
+  if not eligible(p) or not d or p.identityKey~=t.customer or not t.offered or tick-t.offered>80 then return true end
+  local key="resident:"..p.identityKey
+  local a=state.accounts[key]
+  if a and (tick<(a.nextVisit or 0) or t.offered<=(a.lastVisit or -1)) then return true end
+  if not visible(p,d,10.5) then
+   if not move(p,(d.frame*F(0,3,-6.8)).Position,2) then return false end
+   if not visible(p,d,10.5) then return true end
+  end
+  if not interest(p,d,a,api.keep(p)) then return true end
+  local ok,line=Trade.act(state,p,key,d.name,false,api)
+  if ok then
+   a=state.accounts[key]
+   a.lastVisit=tick;a.nextVisit=tick+24
+   state.trades+=1
+   d.body:SetAttribute("Activity","Serving")
+   d.untilTime=os.clock()+3
+   d.label.Text=d.name.."\n"..line
+   refresh(d,tick)
+   api.record(p,d.name,line)
+  end
+  return true
+ end
+ return {state=state,step=step,offers=offers,visit=visit,wallet=function(player,details)
   return Trade.wallet(state,tostring(player.UserId),details)
  end}
 end
