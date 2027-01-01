@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## Art - HeelKawn Materials 01 (2027-01-01)
+
+[Art/Materials](Art/Materials/README.md) includes nine original tileable PBR materials, a Blender asset catalog, previews and rebuild scripts. Blender 5.3.1 reopened the isolated library and verified thumbnails, shader connections and 36 packed 1K maps against their PNGs. No Studio playtest or gameplay changes.
+
 ## HK375 - First Light and saved games (2026-12-31)
 
 Based on GitHub main 54e3c88 (HK374 timing instrumentation). This revision belongs to the GitHub checkout. It does not incorporate the separate desktop checkout's unpushed World Tree revisions.
