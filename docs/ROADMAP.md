@@ -1,7 +1,7 @@
 # HeelKawn - All Existence
 
 <!-- tally -->
-**65 deliverables - 7 complete - 58 open** - Next up **E01**
+**65 deliverables - 9 complete - 56 open** - Next up **E03**
 <!-- /tally -->
 
 ## How to resume
