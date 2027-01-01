@@ -1,5 +1,13 @@
 # HeelKawn development status
 
+## HK376 - HeelKawn PBR materials (2027-01-01)
+
+Launch START_HEELKAWN.bat and press Play in the place it opens. Inspect tree trunks, timber, stone, hearths, metal fittings and cloth. The client selects matching variants for visible parts at startup and on streaming. It preserves authored variants, textured meshes, decals and global terrain defaults. The game needs access to Roblox image assets.
+
+Game/material_maps.json links the nine Art/Materials sets to 32 distinct image IDs across 36 map slots. MaterialService holds 11 variants because ash and granite each support two base materials. The rebuild includes these definitions. No gameplay or save changes in this material pass.
+
+Studio Play on the rebuilt candidate rendered all nine materials on temporary test parts and skipped a decal-bearing part. No sample geometry shipped. Native verification was limited to material checks. Full-world performance and saved-world appearance remain unverified. Candidate verification covered 902 files, promoted launcher verification 901. Offline tests passed 22/22 across HK376 materials, HK375 menu, HK373 World Tree, site bias and sacred profile 371.
+
 ## Art - HeelKawn Materials 01 (2027-01-01)
 
 [Art/Materials](Art/Materials/README.md) includes nine original tileable PBR materials, a Blender asset catalog, previews and rebuild scripts. Blender 5.3.1 reopened the isolated library and verified thumbnails, shader connections and 36 packed 1K maps against their PNGs. No Studio playtest or gameplay changes.

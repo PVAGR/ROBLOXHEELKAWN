@@ -1,3 +1,9 @@
+-- Keep texture loading independent of interaction and animation setup.
+task.defer(function()
+ local shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+ require(shared:WaitForChild("HeelKawnMaterials")).start()
+end)
+
 -- Client presentation only. The original interaction targets stay authoritative.
 local ContentProvider = game:GetService("ContentProvider")
 local CollectionService = game:GetService("CollectionService")

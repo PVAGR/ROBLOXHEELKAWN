@@ -355854,7 +355854,7 @@ return WorldGeo]]></ProtectedString>
 			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
 			<UniqueId name="UniqueId">1594376309c3a5600a94eac700000368</UniqueId>
 		</Properties>
-	</Item>
+	<Item class="MaterialVariant" referent="RBX891BDD0CCAF45FC6B06ED31E480C5606"><Properties><string name="Name">HK376_GreatwoodBark_Wood</string><token name="BaseMaterial">512</token><float name="StudsPerTile">9</float><Content name="ColorMapContent"><uri>rbxassetid://88236529606079</uri></Content><Content name="NormalMapContent"><uri>rbxassetid://133622041240501</uri></Content><Content name="RoughnessMapContent"><uri>rbxassetid://85414185241379</uri></Content><Content name="MetalnessMapContent"><uri>rbxassetid://94854936347025</uri></Content></Properties></Item><Item class="MaterialVariant" referent="RBXDAC3D97A2FF05D028D768C283F4CD50A"><Properties><string name="Name">HK376_HoneyAsh_Wood</string><token name="BaseMaterial">512</token><float name="StudsPerTile">5</float><Content name="ColorMapContent"><uri>rbxassetid://103244024483527</uri></Content><Content name="NormalMapContent"><uri>rbxassetid://98240684021069</uri></Content><Content name="RoughnessMapContent"><uri>rbxassetid://87711690082272</uri></Content><Content name="MetalnessMapContent"><uri>rbxassetid://98993304251613</uri></Content></Properties></Item><Item class="MaterialVariant" referent="RBXCD8A0260642E54BF84E9C68B0DA1A725"><Properties><string name="Name">HK376_HoneyAsh_WoodPlanks</string><token name="BaseMaterial">528</token><float name="StudsPerTile">5</float><Content name="ColorMapContent"><uri>rbxassetid://103244024483527</uri></Content><Content name="NormalMapContent"><uri>rbxassetid://98240684021069</uri></Content><Content name="RoughnessMapContent"><uri>rbxassetid://87711690082272</uri></Content><Content name="MetalnessMapContent"><uri>rbxassetid://98993304251613</uri></Content></Properties></Item><Item class="MaterialVariant" referent="RBX8E7906A3B9CC58F5B4EDBFC48D413812"><Properties><string name="Name">HK376_LichenGranite_Granite</string><token name="BaseMaterial">832</token><float name="StudsPerTile">7</float><Content name="ColorMapContent"><uri>rbxassetid://109867073549137</uri></Content><Content name="NormalMapContent"><uri>rbxassetid://75870042324566</uri></Content><Content name="RoughnessMapContent"><uri>rbxassetid://77845240826673</uri></Content><Content name="MetalnessMapContent"><uri>rbxassetid://72155410766433</uri></Content></Properties></Item><Item class="MaterialVariant" referent="RBX6AB2A234D8C157299CF045420413D30C"><Properties><string name="Name">HK376_LichenGranite_Cobblestone</string><token name="BaseMaterial">880</token><float name="StudsPerTile">7</float><Content name="ColorMapContent"><uri>rbxassetid://109867073549137</uri></Content><Content name="NormalMapContent"><uri>rbxassetid://75870042324566</uri></Content><Content name="RoughnessMapContent"><uri>rbxassetid://77845240826673</uri></Content><Content name="MetalnessMapContent"><uri>rbxassetid://72155410766433</uri></Content></Properties></Item><Item class="MaterialVariant" referent="RBX889283F357AC53399F267BBF19F837F3"><Properties><string name="Name">HK376_TideSlate_Slate</string><token name="BaseMaterial">800</token><float name="StudsPerTile">6</float><Content name="ColorMapContent"><uri>rbxassetid://125497048891500</uri></Content><Content name="NormalMapContent"><uri>rbxassetid://103586827587694</uri></Content><Content name="RoughnessMapContent"><uri>rbxassetid://82585217297146</uri></Content><Content name="MetalnessMapContent"><uri>rbxassetid://72155410766433</uri></Content></Properties></Item><Item class="MaterialVariant" referent="RBX6129F833AE3550D79E69968259C970BF"><Properties><string name="Name">HK376_KilnBrick_Brick</string><token name="BaseMaterial">848</token><float name="StudsPerTile">8</float><Content name="ColorMapContent"><uri>rbxassetid://106422595860498</uri></Content><Content name="NormalMapContent"><uri>rbxassetid://111141918409539</uri></Content><Content name="RoughnessMapContent"><uri>rbxassetid://102016233254739</uri></Content><Content name="MetalnessMapContent"><uri>rbxassetid://72155410766433</uri></Content></Properties></Item><Item class="MaterialVariant" referent="RBX95556693F017582EBCAA0F0423714CEC"><Properties><string name="Name">HK376_ForgedIron_Metal</string><token name="BaseMaterial">1088</token><float name="StudsPerTile">3</float><Content name="ColorMapContent"><uri>rbxassetid://85387974655038</uri></Content><Content name="NormalMapContent"><uri>rbxassetid://111573429662827</uri></Content><Content name="RoughnessMapContent"><uri>rbxassetid://107892521010406</uri></Content><Content name="MetalnessMapContent"><uri>rbxassetid://82896520766725</uri></Content></Properties></Item><Item class="MaterialVariant" referent="RBXB306B77F17BA567986C7401C5A750B56"><Properties><string name="Name">HK376_VerdigrisCopper_Metal</string><token name="BaseMaterial">1088</token><float name="StudsPerTile">4</float><Content name="ColorMapContent"><uri>rbxassetid://71126288809129</uri></Content><Content name="NormalMapContent"><uri>rbxassetid://117144202364919</uri></Content><Content name="RoughnessMapContent"><uri>rbxassetid://78030292614812</uri></Content><Content name="MetalnessMapContent"><uri>rbxassetid://112350326050406</uri></Content></Properties></Item><Item class="MaterialVariant" referent="RBX19B777ECEA685FE0BF2A091B296A37B3"><Properties><string name="Name">HK376_FlaxCanvas_Fabric</string><token name="BaseMaterial">1312</token><float name="StudsPerTile">2</float><Content name="ColorMapContent"><uri>rbxassetid://109907717493973</uri></Content><Content name="NormalMapContent"><uri>rbxassetid://134682210423065</uri></Content><Content name="RoughnessMapContent"><uri>rbxassetid://98420673232599</uri></Content><Content name="MetalnessMapContent"><uri>rbxassetid://72155410766433</uri></Content></Properties></Item><Item class="MaterialVariant" referent="RBX120ADA6CC8A85FC58DB42A7C97013CD8"><Properties><string name="Name">HK376_WoadLinen_Fabric</string><token name="BaseMaterial">1312</token><float name="StudsPerTile">2</float><Content name="ColorMapContent"><uri>rbxassetid://71600751007568</uri></Content><Content name="NormalMapContent"><uri>rbxassetid://95766966881712</uri></Content><Content name="RoughnessMapContent"><uri>rbxassetid://135495225049467</uri></Content><Content name="MetalnessMapContent"><uri>rbxassetid://72155410766433</uri></Content></Properties></Item></Item>
 	<Item class="TextChatService" referent="RBXF760279641054563B53CC3FD14C5B93A">
 		<Properties>
 			<bool name="ChatTranslationFTUXShown">true</bool>
@@ -365819,7 +365819,13 @@ end)
 			</Item>
 			<Item class="LocalScript" referent="RBXF69E4DE634D2566DA99FA902FCF5FC0D">
 				<Properties>
-					<ProtectedString name="Source"><![CDATA[-- Client presentation only. The original interaction targets stay authoritative.
+					<ProtectedString name="Source"><![CDATA[-- Keep texture loading independent of interaction and animation setup.
+task.defer(function()
+ local shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+ require(shared:WaitForChild("HeelKawnMaterials")).start()
+end)
+
+-- Client presentation only. The original interaction targets stay authoritative.
 local ContentProvider = game:GetService("ContentProvider")
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -367009,6 +367015,97 @@ return SimulationLedger
 					<int64 name="SourceAssetId">-1</int64>
 					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
 					<UniqueId name="UniqueId">012b813b2c94567f87ddcc0fc50cbcdd</UniqueId>
+				</Properties>
+			</Item>
+		<Item class="ModuleScript" referent="RBX3248A79B8E9E59578E97BAF766835814">
+				<Properties>
+					<Content name="LinkedSource"><null/></Content>
+					<ProtectedString name="Source"><![CDATA[-- Client presentation. Never replace terrain or global material defaults.
+local service = game:GetService("MaterialService")
+local M = Enum.Material
+local Materials = {}
+local started = false
+
+local function choose(part)
+    local base = part.Material
+    if base == M.Wood then
+        local n = part.Name:lower()
+        if n:find("tree") or n:find("trunk") or n:find("bark") or n:find("branch")
+            or n:find("rootsong") or part:FindFirstChild("Wood") then
+            return "GreatwoodBark"
+        end
+        return "HoneyAsh"
+    elseif base == M.WoodPlanks then
+        return "HoneyAsh"
+    elseif base == M.Granite or base == M.Cobblestone then
+        return "LichenGranite"
+    elseif base == M.Slate then
+        return "TideSlate"
+    elseif base == M.Brick then
+        return "KilnBrick"
+    elseif base == M.Metal then
+        local c = part.Color
+        return (part.Name:lower():find("copper") or c.R > c.B * 1.35) and "VerdigrisCopper" or "ForgedIron"
+    elseif base == M.Fabric then
+        local c = part.Color
+        return (c.B > c.R or part.Name:lower():find("banner")) and "WoadLinen" or "FlaxCanvas"
+    end
+end
+
+function Materials.start()
+    if started then return end
+    started = true
+    -- The place includes the variant definitions. Runtime scripts
+    -- only select matching variants, never write plugin-only map properties.
+    local variants = {}
+    local count = 0
+    for _, v in ipairs(service:GetChildren()) do
+        local name, base = v.Name:match("^HK376_(%w+)_(%w+)$")
+        if name and v:IsA("MaterialVariant") then
+            local material = M[base]
+            variants[material] = variants[material] or {}
+            variants[material][name] = v.Name
+            count += 1
+        end
+    end
+    service:SetAttribute("HK376Ready", count)
+    if count == 0 then return end
+
+    local function apply(part)
+        if not part:IsA("BasePart") or not variants[part.Material] or part.MaterialVariant ~= ""
+            or part.Transparency >= 1 or part:FindFirstChildOfClass("SurfaceAppearance")
+            or (part:IsA("MeshPart") and part.TextureID ~= "") then return end
+        local mesh = part:FindFirstChildOfClass("SpecialMesh")
+        if (mesh and mesh.TextureId ~= "") or part:FindFirstChildWhichIsA("Decal") then return end
+        local name = choose(part)
+        local variant = variants[part.Material][name]
+        if variant then
+            part.MaterialVariant = variant
+            -- Base colour multiplies the albedo. Retain some of the original dye.
+            part.Color = part.Color:Lerp(Color3.new(1, 1, 1), 0.58)
+        end
+    end
+    workspace.DescendantAdded:Connect(function(item)
+        if item:IsA("BasePart") and variants[item.Material] then task.defer(apply, item) end
+    end)
+    for i, item in ipairs(workspace:GetDescendants()) do
+        if item.Parent then apply(item) end
+        if i % 1500 == 0 then task.wait() end
+    end
+end
+
+return Materials
+]]></ProtectedString>
+					<string name="ScriptGuid">{3248A79B-8E9E-5957-8E97-BAF766835814}</string>
+					<BinaryString name="AttributesSerialize"/>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">HeelKawnMaterials</string>
+					<BinaryString name="SerializedOverrides"/>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">3248a79b8e9e59578e97baf766835814</UniqueId>
 				</Properties>
 			</Item>
 		</Item>
