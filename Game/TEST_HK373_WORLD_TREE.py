@@ -72,7 +72,7 @@ class WorldTreeComposition(unittest.TestCase):
         self.assertIn('VaultLantern_', HOST)
         self.assertIn('MarketAwning_', HOST)
         self.assertIn('CrownPier', HOST)
-        self.assertIn('Workspace:SetAttribute("HKWorldTreePresentationRevision",377)', HOST)
+        self.assertIn('Workspace:SetAttribute("HKWorldTreePresentationRevision",378)', HOST)
 
 
 if __name__ == "__main__":

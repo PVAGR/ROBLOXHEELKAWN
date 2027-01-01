@@ -1737,21 +1737,42 @@ task.defer(function()
    local treeTop=workspace:GetAttribute("HKWorldTreeSummit")
    local treeStatus=workspace:GetAttribute("HKWorldTreeStatus")
    if typeof(treeBase)=="Vector3" and typeof(treeTop)=="Vector3" then
-    row("View World Tree  /  "..tostring(treeStatus or "Landmark"),function()
+    local avenue=workspace:GetAttribute("HKRootAvenue")
+    local plaza=workspace:GetAttribute("HKRootPlaza")
+    local function viewpoint(label,eye,aim)
+     row(label,function()
+      if not simulating then return end
+      watchingAssembly=false;veilFollow=nil;selection=nil
+      locate(treeBase)
+      if not free then return end
+      pos=eye;pitch,yaw=CFrame.lookAt(eye,aim):ToOrientation()
+      title.Text=label;body.Text=tostring(treeStatus or "Landmark");stamp.Text="Observer camera"
+      playerActionEvent:FireServer("observerStream",pos)
+     end)
+    end
+    local height=treeTop.Y-treeBase.Y
+    local axis=avenue or Vector3.new(.6,0,.8)
+    viewpoint("World Tree  /  full crown",treeBase+axis*height*1.19+Vector3.new(-axis.Z,0,axis.X)*height*.385+Vector3.yAxis*height*.09,treeBase+Vector3.yAxis*height*.594)
+    if avenue and plaza then
+     viewpoint("Root sanctuary  /  market",plaza+avenue*145+Vector3.yAxis*14,plaza+Vector3.yAxis*8)
+     local side=Vector3.new(-axis.Z,0,axis.X)
+     viewpoint("Workshop street  /  smithy",plaza+axis*124+side*87+Vector3.yAxis*7,plaza+axis*134+side*118+Vector3.yAxis*7)
+     viewpoint("World Tree  /  great ascent",plaza+axis*460+Vector3.yAxis*10,plaza+axis*680+Vector3.yAxis*32)
+    end
+   elseif treeStatus then row("World Tree: "..tostring(treeStatus)) end
+   local stages={"court","timber frame","roofed hall","roundtable"}
+   for _,district in ipairs(data.assemblies or {}) do
+    row(district.name.."  /  "..(stages[district.stage] or "assembly site"),function()
      if not simulating then return end
      watchingAssembly=false;veilFollow=nil;selection=nil
-     locate(treeBase)
-     if free then
-      -- Keep the civic root/assembly district readable; the old 1100-stud shot
-      -- compressed the whole landmark and put the trunk silhouette over the facilities.
-      local civicFocus=treeBase+Vector3.new(0,150,0)
-      local shot=CFrame.lookAt(civicFocus+Vector3.new(0,110,360),civicFocus+Vector3.new(0,35,0))
-      pos=shot.Position;pitch,yaw=shot:ToOrientation()
-      title.Text="World Tree";body.Text=tostring(treeStatus or "Landmark");stamp.Text="Observer camera"
-      playerActionEvent:FireServer("observerStream",pos)
-     end
+     locate(district.position)
+     if not free then return end
+     pos=district.position+Vector3.new(39,24,48)
+     pitch,yaw=CFrame.lookAt(pos,district.position+Vector3.yAxis*9):ToOrientation()
+     playerActionEvent:FireServer("observerStream",pos)
+     title.Text=district.name;body.Text="Assembly court";stamp.Text="Observer camera"
     end)
-   elseif treeStatus then row("World Tree: "..tostring(treeStatus)) end
+   end
    if workspace:GetAttribute("HKChartArea") then
     local function coast(z)
      if not simulating then return end
