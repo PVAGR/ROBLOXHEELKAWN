@@ -460,7 +460,7 @@
     "REBUILD_330.py": "6f329f2a4ef76d812ca858f2c93b182b734ca862ae985cafff54da08ff057515",
     "REBUILD_331.py": "647b7486c3a07f4da099f4f3bacd5505ebcd54220a5777ea4f6e4c0ede0d2145",
     "REBUILD_332.py": "9a665849951b596b963c0319a7d0efaaa3da716e08fed6216b08d7ea01ffc78e",
-    "REBUILD_CURRENT.py": "05559dbd07e985cdce56b7e1d4373ada1dfe09841db8643608454b5488a8560e",
+    "REBUILD_CURRENT.py": "6c9ea0fbcb421a03a6e98b6be8b9970ad35155cf870b5af52f314bc9002d8a8a",
     "RESTORE_QWEN.bat": "9ba525c491c7be91d7b8d0d6390cebe518da272968c037da986c1cf88fe89c53",
     "RESUME_WORLD.bat": "61ac27d11a59c3ced8cc15bf52e678966235fe17f385f20d38704ccb96bfa8bf",
     "RETURN_WORLD.py": "5258efb2a3d49e77d790ec5b96290f57d47e33a6676d4010d44975b4034fb661",
@@ -996,5 +996,5 @@
   "candidate_sha256": "f004a2853d4b225631ebaf0c1f6d341ed201e9213c1e022d2c48db2139e42f5b",
   "bridge_disabled": false,
   "prior_manifest": "MANIFEST_UNIFIED.json",
-  "development_revision": "HK378"
+  "development_revision": "HK379"
 }
