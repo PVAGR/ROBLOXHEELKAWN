@@ -67,7 +67,6 @@ end
 -- function of (x, z, seed) so the continent is reproducible from the seed
 -- alone — no heightmap needs to be saved.
 
-local mFloor,mAbs,mMax,mMin,mClamp,mSqrt,mCeil=math.floor,math.abs,math.max,math.min,math.clamp,math.sqrt,math.ceil
 local function hash2(ix, iz, seed)
 	-- All operands stay well below 2^53 so double arithmetic is exact.
 	local h = (ix * 374761393 + iz * 668265263 + seed * 1442695041) % 2147483647
@@ -80,30 +79,19 @@ local function smooth(t)
 end
 
 local function smoothstep(a, b, t)
-	t = mClamp((t - a) / (b - a), 0, 1)
+	t = math.clamp((t - a) / (b - a), 0, 1)
 	return t * t * (3 - 2 * t)
 end
 
 local function valueNoise(x, z, seed)
-	local x0 = mFloor(x)
-	local z0 = mFloor(z)
-	local fx = x - x0
-	local fz = z - z0
-	local sx = fx * fx * (3 - 2 * fx)
-	local sz = fz * fz * (3 - 2 * fz)
-	local ss = seed * 1442695041
-	local hx0 = x0 * 374761393 + ss
-	local hx1 = hx0 + 374761393
-	local hz0 = z0 * 668265263
-	local hz1 = hz0 + 668265263
-	local h00 = (((hx0 + hz0) % 2147483647) * 1274126177) % 2147483647
-	local h10 = (((hx1 + hz0) % 2147483647) * 1274126177) % 2147483647
-	local h01 = (((hx0 + hz1) % 2147483647) * 1274126177) % 2147483647
-	local h11 = (((hx1 + hz1) % 2147483647) * 1274126177) % 2147483647
-	local n00 = (h00 + 1) * (1 / 2147483648)
-	local n10 = (h10 + 1) * (1 / 2147483648)
-	local n01 = (h01 + 1) * (1 / 2147483648)
-	local n11 = (h11 + 1) * (1 / 2147483648)
+	local x0 = math.floor(x)
+	local z0 = math.floor(z)
+	local sx = smooth(x - x0)
+	local sz = smooth(z - z0)
+	local n00 = hash2(x0, z0, seed)
+	local n10 = hash2(x0 + 1, z0, seed)
+	local n01 = hash2(x0, z0 + 1, seed)
+	local n11 = hash2(x0 + 1, z0 + 1, seed)
 	local a = n00 + (n10 - n00) * sx
 	local b = n01 + (n11 - n01) * sx
 	return a + (b - a) * sz  -- 0..1
@@ -265,19 +253,13 @@ function WorldGeo.climateAt(x, z)
   if (sx-cm.x)^2+(sz-cm.z)^2<CELESTIAL_RADIUS^2 then return "celestial" end
  end
  x,z=chart(x,z)
-	if x * x + z * z < HOME_TEMPERATE * HOME_TEMPERATE then
+	if math.sqrt(x * x + z * z) < HOME_TEMPERATE then
 		return "temperate"
 	end
-	if x > BIOME_EDGE + BIOME_JITTER then return "desert" end
-	if x < -BIOME_EDGE - BIOME_JITTER then return "winter" end
-	if x >= BIOME_EDGE - BIOME_JITTER or x <= -BIOME_EDGE + BIOME_JITTER then
-		local wanderX = (fbm(x, z, seed + 801, 2, 0.004) - 0.5) * 2 * BIOME_JITTER
-		if x > BIOME_EDGE + wanderX then return "desert" end   -- the Sun Tree's side
-		if x < -BIOME_EDGE - wanderX then return "winter" end -- the Moon Tree's side
-	end
-	if z > BIOME_EDGE + BIOME_JITTER then return "jungle" end
-	if z < -BIOME_EDGE - BIOME_JITTER then return "temperate" end
+ local wanderX = (fbm(x, z, seed + 801, 2, 0.004) - 0.5) * 2 * BIOME_JITTER
 	local wanderZ = (fbm(x, z, seed + 803, 2, 0.004) - 0.5) * 2 * BIOME_JITTER
+	if x > BIOME_EDGE + wanderX then return "desert" end   -- the Sun Tree's side
+	if x < -BIOME_EDGE - wanderX then return "winter" end -- the Moon Tree's side
 	if z > BIOME_EDGE + wanderZ then return "jungle" end  -- the southern high forest
 	return "temperate"
 end
@@ -600,7 +582,7 @@ end
 
 local VOXEL_RES = 4      -- Roblox terrain voxel size (studs)
 local CHUNK = 64        -- voxels per chunk axis (256 studs — the WriteVoxels limit)
-local WRITE_SLICE_X = 64 -- HK378: full 64xNYx64 chunk writes (4x fewer WriteVoxels calls; identical voxels)
+local WRITE_SLICE_X = 16 -- retain logical chunk bounds; smaller transient voxel arrays and submissions
 local MIN_Y = -112       -- extended rock column for excavation; retain a protective bottom layer
 local MAX_Y = 416       -- absolute cap of the written column (celestial summits ~400)
 
@@ -661,6 +643,34 @@ function WorldGeo.observerFocusAllowed(x,y,z)
  return x>=minX-512 and x<=maxX+512 and z>=minZ-512 and z<=maxZ+512
 end
 
+function WorldGeo.applyTerrainStyle(terrain)
+	-- Water: clear teal mountain water — cold rivers and a living sea.
+	terrain.WaterColor = Color3.fromRGB(30, 94, 114)
+	terrain.WaterWaveSize = 0.24
+	terrain.WaterWaveSpeed = 12
+	terrain.WaterTransparency = 0.58
+	terrain.WaterReflectance = 0.48
+	-- These are visual-only Studio terrain preferences. Some private/local
+	-- server threads lack the capability to write them; never abort world
+	-- generation over an optional presentation setting.
+	pcall(function() terrain.Decoration = true end)
+	pcall(function() terrain.GrassLength = 0.55 end)
+	local _hkPalette = {
+		[Enum.Material.Grass]       = Color3.fromRGB(72, 120, 56),
+		[Enum.Material.LeafyGrass]  = Color3.fromRGB(58, 104, 48),
+		[Enum.Material.Ground]      = Color3.fromRGB(116, 94, 68),
+		[Enum.Material.Mud]         = Color3.fromRGB(82, 64, 48),
+		[Enum.Material.Rock]        = Color3.fromRGB(114, 108, 100),
+		[Enum.Material.Slate]       = Color3.fromRGB(82, 88, 96),
+		[Enum.Material.Basalt]      = Color3.fromRGB(56, 58, 64),
+		[Enum.Material.Sand]        = Color3.fromRGB(214, 194, 150),
+		[Enum.Material.Sandstone]   = Color3.fromRGB(168, 134, 96),
+		[Enum.Material.Snow]        = Color3.fromRGB(236, 243, 250),
+		[Enum.Material.Cobblestone] = Color3.fromRGB(138, 134, 122),
+	}
+	for _m, _c in pairs(_hkPalette) do pcall(function() terrain:SetMaterialColor(_m, _c) end) end
+end
+
 function WorldGeo.generateTerrain(terrain, undergroundOnly, regions, clearFirst)
 	local S = state
 	local seed = S.seed
@@ -716,47 +726,39 @@ local half=S.mainlandHalf or S.worldSize
  end
 
 	-- Pass 1: the height grid (one analytic evaluation per column)
-	local yieldAt=os.clock()
-	local function yieldIfNeeded() if os.clock()-yieldAt>.10 then task.wait(); yieldAt=os.clock() end end
-	local heights = table.create(span)
+	local heights = {}
 	local landColumns = 0
 	local peak = -math.huge
-	local seaLevel = S.seaLevel
-	local M_Air=Enum.Material.Air;local M_Water=Enum.Material.Water;local M_Rock=Enum.Material.Rock
-	local M_Ground=Enum.Material.Ground;local M_Grass=Enum.Material.Grass;local M_LeafyGrass=Enum.Material.LeafyGrass
-	local M_Basalt=Enum.Material.Basalt;local M_Limestone=Enum.Material.Limestone;local M_Slate=Enum.Material.Slate
-	local M_Sand=Enum.Material.Sand;local M_Sandstone=Enum.Material.Sandstone;local M_Snow=Enum.Material.Snow
-	local M_Ice=Enum.Material.Ice;local M_Mud=Enum.Material.Mud
-	local prof371 = isProfile371()
-	local largeLushBase = S.mainlandHalf and S.mainlandHalf>2400
-	local hasRegions = regions ~= nil
-	local padNear = CHUNK * VOXEL_RES + VOXEL_RES * 2
 	for a = 1, span do
 		local wx = (minV + a - 1 + 0.5) * VOXEL_RES
-		local row = table.create(spanZ)
+		local row = {}
 		for b = 1, spanZ do
 			local wz = (minVZ + b - 1 + 0.5) * VOXEL_RES
 			local h
-			if hasRegions and not nearRegion(wx, wz, padNear) then
-				h = seaLevel - 16  -- outside every upgrade region: never written, never sampled
+			if regions and not nearRegion(wx, wz, CHUNK * VOXEL_RES + VOXEL_RES * 2) then
+				h = S.seaLevel - 16  -- outside every upgrade region: never written, never sampled
 			else
 				h = WorldGeo.heightAt(wx, wz)
 			end
 			row[b] = h
-			if h >= seaLevel then
+			if h >= S.seaLevel then
 				landColumns += 1
 				if h > peak then peak = h end
 			end
 		end
 		heights[a] = row
-		yieldIfNeeded()
+        if a % 8 == 0 then task.wait() end
 	end
 
 	-- Pass 2: voxel fill, chunk by chunk
 	local chunksWritten = 0
+	-- Yield on a frame budget (like TerrainStrips) instead of after every slice: heights are
+	-- already final and slices are disjoint, so output is identical and charting is no longer frame-bound.
+	local yieldAt=os.clock()
+	local function yieldIfNeeded() if os.clock()-yieldAt>.016 then task.wait(); yieldAt=os.clock() end end
 	local function colHeight(a, b)
-		local row = heights[mClamp(a, 1, span)]
-		return row[mClamp(b, 1, spanZ)]
+		local row = heights[math.clamp(a, 1, span)]
+		return row[math.clamp(b, 1, spanZ)]
 	end
 
 	for ca = 1, span, CHUNK do
@@ -833,124 +835,130 @@ local half=S.mainlandHalf or S.worldSize
 					-- stone, ragged snowlines.
 					local wx = (minV + gi - 1 + 0.5) * VOXEL_RES
 					local wz = (minVZ + gj - 1 + 0.5) * VOXEL_RES
-					local rel = h - seaLevel
+					local rel = h - S.seaLevel
 					local climate = WorldGeo.climateAt(wx, wz)
 					local colSeed = (isProfile371() and (climate=="dreaming" or climate=="celestial")) and SACRED_GENERATION_SEED or seed
-					-- HK378: lazy noise evaluation — bit-for-bit identical materials & caves, ~85% fewer fbm calls.
-					local meadow,stoneKind,duneRipple
-					local function getMeadow() if meadow==nil then meadow=fbm(wx,wz,colSeed+211,3,0.013) end return meadow end
-					local function getStoneKind() if stoneKind==nil then stoneKind=fbm(wx,wz,colSeed+223,2,0.008) end return stoneKind end
-					local function getDuneRipple() if duneRipple==nil then duneRipple=fbm(wx,wz,colSeed+241,2,0.045) end return duneRipple end
+					local meadow = fbm(wx, wz, colSeed + 211, 3, 0.013)
+					local stoneKind = fbm(wx, wz, colSeed + 223, 2, 0.008)
+					local snowLine = 62 + (fbm(wx, wz, colSeed + 227, 2, 0.02) - 0.5) * 16
+					local dryness = fbm(wx, wz, colSeed + 239, 3, 0.006)
+					local duneRipple = fbm(wx, wz, colSeed + 241, 2, 0.045)
+                    local aquifer=math.abs(fbm(wx,wz,colSeed+719,3,0.004)-0.5)<0.055
+                    local aquiferTop=-24-math.floor(fbm(wx,wz,colSeed+727,2,0.003)*5)*4
+                    local caveField=fbm(wx,wz,colSeed+731,3,0.018)
+                    local caveTop=-8-math.floor(fbm(wx,wz,colSeed+733,2,0.007)*5)*4
+                    local deepCave=fbm(wx,wz,colSeed+739,3,0.014)
+                    local deepTop=-64-math.floor(fbm(wx,wz,colSeed+743,2,0.009)*4)*4
 					local surfaceMat
 					if climate == "dreaming" then
 						-- Every northern Dream/Amarith surface is routed through the
 						-- living Amarith vocabulary: Sand shores, Grass/LeafyGrass
 						-- lowlands, and Limestone ivory heights.
-						meadow = getMeadow()
 						surfaceMat = WorldGeo.amarithSurface(rel, slope, meadow)
 					elseif rel < 2.5 then
+						-- Shores and lake beds: frozen glass under the winter sky;
+						-- wind-rippled dune sand with sandstone ribs elsewhere
 						if climate == "winter" then
-							surfaceMat = M_Ice
-						elseif getDuneRipple() > 0.55 or getStoneKind() > 0.62 then
-							surfaceMat = M_Sandstone
+							surfaceMat = Enum.Material.Ice
+						elseif duneRipple > 0.55 or stoneKind > 0.62 then
+							surfaceMat = Enum.Material.Sandstone
 						else
-							surfaceMat = M_Sand
+							surfaceMat = Enum.Material.Sand
 						end
 					elseif climate == "celestial" then
-						if rel>290 then surfaceMat=M_Limestone
-						elseif slope>0.82 then surfaceMat=M_Rock
-						else surfaceMat=getMeadow()>0.48 and M_LeafyGrass or M_Grass end
-					elseif rel >= 54 and rel > 62 + (fbm(wx, wz, colSeed + 227, 2, 0.02) - 0.5) * 16 then
-						surfaceMat = M_Snow       -- snowy peaks, ragged edge
-					elseif rel > 42 or slope > 0.85 then
-						local sk = getStoneKind()
-						if sk > 0.66 then surfaceMat = M_Basalt
-						elseif sk < 0.34 then surfaceMat = M_Limestone
-						elseif sk > 0.52 then surfaceMat = M_Rock
-						else surfaceMat = M_Slate end
-					elseif climate == "winter" then
-						surfaceMat = M_Snow
-					elseif climate == "desert" then
-						surfaceMat = (getDuneRipple() > 0.52 or getStoneKind() > 0.66) and M_Sandstone or M_Sand
-					elseif climate == "jungle" then
-						if rel < 10 and WorldGeo.riverProximity(wx, wz) > 0.25 then
-							surfaceMat = M_Mud
-						elseif getMeadow() > 0.40 then
-							surfaceMat = M_LeafyGrass
+      if rel>290 then surfaceMat=Enum.Material.Limestone
+      elseif slope>0.82 then surfaceMat=Enum.Material.Rock
+      else surfaceMat=meadow>0.48 and Enum.Material.LeafyGrass or Enum.Material.Grass end
+     elseif rel > snowLine and climate ~= "dreaming" then
+						surfaceMat = Enum.Material.Snow       -- snowy peaks, ragged edge
+					elseif (rel > 42 or slope > 0.85) and climate ~= "dreaming" then
+						-- High ground and cliffs: four-stone patchwork, not one flat rock
+						if stoneKind > 0.66 then
+							surfaceMat = Enum.Material.Basalt
+						elseif stoneKind < 0.34 then
+							surfaceMat = Enum.Material.Limestone
+						elseif stoneKind > 0.52 then
+							surfaceMat = Enum.Material.Rock
 						else
-							surfaceMat = M_Grass
+							surfaceMat = Enum.Material.Slate
 						end
-					elseif slope < 0.45 and rel > 6 and rel < 30 and wx*wx + wz*wz > 16900
-						and fbm(wx, wz, colSeed + 239, 3, 0.006) > 0.64
-						and WorldGeo.riverProximity(wx, wz) < 0.1 then
-						surfaceMat = (getDuneRipple() > 0.52 or getStoneKind() > 0.66) and M_Sandstone or M_Sand
-					elseif rel < 10 and WorldGeo.riverProximity(wx, wz) > 0.25 then
-						surfaceMat = M_Mud         -- riverbanks
-					elseif getMeadow() > 0.58 then
-						surfaceMat = M_LeafyGrass   -- meadow patchwork
+					-- Founding biomes: winter lowlands hold lasting snow,
+					-- the desert is sun-scorched dune fields, the jungle
+					-- floor is deep leaf litter and muddy clearings
+					elseif climate == "winter" then
+						surfaceMat = Enum.Material.Snow
+					elseif climate == "desert" then
+						surfaceMat = (duneRipple > 0.52 or stoneKind > 0.66)
+							and Enum.Material.Sandstone or Enum.Material.Sand
+						elseif climate == "jungle" then
+							if WorldGeo.riverProximity(wx, wz) > 0.25 and rel < 10 then
+								surfaceMat = Enum.Material.Mud
+							elseif meadow > 0.40 then
+								surfaceMat = Enum.Material.LeafyGrass
+							else
+								surfaceMat = Enum.Material.Grass
+							end
+
+					elseif dryness > 0.64 and slope < 0.45 and rel > 6 and rel < 30
+						and WorldGeo.riverProximity(wx, wz) < 0.1
+						and math.sqrt(wx * wx + wz * wz) > 130 then
+						-- Inland desert: sun-baked dune fields far from any river,
+						-- rippled sand with sandstone ridges — never near home
+						surfaceMat = (duneRipple > 0.52 or stoneKind > 0.66)
+							and Enum.Material.Sandstone or Enum.Material.Sand
+					elseif WorldGeo.riverProximity(wx, wz) > 0.25 and rel < 10 then
+						surfaceMat = Enum.Material.Mud         -- riverbanks
+					elseif meadow > 0.58 then
+						surfaceMat = Enum.Material.LeafyGrass   -- meadow patchwork
 					else
-						surfaceMat = M_Grass
+						surfaceMat = Enum.Material.Grass
 					end
 
-					-- Lazy deep-underground noise: only evaluate when deep rock voxels are visited,
-					-- and only evaluate depth thresholds inside matching aquifer/cave bands.
-					local deepInit=false
-					local aquifer,aquiferTop,caveField,caveTop,deepCave,deepTop=false,0,0,0,0,0
+					-- Profile-371 stone/snow cliffs keep their natural surface cap
+					-- through the top two voxels, preventing exposed soil seams on
+					-- steep highland columns. Lowland grass policy is unchanged.
 					local protectStone = isProfile371() and (rel > 42 or slope > 0.85)
-					local isDreamOrCel = (climate == "dreaming" or climate == "celestial")
-					local isDream = (climate == "dreaming")
-					local largeLush = largeLushBase and (climate=="temperate" or climate=="jungle" or climate=="celestial")
-					local preserveColumn = originalM and not nearRegion(wx,wz,0)
-					local surfY = mFloor(h * 0.25)
-					local surfM2 = surfY - 2
-					local capAll = isDreamOrCel or protectStone
-					local hLim = h - 16
+
+					local preserveColumn=originalM and not nearRegion(wx,wz,0)
+                    local surfY = math.floor(h / VOXEL_RES)
 					for y = yv0, topV - 1 do
 						local bottom = y * VOXEL_RES
-						local yi = y - yv0 + 1
-						local occ = (h - bottom) * 0.25
+						local occ = math.clamp((h - bottom) / VOXEL_RES, 0, 1)
 						local mat
-						if occ > 0 then
-							if occ > 1 then occ = 1 end
-							if y == surfY or (capAll and y >= surfM2) then
-								-- Full surface cap prevents voxel blending with exposed brown ground.
-								mat = surfaceMat
-							elseif y >= surfM2 then
-								mat = isDream and M_LeafyGrass or largeLush and M_Grass or M_Ground
+							if occ > 0 then
+								if y == surfY or ((climate == "dreaming" or climate == "celestial") and y >= surfY - 2)
+									or (protectStone and y >= surfY - 2) then
+                                -- Full surface cap prevents voxel blending with exposed brown ground.
+                                mat = surfaceMat
+								elseif y >= surfY - 2 then
+									local largeLush=state.mainlandHalf and state.mainlandHalf>2400 and (climate=="temperate" or climate=="jungle" or climate=="celestial")
+									mat = climate=="dreaming" and Enum.Material.LeafyGrass or largeLush and Enum.Material.Grass or Enum.Material.Ground
+
+
 							else
-								mat = M_Rock
-								if bottom < 8 then
-									if not deepInit then
-										deepInit=true
-										aquifer=mAbs(fbm(wx,wz,colSeed+719,3,0.004)-0.5)<0.055
-										if aquifer then aquiferTop=-24-mFloor(fbm(wx,wz,colSeed+727,2,0.003)*5)*4 end
-										caveField=fbm(wx,wz,colSeed+731,3,0.018)
-										if caveField>0.60 then caveTop=-8-mFloor(fbm(wx,wz,colSeed+733,2,0.007)*5)*4 end
-										deepCave=fbm(wx,wz,colSeed+739,3,0.014)
-										if deepCave>0.60 then deepTop=-64-mFloor(fbm(wx,wz,colSeed+743,2,0.009)*4)*4 end
-										if stoneKind==nil then stoneKind=fbm(wx,wz,colSeed+223,2,0.008) end
-									end
-									if bottom>=-100 and aquifer and bottom<=aquiferTop and bottom>aquiferTop-8 and bottom<hLim then mat=M_Water
-									elseif bottom>=-96 and bottom<hLim and ((caveField>0.60 and bottom<=caveTop and bottom>caveTop-12) or (deepCave>0.60 and bottom<=deepTop and bottom>deepTop-12)) then mat=M_Air; occ=0
-									elseif stoneKind>0.66 then mat=M_Basalt
-									elseif stoneKind<0.34 then mat=M_Limestone
-									elseif stoneKind<0.48 then mat=M_Slate end
-								end
-							end
+                                mat = Enum.Material.Rock
+                                if bottom<8 then
+                                 if bottom>=-100 and aquifer and bottom<=aquiferTop and bottom>aquiferTop-8 and bottom<h-16 then mat=Enum.Material.Water
+                                 elseif bottom>=-96 and bottom<h-16 and ((caveField>0.60 and bottom<=caveTop and bottom>caveTop-12) or (deepCave>0.60 and bottom<=deepTop and bottom>deepTop-12)) then mat=Enum.Material.Air; occ=0
+                                 elseif stoneKind>0.66 then mat=Enum.Material.Basalt
+                                 elseif stoneKind<0.34 then mat=Enum.Material.Limestone
+                                 elseif stoneKind<0.48 then mat=Enum.Material.Slate end
+                                end
+                            end
 						else
-							if bottom < seaLevel then
-								mat = M_Water
+							if bottom < S.seaLevel then
+								mat = Enum.Material.Water
 								occ = 1
 							else
-								mat = M_Air
+								mat = Enum.Material.Air
 								occ = 0
 							end
 						end
 						if preserveColumn then
-							mat=originalM[a][yi][b]; occ=originalO[a][yi][b]
-						end
-						mSlice[yi][b] = mat
-						oSlice[yi][b] = occ
+       mat=originalM[a][y-yv0+1][b]; occ=originalO[a][y-yv0+1][b]
+      end
+      mSlice[y - yv0 + 1][b] = mat
+      oSlice[y - yv0 + 1][b] = occ
 					end
 				end
 			end
@@ -963,7 +971,7 @@ local half=S.mainlandHalf or S.worldSize
                 evidence.calls+=1;evidence.voxels+=nx*ny*nz
                 evidence.maxVoxelsPerWrite=math.max(evidence.maxVoxelsPerWrite or 0,nx*ny*nz)
                 local writeStarted=os.clock()
-                if evidence.calls==1 or evidence.calls%128==0 then print(string.format("[HK279 terrain generation] starting chunk %d voxels=%d",evidence.calls,nx*ny*nz)) end
+                if evidence.calls==1 or evidence.calls%16==0 then print(string.format("[HK279 terrain generation] starting chunk %d voxels=%d",evidence.calls,nx*ny*nz)) end
 				terrain:WriteVoxels(region, VOXEL_RES, materials, occupancy)
                 local elapsed=(os.clock()-writeStarted)*1000;evidence.completed+=1;evidence.totalMs+=elapsed;evidence.maxMs=math.max(evidence.maxMs,elapsed)
 				yieldIfNeeded() -- budget yield; covers the deeper underground pass too
@@ -972,31 +980,7 @@ local half=S.mainlandHalf or S.worldSize
 			end
 		end
 
-	-- Water: clear teal mountain water — cold rivers and a living sea.
-	terrain.WaterColor = Color3.fromRGB(30, 94, 114)
-	terrain.WaterWaveSize = 0.24
-	terrain.WaterWaveSpeed = 12
-	terrain.WaterTransparency = 0.58
-	terrain.WaterReflectance = 0.48
-	-- These are visual-only Studio terrain preferences. Some private/local
-	-- server threads lack the capability to write them; never abort world
-	-- generation over an optional presentation setting.
-	pcall(function() terrain.Decoration = true end)
-	pcall(function() terrain.GrassLength = 0.55 end)
-	local _hkPalette = {
-		[Enum.Material.Grass]       = Color3.fromRGB(72, 120, 56),
-		[Enum.Material.LeafyGrass]  = Color3.fromRGB(58, 104, 48),
-		[Enum.Material.Ground]      = Color3.fromRGB(116, 94, 68),
-		[Enum.Material.Mud]         = Color3.fromRGB(82, 64, 48),
-		[Enum.Material.Rock]        = Color3.fromRGB(114, 108, 100),
-		[Enum.Material.Slate]       = Color3.fromRGB(82, 88, 96),
-		[Enum.Material.Basalt]      = Color3.fromRGB(56, 58, 64),
-		[Enum.Material.Sand]        = Color3.fromRGB(214, 194, 150),
-		[Enum.Material.Sandstone]   = Color3.fromRGB(168, 134, 96),
-		[Enum.Material.Snow]        = Color3.fromRGB(236, 243, 250),
-		[Enum.Material.Cobblestone] = Color3.fromRGB(138, 134, 122),
-	}
-	for _m, _c in pairs(_hkPalette) do pcall(function() terrain:SetMaterialColor(_m, _c) end) end
+	WorldGeo.applyTerrainStyle(terrain)
 
 	return {
 		seed = S.seed,

@@ -1,8 +1,17 @@
 # HeelKawn development status
 
+## HK376 - HeelKawn PBR materials (2027-01-01)
+
+Launch START_HEELKAWN.bat and press Play in the place it opens. Inspect tree trunks, timber, stone, hearths, metal fittings and cloth. The client selects matching variants for visible parts at startup and on streaming. It preserves authored variants, textured meshes, decals and global terrain defaults. The game needs access to Roblox image assets.
+
+Game/material_maps.json links the nine Art/Materials sets to 32 distinct image IDs across 36 map slots. MaterialService holds 11 variants because ash and granite each support two base materials. The rebuild includes these definitions. No gameplay or save changes in this material pass.
+
+Studio Play on the rebuilt candidate rendered all nine materials on temporary test parts and skipped a decal-bearing part. No sample geometry shipped. Native verification was limited to material checks. Full-world performance and saved-world appearance remain unverified. Candidate verification covered 902 files, promoted launcher verification 901. Offline tests passed 22/22 across HK376 materials, HK375 menu, HK373 World Tree, site bias and sacred profile 371.
+
 ## HeelKawn Build 0.1 — Work-adjacent voluntary conversation (offline verified, promoted; native relaunch pending)
 
 - Active versioning is now `HeelKawn Build 0.1` in `BUILD_VERSION.txt`, incrementing with every verified promoted update. Legacy HK### headings below are historical provenance, not the current build number; internal compatibility correspondence remains 347.
+- Merged release combining origin/main's nine PBR sets and Fresh371 terrain preload with the local colossal under-root World Tree hub and co-presence social integration: `REBUILD_CURRENT` 83 scripts / 902 candidate files, promotion backup `.release_backup/20270101-052024`, promoted **901 runtime files** verified by `launch_unified.py --check`. Local WorldGeo/TerrainStrips performance variants were deferred so the pinned Fresh371 preload cache stays exact; regenerating that cache requires a dedicated Studio edit session per `docs/FRESH_TERRAIN.md`. Native relaunch of the merged Build 0.1 release is still pending.
 
 - Root cause from live tick-5,000 milestone and server position probe: 11 residents cluster in 3 tight camps (3–4 people within ~100 studs), yet `socialOpportunityReviews=2093` produced only `socialInitiationOptions=74` (3.5%), `socialNoAvailablePeer=1605`, `socialPeerUnavailableCandidates=2759`, and `gatheringArrivals=1`. `Survival.socialPeerAvailable(b)` excluded every resident with an active local work task even when two residents stood side by side.
 - Change in `HeelKawnWorld.luau`: added `SOCIAL_COPRESENT_TASKS` (`gardenTend`, `roam`, `sparkLeisure`, `gatheringVisit`) and optional initiator argument to `socialPeerAvailable(b,a)`. A co-located `gardenTend` peer is now a candidate only when `Survival.socialContact(a,b)` already proves physical co-presence (<=5 studs, same ground level, clear raycast, both `socialReady`); no perception radius was widened, no reply is forced, and idle/leisure/gathering rules, readiness, 150-tick cooldown and pending-offer guards are unchanged. Updated both `socialOption` call sites and the `socialInvite` recheck; offer expiry `24->40` ticks so a nearby worker can reach a natural step boundary. `socialRespond` now calls `finishTaskTransition` + `routeStop` and counts `socialCoPresentConversation` if it interrupts a `gardenTend` task.
@@ -19,6 +28,20 @@
 - Scaled the trunk-hugging `The Great Ascent` (`r=560 → 365 → 980 → 98`, `20`-stud decking + `CorbelBrace` struts), `Community Assembly - Level II` (outward, no trunk clip), and `Imperial Crown Palace` (`top ≈ center.Y + 2182`) with `8` vertical `CrownPier` columns anchored `220` studs into the upper trunk.
 - Pushed overlapping resource nodes out to `r=620` (`d < 260`) and set presentation-only `clearRadius = 890`.
 - Offline validation: `TEST_HK373_WORLD_TREE.py` **5/5**, `TEST_HK373_SITE_BIAS.py` **3/3**, `TEST_SACRED_PROFILE_371.py` **7/7** (15/15 total); `116/200` locals in World Tree `pcall`, 0 duplicates. Native relaunch/screenshot verification of HK377 remains pending.
+
+## Art - HeelKawn Materials 01 (2027-01-01)
+
+[Art/Materials](Art/Materials/README.md) includes nine original tileable PBR materials, a Blender asset catalog, previews and rebuild scripts. Blender 5.3.1 reopened the isolated library and verified thumbnails, shader connections and 36 packed 1K maps against their PNGs. No Studio playtest or gameplay changes.
+
+## HK375 - First Light and saved games (2026-12-31)
+
+Based on GitHub main 54e3c88 (HK374 timing instrumentation). This revision belongs to the GitHub checkout. It does not incorporate the separate desktop checkout's unpushed World Tree revisions.
+
+- Launch with START_HEELKAWN.bat. The menu's private place includes the pristine profile 371 terrain grid for seed 4401. The verified asset is 18,801,433 bytes, expanding to 114,022,037 grid bytes. The private place is about 173 MB. Opening Studio may take longer. See docs/FRESH_TERRAIN.md for the bake and validation process. Existing save profiles retain their generation and replay paths.
+- First Light supports checkboxes and Select all across pages. One confirmation moves explicit selections to .Removed in batches of 40. Protected slots stay in place. Windows closes an invalid SQLite handle on failed load before subsequent archival.
+- Starting baseline in Studio reported 248,944 ms to Observe with 234,586 ms in terrain. On the final build, wall time from requesting Studio Play to confirming Observe was 49.782 s including a menu deletion test, and 7.594 s from clicking New Game. Both include the final verification delay. Server selection was at 8,731 ms, terrain at 9,065-9,067 ms, actions ready at 13,409 ms and Observe ready at 13,868 ms. The client reported Avatar ready, the server was running without a startup error, and the disposable checkpoint committed. Timings exclude launching Studio from the desktop. Test setup used the local checkpoint socket with temporary saves and Qwen disabled.
+- A trial PasteRegion timed out. An early grid also retained an old ridge. Rebuilt from verified empty terrain, then ran SacredAlignmentAudit in the final Studio playtest with 45/45 checks passing. Cancel preserved 43 disposable slots and Select all archived them across two pages in the first menu test. Confirmed 3/3 archived in the final build. No creator saves were selected or deleted.
+- Candidate verified 900 files and promoted release verified 899 files. Targeted Python tests passed 24/24 across TEST_HK375_MENU, TEST_HK341.Sessions, TEST_SACRED_PROFILE_371, TEST_HK373_WORLD_TREE and TEST_HK373_SITE_BIAS. Eight additional isolated Python WorldSlots cases passed. The full older TEST_HK356 suite requires a missing Lua shared library and its symlink case requires a Windows privilege unavailable here.
 
 ## HK373 — World Tree Greatwood composition, temperate site bias, and Blender master proposal (2026-12-31, native verified)
 

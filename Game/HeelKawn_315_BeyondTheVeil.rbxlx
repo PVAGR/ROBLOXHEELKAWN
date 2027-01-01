@@ -355854,7 +355854,7 @@ return WorldGeo]]></ProtectedString>
 			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
 			<UniqueId name="UniqueId">1594376309c3a5600a94eac700000368</UniqueId>
 		</Properties>
-	</Item>
+	<Item class="MaterialVariant" referent="RBX891BDD0CCAF45FC6B06ED31E480C5606"><Properties><string name="Name">HK376_GreatwoodBark_Wood</string><token name="BaseMaterial">512</token><float name="StudsPerTile">9</float><Content name="ColorMapContent"><uri>rbxassetid://88236529606079</uri></Content><Content name="NormalMapContent"><uri>rbxassetid://133622041240501</uri></Content><Content name="RoughnessMapContent"><uri>rbxassetid://85414185241379</uri></Content><Content name="MetalnessMapContent"><uri>rbxassetid://94854936347025</uri></Content></Properties></Item><Item class="MaterialVariant" referent="RBXDAC3D97A2FF05D028D768C283F4CD50A"><Properties><string name="Name">HK376_HoneyAsh_Wood</string><token name="BaseMaterial">512</token><float name="StudsPerTile">5</float><Content name="ColorMapContent"><uri>rbxassetid://103244024483527</uri></Content><Content name="NormalMapContent"><uri>rbxassetid://98240684021069</uri></Content><Content name="RoughnessMapContent"><uri>rbxassetid://87711690082272</uri></Content><Content name="MetalnessMapContent"><uri>rbxassetid://98993304251613</uri></Content></Properties></Item><Item class="MaterialVariant" referent="RBXCD8A0260642E54BF84E9C68B0DA1A725"><Properties><string name="Name">HK376_HoneyAsh_WoodPlanks</string><token name="BaseMaterial">528</token><float name="StudsPerTile">5</float><Content name="ColorMapContent"><uri>rbxassetid://103244024483527</uri></Content><Content name="NormalMapContent"><uri>rbxassetid://98240684021069</uri></Content><Content name="RoughnessMapContent"><uri>rbxassetid://87711690082272</uri></Content><Content name="MetalnessMapContent"><uri>rbxassetid://98993304251613</uri></Content></Properties></Item><Item class="MaterialVariant" referent="RBX8E7906A3B9CC58F5B4EDBFC48D413812"><Properties><string name="Name">HK376_LichenGranite_Granite</string><token name="BaseMaterial">832</token><float name="StudsPerTile">7</float><Content name="ColorMapContent"><uri>rbxassetid://109867073549137</uri></Content><Content name="NormalMapContent"><uri>rbxassetid://75870042324566</uri></Content><Content name="RoughnessMapContent"><uri>rbxassetid://77845240826673</uri></Content><Content name="MetalnessMapContent"><uri>rbxassetid://72155410766433</uri></Content></Properties></Item><Item class="MaterialVariant" referent="RBX6AB2A234D8C157299CF045420413D30C"><Properties><string name="Name">HK376_LichenGranite_Cobblestone</string><token name="BaseMaterial">880</token><float name="StudsPerTile">7</float><Content name="ColorMapContent"><uri>rbxassetid://109867073549137</uri></Content><Content name="NormalMapContent"><uri>rbxassetid://75870042324566</uri></Content><Content name="RoughnessMapContent"><uri>rbxassetid://77845240826673</uri></Content><Content name="MetalnessMapContent"><uri>rbxassetid://72155410766433</uri></Content></Properties></Item><Item class="MaterialVariant" referent="RBX889283F357AC53399F267BBF19F837F3"><Properties><string name="Name">HK376_TideSlate_Slate</string><token name="BaseMaterial">800</token><float name="StudsPerTile">6</float><Content name="ColorMapContent"><uri>rbxassetid://125497048891500</uri></Content><Content name="NormalMapContent"><uri>rbxassetid://103586827587694</uri></Content><Content name="RoughnessMapContent"><uri>rbxassetid://82585217297146</uri></Content><Content name="MetalnessMapContent"><uri>rbxassetid://72155410766433</uri></Content></Properties></Item><Item class="MaterialVariant" referent="RBX6129F833AE3550D79E69968259C970BF"><Properties><string name="Name">HK376_KilnBrick_Brick</string><token name="BaseMaterial">848</token><float name="StudsPerTile">8</float><Content name="ColorMapContent"><uri>rbxassetid://106422595860498</uri></Content><Content name="NormalMapContent"><uri>rbxassetid://111141918409539</uri></Content><Content name="RoughnessMapContent"><uri>rbxassetid://102016233254739</uri></Content><Content name="MetalnessMapContent"><uri>rbxassetid://72155410766433</uri></Content></Properties></Item><Item class="MaterialVariant" referent="RBX95556693F017582EBCAA0F0423714CEC"><Properties><string name="Name">HK376_ForgedIron_Metal</string><token name="BaseMaterial">1088</token><float name="StudsPerTile">3</float><Content name="ColorMapContent"><uri>rbxassetid://85387974655038</uri></Content><Content name="NormalMapContent"><uri>rbxassetid://111573429662827</uri></Content><Content name="RoughnessMapContent"><uri>rbxassetid://107892521010406</uri></Content><Content name="MetalnessMapContent"><uri>rbxassetid://82896520766725</uri></Content></Properties></Item><Item class="MaterialVariant" referent="RBXB306B77F17BA567986C7401C5A750B56"><Properties><string name="Name">HK376_VerdigrisCopper_Metal</string><token name="BaseMaterial">1088</token><float name="StudsPerTile">4</float><Content name="ColorMapContent"><uri>rbxassetid://71126288809129</uri></Content><Content name="NormalMapContent"><uri>rbxassetid://117144202364919</uri></Content><Content name="RoughnessMapContent"><uri>rbxassetid://78030292614812</uri></Content><Content name="MetalnessMapContent"><uri>rbxassetid://112350326050406</uri></Content></Properties></Item><Item class="MaterialVariant" referent="RBX19B777ECEA685FE0BF2A091B296A37B3"><Properties><string name="Name">HK376_FlaxCanvas_Fabric</string><token name="BaseMaterial">1312</token><float name="StudsPerTile">2</float><Content name="ColorMapContent"><uri>rbxassetid://109907717493973</uri></Content><Content name="NormalMapContent"><uri>rbxassetid://134682210423065</uri></Content><Content name="RoughnessMapContent"><uri>rbxassetid://98420673232599</uri></Content><Content name="MetalnessMapContent"><uri>rbxassetid://72155410766433</uri></Content></Properties></Item><Item class="MaterialVariant" referent="RBX120ADA6CC8A85FC58DB42A7C97013CD8"><Properties><string name="Name">HK376_WoadLinen_Fabric</string><token name="BaseMaterial">1312</token><float name="StudsPerTile">2</float><Content name="ColorMapContent"><uri>rbxassetid://71600751007568</uri></Content><Content name="NormalMapContent"><uri>rbxassetid://95766966881712</uri></Content><Content name="RoughnessMapContent"><uri>rbxassetid://135495225049467</uri></Content><Content name="MetalnessMapContent"><uri>rbxassetid://72155410766433</uri></Content></Properties></Item></Item>
 	<Item class="TextChatService" referent="RBXF760279641054563B53CC3FD14C5B93A">
 		<Properties>
 			<bool name="ChatTranslationFTUXShown">true</bool>
@@ -364651,9 +364651,9 @@ local function worldPicker(remote)
   a.TextColor3=ink;a.BackgroundColor3=Color3.fromRGB(49,91,79);a.Font=Enum.Font.GothamBold;a.TextWrapped=true;a.Parent=parent
   local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,7);corner.Parent=a;a.Activated:Connect(cb);return a
  end
- label(26,16,700,54,"HeelKawn",40,gold)
- label(28,74,704,28,"Main Menu",22,ink)
- local note=label(28,105,704,32,"Continue your adventure, load a saved world, or start a New Game.",15,sage)
+ label(28,10,400,52,"HeelKawn",38,gold)
+ label(30,65,242,34,"Saved games",21,ink)
+ local note=label(30,104,704,32,"Reading saved worlds...",15,sage)
  local list=Instance.new("ScrollingFrame");list.Position=UDim2.fromOffset(28,144);list.Size=UDim2.fromOffset(704,232);list.BackgroundColor3=Color3.fromRGB(22,43,46)
  list.BorderSizePixel=0;list.ScrollBarThickness=7;list.CanvasSize=UDim2.fromOffset(0,0);list.Parent=panel
  local name=Instance.new("TextBox");name.Position=UDim2.fromOffset(28,430);name.Size=UDim2.fromOffset(456,44);name.PlaceholderText="World name (optional)";name.Text="";name.ClearTextOnFocus=false
@@ -364683,17 +364683,110 @@ local function worldPicker(remote)
   choose("new",name.Text)
  end)
  newButton.BackgroundColor3=gold; newButton.TextColor3=bg
- local function refresh(p)
+ local selected,allNames,checks={},{},{}
+ local selectAll,deleteSelected,refresh
+ local function selection()
+  local names={}
+  for _,world in ipairs(allNames) do
+   if selected[world] then table.insert(names,world) end
+  end
+  return names
+ end
+ local function updateChecks()
+  local n=#selection()
+  local available=pinnedWorld=="" and #allNames>0
+  selectAll.Visible=available
+  selectAll.Text=n==#allNames and "Clear all" or "Select all"
+  deleteSelected.Visible=available
+  deleteSelected.Active=n>0;deleteSelected.AutoButtonColor=n>0
+  deleteSelected.Text="Delete selected ("..n..")"
+  deleteSelected.BackgroundColor3=n>0 and Color3.fromRGB(142,57,51) or Color3.fromRGB(56,69,70)
+  for world,check in pairs(checks) do
+   check.Text=selected[world] and "\u{2713}" or ""
+   check.BackgroundColor3=selected[world] and gold or Color3.fromRGB(35,57,58)
+  end
+  if pinnedWorld=="" then
+   if #allNames==0 then note.Text="Name your first world below or leave the name blank."
+   elseif n>0 then note.Text=n.." of "..#allNames.." selected across all pages. Click a row to change your selection."
+   else note.Text="Choose a world to load, or tick the boxes to select saves for deletion." end
+  end
+ end
+ local function toggle(world)
+  if busy or done then return end
+  selected[world]=not selected[world] or nil
+  updateChecks()
+ end
+ local function confirmRemoval(names)
+  if done or busy or #names==0 or pinnedWorld~="" then return end
+  busy=true
+  local overlay=box(panel,UDim2.fromScale(1,1),UDim2.new(),bg)
+  overlay.Active=true;overlay.ZIndex=5
+  overlay.Name="ConfirmRemoval"
+  local function prompt(y,h,value,n,color)
+   local t=label(52,y,656,h,value,n,color)
+   t.Parent=overlay;t.ZIndex=6;t.TextXAlignment=Enum.TextXAlignment.Center
+  end
+  prompt(106,54,#names==1 and "Delete this saved game?" or ("Delete "..#names.." saved games?"),26,gold)
+  local summary=names[1]
+  if #names>1 then
+   if #names==#allNames then summary="All saved games on every page are selected."
+   elseif #names<=3 then summary=table.concat(names,"  /  ")
+   else summary=names[1]..", "..names[2].." and "..(#names-2).." more checked saves." end
+  end
+  prompt(166,94,summary,19,ink)
+  prompt(258,62,"These saves will move to the local .Removed archive. Backups will stay where they are.",16,sage)
+  local cancel=button(overlay,122,354,240,52,"Cancel",function()
+   if not overlay.Parent then return end
+   overlay:Destroy();busy=false
+  end)
+  cancel.ZIndex=6
+  local confirm=button(overlay,398,354,240,52,"Delete ("..#names..")",function()
+   if not overlay.Parent then return end
+   overlay:Destroy()
+   status.Text="Moving selected saves to the local archive..."
+   local removed,problem=0,nil
+   for i=1,#names,40 do
+    local batch=table.move(names,i,math.min(#names,i+39),1,{})
+    local r,e=invoke("deleteMany",#batch,batch,1)
+    if not r then problem=e;break end
+    for _,world in ipairs(r.removed or {}) do
+     selected[world]=nil;removed+=1
+    end
+    local failed=r.failed and r.failed[1]
+    if failed and not problem then problem=failed.name.." - "..failed.error end
+   end
+   busy=false
+   if refresh(page) then
+    status.Text="Archived "..removed.." of "..#names.."."..(problem and ("  "..problem) or " You can recover these saves from .Removed.")
+   end
+  end)
+  confirm.ZIndex=6;confirm.BackgroundColor3=Color3.fromRGB(142,57,51)
+ end
+ selectAll=button(panel,326,62,148,40,"Select all",function()
+  if busy or done then return end
+  local clear=#selection()==#allNames
+  table.clear(selected)
+  if not clear then for _,world in ipairs(allNames) do selected[world]=true end end
+  updateChecks()
+ end)
+ deleteSelected=button(panel,484,62,248,40,"Delete selected (0)",function()
+  confirmRemoval(selection())
+ end)
+ updateChecks()
+ refresh=function(p)
   if busy or done then return end
   busy=true;status.Text="Reading saved worlds..."
   local result,err=invoke("list","","",p)
   busy=false
   if not result then status.Text=err;return end
   for _,child in ipairs(list:GetChildren()) do child:Destroy() end
+  table.clear(checks)
+  allNames=result.names or {}
+  local retained={}
+  for _,world in ipairs(allNames) do retained[world]=selected[world] end
+  selected=retained
   page=result.page or 1;pages=result.pages or 1;pageLabel.Text="Page "..page.." / "..pages
   local count=0
-  local confirmDelete={}
-  local deleteButtons={}
   local function manage(op,arg,world)
    if busy or done then return nil,"Wait for the current operation." end
    busy=true
@@ -364710,39 +364803,42 @@ local function worldPicker(remote)
     local detail=tostring(row.modified or "").."   •   Tick "..tostring(row.tick or "?")
     if row.age~=nil then detail=detail.."   •   Age "..tostring(row.age) end
     if row.population~=nil then detail=detail.."   •   "..tostring(row.population).." people" end
-    local caption=(row.problem and "Unavailable  —  " or isCurrent and "Continue Game  —  " or "Load Game  —  ")..display.."   •   "..detail
-    if row.problem then caption=caption.."  •  "..tostring(row.problem) end
     local y=(count-1)*52+6
-    local rowBtn=button(list,8,y,502,46,caption,function()
+    if not isCurrent then
+     local check=button(list,8,y+4,38,38,"",function()toggle(world)end)
+     check.Name="Select_"..world;check.TextSize=24;check.TextColor3=bg
+     local outline=Instance.new("UIStroke");outline.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+     outline.Color=sage;outline.Thickness=1.5;outline.Parent=check
+     checks[world]=check
+    end
+    local rowBtn=button(list,54,y,384,46,"",function()
+     if busy or done then return end
+     if #selection()>0 then toggle(world);return end
      if row.problem then status.Text=tostring(row.problem)..". You can remove this slot safely.";return end
      choose("load",world)
     end)
-    if isCurrent then rowBtn.BackgroundColor3=gold; rowBtn.TextColor3=bg end
-    button(list,516,y,50,46,"Rename",function()
+    local function rowText(top,value,n,color)
+     local t=label(10,top,364,21,value,n,color)
+     t.Parent=rowBtn;t.TextWrapped=false;t.TextTruncate=Enum.TextTruncate.AtEnd
+    end
+    rowText(2,display,16,ink)
+    rowText(23,row.problem or ((isCurrent and "Continue" or "Load").."  \u{2022}  "..detail),13,row.problem and gold or sage)
+    if isCurrent then continue end
+    button(list,444,y,82,46,"Rename",function()
+     if busy or done then return end
      local new=name.Text
      if new=="" or new==world then status.Text="Type the new name in the box below, then click Rename." return end
      local r,e=manage("rename",new,world)
      if e then status.Text=tostring(e) return end
-     if r and r.renamed==true then name.Text="";refresh(page);status.Text="Renamed to "..new.."." else status.Text="Launcher did not confirm the rename." end
+     if r and r.renamed==true then selected[new]=selected[world];selected[world]=nil;name.Text="";refresh(page);status.Text="Renamed to "..new.."." else status.Text="Launcher did not confirm the rename." end
     end)
-    button(list,570,y,50,46,"Backup",function()
+    button(list,532,y,78,46,"Backup",function()
+     if busy or done then return end
      local r,e=manage("backup","",world)
      if e then status.Text=tostring(e) return end
      status.Text=(r and r.backedUp==true) and ("Backup of "..display.." created.") or "Launcher did not confirm the backup."
     end)
-    local del
-    del=button(list,624,y,50,46,"Delete",function()
-     if confirmDelete[world] then
-      local r,e=manage("delete",world,world)
-      if e then status.Text=tostring(e) return end
-      status.Text=(r and r.deleted==true) and ("Deleted "..display..".") or "Launcher did not confirm the delete."
-      if r and r.deleted==true then refresh(page);status.Text="Moved "..display.." to the local archive." end
-     else
-      for k,b in pairs(deleteButtons) do confirmDelete[k]=nil;b.Text="Delete" end
-      confirmDelete[world]=true;del.Text="Sure?";status.Text="Click Sure? again to move "..display.." to the local archive. No permanent erasure."
-     end
-    end)
-    deleteButtons[world]=del
+    local del=button(list,616,y,72,46,"Delete",function()confirmRemoval({world}) end)
     del.BackgroundColor3=Color3.fromRGB(96,42,42)
    end
   end
@@ -364758,9 +364854,10 @@ local function worldPicker(remote)
    status.Text="For another world, save, stop Play and press Play again."
   else
    newButton.Visible=true; name.Visible=true
-   note.Text="Select any world below to Load Game, or enter a name and press New Game."
    status.Text=count==0 and "No saved worlds yet. Press New Game to begin!" or "Choose a saved world or press New Game."
   end
+  updateChecks()
+  return true
  end
  button(panel,28,383,120,36,"Previous",function()refresh(math.max(1,page-1))end)
  button(panel,156,383,120,36,"Next",function()refresh(math.min(pages,page+1))end)
@@ -365722,7 +365819,13 @@ end)
 			</Item>
 			<Item class="LocalScript" referent="RBXF69E4DE634D2566DA99FA902FCF5FC0D">
 				<Properties>
-					<ProtectedString name="Source"><![CDATA[-- Client presentation only. The original interaction targets stay authoritative.
+					<ProtectedString name="Source"><![CDATA[-- Keep texture loading independent of interaction and animation setup.
+task.defer(function()
+ local shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+ require(shared:WaitForChild("HeelKawnMaterials")).start()
+end)
+
+-- Client presentation only. The original interaction targets stay authoritative.
 local ContentProvider = game:GetService("ContentProvider")
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -366912,6 +367015,97 @@ return SimulationLedger
 					<int64 name="SourceAssetId">-1</int64>
 					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
 					<UniqueId name="UniqueId">012b813b2c94567f87ddcc0fc50cbcdd</UniqueId>
+				</Properties>
+			</Item>
+		<Item class="ModuleScript" referent="RBX3248A79B8E9E59578E97BAF766835814">
+				<Properties>
+					<Content name="LinkedSource"><null/></Content>
+					<ProtectedString name="Source"><![CDATA[-- Client presentation. Never replace terrain or global material defaults.
+local service = game:GetService("MaterialService")
+local M = Enum.Material
+local Materials = {}
+local started = false
+
+local function choose(part)
+    local base = part.Material
+    if base == M.Wood then
+        local n = part.Name:lower()
+        if n:find("tree") or n:find("trunk") or n:find("bark") or n:find("branch")
+            or n:find("rootsong") or part:FindFirstChild("Wood") then
+            return "GreatwoodBark"
+        end
+        return "HoneyAsh"
+    elseif base == M.WoodPlanks then
+        return "HoneyAsh"
+    elseif base == M.Granite or base == M.Cobblestone then
+        return "LichenGranite"
+    elseif base == M.Slate then
+        return "TideSlate"
+    elseif base == M.Brick then
+        return "KilnBrick"
+    elseif base == M.Metal then
+        local c = part.Color
+        return (part.Name:lower():find("copper") or c.R > c.B * 1.35) and "VerdigrisCopper" or "ForgedIron"
+    elseif base == M.Fabric then
+        local c = part.Color
+        return (c.B > c.R or part.Name:lower():find("banner")) and "WoadLinen" or "FlaxCanvas"
+    end
+end
+
+function Materials.start()
+    if started then return end
+    started = true
+    -- The place includes the variant definitions. Runtime scripts
+    -- only select matching variants, never write plugin-only map properties.
+    local variants = {}
+    local count = 0
+    for _, v in ipairs(service:GetChildren()) do
+        local name, base = v.Name:match("^HK376_(%w+)_(%w+)$")
+        if name and v:IsA("MaterialVariant") then
+            local material = M[base]
+            variants[material] = variants[material] or {}
+            variants[material][name] = v.Name
+            count += 1
+        end
+    end
+    service:SetAttribute("HK376Ready", count)
+    if count == 0 then return end
+
+    local function apply(part)
+        if not part:IsA("BasePart") or not variants[part.Material] or part.MaterialVariant ~= ""
+            or part.Transparency >= 1 or part:FindFirstChildOfClass("SurfaceAppearance")
+            or (part:IsA("MeshPart") and part.TextureID ~= "") then return end
+        local mesh = part:FindFirstChildOfClass("SpecialMesh")
+        if (mesh and mesh.TextureId ~= "") or part:FindFirstChildWhichIsA("Decal") then return end
+        local name = choose(part)
+        local variant = variants[part.Material][name]
+        if variant then
+            part.MaterialVariant = variant
+            -- Base colour multiplies the albedo. Retain some of the original dye.
+            part.Color = part.Color:Lerp(Color3.new(1, 1, 1), 0.58)
+        end
+    end
+    workspace.DescendantAdded:Connect(function(item)
+        if item:IsA("BasePart") and variants[item.Material] then task.defer(apply, item) end
+    end)
+    for i, item in ipairs(workspace:GetDescendants()) do
+        if item.Parent then apply(item) end
+        if i % 1500 == 0 then task.wait() end
+    end
+end
+
+return Materials
+]]></ProtectedString>
+					<string name="ScriptGuid">{3248A79B-8E9E-5957-8E97-BAF766835814}</string>
+					<BinaryString name="AttributesSerialize"/>
+					<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+					<bool name="DefinesCapabilities">false</bool>
+					<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+					<string name="Name">HeelKawnMaterials</string>
+					<BinaryString name="SerializedOverrides"/>
+					<int64 name="SourceAssetId">-1</int64>
+					<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+					<UniqueId name="UniqueId">3248a79b8e9e59578e97baf766835814</UniqueId>
 				</Properties>
 			</Item>
 		</Item>
@@ -390752,7 +390946,16 @@ if WorldSave.localEnabled() and Config.LOCAL_WORLD_MENU then
  local menu=Instance.new("RemoteFunction");menu.Name="HeelKawnWorldMenu"
  menu.OnServerInvoke=function(player,op,mode,name,page)
   if selected or busy or #players:GetPlayers()~=1 or players:GetPlayers()[1]~=player then return {error="World selection unavailable"} end
-  if op~="list" and op~="select" and op~="rename" and op~="delete" and op~="backup" and op~="info" then return {error="Unknown selection"} end
+  if op~="list" and op~="select" and op~="rename" and op~="delete" and op~="backup" and op~="info" and op~="deleteMany" then return {error="Unknown selection"} end
+  if op=="deleteMany" then
+   if type(name)~="table" or #name<1 or #name>40 or mode~=#name then return {error="Confirm the selected saves"} end
+   local seen={}
+   for i,label in pairs(name) do
+    if type(i)~="number" or i%1~=0 or i<1 or i>#name or type(label)~="string" or #label>48
+     or not label:match("^[%w][%w_%-]*$") or seen[label] then return {error="Invalid save selection"} end
+    seen[label]=true
+   end
+  end
   if op=="select" and (type(name)~="string" or #name>48 or (mode~="new" and mode~="load")) then return {error="Invalid world name"} end
   if (op=="rename" or op=="delete" or op=="backup" or op=="info") and (type(name)~="string" or #name<1 or #name>48) then return {error="Invalid world name"} end
   if op=="delete" and mode~=name then return {error="Confirm removal first"} end
@@ -391617,16 +391820,22 @@ if Workspace.Terrain:GetAttribute("HeelKawnSeed")~=WorldGeo.getSeed() or Workspa
  Workspace:SetAttribute("HeelKawnTerrainPath",HKRange.isLargeMainland(HKDiag.rangeLayout) and "Profile 371 procedural sacred subseed" or "Wide chart with Amarith palette")
  local genStats=loader.apply(WorldGeo,Workspace.Terrain,ServerStorage.HK294Terrain,function(n,total)
   Workspace:SetAttribute("HeelKawnRegionProgress",n/total)
- end)
-local evidence=WorldGeo.generationWriteEvidence or {}
-	print(string.format("[HK279 terrain generation] complete utc=%d calls=%d completed=%d voxels=%d maxHostMs=%.2f",os.time(),evidence.calls or 0,evidence.completed or 0,evidence.voxels or 0,evidence.maxMs or 0))
+ end,Config.FRESH_GRID_371==true)
 	Workspace.Terrain:SetAttribute("HeelKawnSeed", WorldGeo.getSeed())
 	Workspace.Terrain:SetAttribute("HeelKawnTerrainRev", TERRAIN_REV)
  Workspace.Terrain:SetAttribute("HKAmarithPalette",1)
+ if genStats.cached then
+  Workspace:SetAttribute("HeelKawnTerrainPath","Profile 371 cached terrain")
+  WorldMemory.log(string.format("The land awakens from seed %d.",genStats.seed))
+ else
+  local evidence=WorldGeo.generationWriteEvidence or {}
+	print(string.format("[HK279 terrain generation] complete utc=%d calls=%d completed=%d voxels=%d maxHostMs=%.2f",os.time(),evidence.calls or 0,evidence.completed or 0,evidence.voxels or 0,evidence.maxMs or 0))
 	WorldMemory.log(string.format(
 		"The land awakens — seed %d raised a continent: %d%% land, peak height %.0f studs",
 		genStats.seed, genStats.landPercent, genStats.peakHeight))
- Workspace:SetAttribute("HKStartupTerrainGenerated",true)
+ end
+ Workspace:SetAttribute("HKStartupTerrainCached",genStats.cached==true)
+ Workspace:SetAttribute("HKStartupTerrainGenerated",not genStats.cached)
 else
  -- Matching seed and revision: saved terrain pages are kept and nothing is regenerated.
  Workspace:SetAttribute("HKStartupTerrainGenerated",false)
@@ -430915,6 +431124,7 @@ do
    -- HK340 world management: forwarded to the local checkpoint service.
    -- The launcher must implement these ops; unknown ops return an honest error.
    if op=="rename" then return call("menu_rename",{name=name,to=mode}) end
+   if op=="deleteMany" then return call("menu_delete_many",{names=name,confirm=mode}) end
    if op=="delete" then return call("menu_delete",{name=name,confirm=mode}) end
    if op=="backup" then return call("menu_backup",{name=name}) end
    if op=="info" then return call("menu_info",{name=name}) end
@@ -432228,7 +432438,6 @@ end
 -- function of (x, z, seed) so the continent is reproducible from the seed
 -- alone — no heightmap needs to be saved.
 
-local mFloor,mAbs,mMax,mMin,mClamp,mSqrt,mCeil=math.floor,math.abs,math.max,math.min,math.clamp,math.sqrt,math.ceil
 local function hash2(ix, iz, seed)
 	-- All operands stay well below 2^53 so double arithmetic is exact.
 	local h = (ix * 374761393 + iz * 668265263 + seed * 1442695041) % 2147483647
@@ -432241,30 +432450,19 @@ local function smooth(t)
 end
 
 local function smoothstep(a, b, t)
-	t = mClamp((t - a) / (b - a), 0, 1)
+	t = math.clamp((t - a) / (b - a), 0, 1)
 	return t * t * (3 - 2 * t)
 end
 
 local function valueNoise(x, z, seed)
-	local x0 = mFloor(x)
-	local z0 = mFloor(z)
-	local fx = x - x0
-	local fz = z - z0
-	local sx = fx * fx * (3 - 2 * fx)
-	local sz = fz * fz * (3 - 2 * fz)
-	local ss = seed * 1442695041
-	local hx0 = x0 * 374761393 + ss
-	local hx1 = hx0 + 374761393
-	local hz0 = z0 * 668265263
-	local hz1 = hz0 + 668265263
-	local h00 = (((hx0 + hz0) % 2147483647) * 1274126177) % 2147483647
-	local h10 = (((hx1 + hz0) % 2147483647) * 1274126177) % 2147483647
-	local h01 = (((hx0 + hz1) % 2147483647) * 1274126177) % 2147483647
-	local h11 = (((hx1 + hz1) % 2147483647) * 1274126177) % 2147483647
-	local n00 = (h00 + 1) * (1 / 2147483648)
-	local n10 = (h10 + 1) * (1 / 2147483648)
-	local n01 = (h01 + 1) * (1 / 2147483648)
-	local n11 = (h11 + 1) * (1 / 2147483648)
+	local x0 = math.floor(x)
+	local z0 = math.floor(z)
+	local sx = smooth(x - x0)
+	local sz = smooth(z - z0)
+	local n00 = hash2(x0, z0, seed)
+	local n10 = hash2(x0 + 1, z0, seed)
+	local n01 = hash2(x0, z0 + 1, seed)
+	local n11 = hash2(x0 + 1, z0 + 1, seed)
 	local a = n00 + (n10 - n00) * sx
 	local b = n01 + (n11 - n01) * sx
 	return a + (b - a) * sz  -- 0..1
@@ -432426,19 +432624,13 @@ function WorldGeo.climateAt(x, z)
   if (sx-cm.x)^2+(sz-cm.z)^2<CELESTIAL_RADIUS^2 then return "celestial" end
  end
  x,z=chart(x,z)
-	if x * x + z * z < HOME_TEMPERATE * HOME_TEMPERATE then
+	if math.sqrt(x * x + z * z) < HOME_TEMPERATE then
 		return "temperate"
 	end
-	if x > BIOME_EDGE + BIOME_JITTER then return "desert" end
-	if x < -BIOME_EDGE - BIOME_JITTER then return "winter" end
-	if x >= BIOME_EDGE - BIOME_JITTER or x <= -BIOME_EDGE + BIOME_JITTER then
-		local wanderX = (fbm(x, z, seed + 801, 2, 0.004) - 0.5) * 2 * BIOME_JITTER
-		if x > BIOME_EDGE + wanderX then return "desert" end   -- the Sun Tree's side
-		if x < -BIOME_EDGE - wanderX then return "winter" end -- the Moon Tree's side
-	end
-	if z > BIOME_EDGE + BIOME_JITTER then return "jungle" end
-	if z < -BIOME_EDGE - BIOME_JITTER then return "temperate" end
+ local wanderX = (fbm(x, z, seed + 801, 2, 0.004) - 0.5) * 2 * BIOME_JITTER
 	local wanderZ = (fbm(x, z, seed + 803, 2, 0.004) - 0.5) * 2 * BIOME_JITTER
+	if x > BIOME_EDGE + wanderX then return "desert" end   -- the Sun Tree's side
+	if x < -BIOME_EDGE - wanderX then return "winter" end -- the Moon Tree's side
 	if z > BIOME_EDGE + wanderZ then return "jungle" end  -- the southern high forest
 	return "temperate"
 end
@@ -432761,7 +432953,7 @@ end
 
 local VOXEL_RES = 4      -- Roblox terrain voxel size (studs)
 local CHUNK = 64        -- voxels per chunk axis (256 studs — the WriteVoxels limit)
-local WRITE_SLICE_X = 64 -- HK378: full 64xNYx64 chunk writes (4x fewer WriteVoxels calls; identical voxels)
+local WRITE_SLICE_X = 16 -- retain logical chunk bounds; smaller transient voxel arrays and submissions
 local MIN_Y = -112       -- extended rock column for excavation; retain a protective bottom layer
 local MAX_Y = 416       -- absolute cap of the written column (celestial summits ~400)
 
@@ -432822,6 +433014,34 @@ function WorldGeo.observerFocusAllowed(x,y,z)
  return x>=minX-512 and x<=maxX+512 and z>=minZ-512 and z<=maxZ+512
 end
 
+function WorldGeo.applyTerrainStyle(terrain)
+	-- Water: clear teal mountain water — cold rivers and a living sea.
+	terrain.WaterColor = Color3.fromRGB(30, 94, 114)
+	terrain.WaterWaveSize = 0.24
+	terrain.WaterWaveSpeed = 12
+	terrain.WaterTransparency = 0.58
+	terrain.WaterReflectance = 0.48
+	-- These are visual-only Studio terrain preferences. Some private/local
+	-- server threads lack the capability to write them; never abort world
+	-- generation over an optional presentation setting.
+	pcall(function() terrain.Decoration = true end)
+	pcall(function() terrain.GrassLength = 0.55 end)
+	local _hkPalette = {
+		[Enum.Material.Grass]       = Color3.fromRGB(72, 120, 56),
+		[Enum.Material.LeafyGrass]  = Color3.fromRGB(58, 104, 48),
+		[Enum.Material.Ground]      = Color3.fromRGB(116, 94, 68),
+		[Enum.Material.Mud]         = Color3.fromRGB(82, 64, 48),
+		[Enum.Material.Rock]        = Color3.fromRGB(114, 108, 100),
+		[Enum.Material.Slate]       = Color3.fromRGB(82, 88, 96),
+		[Enum.Material.Basalt]      = Color3.fromRGB(56, 58, 64),
+		[Enum.Material.Sand]        = Color3.fromRGB(214, 194, 150),
+		[Enum.Material.Sandstone]   = Color3.fromRGB(168, 134, 96),
+		[Enum.Material.Snow]        = Color3.fromRGB(236, 243, 250),
+		[Enum.Material.Cobblestone] = Color3.fromRGB(138, 134, 122),
+	}
+	for _m, _c in pairs(_hkPalette) do pcall(function() terrain:SetMaterialColor(_m, _c) end) end
+end
+
 function WorldGeo.generateTerrain(terrain, undergroundOnly, regions, clearFirst)
 	local S = state
 	local seed = S.seed
@@ -432877,47 +433097,39 @@ local half=S.mainlandHalf or S.worldSize
  end
 
 	-- Pass 1: the height grid (one analytic evaluation per column)
-	local yieldAt=os.clock()
-	local function yieldIfNeeded() if os.clock()-yieldAt>.10 then task.wait(); yieldAt=os.clock() end end
-	local heights = table.create(span)
+	local heights = {}
 	local landColumns = 0
 	local peak = -math.huge
-	local seaLevel = S.seaLevel
-	local M_Air=Enum.Material.Air;local M_Water=Enum.Material.Water;local M_Rock=Enum.Material.Rock
-	local M_Ground=Enum.Material.Ground;local M_Grass=Enum.Material.Grass;local M_LeafyGrass=Enum.Material.LeafyGrass
-	local M_Basalt=Enum.Material.Basalt;local M_Limestone=Enum.Material.Limestone;local M_Slate=Enum.Material.Slate
-	local M_Sand=Enum.Material.Sand;local M_Sandstone=Enum.Material.Sandstone;local M_Snow=Enum.Material.Snow
-	local M_Ice=Enum.Material.Ice;local M_Mud=Enum.Material.Mud
-	local prof371 = isProfile371()
-	local largeLushBase = S.mainlandHalf and S.mainlandHalf>2400
-	local hasRegions = regions ~= nil
-	local padNear = CHUNK * VOXEL_RES + VOXEL_RES * 2
 	for a = 1, span do
 		local wx = (minV + a - 1 + 0.5) * VOXEL_RES
-		local row = table.create(spanZ)
+		local row = {}
 		for b = 1, spanZ do
 			local wz = (minVZ + b - 1 + 0.5) * VOXEL_RES
 			local h
-			if hasRegions and not nearRegion(wx, wz, padNear) then
-				h = seaLevel - 16  -- outside every upgrade region: never written, never sampled
+			if regions and not nearRegion(wx, wz, CHUNK * VOXEL_RES + VOXEL_RES * 2) then
+				h = S.seaLevel - 16  -- outside every upgrade region: never written, never sampled
 			else
 				h = WorldGeo.heightAt(wx, wz)
 			end
 			row[b] = h
-			if h >= seaLevel then
+			if h >= S.seaLevel then
 				landColumns += 1
 				if h > peak then peak = h end
 			end
 		end
 		heights[a] = row
-		yieldIfNeeded()
+        if a % 8 == 0 then task.wait() end
 	end
 
 	-- Pass 2: voxel fill, chunk by chunk
 	local chunksWritten = 0
+	-- Yield on a frame budget (like TerrainStrips) instead of after every slice: heights are
+	-- already final and slices are disjoint, so output is identical and charting is no longer frame-bound.
+	local yieldAt=os.clock()
+	local function yieldIfNeeded() if os.clock()-yieldAt>.016 then task.wait(); yieldAt=os.clock() end end
 	local function colHeight(a, b)
-		local row = heights[mClamp(a, 1, span)]
-		return row[mClamp(b, 1, spanZ)]
+		local row = heights[math.clamp(a, 1, span)]
+		return row[math.clamp(b, 1, spanZ)]
 	end
 
 	for ca = 1, span, CHUNK do
@@ -432994,124 +433206,130 @@ local half=S.mainlandHalf or S.worldSize
 					-- stone, ragged snowlines.
 					local wx = (minV + gi - 1 + 0.5) * VOXEL_RES
 					local wz = (minVZ + gj - 1 + 0.5) * VOXEL_RES
-					local rel = h - seaLevel
+					local rel = h - S.seaLevel
 					local climate = WorldGeo.climateAt(wx, wz)
 					local colSeed = (isProfile371() and (climate=="dreaming" or climate=="celestial")) and SACRED_GENERATION_SEED or seed
-					-- HK378: lazy noise evaluation — bit-for-bit identical materials & caves, ~85% fewer fbm calls.
-					local meadow,stoneKind,duneRipple
-					local function getMeadow() if meadow==nil then meadow=fbm(wx,wz,colSeed+211,3,0.013) end return meadow end
-					local function getStoneKind() if stoneKind==nil then stoneKind=fbm(wx,wz,colSeed+223,2,0.008) end return stoneKind end
-					local function getDuneRipple() if duneRipple==nil then duneRipple=fbm(wx,wz,colSeed+241,2,0.045) end return duneRipple end
+					local meadow = fbm(wx, wz, colSeed + 211, 3, 0.013)
+					local stoneKind = fbm(wx, wz, colSeed + 223, 2, 0.008)
+					local snowLine = 62 + (fbm(wx, wz, colSeed + 227, 2, 0.02) - 0.5) * 16
+					local dryness = fbm(wx, wz, colSeed + 239, 3, 0.006)
+					local duneRipple = fbm(wx, wz, colSeed + 241, 2, 0.045)
+                    local aquifer=math.abs(fbm(wx,wz,colSeed+719,3,0.004)-0.5)<0.055
+                    local aquiferTop=-24-math.floor(fbm(wx,wz,colSeed+727,2,0.003)*5)*4
+                    local caveField=fbm(wx,wz,colSeed+731,3,0.018)
+                    local caveTop=-8-math.floor(fbm(wx,wz,colSeed+733,2,0.007)*5)*4
+                    local deepCave=fbm(wx,wz,colSeed+739,3,0.014)
+                    local deepTop=-64-math.floor(fbm(wx,wz,colSeed+743,2,0.009)*4)*4
 					local surfaceMat
 					if climate == "dreaming" then
 						-- Every northern Dream/Amarith surface is routed through the
 						-- living Amarith vocabulary: Sand shores, Grass/LeafyGrass
 						-- lowlands, and Limestone ivory heights.
-						meadow = getMeadow()
 						surfaceMat = WorldGeo.amarithSurface(rel, slope, meadow)
 					elseif rel < 2.5 then
+						-- Shores and lake beds: frozen glass under the winter sky;
+						-- wind-rippled dune sand with sandstone ribs elsewhere
 						if climate == "winter" then
-							surfaceMat = M_Ice
-						elseif getDuneRipple() > 0.55 or getStoneKind() > 0.62 then
-							surfaceMat = M_Sandstone
+							surfaceMat = Enum.Material.Ice
+						elseif duneRipple > 0.55 or stoneKind > 0.62 then
+							surfaceMat = Enum.Material.Sandstone
 						else
-							surfaceMat = M_Sand
+							surfaceMat = Enum.Material.Sand
 						end
 					elseif climate == "celestial" then
-						if rel>290 then surfaceMat=M_Limestone
-						elseif slope>0.82 then surfaceMat=M_Rock
-						else surfaceMat=getMeadow()>0.48 and M_LeafyGrass or M_Grass end
-					elseif rel >= 54 and rel > 62 + (fbm(wx, wz, colSeed + 227, 2, 0.02) - 0.5) * 16 then
-						surfaceMat = M_Snow       -- snowy peaks, ragged edge
-					elseif rel > 42 or slope > 0.85 then
-						local sk = getStoneKind()
-						if sk > 0.66 then surfaceMat = M_Basalt
-						elseif sk < 0.34 then surfaceMat = M_Limestone
-						elseif sk > 0.52 then surfaceMat = M_Rock
-						else surfaceMat = M_Slate end
-					elseif climate == "winter" then
-						surfaceMat = M_Snow
-					elseif climate == "desert" then
-						surfaceMat = (getDuneRipple() > 0.52 or getStoneKind() > 0.66) and M_Sandstone or M_Sand
-					elseif climate == "jungle" then
-						if rel < 10 and WorldGeo.riverProximity(wx, wz) > 0.25 then
-							surfaceMat = M_Mud
-						elseif getMeadow() > 0.40 then
-							surfaceMat = M_LeafyGrass
+      if rel>290 then surfaceMat=Enum.Material.Limestone
+      elseif slope>0.82 then surfaceMat=Enum.Material.Rock
+      else surfaceMat=meadow>0.48 and Enum.Material.LeafyGrass or Enum.Material.Grass end
+     elseif rel > snowLine and climate ~= "dreaming" then
+						surfaceMat = Enum.Material.Snow       -- snowy peaks, ragged edge
+					elseif (rel > 42 or slope > 0.85) and climate ~= "dreaming" then
+						-- High ground and cliffs: four-stone patchwork, not one flat rock
+						if stoneKind > 0.66 then
+							surfaceMat = Enum.Material.Basalt
+						elseif stoneKind < 0.34 then
+							surfaceMat = Enum.Material.Limestone
+						elseif stoneKind > 0.52 then
+							surfaceMat = Enum.Material.Rock
 						else
-							surfaceMat = M_Grass
+							surfaceMat = Enum.Material.Slate
 						end
-					elseif slope < 0.45 and rel > 6 and rel < 30 and wx*wx + wz*wz > 16900
-						and fbm(wx, wz, colSeed + 239, 3, 0.006) > 0.64
-						and WorldGeo.riverProximity(wx, wz) < 0.1 then
-						surfaceMat = (getDuneRipple() > 0.52 or getStoneKind() > 0.66) and M_Sandstone or M_Sand
-					elseif rel < 10 and WorldGeo.riverProximity(wx, wz) > 0.25 then
-						surfaceMat = M_Mud         -- riverbanks
-					elseif getMeadow() > 0.58 then
-						surfaceMat = M_LeafyGrass   -- meadow patchwork
+					-- Founding biomes: winter lowlands hold lasting snow,
+					-- the desert is sun-scorched dune fields, the jungle
+					-- floor is deep leaf litter and muddy clearings
+					elseif climate == "winter" then
+						surfaceMat = Enum.Material.Snow
+					elseif climate == "desert" then
+						surfaceMat = (duneRipple > 0.52 or stoneKind > 0.66)
+							and Enum.Material.Sandstone or Enum.Material.Sand
+						elseif climate == "jungle" then
+							if WorldGeo.riverProximity(wx, wz) > 0.25 and rel < 10 then
+								surfaceMat = Enum.Material.Mud
+							elseif meadow > 0.40 then
+								surfaceMat = Enum.Material.LeafyGrass
+							else
+								surfaceMat = Enum.Material.Grass
+							end
+
+					elseif dryness > 0.64 and slope < 0.45 and rel > 6 and rel < 30
+						and WorldGeo.riverProximity(wx, wz) < 0.1
+						and math.sqrt(wx * wx + wz * wz) > 130 then
+						-- Inland desert: sun-baked dune fields far from any river,
+						-- rippled sand with sandstone ridges — never near home
+						surfaceMat = (duneRipple > 0.52 or stoneKind > 0.66)
+							and Enum.Material.Sandstone or Enum.Material.Sand
+					elseif WorldGeo.riverProximity(wx, wz) > 0.25 and rel < 10 then
+						surfaceMat = Enum.Material.Mud         -- riverbanks
+					elseif meadow > 0.58 then
+						surfaceMat = Enum.Material.LeafyGrass   -- meadow patchwork
 					else
-						surfaceMat = M_Grass
+						surfaceMat = Enum.Material.Grass
 					end
 
-					-- Lazy deep-underground noise: only evaluate when deep rock voxels are visited,
-					-- and only evaluate depth thresholds inside matching aquifer/cave bands.
-					local deepInit=false
-					local aquifer,aquiferTop,caveField,caveTop,deepCave,deepTop=false,0,0,0,0,0
+					-- Profile-371 stone/snow cliffs keep their natural surface cap
+					-- through the top two voxels, preventing exposed soil seams on
+					-- steep highland columns. Lowland grass policy is unchanged.
 					local protectStone = isProfile371() and (rel > 42 or slope > 0.85)
-					local isDreamOrCel = (climate == "dreaming" or climate == "celestial")
-					local isDream = (climate == "dreaming")
-					local largeLush = largeLushBase and (climate=="temperate" or climate=="jungle" or climate=="celestial")
-					local preserveColumn = originalM and not nearRegion(wx,wz,0)
-					local surfY = mFloor(h * 0.25)
-					local surfM2 = surfY - 2
-					local capAll = isDreamOrCel or protectStone
-					local hLim = h - 16
+
+					local preserveColumn=originalM and not nearRegion(wx,wz,0)
+                    local surfY = math.floor(h / VOXEL_RES)
 					for y = yv0, topV - 1 do
 						local bottom = y * VOXEL_RES
-						local yi = y - yv0 + 1
-						local occ = (h - bottom) * 0.25
+						local occ = math.clamp((h - bottom) / VOXEL_RES, 0, 1)
 						local mat
-						if occ > 0 then
-							if occ > 1 then occ = 1 end
-							if y == surfY or (capAll and y >= surfM2) then
-								-- Full surface cap prevents voxel blending with exposed brown ground.
-								mat = surfaceMat
-							elseif y >= surfM2 then
-								mat = isDream and M_LeafyGrass or largeLush and M_Grass or M_Ground
+							if occ > 0 then
+								if y == surfY or ((climate == "dreaming" or climate == "celestial") and y >= surfY - 2)
+									or (protectStone and y >= surfY - 2) then
+                                -- Full surface cap prevents voxel blending with exposed brown ground.
+                                mat = surfaceMat
+								elseif y >= surfY - 2 then
+									local largeLush=state.mainlandHalf and state.mainlandHalf>2400 and (climate=="temperate" or climate=="jungle" or climate=="celestial")
+									mat = climate=="dreaming" and Enum.Material.LeafyGrass or largeLush and Enum.Material.Grass or Enum.Material.Ground
+
+
 							else
-								mat = M_Rock
-								if bottom < 8 then
-									if not deepInit then
-										deepInit=true
-										aquifer=mAbs(fbm(wx,wz,colSeed+719,3,0.004)-0.5)<0.055
-										if aquifer then aquiferTop=-24-mFloor(fbm(wx,wz,colSeed+727,2,0.003)*5)*4 end
-										caveField=fbm(wx,wz,colSeed+731,3,0.018)
-										if caveField>0.60 then caveTop=-8-mFloor(fbm(wx,wz,colSeed+733,2,0.007)*5)*4 end
-										deepCave=fbm(wx,wz,colSeed+739,3,0.014)
-										if deepCave>0.60 then deepTop=-64-mFloor(fbm(wx,wz,colSeed+743,2,0.009)*4)*4 end
-										if stoneKind==nil then stoneKind=fbm(wx,wz,colSeed+223,2,0.008) end
-									end
-									if bottom>=-100 and aquifer and bottom<=aquiferTop and bottom>aquiferTop-8 and bottom<hLim then mat=M_Water
-									elseif bottom>=-96 and bottom<hLim and ((caveField>0.60 and bottom<=caveTop and bottom>caveTop-12) or (deepCave>0.60 and bottom<=deepTop and bottom>deepTop-12)) then mat=M_Air; occ=0
-									elseif stoneKind>0.66 then mat=M_Basalt
-									elseif stoneKind<0.34 then mat=M_Limestone
-									elseif stoneKind<0.48 then mat=M_Slate end
-								end
-							end
+                                mat = Enum.Material.Rock
+                                if bottom<8 then
+                                 if bottom>=-100 and aquifer and bottom<=aquiferTop and bottom>aquiferTop-8 and bottom<h-16 then mat=Enum.Material.Water
+                                 elseif bottom>=-96 and bottom<h-16 and ((caveField>0.60 and bottom<=caveTop and bottom>caveTop-12) or (deepCave>0.60 and bottom<=deepTop and bottom>deepTop-12)) then mat=Enum.Material.Air; occ=0
+                                 elseif stoneKind>0.66 then mat=Enum.Material.Basalt
+                                 elseif stoneKind<0.34 then mat=Enum.Material.Limestone
+                                 elseif stoneKind<0.48 then mat=Enum.Material.Slate end
+                                end
+                            end
 						else
-							if bottom < seaLevel then
-								mat = M_Water
+							if bottom < S.seaLevel then
+								mat = Enum.Material.Water
 								occ = 1
 							else
-								mat = M_Air
+								mat = Enum.Material.Air
 								occ = 0
 							end
 						end
 						if preserveColumn then
-							mat=originalM[a][yi][b]; occ=originalO[a][yi][b]
-						end
-						mSlice[yi][b] = mat
-						oSlice[yi][b] = occ
+       mat=originalM[a][y-yv0+1][b]; occ=originalO[a][y-yv0+1][b]
+      end
+      mSlice[y - yv0 + 1][b] = mat
+      oSlice[y - yv0 + 1][b] = occ
 					end
 				end
 			end
@@ -433124,7 +433342,7 @@ local half=S.mainlandHalf or S.worldSize
                 evidence.calls+=1;evidence.voxels+=nx*ny*nz
                 evidence.maxVoxelsPerWrite=math.max(evidence.maxVoxelsPerWrite or 0,nx*ny*nz)
                 local writeStarted=os.clock()
-                if evidence.calls==1 or evidence.calls%128==0 then print(string.format("[HK279 terrain generation] starting chunk %d voxels=%d",evidence.calls,nx*ny*nz)) end
+                if evidence.calls==1 or evidence.calls%16==0 then print(string.format("[HK279 terrain generation] starting chunk %d voxels=%d",evidence.calls,nx*ny*nz)) end
 				terrain:WriteVoxels(region, VOXEL_RES, materials, occupancy)
                 local elapsed=(os.clock()-writeStarted)*1000;evidence.completed+=1;evidence.totalMs+=elapsed;evidence.maxMs=math.max(evidence.maxMs,elapsed)
 				yieldIfNeeded() -- budget yield; covers the deeper underground pass too
@@ -433133,31 +433351,7 @@ local half=S.mainlandHalf or S.worldSize
 			end
 		end
 
-	-- Water: clear teal mountain water — cold rivers and a living sea.
-	terrain.WaterColor = Color3.fromRGB(30, 94, 114)
-	terrain.WaterWaveSize = 0.24
-	terrain.WaterWaveSpeed = 12
-	terrain.WaterTransparency = 0.58
-	terrain.WaterReflectance = 0.48
-	-- These are visual-only Studio terrain preferences. Some private/local
-	-- server threads lack the capability to write them; never abort world
-	-- generation over an optional presentation setting.
-	pcall(function() terrain.Decoration = true end)
-	pcall(function() terrain.GrassLength = 0.55 end)
-	local _hkPalette = {
-		[Enum.Material.Grass]       = Color3.fromRGB(72, 120, 56),
-		[Enum.Material.LeafyGrass]  = Color3.fromRGB(58, 104, 48),
-		[Enum.Material.Ground]      = Color3.fromRGB(116, 94, 68),
-		[Enum.Material.Mud]         = Color3.fromRGB(82, 64, 48),
-		[Enum.Material.Rock]        = Color3.fromRGB(114, 108, 100),
-		[Enum.Material.Slate]       = Color3.fromRGB(82, 88, 96),
-		[Enum.Material.Basalt]      = Color3.fromRGB(56, 58, 64),
-		[Enum.Material.Sand]        = Color3.fromRGB(214, 194, 150),
-		[Enum.Material.Sandstone]   = Color3.fromRGB(168, 134, 96),
-		[Enum.Material.Snow]        = Color3.fromRGB(236, 243, 250),
-		[Enum.Material.Cobblestone] = Color3.fromRGB(138, 134, 122),
-	}
-	for _m, _c in pairs(_hkPalette) do pcall(function() terrain:SetMaterialColor(_m, _c) end) end
+	WorldGeo.applyTerrainStyle(terrain)
 
 	return {
 		seed = S.seed,
@@ -444251,7 +444445,7 @@ local function openPage(folder,p)
  assert(buffer.len(b)==p[2],"Incomplete chart page")
  return b
 end
-function M.apply(geo,t,folder,report)
+function M.apply(geo,t,folder,report,preloaded)
  assert(folder and geo.getSeed()==4401 and geo.getSeaLevel()==40,"Terrain chart mismatch")
  local largeMainland=geo.getMainlandHalf and geo.getMainlandHalf()>2400
  -- Profile 371 uses mechanism (b): deterministic sacred generation pinned to
@@ -444259,15 +444453,36 @@ function M.apply(geo,t,folder,report)
  -- the baked chart path unchanged.
  local generateProfile371Procedural=largeMainland and geo.isFreshWorld and geo.isFreshWorld()
  if not largeMainland then assert(geo.getWorldSize()==2400,"Wide chart mismatch") end
+ -- Only a verified menu launch with a new, empty slot can use this grid.
+ -- The revision remains old until the server accepts it. All other profiles
+ -- and restores clear the grid and follow their existing generation path.
+ if preloaded and generateProfile371Procedural and geo.getMainlandHalf()==4200
+  and geo.getWorldSize()==4200 and geo.getSacredSeed()==4401 then
+  local started=os.clock()
+  -- Check both distant coverage and the clear air above a former high ridge.
+  -- The original template has terrain at the origin too.
+  local function solid(x,y,z)
+   local mat,occ=t:ReadVoxels(Region3.new(v(x,y,z),v(x+4,y+4,z+4)),4)
+   return mat[1][1][1]~=air and mat[1][1][1]~=water and occ[1][1][1]>0
+  end
+  if solid(0,40,0) and solid(0,96,-9000) and not solid(400,200,0) then
+   geo.applyTerrainStyle(t)
+   t:SetAttribute("HKStartupTerrainCacheMs",math.floor((os.clock()-started)*1000+.5))
+   t:SetAttribute("HKLargeMainlandBackgroundFailures",0)
+   t:SetAttribute("HKLargeMainlandBackgroundReady",true)
+   t:SetAttribute("HKSacredTerrainMode","Profile371ProceduralFixedSubseed")
+   t:SetAttribute("HKSacredGenerationSeed",geo.getSacredSeed())
+   report(1,1)
+   return {seed=4401,cached=true}
+  end
+  warn("Fresh terrain grid missing, regenerating full chart")
+ end
  local function open(p) return openPage(folder,p) end
  local start=os.clock()
  local function yieldBudget()
-  if os.clock()-start>.10 then task.wait();start=os.clock() end
+  if os.clock()-start>.016 then task.wait();start=os.clock() end
  end
- -- HK378: skip decompressing the 229 unused baked chart pages on fresh profile-371 worlds.
- if not generateProfile371Procedural then
-  for n,p in ipairs(pages) do open(p);yieldBudget();if n%10==0 then report(n,#pages*10) end end
- end
+ for n,p in ipairs(pages) do open(p);yieldBudget();if n%10==0 then report(n,#pages*10) end end
  t:Clear()
  require(script.Parent.GreatRange).shelf(t,yieldBudget)
  local regions=geo.getGenerationRegions()

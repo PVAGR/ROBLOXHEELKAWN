@@ -1,0 +1,126 @@
+{
+  "maps": {
+    "HoneyAsh": {
+      "Color": "103244024483527",
+      "Metalness": "98993304251613",
+      "Roughness": "87711690082272",
+      "Normal": "98240684021069"
+    },
+    "ForgedIron": {
+      "Color": "85387974655038",
+      "Normal": "111573429662827",
+      "Metalness": "82896520766725",
+      "Roughness": "107892521010406"
+    },
+    "FlaxCanvas": {
+      "Roughness": "98420673232599",
+      "Normal": "134682210423065",
+      "Color": "109907717493973",
+      "Metalness": "72155410766433"
+    },
+    "GreatwoodBark": {
+      "Color": "88236529606079",
+      "Metalness": "94854936347025",
+      "Roughness": "85414185241379",
+      "Normal": "133622041240501"
+    },
+    "LichenGranite": {
+      "Color": "109867073549137",
+      "Normal": "75870042324566",
+      "Roughness": "77845240826673",
+      "Metalness": "72155410766433"
+    },
+    "KilnBrick": {
+      "Metalness": "72155410766433",
+      "Color": "106422595860498",
+      "Normal": "111141918409539",
+      "Roughness": "102016233254739"
+    },
+    "TideSlate": {
+      "Metalness": "72155410766433",
+      "Roughness": "82585217297146",
+      "Color": "125497048891500",
+      "Normal": "103586827587694"
+    },
+    "VerdigrisCopper": {
+      "Normal": "117144202364919",
+      "Metalness": "112350326050406",
+      "Roughness": "78030292614812",
+      "Color": "71126288809129"
+    },
+    "WoadLinen": {
+      "Color": "71600751007568",
+      "Normal": "95766966881712",
+      "Metalness": "72155410766433",
+      "Roughness": "135495225049467"
+    }
+  },
+  "variants": [
+    [
+      "GreatwoodBark",
+      "Wood",
+      512,
+      9
+    ],
+    [
+      "HoneyAsh",
+      "Wood",
+      512,
+      5
+    ],
+    [
+      "HoneyAsh",
+      "WoodPlanks",
+      528,
+      5
+    ],
+    [
+      "LichenGranite",
+      "Granite",
+      832,
+      7
+    ],
+    [
+      "LichenGranite",
+      "Cobblestone",
+      880,
+      7
+    ],
+    [
+      "TideSlate",
+      "Slate",
+      800,
+      6
+    ],
+    [
+      "KilnBrick",
+      "Brick",
+      848,
+      8
+    ],
+    [
+      "ForgedIron",
+      "Metal",
+      1088,
+      3
+    ],
+    [
+      "VerdigrisCopper",
+      "Metal",
+      1088,
+      4
+    ],
+    [
+      "FlaxCanvas",
+      "Fabric",
+      1312,
+      2
+    ],
+    [
+      "WoadLinen",
+      "Fabric",
+      1312,
+      2
+    ]
+  ]
+}

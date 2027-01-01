@@ -663,6 +663,7 @@ do
    -- HK340 world management: forwarded to the local checkpoint service.
    -- The launcher must implement these ops; unknown ops return an honest error.
    if op=="rename" then return call("menu_rename",{name=name,to=mode}) end
+   if op=="deleteMany" then return call("menu_delete_many",{names=name,confirm=mode}) end
    if op=="delete" then return call("menu_delete",{name=name,confirm=mode}) end
    if op=="backup" then return call("menu_backup",{name=name}) end
    if op=="info" then return call("menu_info",{name=name}) end
