@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.10
+
+Woodworking P reserves 3 wood or collects the finished tool. L refunds a pending ticket to storage. The Taur log shows queue position. Cookhouse batches reserve two berries outside auction stock and hand completed meals to the merchant. Both queues pause without a keeper and persist between saves. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.9
 
 Adults may choose a visible stall within 64 studs, deliver surplus wood, stone, berries or fiber to low stock, and spend 2 Taur on a meal when hungry. Each resident uses a separate identity ledger. At the counter, the server checks reach, sight, supplies, funds and capacity. A saved transaction tick prevents repeat payment. Release integrity verified for 905 runtime files. Richard handles gameplay testing, including E08.

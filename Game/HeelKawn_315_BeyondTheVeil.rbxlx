@@ -360431,6 +360431,7 @@ task.defer(function()
    wallet.Visible=true;wallet.Text=tostring(data.balance).." Taur  /  Log"
    title.Text="Last 20 receipts    /    "..data.stored.." wood in storage"
    local text={}
+   if data.order then table.insert(text,data.order.."\n") end
    for _,row in ipairs(data.receipts or {}) do
     table.insert(text,string.format("Tick %d    %s    %s    %d Taur remaining",row.tick,row.place,string.format("%+d Taur",row.delta),row.balance))
     table.insert(text,row.summary.."    "..row.goods.."\n")
@@ -460961,8 +460962,8 @@ local function plans(name,state,tick)
   return "Check next lot",nil,"Awaiting surplus"
  elseif name=="Sleeping Lodge" then return "Rest for 1 wood",nil,"Recover energy"
  elseif name=="Smithy" then return "Repair most worn tool",nil,"Uses its normal repair materials"
- elseif name=="Woodworking" then return "Make pickaxe for 3 wood",nil,"Wooden tools"
- elseif name=="Cookhouse" then return "Eat for 2 berries",nil,"Prepared meals: "..state.stock.food
+ elseif name=="Woodworking" then return "Order or collect pickaxe","Cancel to locker","3 wood / "..#(state.bench or {}).." waiting"
+ elseif name=="Cookhouse" then return "Eat for 2 berries",nil,"Meals: "..state.stock.food.." / Cooking: "..#(state.kitchen or {})
  elseif name=="Healing Sanctuary" then return "Treat for 1 fiber + 1 berry",nil,"Wounds and warmth"
  elseif name=="Storage Shelter" then return "Store 1 wood","Withdraw 1 wood","Personal storage"
  else return "Buy meal for "..Trade.coins(2),nil,state.stock.food.." meals available" end
@@ -460995,6 +460996,38 @@ local function repair(p,api)
  tool.lastRepair={actor="Root Sanctuary Smithy",tick=api.tick(),materials=table.clone(cost)}
  return true,"Repaired "..tool.type
 end
+-- Queues hold only save-safe data. Materials leave circulation at acceptance.
+-- A finished tool stays on the owner's ticket until a successful pickup.
+local function woodworking(state,p,key,a,cancel,api)
+ state.bench=state.bench or {}
+ local q=state.bench
+ if cancel then
+  if not a.pickaxe then return false,"No pending order" end
+  if a.stored>27 then return false,"Make room for 3 wood in storage" end
+  for i,job in ipairs(q) do
+   if job.owner==key then table.remove(q,i);break end
+  end
+  a.pickaxe=nil;a.stored+=3
+  return true,"Cancelled. 3 wood returned to your locker"
+ end
+ if a.pickaxe=="ready" then
+  -- The original craft routine checks pack capacity, knowledge and tool ownership.
+  local before=p.inventory.wood or 0
+  p.inventory.wood=before+3
+  local ok,line=api.craft(p)
+  p.inventory.wood=before
+  if not ok then return false,line end
+  a.pickaxe=nil
+  return true,"Collected wooden pickaxe"
+ end
+ if a.pickaxe then return false,"Still working. Check your Taur log" end
+ if #q>=8 then return false,"Bench queue full" end
+ if p:fieldTool("Pickaxe","woodPickaxe") then return false,"Already carrying a working pickaxe" end
+ if not take(p,"wood",3) then return false,"Bring 3 wood" end
+ a.pickaxe="queued"
+ table.insert(q,{owner=key,left=6})
+ return true,"Reserved 3 wood. Return here to collect"
+end
 local function transact(state,p,key,name,secondary,api)
  local stock=state.stock
  local a=account(state,key)
@@ -461016,7 +461049,7 @@ local function transact(state,p,key,name,secondary,api)
   local ok,line=purchase(p,a,stock,lotItem,2,cost)
   if ok then state.lot=nil;state.expires=api.tick()+12 end
   return ok,line
- elseif name=="Woodworking" then return api.craft(p)
+ elseif name=="Woodworking" then return woodworking(state,p,key,a,secondary,api)
  elseif name=="Smithy" then return repair(p,api)
  elseif name=="Storage Shelter" then
   if secondary then
@@ -461073,16 +461106,46 @@ function Trade.act(state,p,key,name,secondary,api)
 end
 function Trade.wallet(state,key,details)
  local a=state and state.accounts[key]
- return {type="sanctuaryWallet",balance=a and a.credit or 0,stored=a and a.stored or 0,
+ local status
+ if a and a.pickaxe then
+  status="Woodworking / Ready to collect"
+  for i,job in ipairs(state.bench or {}) do
+   if job.owner==key then status="Woodworking / Position "..i.." / "..job.left.." work steps left";break end
+  end
+ end
+ return {type="sanctuaryWallet",order=status,balance=a and a.credit or 0,stored=a and a.stored or 0,
   receipts=details and a and a.receipts or nil}
 end
 function Trade.new()
  return {stock={wood=0,stone=0,fiber=0,berries=0,food=0},accounts={},expires=0,cooked=0,trades=0}
 end
-function Trade.plan(state,tick)
+function Trade.plan(state,tick,staff)
+ if state.productionTick==tick then return end
+ state.productionTick=tick
  local stock=state.stock
- if tick%8==0 and stock.berries>=2 and stock.food<6 and (state.lot~="berries" or stock.berries>=4) then
-  stock.berries-=2;stock.food+=1;state.cooked+=1
+ state.kitchen=state.kitchen or {}
+ local kitchen=state.kitchen
+ if not staff or staff.Cookhouse then
+  if #kitchen>0 then
+   kitchen[1]-=1
+   if kitchen[1]<=0 then
+    table.remove(kitchen,1)
+    stock.food+=1;state.cooked+=1
+   end
+  end
+  local held=state.lot=="berries" and 2 or 0
+  if stock.berries>=held+2 and #kitchen<3 and stock.food+#kitchen<6 then
+   stock.berries-=2
+   table.insert(kitchen,4)
+  end
+ end
+ local work=state.bench and state.bench[1]
+ if work and (not staff or staff.Woodworking) then
+  work.left-=1
+  if work.left<=0 then
+   state.accounts[work.owner].pickaxe="ready"
+   table.remove(state.bench,1)
+  end
  end
  if tick>=state.expires then
   local best
@@ -461162,6 +461225,7 @@ function Trade.open(hub,stations,saved,api)
     end)
    end
    prompt.Triggered:Connect(function(player)
+    if not prompt.Enabled or d.body:GetAttribute("OffDuty") then return end
     if d.kind=="auction" and state.lot and held[player.UserId]~=state.opened then return end
     held[player.UserId]=nil
     local p=api.person(player)
@@ -461185,10 +461249,15 @@ function Trade.open(hub,stations,saved,api)
  end
  local function step(tick)
   if tick%2~=0 or not hub.Parent then return end
-  local cooked=state.cooked
-  Trade.plan(state,tick)
+  local staff={}
+  for _,d in ipairs(stations) do
+   staff[d.name]=d.body.Parent==hub and d.head.Parent==d.body and d.body:GetAttribute("OffDuty")~=true
+  end
+  Trade.plan(state,tick,staff)
   local players=game:GetService("Players"):GetPlayers()
   for _,d in ipairs(stations) do
+   for _,prompt in ipairs(d.prompts) do prompt.Enabled=staff[d.name] end
+   if not staff[d.name] then continue end
    local nearest,range=nil,18
    for _,player in ipairs(players) do
     local root=player.Character and player.Character.PrimaryPart
@@ -461199,7 +461268,8 @@ function Trade.open(hub,stations,saved,api)
    end
    local busy=os.clock()<(d.untilTime or 0)
    local job=goods[d.name] and state.stock[goods[d.name]]==0 and "Seeking supplies" or "Tending counter"
-   if d.name=="Cookhouse" and state.cooked>cooked then job="Preparing meal"
+   if d.name=="Cookhouse" and #state.kitchen>0 then job="Preparing meal"
+   elseif d.name=="Woodworking" and state.bench and #state.bench>0 then job="Shaping pickaxe"
    elseif d.name=="Auction House" and state.lot then job="Calling bids" end
    if not busy then d.body:SetAttribute("Activity",nearest and "Greeting" or job) end
    local pose=d.frame
@@ -461225,7 +461295,7 @@ function Trade.open(hub,stations,saved,api)
    and p.inventory.delegatedCargo==nil and p.needs.energy>.32 and p.needs.warmth>.35
  end
  local function visible(p,d,limit)
-  if not d or not d.head.Parent or not d.body.Parent then return false end
+  if not d or d.body:GetAttribute("OffDuty") or not d.head.Parent or d.body.Parent~=hub then return false end
   local pos=p.model.PrimaryPart.Position
   if (pos-d.head.Position).Magnitude>limit then return false end
   local ray=RaycastParams.new()

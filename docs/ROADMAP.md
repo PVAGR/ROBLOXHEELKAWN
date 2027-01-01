@@ -1,7 +1,7 @@
 # HeelKawn - All Existence
 
 <!-- tally -->
-**66 deliverables - 16 complete - 50 open** - Next up **E08**
+**66 deliverables - 17 complete - 49 open** - Next up **E08**
 <!-- /tally -->
 
 ## How to resume
@@ -42,7 +42,7 @@ The letters below refer to the three supplied notes, using the original text lin
 - [x] E06 Give interested residents the same exchange rules with stable identities, personal budgets, reach and refusal.
 - [x] E07 Let suppliers discover shortages, choose a route, deliver carried goods and receive payment exactly once.
 - [ ] E08 Test a full production cycle from harvest through cooking to purchase, consumption and renewed demand without creator intervention.
-- [ ] E09 Give workshops input reservations, queues, handoffs and recovery after interruption or keeper absence.
+- [x] E09 Give workshops input reservations, queues, handoffs and recovery after interruption or keeper absence.
 - [ ] E10 Audit coin issuance, spending, stock, loss and ownership across a long run. Distinguish sanctuary attendants from independent citizens.
 
 ## 03 - Observer, memory and dialogue - A 13, C 4246-4361 and 10317-10355
@@ -117,3 +117,4 @@ The letters below refer to the three supplied notes, using the original text lin
 - Build 0.8 (O02) - TEST_CHRONICLE_RETENTION.py verified a 15,000-event fixture, exact meeting IDs, chronological paging, outcomes, participants, and legacy reload. Up to 256 older meeting entries survive outside the 5,000 recent facts and stay out of resident decision indexes. The clickable feed selects the recorded place. Native meeting notification acceptance is still open.
 - E05 - Managed Studio test TaurCheck06 passed on Build 0.7. The player sold one wood at tick 31 and stored another at 44. Continue & Play restored both receipts, 1 Taur and one stored wood. The player bought one wood at 67 and withdrew one at 79, leaving 0 Taur and an empty locker. The test moved the avatar between stalls and used the actual P and L prompts.
 - Build 0.9 (E06 E07) - Adults may choose a visible stall within 64 studs, deliver surplus wood, stone, berries or fiber to low stock, and spend 2 Taur on a meal when hungry. Each resident uses a separate identity ledger. At the counter, the server checks reach, sight, supplies, funds and capacity. A saved transaction tick prevents repeat payment. Release integrity verified for 905 runtime files. Richard handles gameplay testing, including E08.
+- Build 0.10 (E09) - Woodworking P reserves 3 wood or collects the finished tool. L refunds a pending ticket to storage. The Taur log shows queue position. Cookhouse batches reserve two berries outside auction stock and hand completed meals to the merchant. Both queues pause without a keeper and persist between saves. Release integrity only. Gameplay review remains with Richard.

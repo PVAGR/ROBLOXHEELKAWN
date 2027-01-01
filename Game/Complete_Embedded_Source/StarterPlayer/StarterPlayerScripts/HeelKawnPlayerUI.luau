@@ -3024,6 +3024,7 @@ task.defer(function()
    wallet.Visible=true;wallet.Text=tostring(data.balance).." Taur  /  Log"
    title.Text="Last 20 receipts    /    "..data.stored.." wood in storage"
    local text={}
+   if data.order then table.insert(text,data.order.."\n") end
    for _,row in ipairs(data.receipts or {}) do
     table.insert(text,string.format("Tick %d    %s    %s    %d Taur remaining",row.tick,row.place,string.format("%+d Taur",row.delta),row.balance))
     table.insert(text,row.summary.."    "..row.goods.."\n")
