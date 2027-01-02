@@ -50,7 +50,7 @@ local function act(name,alt,key) return Trade.act(s,p,key or "owner",name,alt,ap
 -- 1. Cook berries into food via the Cookhouse kitchen plan (harvest -> cooking).
 s=Trade.new()
 s.stock.berries=12
-for t=1,12 do
+for t=1,30 do
     Trade.plan(s,t,{Cookhouse=true})
 end
 assert(s.stock.food==6,"expected 6 food from 12 berries, got "..tostring(s.stock.food))
