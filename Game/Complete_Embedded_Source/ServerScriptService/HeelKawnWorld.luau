@@ -31725,6 +31725,8 @@ task.spawn(function()
                     sanctuaryBalance=not person.observerMode and HKDiag.sanctuary and HKDiag.sanctuary.wallet(player,false).balance or nil,
                     hearthBar=person.hearthBar,
                     firstJourney=person.firstJourney or {},
+                    guideWeather=currentWeather,
+                    guideCovered=not person.observerMode and componentWeatherCover(person.model)~=nil,
                     horseTamed=HKDiag.town and HKDiag.town.beasts and HKDiag.town.beasts:owned(person.identityKey,"horse")~=nil,
                     materialOrder=Survival.manualLeatherView(person,player),
 					needs = person.needs,

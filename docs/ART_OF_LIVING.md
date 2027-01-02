@@ -33,6 +33,7 @@ Append new entries here. The newest entry overrides the starting note. Use one l
 | CIV01 | Awaiting play • 0.43 baseline | Build 0.39 test covered transactions with simulated arrivals | Trace a natural second purchase. Work on SUR01 while waiting. |
 | CIV01 | Awaiting play - 0.44 | Remember observed counters and show the sanctuary food supply in Minds | Observe > Minds > Food. Look for repeat purchases and eating by the same buyer. Next CIV02. |
 | CIV02 | Awaiting play - 0.45 | Show market prices, meal availability and recent Taur balances | In Inventory open Taur / Log. Sell two goods, buy a meal and compare receipts. Next SUR01. |
+| SUR01 | Awaiting play - 0.46 | Offer one situational next action and correct direct building guidance | Press H > Next action. Check hunger and roof changes, dismiss then resume. Next SUR02. |
 
 ## First playable village
 

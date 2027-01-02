@@ -362155,13 +362155,13 @@ local intro=text(scroll,"",0,0,562,0,15,ink);intro.AutomaticSize=Enum.AutomaticS
 local guidePages={
  {name="The valley",body=[=[Two lanterns burn above the village store. The highest hook is empty. The first builder to help supply the village can hang a third light there.
 
-Bring one log to the store, shape a stone tool and order your first village plan. The Field book will mark your work so you can find it after a long walk.
+Choose Next action for a single suggestion as you play. The tutorial walks you through gathering, crafting and building. The Field book will mark your work so you can find it after a long walk.
 
 F7 opens Three Fires. F8 lets you choose your people, visit the cave market or sell a skiff. H reopens this guide. Save in Origins.]=]},
  {name="Controls",body=[=[WASD  Walk                 Shift  Sprint
 E  Context interaction     1–8  Select hotbar
 I  Inventory               C  Craft
-B  Village plans                   K  Nearby trade
+B  Build pieces             K  Nearby trade
 M  Journal                 F  Play / observe
 N  Field book              Shift + E  Store one wood
 V  Free observer           E  Interact
@@ -362170,7 +362170,7 @@ O  Interface settings
 
 Controller: View/Select focuses the top command deck. B closes the current screen. D-pad left/right or LB/RB cycles the hotbar.
 
-On touch, tap a hotbar or Inventory item to select it. Drag to a hotbar slot or open chest to transfer; scrolling cancels the gesture. In an open chest, select an item and tap Deposit selected instead of dragging. With a mouse, click to select or drag to assign. Select food, close Inventory and click in the world to eat. Press B near a village to order a complete building or furnish a lodge.]=]},
+On touch, tap a hotbar or Inventory item to select it. Drag to a hotbar slot or open chest to transfer; scrolling cancels the gesture. In an open chest, select an item and tap Deposit selected instead of dragging. With a mouse, click to select or drag to assign. Select food, close Inventory and click in the world to eat. Press B to choose a building piece. Rotate with Z, click to place and press X to stop. Look under Furnish for beds, benches and gardens.]=]},
  {name="Living world",body=[=[Your resident has needs, relationships, possessions and responsibilities. The simulation continues through real supplies, travel and world conditions.
 
 At a workbench you can craft advanced tools, repair worn tools and work rawhide. Trade can offer immediate exchanges or production commissions. A commission is a request with a real producer and delivery process, not an instant reward.
@@ -362225,7 +362225,51 @@ local direct=true
 local moved,lastRoot,lastPos=0,nil,nil
 local beginButton
 local latest={}
+local adaptive=false
+local conditions={}
+local function suggestion()
+ local inv=conditions.inventory or {}
+ local n=conditions.needs or {}
+ local full=(n.hunger or 1)
+ local danger=conditions.guideWeather=="storm" or conditions.guideWeather=="rain" or (n.warmth or 1)<.45
+ local edible=(inv.food or 0)+(inv.berries or 0)+(inv.sunlightBerries or 0)+(inv.lunarBerries or 0)
+ local function gatherFood()
+  if (conditions.inventoryUsed or 0)>=(conditions.inventoryCapacity or 99) and (inv.berries or 0)==0 then
+   return "Make room for food","Take spare wood to the stockpile. Aim at it and use Shift + E to store one wood, or use a chest.","store"
+  end
+  return "Find ripe berries","Follow the berry marker. Select hands with 1, aim at ripe fruit and press E.","berries"
+ end
+ if full<.45 then
+  if edible==0 then return gatherFood() end
+  return "Eat from your pack","Open Inventory (I), select food or berries, close Inventory and click in the world to eat."
+ end
+ if danger and not conditions.guideCovered then
+  return "Get under a roof","Find a covered bench or a nearby building. Stand beneath the roof until this warning clears.","workshop"
+ end
+ if edible==0 then return gatherFood() end
+ if (n.energy or 1)<.3 then return "Find a place to rest","Look for a bed in a nearby home. Move close and use its interaction prompt." end
+ if not latest.placed then
+  if (inv.wood or 0)<5 and (inv.kit_wide_foundation or 0)<1 then
+   return "Gather timber for your first home","A foundation costs 5 wood. You have "..(inv.wood or 0)..". Aim at a tree with empty hands and press E.","wood"
+  end
+  return "Start your shelter","Open Build (B), choose Shelter and select a foundation. Aim at clear level ground and click when green."
+ end
+ if not conditions.guideCovered and not latest.bed then
+  return "Make a covered room","Use B > Shelter. Support the roof with walls and leave a door opening. Step under the roof to check it."
+ end
+ if not latest.bed then return "Furnish your shelter","Open B > Furnish and select Bed. Check the material cost and leave the doorway clear." end
+ if not latest.tool then
+  if (inv.stone or 0)<2 then return "Gather two stones","Select hands, aim at loose stone and press E. Two stones let you try a tool.","stone" end
+  return "Make your first tool","Open Craft (C) and choose Stone tool."
+ end
+ return "Explore the market","Open Inventory (I) and select Taur / Log. Compare prices before visiting the Root Sanctuary."
+end
 local function aim()
+ if adaptive then
+  local _,_,marker=suggestion()
+  core:SetAttribute("GuideTarget",direct and not guide.Visible and marker or "")
+  return
+ end
  local step=P.STEPS[index]
  local target=active and not paused and direct and step and step.target or ""
  if active and not paused and direct and step and step.id=="shared" and (latest.carriedWood or 0)<1 then target="wood" end
@@ -362241,17 +362285,22 @@ local function finish()
 end
 local function update()
  aim()
- tracker.Visible=direct and core:GetAttribute("InterfaceShowTracker")~=false and (active and not paused or finished) and not guide.Visible and (core:GetAttribute("ActivePanel") or "")==""
+ tracker.Visible=direct and core:GetAttribute("InterfaceShowTracker")~=false and (adaptive or active and not paused or finished) and not guide.Visible and (core:GetAttribute("ActivePanel") or "")==""
+ progressTrack.Visible=not adaptive
+ if adaptive then
+  progress.Text="NEXT ACTION    /    H FOR GUIDE"
+  stepTitle.Text,hint.Text=suggestion()
+ end
  if active and P.STEPS[index] then
   local s=P.STEPS[index];progress.Text=string.format("THE THIRD LANTERN     ·     %02d / %02d",index,#P.STEPS);stepTitle.Text=s.title;hint.Text=s.hint;progressFill.Size=UDim2.fromScale((index-1)/#P.STEPS,1)
   if s.id=="shared" and (latest.carriedWood or 0)<1 then hint.Text="Gather wood with E first. Then return to the stockpile and press Shift + E." end
   if s.id=="placed" and not latest.placed and not latest.kit then
-   hint.Text="Gather two wood, press B near the village and choose Garden."
+   hint.Text="Gather two wood. Choose B > Furnish > Garden bed and aim at level ground."
   end
   if s.id=="tool" and (latest.carriedStone or 0)<2 then hint.Text="Gather two stones first. If your pack is full, transfer spare resources to the stockpile." end
  end
  if finished then progress.Text=skipped==0 and "FIRST JOURNEY COMPLETE" or "FIRST JOURNEY ENDED";stepTitle.Text=latest.lantern and "The third lantern is yours" or "The valley is open"
- hint.Text=latest.bench and "Try a hafted tool at your workbench." or "Press B and commission a workbench with 4 wood." end
+ hint.Text=latest.bench and "Try a hafted tool at your workbench." or "Open B > Furnish and check the workbench cost." end
  if beginButton then beginButton.Text=active and "Resume tutorial" or finished and "Restart tutorial" or "Begin tutorial" end
 end
 local function advance(event,postpone)
@@ -362262,16 +362311,21 @@ local function advance(event,postpone)
  index+=1
  if index>#P.STEPS then finish() end; update()
 end
-beginButton=button(guide,"Begin tutorial",20,378,280,48,function()
+button(guide,"Next action",20,378,176,48,function()
+ active=false;paused=false;finished=false;adaptive=true;guide.Visible=false;update()
+end)
+beginButton=button(guide,"Begin tutorial",206,378,196,48,function()
+ adaptive=false
  if not active then active=true;finished=false;index=1;done=0;skipped=0;moved=0;lastRoot=nil;title.Text="The Third Lantern";subtitle.Text="FIRST LIGHT     /     The Fork     ·     A settlement between the two trees";currentGuidePage=1;completionPrefix="";renderGuidePage() end
  paused=false;guide.Visible=false;update()
 end)
 beginButton.BackgroundColor3=Color3.fromRGB(63,113,89)
-button(guide,"Explore freely",320,378,280,48,function()
+button(guide,"Explore freely",412,378,188,48,function()
+ adaptive=false
  active=false;paused=false;finished=false;seen=true;remote:FireServer("tutorialDone");guide.Visible=false;update()
 end)
 button(guide,"Close",506,12,94,32,function() paused=false;guide.Visible=false;update() end)
-button(tracker,"Later / dismiss",12,84,140,26,function() if finished then finished=false;update() else advance(nil,true) end end)
+button(tracker,"Later / dismiss",12,84,140,26,function() if adaptive then adaptive=false;seen=true;remote:FireServer("tutorialDone");update() elseif finished then finished=false;update() else advance(nil,true) end end)
 button(tracker,"Pause / guide",158,84,124,26,function() if active then paused=true end;guide.Visible=true;update() end)
 local function toggle()
  guide.Visible=not guide.Visible
@@ -362307,7 +362361,7 @@ end)
 dataEvent.OnClientEvent:Connect(function(d)
  if type(d)~="table" then return end
  if d.type=="playerState" or (d.type=="actionResult" and d.firstJourney and d.inventory) then
-  if d.type=="playerState" then direct=d.mode~="observer" end
+  if d.type=="playerState" then conditions=d;direct=d.mode~="observer" end
   local horseTamed=latest.horseTamed;latest=table.clone(d.firstJourney or {});latest.horseTamed=d.horseTamed==true or (d.horseTamed==nil and horseTamed==true)
   latest.kit=d.inventory and (d.inventory.kit_wooden_step or 0)>0
   latest.carriedStone=d.inventory and d.inventory.stone or 0;latest.carriedWood=d.inventory and d.inventory.wood or 0
@@ -362318,7 +362372,7 @@ dataEvent.OnClientEvent:Connect(function(d)
     active=true;index=1;done=0;update()
    elseif not seen then task.spawn(function()
     for _=1,60 do if core:GetAttribute("HUDReady") and pg:FindFirstChild("HeelKawnInterface") then break end;task.wait(.25) end
-    if direct and not seen and not active and (core:GetAttribute("ActivePanel") or "")=="" then guide.Visible=true end
+    if direct and not seen and not active and not finished then adaptive=true;update() end
    end) end
   end
  elseif d.type=="modeChange" then direct=d.mode~="observer";if not direct then guide.Visible=false end;update()
@@ -363885,8 +363939,8 @@ P.STEPS={
  {id="inventory",title="Look inside your pack",hint="Open Inventory (I). Select an item or drag it to a hotbar slot. Close with X.",event="Inventory"},
  {id="berries",title="Forage for food",hint="Press 1. Aim at ripe fruit and press E. When hungry, select the berries and click to eat.",event="berries",target="berries"},
  {id="horse",title="Befriend a horse",hint="Find a wild horse under Councils → Pastures. Hold L beside it three times, four seconds apart. Bring three red berries.",event="horse"},
- {id="bed",title="Make a bed",hint="Press B near a village and choose Bed. Bring the required materials.",event="bed"},
- {id="placed",title="Commission your first plan",hint="Press B near a village. Choose Garden for 2 wood or choose a furnished home.",event="placed"},
+ {id="bed",title="Make a bed",hint="Choose B > Furnish > Bed. Check the cost and place it on a supported surface.",event="bed"},
+ {id="placed",title="Place a building piece",hint="Press B. Choose Furnish > Garden bed for 2 wood, or place a shelter piece.",event="placed"},
  {id="council",title="Visit the council hall",hint="Walk to a hall and open its Board in Councils.",event="council"},
  {id="book",title="Find your landmark",hint="Press N. My first build marks your home. Under Residents you can see who is working nearby.",event="FieldBook"}
 }
@@ -423747,6 +423801,8 @@ task.spawn(function()
                     sanctuaryBalance=not person.observerMode and HKDiag.sanctuary and HKDiag.sanctuary.wallet(player,false).balance or nil,
                     hearthBar=person.hearthBar,
                     firstJourney=person.firstJourney or {},
+                    guideWeather=currentWeather,
+                    guideCovered=not person.observerMode and componentWeatherCover(person.model)~=nil,
                     horseTamed=HKDiag.town and HKDiag.town.beasts and HKDiag.town.beasts:owned(person.identityKey,"horse")~=nil,
                     materialOrder=Survival.manualLeatherView(person,player),
 					needs = person.needs,

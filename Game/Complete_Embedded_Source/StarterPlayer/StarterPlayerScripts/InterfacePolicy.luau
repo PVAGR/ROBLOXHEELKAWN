@@ -136,8 +136,8 @@ P.STEPS={
  {id="inventory",title="Look inside your pack",hint="Open Inventory (I). Select an item or drag it to a hotbar slot. Close with X.",event="Inventory"},
  {id="berries",title="Forage for food",hint="Press 1. Aim at ripe fruit and press E. When hungry, select the berries and click to eat.",event="berries",target="berries"},
  {id="horse",title="Befriend a horse",hint="Find a wild horse under Councils → Pastures. Hold L beside it three times, four seconds apart. Bring three red berries.",event="horse"},
- {id="bed",title="Make a bed",hint="Press B near a village and choose Bed. Bring the required materials.",event="bed"},
- {id="placed",title="Commission your first plan",hint="Press B near a village. Choose Garden for 2 wood or choose a furnished home.",event="placed"},
+ {id="bed",title="Make a bed",hint="Choose B > Furnish > Bed. Check the cost and place it on a supported surface.",event="bed"},
+ {id="placed",title="Place a building piece",hint="Press B. Choose Furnish > Garden bed for 2 wood, or place a shelter piece.",event="placed"},
  {id="council",title="Visit the council hall",hint="Walk to a hall and open its Board in Councils.",event="council"},
  {id="book",title="Find your landmark",hint="Press N. My first build marks your home. Under Residents you can see who is working nearby.",event="FieldBook"}
 }

@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.46
+
+Guide H now offers Next action beside the tutorial and free play. New arrivals get one optional tip driven by current food, capacity, weather, overhead cover, energy, materials and progress. Corrected B instructions for individual pieces and furnishings. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.45
 
 The pack wallet shows counter stock, prices, meal alternatives, pack limits, auction offers and a refresh button. Reconcile up to twenty receipts against the wallet with a discrepancy warning. This is not a long-run world audit. Release integrity only. Gameplay review remains with Richard.
