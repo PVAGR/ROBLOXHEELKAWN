@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.41
+
+Minds opens a selectable roster with recent choices, alternatives, measured outcomes, supply needs and building coordinates. A temporary work goal favors feasible steps toward missing materials, planting and storage. Heard requests can influence independently eligible work for 180 ticks. Direct controls, payment and reach checks remain in force. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.40
 
 Founding residents favor gathering timber, delivering supplies and completing an eight-wood shed without waiting for twelve stored goods. Planting favors nearby plots, food shortages and replacement trees. Exhausted ordinary berry bushes fall and are removed. Rare varieties keep regrowing until propagation is available. Release integrity only. Gameplay review remains with Richard.

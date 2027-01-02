@@ -92,9 +92,9 @@ local observeItems={
  {"FreeObserver","Fly & inspect [V]\nClick a person or place"},
  {"World","World overview\nVillages and wildlife"},
  {"Chronicle","Event history\nRead or revisit a scene"},
- {"Councils","Councils\nDecisions and herds"},
+ {"Councils","Councils\nRead votes and reports"},
  {"Plans","Village plans\nBrowse projects"},
- {"Audit","World audit\nCheck world records"},
+ {"Audit","Minds\nWatch residents decide"},
  {"Journal","Journal [M]\nNotes and guides"},
  {"Guide","Controls [H]\nLearn the keys"}
 }
@@ -126,7 +126,7 @@ local menuTips={
  Chronicle={"Chronicle","Read the full chronological event log, meetings, speeches, and resident decisions."},
  Councils={"Councils","View active councils, herd counts, and community deliberations."},
  Plans={"Village Plans [B]","Browse or order homes, workshops, and covered lodge fixtures."},
- Audit={"World Audit","Open the Minds, Qwen, and Health audit panel to inspect AI decisions and save state."},
+ Audit={"Resident minds","Select a resident to follow their choices, work sites and results. Health shows saves."},
  Journal={"Journal [M]","Open your personal records, settlement standing, market, and callings."},
  Guide={"Controls [H]","View keyboard, mouse, and camera shortcuts."},
  FieldBook={"Field Book [N]","Open your personal field notes, discoveries, and crafting knowledge."},

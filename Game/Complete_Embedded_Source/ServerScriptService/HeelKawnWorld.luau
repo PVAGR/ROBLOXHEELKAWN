@@ -193,6 +193,7 @@ function HKDiag.decision(person, reason, desires, roll, total)
  local influences={reason=reason,needs=person.needs and {hunger=person.needs.hunger,energy=person.needs.energy,warmth=person.needs.warmth} or nil,knowledge=person.craftKnowledge and true or false}
  person.observedDecision={tick=simTick,selected=person.task and person.task.type or "none",reason=reason,provenance={source=source,influences=influences,selectedAction=person.task and person.task.type or "none",consequence=nil}}
  person.decisionProvenance=person.observedDecision.provenance
+ HKDiag.genesis.resident.decision(person,person.observedDecision.selected,desires,simTick)
  WorldMemory.recordDecision(person,person.observedDecision)
  if not HKDiag.enabled then return end
 	local candidates = {}
@@ -18393,6 +18394,7 @@ function Survival.placementKey(kind,pos,rotation)
  return kind..":"..string.format("%.2f:%.2f:%.2f:%d",pos.X,pos.Y,pos.Z,rotation or 0)
 end
 function Survival.rememberPlacementFailure(p,c,reason,scope)
+ if c then HKDiag.genesis.resident.site(p,c,simTick,"Blocked ("..tostring(reason)..")") end
  local root=p.model and p.model.PrimaryPart
  if not p.sparkState or not root or (root.Position-c.position).Magnitude>32 then return end
  local state=p:sparkState(); local rows=state.placementFailures or {}; state.placementFailures=rows
@@ -18434,6 +18436,7 @@ function Survival.placementApproach(p,t,action,groundY)
  HKDiag.genesis.shadowCall("activity",p,t,simTick,"placement_approach")
  if p.task~=t or t.action~=action or not Survival.helpAutonomous(p) or p.isChild or action.kind~="place" then return false,"Placement no longer active" end
  local c={type=action.type,position=action.position,rotationY=action.rotationY or 0}
+ HKDiag.genesis.resident.site(p,c,simTick,"Checking")
  if Survival.placementContact(p,c) then Survival.routeStop(p); return true end
  local now=p.model.PrimaryPart.Position; local radius=Survival.bodyRadius(p); local rev=Construction.geometryRevision()
  local a=t.placementApproach
@@ -21271,6 +21274,7 @@ local function pickTask(person)
  else
   HKDiag.genesis.reflect(person,desires,simTick)
   HKDiag.genesis.applyContext(person,desires,currentWeather,simTick)
+  HKDiag.genesis.resident.planDay(person,desires,simTick,pool,not HKDiag.supplyShed and Survival.cwSettlement(person)=="founding")
   HKDiag.genesis.resident.bias(person,desires,simTick)
   if modelReview then Survival.count("genesisFreshResponseReview") end
   local modelOK,exactChoice,proposal=pcall(HKDiag.genesis.advice,person,desires,simTick,HKDiag.creatorBoard,currentWeather,true)
@@ -22057,6 +22061,8 @@ function Survival.socialTopic(p,respondingTo,listener)
  -- Speak from the person's own recorded circumstances, not the global world state.
  local spark=p.spark or {}; local history=spark.conversationTopics or {}
  local topics={}
+ local request=HKDiag.genesis.resident.request(p,simTick)
+ if request then table.insert(topics,request) end
  for _,r in ipairs(spark.stationAccounts or {}) do
   if listener and r.hops<2 and simTick-r.tick<160 and not table.find(r.chain,listener.identityKey) then
    local what=r.busy and "had to wait at the " or "got a turn straight away at the "
@@ -22167,6 +22173,7 @@ function Survival.socialRespond(p,t)
  for _,rel in ipairs({ar,br}) do rel.bond=math.min(100,(rel.bond or 0)+(Config.NPC_CHAT_BOND_GAIN or .3)); rel.lastConversationTick=simTick end
  if ak=="station" then Survival.stationAccount(p,nil,ae.busy,a,ae) end
  if bk=="station" then Survival.stationAccount(a,nil,be.busy,p,be) end
+ HKDiag.genesis.resident.exchange(a,p,simTick,ak=="supplyRequest" and ae,bk=="supplyRequest" and be)
  a:addChat(simTick,p:fullName(),bm); p:addChat(simTick,a:fullName(),am)
  local pos=a.model.PrimaryPart.Position
  WorldMemory.storeMemoryUnit({tick=simTick,type="social_conversation",category=(a.gatheringRecent and p.gatheringRecent and Survival.gatheringConversation(a,p)) and "meeting" or "social",actor=a:fullName(),actorIdentity=a.identityKey,subject=p:fullName(),description="Reciprocal conversation with "..p:fullName(),success=true,position={x=pos.X,y=pos.Y,z=pos.Z},metadata={otherName=p:fullName(),otherIdentity=p.identityKey,said=am,reply=bm,attempt=o.id,topicKind=ak,replyKind=bk,topicEvidence=ae,replyEvidence=be,outcome="Both chose to converse; no agreement or learning implied"}})
@@ -27231,13 +27238,21 @@ function Survival.geometryObservation(actor,rec,tick,previous)
  Survival.count("physicalGeometryObserved")
  return true
 end
-Construction.onPaidPlacement=Survival.placementObservation
+Construction.onPaidPlacement=function(actor,rec,cost,before)
+ local result=Survival.placementObservation(actor,rec,cost,before)
+ HKDiag.genesis.resident.site(actor,rec,simTick,"Placed")
+ return result
+end
 Construction.onAuthorizePlacementDebit=function(actor,cost,kind)
  if Survival.furnitureSpendAllowed(actor,cost,kind,"place",simTick) then return true end
  Survival.count("furniturePaymentProtected")
  return false,"Materials committed to selected furniture project"
 end
-Construction.onWorkCompleted=Survival.geometryObservation
+Construction.onWorkCompleted=function(actor,rec,tick,previous)
+ local result=Survival.geometryObservation(actor,rec,tick,previous)
+ HKDiag.genesis.resident.site(actor,rec,simTick,"Completed")
+ return result
+end
 Construction.onCompleted=function(rec)
  -- Cosmetic grass repaint can issue dozens of voxel writes in one completion.
  -- Keep actual paid geometry and all other terrain work; omit this cosmetic burst.

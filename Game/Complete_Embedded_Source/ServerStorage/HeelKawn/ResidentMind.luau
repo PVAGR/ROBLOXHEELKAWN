@@ -73,11 +73,159 @@ function M.markInterest(p,t,choice)
  end
 end
 
+-- Session observations never persist as proof or grant authority to perform work.
+local live=setmetatable({},{__mode="k"})
+local titles={supplyShed="Build stockpile",deliver="Deliver goods",sowBerry="Plant berries",plantTree="Plant tree",forage="Pick berries",chop="Cut timber",mine="Mine stone",roam="Explore",sanctuaryTrade="Visit market",recoverVegetationDrop="Collect drops",excavateVoxel="Dig quarry",socialVisit="Visit neighbor",socialRespond="Respond",shelter="Build shelter"}
+local function label(k)
+ local s=tostring(k or "idle")
+ return titles[s] or (s:gsub("_"," "):gsub("(%l)(%u)","%1 %2"):gsub("^%l",string.upper))
+end
+local function state(p)
+ local r=live[p]
+ if not r or r.owner~=p.identityKey or r.body~=p.model or r.control~=p.controlEpoch then
+  r={owner=p.identityKey,body=p.model,control=p.controlEpoch,events={}}
+  live[p]=r
+ end
+ return r
+end
+local function log(p,tick,line)
+ local r=state(p)
+ if r.events[1] and r.events[1].text==line and tick-r.events[1].tick<8 then return end
+ table.insert(r.events,1,{text=line,tick=tick})
+ if #r.events>6 then table.remove(r.events) end
+end
+local function place(pos)
+ if typeof(pos)~="Vector3" then return "" end
+ return string.format(" at %d, %d",math.round(pos.X),math.round(pos.Z))
+end
+function M.site(p,c,tick,phase)
+ if not p or p.isPlayer or not p.identityKey then return end
+ local r=state(p)
+ local line=phase.." "..label(c.type)..place(c.position)
+ if r.site~=line or tick-(r.siteTick or 0)>80 then
+  r.site=line;r.siteTick=tick
+  log(p,tick,line)
+ end
+end
+local supply={wood="chop",stone="mine",berries="forage"}
+local function goal(p,tick,pool,founding)
+ local inv=p.inventory
+ local plan=p.spark and p.spark.productionAim
+ local cost,why
+ if plan and not plan.finished and plan.expires>tick then
+  cost=plan.cost;why=label(plan.kind or plan.item or "workshop")
+ end
+ if founding and (pool.wood or 0)<8 then
+  cost={wood=8};why="Stockpile"
+ end
+ local best,score
+ if cost then
+  for _,k in ipairs({"wood","stone","berries"}) do
+   local required=cost[k] or 0
+   local have=(inv[k] or 0)+(why=="Stockpile" and (pool.wood or 0) or 0)
+   if required>have and p:freeFor(k)>0 then
+    local gap=required-have
+    local value=gap/required
+    if not score or value>score then
+     score=value;best={action=supply[k],title=why.." needs "..gap.." "..k}
+    end
+   end
+  end
+ end
+ if best then return best end
+ if founding then return {action="supplyShed",title="Build shared storage"} end
+ local f=p.spark and p.spark.forestry
+ if f and (f.replant or 0)>0 and (inv.treeSeeds or 0)>0 then
+  return {action="plantTree",title="Replace cut trees"}
+ end
+ if (pool.food or 0)<12 then
+  return {action=(inv.berrySeeds or 0)>0 and "sowBerry" or "forage",title="Food reserve low"}
+ end
+end
+function M.planDay(p,options,tick,pool,founding)
+ if p.isChild or p.isPlayer or not p.identityKey then return end
+ local r=state(p)
+ r.goal=nil
+ if p.needs.energy<.4 or p.needs.hunger<.5 or p.needs.warmth<.32 then return end
+ local g=goal(p,tick,pool,founding)
+ local hint=r.tip
+ if hint and tick-hint.tick>180 then r.tip=nil;hint=nil end
+ local history=memory(p).actions
+ for _,o in ipairs(options) do
+  if (o.weight or 0)<=0 then continue end
+  local same=g and o.type==g.action
+  local prior=history[key(o.type,o.destination,o)]
+  if prior and prior.streak>=2 and tick-prior.tick<80 then continue end
+  if same then
+   r.goal=g
+   o.weight*=1.9
+  end
+  if hint and o.type==hint.action and not same then o.weight*=1.25 end
+ end
+ if r.goal then r.goal.tick=tick end
+end
+function M.decision(p,choice,options,tick)
+ if not p or p.isPlayer or not p.identityKey or not choice then return end
+ local r=state(p)
+ local other,top=nil,0
+ for _,o in ipairs(options or {}) do
+  if o.type~=choice and (o.weight or 0)>top then other=o.type;top=o.weight end
+ end
+ r.other=other;r.choice=choice;r.choiceTick=tick
+ local g=r.goal
+ local why=g and g.tick==tick and choice==g.action and g.title
+ log(p,tick,"Chose "..label(choice)..(why and " / "..why or "")..(other and " / also considered "..label(other) or ""))
+end
+function M.request(p,tick)
+ local g=state(p).goal
+ if not g or tick-g.tick>140 then return end
+ return {kind="supplyRequest",priority=1,message=g.title.." / "..label(g.action),evidence=g}
+end
+function M.exchange(a,b,tick,fromA,fromB)
+ local function tell(p,q,offered)
+  local r=state(p);local g=r.goal
+  if not g or offered~=g or tick-g.tick>140 or not g.action then return end
+  local msg=(p.name or "Neighbor").." / "..g.title
+  state(q).tip={action=g.action,tick=tick,message=msg}
+  log(q,tick,"Heard "..msg)
+  log(p,tick,"Shared with "..q.name.." / "..g.title)
+ end
+ tell(a,b,fromA);tell(b,a,fromB)
+end
+function M.brief(p,tick)
+ local r=state(p);local notes={}
+ for _,e in ipairs(r.events) do
+  if tick-e.tick<=500 and #notes<3 then table.insert(notes,{age=tick-e.tick,event=e.text}) end
+ end
+ return notes
+end
+function M.view(p,choice,tick)
+ local r=state(p);local n=p.needs or {};local inv=p.inventory or {}
+ local t=p.task or {};local a=type(t.action)=="table" and t.action or {}
+ local pos=a.position or t.target
+ local dest=a.type or t.counter or t.item
+ local g=r.goal
+ local goalText=g and tick-g.tick<150 and g.title or ""
+ local taskName=p.soul and p.soul.trip and p.soul.trip.kind or t.type or (p.soul and p.soul.mode) or "idle"
+ local latest=r.events[1]
+ local lines={}
+ for _,e in ipairs(r.events) do
+  if #lines<4 then table.insert(lines,"t"..e.tick.."   "..e.text) end
+ end
+ local food=math.round(100*(n.hunger or 0))
+ local energy=math.round(100*(n.energy or 0))
+ local focus=dest and label(dest) or (goalText~="" and goalText or (food<40 and "Hungry" or energy<35 and "Tired" or ""))
+ return {id=tostring(p.identityKey),name=p.fullName and p:fullName() or p.name,task=label(taskName),focus=focus,
+  detail=(dest and label(dest) or label(taskName))..place(pos).."   /   "..(goalText~="" and goalText or "No active supply goal"),
+  needs=p.soul and string.format("Fullness %d%%    Energy %d%%    Food cargo %d    Salt %d",food,energy,p.soul.cargo or 0,p.soul.salt or 0) or string.format("Fullness %d%%    Energy %d%%    Wood %d    Stone %d    Berries %d    Meals %d",food,energy,inv.wood or 0,inv.stone or 0,inv.berries or 0,inv.food or 0),
+  latest=latest and latest.text or "Waiting for activity",stamp=latest and latest.tick or -1,lines=lines}
+end
 function M.begin(p,t,action,dest,tick,exact)
  if not p or p.isPlayer or not t or not p.identityKey or not action then return end
  local old=pending[p]
  if old and old.task==t then return end
  local m=memory(p);local k=key(action,dest,t);local a=m.actions[k]
+ log(p,tick,(exact and "Qwen choice started / " or "Started / ")..label(action)..place(t.target))
  m.entered=m.entered+1
  local estimate=math.floor(100*((a and a.rate) or .5)+.5)
  pending[p]={task=t,action=action,owner=p.identityKey,k=k,teacher=exact==true,epoch=p.controlEpoch or 0,bodyEpoch=p.bodyEpoch or 0,body=p.model}
@@ -110,6 +258,7 @@ function M.finish(p,t,action,ok,tick)
   a.teacher=.65*a.teacher+(ok and .35 or -.35)
   m.teacherLast=q.k..(ok and " succeeded" or " failed")
  end
+ log(p,tick,(ok and "Succeeded / " or "Missed / ")..label(action).." / "..a.count.." measured attempts")
  m.lastAction=q.k;m.lastOK=ok;m.lastTick=tick
  m.last=(ok and "OK " or "Miss ")..q.k.." t"..tick
  m.area=family[action]

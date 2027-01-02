@@ -978,7 +978,7 @@ function D.commit(p,option,id,options,tick)
   local job=D.steward.job(4,tick,"tradeSalt")
   if job and (not job.partner or job.partner==dest) then r.trip.orderTrace=job.trace end
  end
- if b and b.resident then b.resident.begin(p,r.trip,t.type,dest,tick,t.genesisExact and t.genesisExact.entered) end
+ if b and b.resident then b.resident.decision(p,t.type,options,tick);b.resident.begin(p,r.trip,t.type,dest,tick,t.genesisExact and t.genesisExact.entered) end
  K.start(p,option,tick)
  return true
 end

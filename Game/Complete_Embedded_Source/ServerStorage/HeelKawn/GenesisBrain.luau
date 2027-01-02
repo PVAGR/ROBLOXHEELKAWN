@@ -545,7 +545,7 @@ local turnAt=setmetatable({},{__mode="k"})
 
 function B.audit(roster,page,tick)
  local a={type="worldAudit",tick=tick,rows={},total=0,actions=0,started=0,observed=0,letters=0}
- a.minds={}
+ a.minds={};a.liveMinds={}
  a.guidance=B.resident and B.resident.adviceCounts or nil
  a.runner=B.stats.activeKind and (tostring(B.stats.activeKind).."  "..math.floor(os.clock()-(B.stats.activeSince or os.clock())).."s") or "idle"
  if game:GetService("Workspace"):GetAttribute("HeelKawnGenesisModel")==false then a.runner="disabled" end
@@ -567,7 +567,7 @@ function B.audit(roster,page,tick)
  for i=(a.page-1)*8+1,math.min(a.page*8,a.total) do
   local p=living[i];local r=answered[p.identityKey] or {}
   local choice=p.task and p.task.type or p.observedDecision and p.observedDecision.selected or p.soul and p.soul.mode or "idle"
-  if B.resident then table.insert(a.minds,B.resident.audit(p,choice)) end
+  if B.resident then table.insert(a.minds,B.resident.audit(p,choice));table.insert(a.liveMinds,B.resident.view(p,choice,tick)) end
   local req=advisory[p]
   a.rows[#a.rows+1]={tostring(p.identityKey or p.name),tostring(choice),r.action or (req and req.pending and "requesting" or req and req.missed and "no valid reply" or "waiting"),r.entry or r.review or "–",r.outcome or "–",r.letter or "–"}
  end

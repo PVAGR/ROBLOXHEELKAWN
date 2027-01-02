@@ -250,10 +250,11 @@ local function lobby(remote)
  local build=rect(title,0,0,676,480,bg,14)
  build.Visible=false;build.Active=true;build.AnchorPoint=Vector2.new(.5,.5);build.Position=UDim2.fromScale(.5,.5)
  local bs=Instance.new("UIScale");bs.Parent=build
- tab(-84,"Audit",function()
+ local mindButton=tab(-84,"Audit",function()
   build.Visible=false;audit.Visible=not audit.Visible
   if audit.Visible then refresh() end
  end)
+ mindButton.Text="Minds"
  local blue=rgb(41,68,72)
  local function plans()
   if workspace:GetAttribute("HKTitle") then return end
@@ -813,7 +814,7 @@ local function lobby(remote)
  local lastAudit
  local drawAudit
  local auditTabTips={
-  Minds="Shows each resident's current task, decision confidence, wins/trials, and last observed result.",
+  Minds="Select a resident to see their current work, supplies, alternatives and recent results.",
   Qwen="Shows live local Qwen tutor decisions, traces, and signed board letters per resident.",
   Health="Shows world tick, save state, readback timing, wildlife counts, and visual/asset health."
  }
@@ -882,15 +883,62 @@ local function lobby(remote)
   lastAudit=d
   drawAudit(d)
  end)
+ local focusId
+ local mindPanel=rect(audit,14,76,940,476,bg,8)
+ mindPanel.Visible=false
+ local liveRows={}
+ local function short(parent,x,y,w,h,n,color)
+  local a=caption(parent,x,y,w,h,"",n,color)
+  a.TextWrapped=false;a.TextTruncate=Enum.TextTruncate.AtEnd
+  return a
+ end
+ for _,v in ipairs({{12,172,"Resident"},{187,158,"Doing now"},{349,194,"Focus"},{550,380,"Latest activity"}}) do
+  short(mindPanel,v[1],0,v[2],29,14,gold).Text=v[3]
+ end
+ for i=1,8 do
+  local b=button(mindPanel,0,30+(i-1)*33,940,31,"",13,blue,ink,function()
+   local row=lastAudit and lastAudit.liveMinds and lastAudit.liveMinds[i]
+   if row then focusId=row.id;drawAudit(lastAudit) end
+  end)
+  liveRows[i]={b,short(b,12,0,170,31,14,ink),short(b,187,0,158,31,14,ink),short(b,349,0,194,31,13,sage),short(b,550,0,380,31,13,ink)}
+ end
+ local detail=short(mindPanel,12,298,916,29,16,gold)
+ local supply=short(mindPanel,12,327,916,25,14,sage)
+ local events={}
+ for i=1,4 do events[i]=short(mindPanel,12,354+(i-1)*28,916,28,14,i==1 and ink or sage) end
+ local function showMind(d)
+  local focus=d.liveMinds[1]
+  for i,r in ipairs(d.liveMinds) do if r.id==focusId then focus=r end end
+  focusId=focus and focus.id
+  status.Text="Select a resident to follow their decisions.   Gold marks recent activity.     /     World tick "..d.tick
+  runner.Text="Local Qwen  /  "..d.runner
+  for i,c in ipairs(liveRows) do
+   local r=d.liveMinds[i]
+   c[1].Visible=r~=nil
+   if r then
+    c[1].BackgroundColor3=r==focus and rgb(52,94,86) or (i%2==0 and rgb(25,49,50) or rgb(19,39,41))
+    c[2].Text=r.name;c[3].Text=r.task;c[4].Text=r.focus;c[5].Text=r.latest
+    c[5].TextColor3=r.stamp>=0 and d.tick-r.stamp<=6 and gold or ink
+   end
+  end
+  detail.Text=focus and (focus.name.."    /    "..focus.detail) or "No residents here yet"
+  supply.Text=focus and focus.needs or ""
+  for i,e in ipairs(events) do e.Text=focus and focus.lines[i] or "" end
+ end
  drawAudit=function(d)
   local localView=viewMode=="Minds"
   local health=viewMode=="Health"
+  local show=localView and d.liveMinds~=nil
+  mindPanel.Visible=show
+  for _,element in ipairs({disk,boot,legend,evidence}) do element.Visible=not show end
+  verifyButton.Visible=not show and not direct
   prevPage.Visible=not health;nextPage.Visible=not health;info.Visible=not health
   for i=0,8 do
-   cells[i][1].Parent.Visible=not health
+   cells[i][1].Parent.Visible=not health and not show
    healthRows[i][1].Visible=health
   end
   page=d.page;info.Text=page.." / "..d.pages
+  if show then showMind(d);return end
   runner.Text="Qwen "..d.runner.."    /    "..d.failed.." invalid or failed    /    "..d.discarded.." stale or declined"
   status.Text=d.total.." living NPCs     •     "..d.actions.." Qwen choices     /     "..d.started.." started     /     "..d.observed.." with results     /     "..d.letters.." board letters"
   local headings={"Resident","Current / last","Qwen choice • trace","Review / entry","Result","Letter"}
@@ -947,7 +995,7 @@ local function lobby(remote)
    hallElapsed=hallElapsed+(dt or 0)
    if hallElapsed>8 then hallElapsed=0;check() end
   else hallElapsed=0 end
-  if audit.Visible then elapsed=elapsed+(dt or 0);if elapsed>=2 then elapsed=0;refresh() end end
+  if audit.Visible then elapsed=elapsed+(dt or 0);if elapsed>=(viewMode=="Minds" and .8 or 2) then elapsed=0;refresh() end end
  end)
  local function sync()
   local shown=workspace:GetAttribute("HKTitle")==true

@@ -363265,9 +363265,9 @@ local observeItems={
  {"FreeObserver","Fly & inspect [V]\nClick a person or place"},
  {"World","World overview\nVillages and wildlife"},
  {"Chronicle","Event history\nRead or revisit a scene"},
- {"Councils","Councils\nDecisions and herds"},
+ {"Councils","Councils\nRead votes and reports"},
  {"Plans","Village plans\nBrowse projects"},
- {"Audit","World audit\nCheck world records"},
+ {"Audit","Minds\nWatch residents decide"},
  {"Journal","Journal [M]\nNotes and guides"},
  {"Guide","Controls [H]\nLearn the keys"}
 }
@@ -363299,7 +363299,7 @@ local menuTips={
  Chronicle={"Chronicle","Read the full chronological event log, meetings, speeches, and resident decisions."},
  Councils={"Councils","View active councils, herd counts, and community deliberations."},
  Plans={"Village Plans [B]","Browse or order homes, workshops, and covered lodge fixtures."},
- Audit={"World Audit","Open the Minds, Qwen, and Health audit panel to inspect AI decisions and save state."},
+ Audit={"Resident minds","Select a resident to follow their choices, work sites and results. Health shows saves."},
  Journal={"Journal [M]","Open your personal records, settlement standing, market, and callings."},
  Guide={"Controls [H]","View keyboard, mouse, and camera shortcuts."},
  FieldBook={"Field Book [N]","Open your personal field notes, discoveries, and crafting knowledge."},
@@ -364529,10 +364529,11 @@ local function lobby(remote)
  local build=rect(title,0,0,676,480,bg,14)
  build.Visible=false;build.Active=true;build.AnchorPoint=Vector2.new(.5,.5);build.Position=UDim2.fromScale(.5,.5)
  local bs=Instance.new("UIScale");bs.Parent=build
- tab(-84,"Audit",function()
+ local mindButton=tab(-84,"Audit",function()
   build.Visible=false;audit.Visible=not audit.Visible
   if audit.Visible then refresh() end
  end)
+ mindButton.Text="Minds"
  local blue=rgb(41,68,72)
  local function plans()
   if workspace:GetAttribute("HKTitle") then return end
@@ -365092,7 +365093,7 @@ local function lobby(remote)
  local lastAudit
  local drawAudit
  local auditTabTips={
-  Minds="Shows each resident's current task, decision confidence, wins/trials, and last observed result.",
+  Minds="Select a resident to see their current work, supplies, alternatives and recent results.",
   Qwen="Shows live local Qwen tutor decisions, traces, and signed board letters per resident.",
   Health="Shows world tick, save state, readback timing, wildlife counts, and visual/asset health."
  }
@@ -365161,15 +365162,62 @@ local function lobby(remote)
   lastAudit=d
   drawAudit(d)
  end)
+ local focusId
+ local mindPanel=rect(audit,14,76,940,476,bg,8)
+ mindPanel.Visible=false
+ local liveRows={}
+ local function short(parent,x,y,w,h,n,color)
+  local a=caption(parent,x,y,w,h,"",n,color)
+  a.TextWrapped=false;a.TextTruncate=Enum.TextTruncate.AtEnd
+  return a
+ end
+ for _,v in ipairs({{12,172,"Resident"},{187,158,"Doing now"},{349,194,"Focus"},{550,380,"Latest activity"}}) do
+  short(mindPanel,v[1],0,v[2],29,14,gold).Text=v[3]
+ end
+ for i=1,8 do
+  local b=button(mindPanel,0,30+(i-1)*33,940,31,"",13,blue,ink,function()
+   local row=lastAudit and lastAudit.liveMinds and lastAudit.liveMinds[i]
+   if row then focusId=row.id;drawAudit(lastAudit) end
+  end)
+  liveRows[i]={b,short(b,12,0,170,31,14,ink),short(b,187,0,158,31,14,ink),short(b,349,0,194,31,13,sage),short(b,550,0,380,31,13,ink)}
+ end
+ local detail=short(mindPanel,12,298,916,29,16,gold)
+ local supply=short(mindPanel,12,327,916,25,14,sage)
+ local events={}
+ for i=1,4 do events[i]=short(mindPanel,12,354+(i-1)*28,916,28,14,i==1 and ink or sage) end
+ local function showMind(d)
+  local focus=d.liveMinds[1]
+  for i,r in ipairs(d.liveMinds) do if r.id==focusId then focus=r end end
+  focusId=focus and focus.id
+  status.Text="Select a resident to follow their decisions.   Gold marks recent activity.     /     World tick "..d.tick
+  runner.Text="Local Qwen  /  "..d.runner
+  for i,c in ipairs(liveRows) do
+   local r=d.liveMinds[i]
+   c[1].Visible=r~=nil
+   if r then
+    c[1].BackgroundColor3=r==focus and rgb(52,94,86) or (i%2==0 and rgb(25,49,50) or rgb(19,39,41))
+    c[2].Text=r.name;c[3].Text=r.task;c[4].Text=r.focus;c[5].Text=r.latest
+    c[5].TextColor3=r.stamp>=0 and d.tick-r.stamp<=6 and gold or ink
+   end
+  end
+  detail.Text=focus and (focus.name.."    /    "..focus.detail) or "No residents here yet"
+  supply.Text=focus and focus.needs or ""
+  for i,e in ipairs(events) do e.Text=focus and focus.lines[i] or "" end
+ end
  drawAudit=function(d)
   local localView=viewMode=="Minds"
   local health=viewMode=="Health"
+  local show=localView and d.liveMinds~=nil
+  mindPanel.Visible=show
+  for _,element in ipairs({disk,boot,legend,evidence}) do element.Visible=not show end
+  verifyButton.Visible=not show and not direct
   prevPage.Visible=not health;nextPage.Visible=not health;info.Visible=not health
   for i=0,8 do
-   cells[i][1].Parent.Visible=not health
+   cells[i][1].Parent.Visible=not health and not show
    healthRows[i][1].Visible=health
   end
   page=d.page;info.Text=page.." / "..d.pages
+  if show then showMind(d);return end
   runner.Text="Qwen "..d.runner.."    /    "..d.failed.." invalid or failed    /    "..d.discarded.." stale or declined"
   status.Text=d.total.." living NPCs     •     "..d.actions.." Qwen choices     /     "..d.started.." started     /     "..d.observed.." with results     /     "..d.letters.." board letters"
   local headings={"Resident","Current / last","Qwen choice • trace","Review / entry","Result","Letter"}
@@ -365226,7 +365274,7 @@ local function lobby(remote)
    hallElapsed=hallElapsed+(dt or 0)
    if hallElapsed>8 then hallElapsed=0;check() end
   else hallElapsed=0 end
-  if audit.Visible then elapsed=elapsed+(dt or 0);if elapsed>=2 then elapsed=0;refresh() end end
+  if audit.Visible then elapsed=elapsed+(dt or 0);if elapsed>=(viewMode=="Minds" and .8 or 2) then elapsed=0;refresh() end end
  end)
  local function sync()
   local shown=workspace:GetAttribute("HKTitle")==true
@@ -392072,6 +392120,7 @@ function HKDiag.decision(person, reason, desires, roll, total)
  local influences={reason=reason,needs=person.needs and {hunger=person.needs.hunger,energy=person.needs.energy,warmth=person.needs.warmth} or nil,knowledge=person.craftKnowledge and true or false}
  person.observedDecision={tick=simTick,selected=person.task and person.task.type or "none",reason=reason,provenance={source=source,influences=influences,selectedAction=person.task and person.task.type or "none",consequence=nil}}
  person.decisionProvenance=person.observedDecision.provenance
+ HKDiag.genesis.resident.decision(person,person.observedDecision.selected,desires,simTick)
  WorldMemory.recordDecision(person,person.observedDecision)
  if not HKDiag.enabled then return end
 	local candidates = {}
@@ -410272,6 +410321,7 @@ function Survival.placementKey(kind,pos,rotation)
  return kind..":"..string.format("%.2f:%.2f:%.2f:%d",pos.X,pos.Y,pos.Z,rotation or 0)
 end
 function Survival.rememberPlacementFailure(p,c,reason,scope)
+ if c then HKDiag.genesis.resident.site(p,c,simTick,"Blocked ("..tostring(reason)..")") end
  local root=p.model and p.model.PrimaryPart
  if not p.sparkState or not root or (root.Position-c.position).Magnitude>32 then return end
  local state=p:sparkState(); local rows=state.placementFailures or {}; state.placementFailures=rows
@@ -410313,6 +410363,7 @@ function Survival.placementApproach(p,t,action,groundY)
  HKDiag.genesis.shadowCall("activity",p,t,simTick,"placement_approach")
  if p.task~=t or t.action~=action or not Survival.helpAutonomous(p) or p.isChild or action.kind~="place" then return false,"Placement no longer active" end
  local c={type=action.type,position=action.position,rotationY=action.rotationY or 0}
+ HKDiag.genesis.resident.site(p,c,simTick,"Checking")
  if Survival.placementContact(p,c) then Survival.routeStop(p); return true end
  local now=p.model.PrimaryPart.Position; local radius=Survival.bodyRadius(p); local rev=Construction.geometryRevision()
  local a=t.placementApproach
@@ -413150,6 +413201,7 @@ local function pickTask(person)
  else
   HKDiag.genesis.reflect(person,desires,simTick)
   HKDiag.genesis.applyContext(person,desires,currentWeather,simTick)
+  HKDiag.genesis.resident.planDay(person,desires,simTick,pool,not HKDiag.supplyShed and Survival.cwSettlement(person)=="founding")
   HKDiag.genesis.resident.bias(person,desires,simTick)
   if modelReview then Survival.count("genesisFreshResponseReview") end
   local modelOK,exactChoice,proposal=pcall(HKDiag.genesis.advice,person,desires,simTick,HKDiag.creatorBoard,currentWeather,true)
@@ -413936,6 +413988,8 @@ function Survival.socialTopic(p,respondingTo,listener)
  -- Speak from the person's own recorded circumstances, not the global world state.
  local spark=p.spark or {}; local history=spark.conversationTopics or {}
  local topics={}
+ local request=HKDiag.genesis.resident.request(p,simTick)
+ if request then table.insert(topics,request) end
  for _,r in ipairs(spark.stationAccounts or {}) do
   if listener and r.hops<2 and simTick-r.tick<160 and not table.find(r.chain,listener.identityKey) then
    local what=r.busy and "had to wait at the " or "got a turn straight away at the "
@@ -414046,6 +414100,7 @@ function Survival.socialRespond(p,t)
  for _,rel in ipairs({ar,br}) do rel.bond=math.min(100,(rel.bond or 0)+(Config.NPC_CHAT_BOND_GAIN or .3)); rel.lastConversationTick=simTick end
  if ak=="station" then Survival.stationAccount(p,nil,ae.busy,a,ae) end
  if bk=="station" then Survival.stationAccount(a,nil,be.busy,p,be) end
+ HKDiag.genesis.resident.exchange(a,p,simTick,ak=="supplyRequest" and ae,bk=="supplyRequest" and be)
  a:addChat(simTick,p:fullName(),bm); p:addChat(simTick,a:fullName(),am)
  local pos=a.model.PrimaryPart.Position
  WorldMemory.storeMemoryUnit({tick=simTick,type="social_conversation",category=(a.gatheringRecent and p.gatheringRecent and Survival.gatheringConversation(a,p)) and "meeting" or "social",actor=a:fullName(),actorIdentity=a.identityKey,subject=p:fullName(),description="Reciprocal conversation with "..p:fullName(),success=true,position={x=pos.X,y=pos.Y,z=pos.Z},metadata={otherName=p:fullName(),otherIdentity=p.identityKey,said=am,reply=bm,attempt=o.id,topicKind=ak,replyKind=bk,topicEvidence=ae,replyEvidence=be,outcome="Both chose to converse; no agreement or learning implied"}})
@@ -419110,13 +419165,21 @@ function Survival.geometryObservation(actor,rec,tick,previous)
  Survival.count("physicalGeometryObserved")
  return true
 end
-Construction.onPaidPlacement=Survival.placementObservation
+Construction.onPaidPlacement=function(actor,rec,cost,before)
+ local result=Survival.placementObservation(actor,rec,cost,before)
+ HKDiag.genesis.resident.site(actor,rec,simTick,"Placed")
+ return result
+end
 Construction.onAuthorizePlacementDebit=function(actor,cost,kind)
  if Survival.furnitureSpendAllowed(actor,cost,kind,"place",simTick) then return true end
  Survival.count("furniturePaymentProtected")
  return false,"Materials committed to selected furniture project"
 end
-Construction.onWorkCompleted=Survival.geometryObservation
+Construction.onWorkCompleted=function(actor,rec,tick,previous)
+ local result=Survival.geometryObservation(actor,rec,tick,previous)
+ HKDiag.genesis.resident.site(actor,rec,simTick,"Completed")
+ return result
+end
 Construction.onCompleted=function(rec)
  -- Cosmetic grass repaint can issue dozens of voxel writes in one completion.
  -- Keep actual paid geometry and all other terrain work; omit this cosmetic burst.
@@ -444138,7 +444201,7 @@ local turnAt=setmetatable({},{__mode="k"})
 
 function B.audit(roster,page,tick)
  local a={type="worldAudit",tick=tick,rows={},total=0,actions=0,started=0,observed=0,letters=0}
- a.minds={}
+ a.minds={};a.liveMinds={}
  a.guidance=B.resident and B.resident.adviceCounts or nil
  a.runner=B.stats.activeKind and (tostring(B.stats.activeKind).."  "..math.floor(os.clock()-(B.stats.activeSince or os.clock())).."s") or "idle"
  if game:GetService("Workspace"):GetAttribute("HeelKawnGenesisModel")==false then a.runner="disabled" end
@@ -444160,7 +444223,7 @@ function B.audit(roster,page,tick)
  for i=(a.page-1)*8+1,math.min(a.page*8,a.total) do
   local p=living[i];local r=answered[p.identityKey] or {}
   local choice=p.task and p.task.type or p.observedDecision and p.observedDecision.selected or p.soul and p.soul.mode or "idle"
-  if B.resident then table.insert(a.minds,B.resident.audit(p,choice)) end
+  if B.resident then table.insert(a.minds,B.resident.audit(p,choice));table.insert(a.liveMinds,B.resident.view(p,choice,tick)) end
   local req=advisory[p]
   a.rows[#a.rows+1]={tostring(p.identityKey or p.name),tostring(choice),r.action or (req and req.pending and "requesting" or req and req.missed and "no valid reply" or "waiting"),r.entry or r.review or "–",r.outcome or "–",r.letter or "–"}
  end
@@ -447596,7 +447659,7 @@ function D.commit(p,option,id,options,tick)
   local job=D.steward.job(4,tick,"tradeSalt")
   if job and (not job.partner or job.partner==dest) then r.trip.orderTrace=job.trace end
  end
- if b and b.resident then b.resident.begin(p,r.trip,t.type,dest,tick,t.genesisExact and t.genesisExact.entered) end
+ if b and b.resident then b.resident.decision(p,t.type,options,tick);b.resident.begin(p,r.trip,t.type,dest,tick,t.genesisExact and t.genesisExact.entered) end
  K.start(p,option,tick)
  return true
 end
@@ -450144,11 +450207,159 @@ function M.markInterest(p,t,choice)
  end
 end
 
+-- Session observations never persist as proof or grant authority to perform work.
+local live=setmetatable({},{__mode="k"})
+local titles={supplyShed="Build stockpile",deliver="Deliver goods",sowBerry="Plant berries",plantTree="Plant tree",forage="Pick berries",chop="Cut timber",mine="Mine stone",roam="Explore",sanctuaryTrade="Visit market",recoverVegetationDrop="Collect drops",excavateVoxel="Dig quarry",socialVisit="Visit neighbor",socialRespond="Respond",shelter="Build shelter"}
+local function label(k)
+ local s=tostring(k or "idle")
+ return titles[s] or (s:gsub("_"," "):gsub("(%l)(%u)","%1 %2"):gsub("^%l",string.upper))
+end
+local function state(p)
+ local r=live[p]
+ if not r or r.owner~=p.identityKey or r.body~=p.model or r.control~=p.controlEpoch then
+  r={owner=p.identityKey,body=p.model,control=p.controlEpoch,events={}}
+  live[p]=r
+ end
+ return r
+end
+local function log(p,tick,line)
+ local r=state(p)
+ if r.events[1] and r.events[1].text==line and tick-r.events[1].tick<8 then return end
+ table.insert(r.events,1,{text=line,tick=tick})
+ if #r.events>6 then table.remove(r.events) end
+end
+local function place(pos)
+ if typeof(pos)~="Vector3" then return "" end
+ return string.format(" at %d, %d",math.round(pos.X),math.round(pos.Z))
+end
+function M.site(p,c,tick,phase)
+ if not p or p.isPlayer or not p.identityKey then return end
+ local r=state(p)
+ local line=phase.." "..label(c.type)..place(c.position)
+ if r.site~=line or tick-(r.siteTick or 0)>80 then
+  r.site=line;r.siteTick=tick
+  log(p,tick,line)
+ end
+end
+local supply={wood="chop",stone="mine",berries="forage"}
+local function goal(p,tick,pool,founding)
+ local inv=p.inventory
+ local plan=p.spark and p.spark.productionAim
+ local cost,why
+ if plan and not plan.finished and plan.expires>tick then
+  cost=plan.cost;why=label(plan.kind or plan.item or "workshop")
+ end
+ if founding and (pool.wood or 0)<8 then
+  cost={wood=8};why="Stockpile"
+ end
+ local best,score
+ if cost then
+  for _,k in ipairs({"wood","stone","berries"}) do
+   local required=cost[k] or 0
+   local have=(inv[k] or 0)+(why=="Stockpile" and (pool.wood or 0) or 0)
+   if required>have and p:freeFor(k)>0 then
+    local gap=required-have
+    local value=gap/required
+    if not score or value>score then
+     score=value;best={action=supply[k],title=why.." needs "..gap.." "..k}
+    end
+   end
+  end
+ end
+ if best then return best end
+ if founding then return {action="supplyShed",title="Build shared storage"} end
+ local f=p.spark and p.spark.forestry
+ if f and (f.replant or 0)>0 and (inv.treeSeeds or 0)>0 then
+  return {action="plantTree",title="Replace cut trees"}
+ end
+ if (pool.food or 0)<12 then
+  return {action=(inv.berrySeeds or 0)>0 and "sowBerry" or "forage",title="Food reserve low"}
+ end
+end
+function M.planDay(p,options,tick,pool,founding)
+ if p.isChild or p.isPlayer or not p.identityKey then return end
+ local r=state(p)
+ r.goal=nil
+ if p.needs.energy<.4 or p.needs.hunger<.5 or p.needs.warmth<.32 then return end
+ local g=goal(p,tick,pool,founding)
+ local hint=r.tip
+ if hint and tick-hint.tick>180 then r.tip=nil;hint=nil end
+ local history=memory(p).actions
+ for _,o in ipairs(options) do
+  if (o.weight or 0)<=0 then continue end
+  local same=g and o.type==g.action
+  local prior=history[key(o.type,o.destination,o)]
+  if prior and prior.streak>=2 and tick-prior.tick<80 then continue end
+  if same then
+   r.goal=g
+   o.weight*=1.9
+  end
+  if hint and o.type==hint.action and not same then o.weight*=1.25 end
+ end
+ if r.goal then r.goal.tick=tick end
+end
+function M.decision(p,choice,options,tick)
+ if not p or p.isPlayer or not p.identityKey or not choice then return end
+ local r=state(p)
+ local other,top=nil,0
+ for _,o in ipairs(options or {}) do
+  if o.type~=choice and (o.weight or 0)>top then other=o.type;top=o.weight end
+ end
+ r.other=other;r.choice=choice;r.choiceTick=tick
+ local g=r.goal
+ local why=g and g.tick==tick and choice==g.action and g.title
+ log(p,tick,"Chose "..label(choice)..(why and " / "..why or "")..(other and " / also considered "..label(other) or ""))
+end
+function M.request(p,tick)
+ local g=state(p).goal
+ if not g or tick-g.tick>140 then return end
+ return {kind="supplyRequest",priority=1,message=g.title.." / "..label(g.action),evidence=g}
+end
+function M.exchange(a,b,tick,fromA,fromB)
+ local function tell(p,q,offered)
+  local r=state(p);local g=r.goal
+  if not g or offered~=g or tick-g.tick>140 or not g.action then return end
+  local msg=(p.name or "Neighbor").." / "..g.title
+  state(q).tip={action=g.action,tick=tick,message=msg}
+  log(q,tick,"Heard "..msg)
+  log(p,tick,"Shared with "..q.name.." / "..g.title)
+ end
+ tell(a,b,fromA);tell(b,a,fromB)
+end
+function M.brief(p,tick)
+ local r=state(p);local notes={}
+ for _,e in ipairs(r.events) do
+  if tick-e.tick<=500 and #notes<3 then table.insert(notes,{age=tick-e.tick,event=e.text}) end
+ end
+ return notes
+end
+function M.view(p,choice,tick)
+ local r=state(p);local n=p.needs or {};local inv=p.inventory or {}
+ local t=p.task or {};local a=type(t.action)=="table" and t.action or {}
+ local pos=a.position or t.target
+ local dest=a.type or t.counter or t.item
+ local g=r.goal
+ local goalText=g and tick-g.tick<150 and g.title or ""
+ local taskName=p.soul and p.soul.trip and p.soul.trip.kind or t.type or (p.soul and p.soul.mode) or "idle"
+ local latest=r.events[1]
+ local lines={}
+ for _,e in ipairs(r.events) do
+  if #lines<4 then table.insert(lines,"t"..e.tick.."   "..e.text) end
+ end
+ local food=math.round(100*(n.hunger or 0))
+ local energy=math.round(100*(n.energy or 0))
+ local focus=dest and label(dest) or (goalText~="" and goalText or (food<40 and "Hungry" or energy<35 and "Tired" or ""))
+ return {id=tostring(p.identityKey),name=p.fullName and p:fullName() or p.name,task=label(taskName),focus=focus,
+  detail=(dest and label(dest) or label(taskName))..place(pos).."   /   "..(goalText~="" and goalText or "No active supply goal"),
+  needs=p.soul and string.format("Fullness %d%%    Energy %d%%    Food cargo %d    Salt %d",food,energy,p.soul.cargo or 0,p.soul.salt or 0) or string.format("Fullness %d%%    Energy %d%%    Wood %d    Stone %d    Berries %d    Meals %d",food,energy,inv.wood or 0,inv.stone or 0,inv.berries or 0,inv.food or 0),
+  latest=latest and latest.text or "Waiting for activity",stamp=latest and latest.tick or -1,lines=lines}
+end
 function M.begin(p,t,action,dest,tick,exact)
  if not p or p.isPlayer or not t or not p.identityKey or not action then return end
  local old=pending[p]
  if old and old.task==t then return end
  local m=memory(p);local k=key(action,dest,t);local a=m.actions[k]
+ log(p,tick,(exact and "Qwen choice started / " or "Started / ")..label(action)..place(t.target))
  m.entered=m.entered+1
  local estimate=math.floor(100*((a and a.rate) or .5)+.5)
  pending[p]={task=t,action=action,owner=p.identityKey,k=k,teacher=exact==true,epoch=p.controlEpoch or 0,bodyEpoch=p.bodyEpoch or 0,body=p.model}
@@ -450181,6 +450392,7 @@ function M.finish(p,t,action,ok,tick)
   a.teacher=.65*a.teacher+(ok and .35 or -.35)
   m.teacherLast=q.k..(ok and " succeeded" or " failed")
  end
+ log(p,tick,(ok and "Succeeded / " or "Missed / ")..label(action).." / "..a.count.." measured attempts")
  m.lastAction=q.k;m.lastOK=ok;m.lastTick=tick
  m.last=(ok and "OK " or "Miss ")..q.k.." t"..tick
  m.area=family[action]
