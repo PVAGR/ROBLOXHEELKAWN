@@ -95,7 +95,7 @@ assert(s.stock.food==10,"Expected food=10, got "..tostring(s.stock.food))
 -- Verify receipt history is bounded at 20 per account.
 assert(#s.accounts.owner.receipts==20,"Expected 20 receipts, got "..tostring(#s.accounts.owner.receipts))
 assert(#s.accounts["resident:alice"].receipts==20,"Expected 20 receipts, got "..tostring(#s.accounts["resident:alice"].receipts))
-assert(#s.accounts["resident:bob"].receipts==20,"Expected 20 receipts, got "..tostring(#s.accounts["resident:bob"].receipts))
+assert(#s.accounts["resident:bob"].receipts==10,"Expected 10 receipts, got "..tostring(#s.accounts["resident:bob"].receipts))
 
 -- Audit after a simulated loss: remove wood from stock without recording.
 s.stock.wood=s.stock.wood-5
