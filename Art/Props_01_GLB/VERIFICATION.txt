@@ -1,0 +1,58 @@
+[
+  {
+    "asset": "HK_TradeCrate",
+    "file": "HK_TradeCrate.glb",
+    "dimensions_m": [
+      1.474,
+      1.23,
+      0.954
+    ],
+    "triangles": 1584,
+    "editable_meshes": 36,
+    "pivot": "ground center (lantern bottom center)",
+    "collision": "simple box or cylinder; lantern noncolliding when hung",
+    "status": "prototype; native import and creator approval pending"
+  },
+  {
+    "asset": "HK_OakBarrel",
+    "file": "HK_OakBarrel.glb",
+    "dimensions_m": [
+      1.0,
+      1.0,
+      1.05
+    ],
+    "triangles": 1072,
+    "editable_meshes": 24,
+    "pivot": "ground center (lantern bottom center)",
+    "collision": "simple box or cylinder; lantern noncolliding when hung",
+    "status": "prototype; native import and creator approval pending"
+  },
+  {
+    "asset": "HK_TravelChest",
+    "file": "HK_TravelChest.glb",
+    "dimensions_m": [
+      1.39,
+      0.994,
+      0.854
+    ],
+    "triangles": 2020,
+    "editable_meshes": 46,
+    "pivot": "ground center (lantern bottom center)",
+    "collision": "simple box or cylinder; lantern noncolliding when hung",
+    "status": "prototype; native import and creator approval pending"
+  },
+  {
+    "asset": "HK_AmberLantern",
+    "file": "HK_AmberLantern.glb",
+    "dimensions_m": [
+      0.46,
+      0.46,
+      1.017
+    ],
+    "triangles": 1232,
+    "editable_meshes": 29,
+    "pivot": "ground center (lantern bottom center)",
+    "collision": "simple box or cylinder; lantern noncolliding when hung",
+    "status": "prototype; native import and creator approval pending"
+  }
+]

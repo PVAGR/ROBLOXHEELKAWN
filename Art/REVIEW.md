@@ -111,3 +111,13 @@ Limitations: this is a Blender proposal, not a native Roblox import; no leaf can
 **Status:** HK373 remains **provisional interim**. **No further procedural art iteration is authorized.** The in-engine Greatwood composition and the Blender master v01 proposal are not approved for production replacement, upload or import. No World Tree geometry, material, canopy, root or site change is authorized under this review; future art work requires a new explicit creator directive.
 
 This review is recorded as documentation only. No asset was uploaded, no asset was imported into Roblox Studio, and no live presentation, save, terrain or canon was modified by recording it.
+
+## 2027-01-02 Pending review - Props Batch 01 GLB prototypes (Art/Props_01_GLB/) and Roblox part-model rebuilds (Art/Props_01/, Art/Assets_HK047/, Art/Items_20/)
+
+**Reviewer: Richard Torres, Creator. Status: PENDING - not approved.**
+
+**Subject:** Props Batch 01 (trade crate, oak barrel, travel chest, amber lantern) GLB prototypes with manifest, verification log and generator (Art/Props_01_GLB/), plus the matching Roblox part-model rebuilds (HeelKawn_Props_01.rbxmx, HeelKawn_Assets.rbxmx, HeelKawn_Items_20.rbxmx) from Build 0.47 / bundle attachments.
+
+**Verified so far (offline only):** GLBs exported/reimported programmatically with matching triangle counts (VERIFICATION.txt); Roblox part models built and stored as .rbxmx with previews; four git bundles verified and applied to the local checkout (Build 0.47, origin/main 8a523c9).
+
+**Not verified:** native Blender/Roblox Studio appearance, scale vs. current avatar, collision, gameplay wiring. Not approved for production replacement. Do not wire into gameplay or place in the permanent world until Richard explicitly approves after inspection.

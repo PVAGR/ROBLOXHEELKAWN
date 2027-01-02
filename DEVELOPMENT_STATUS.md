@@ -634,3 +634,9 @@ The launcher-managed disposable world was restored natively through the permanen
 - LightingStyle Realistic / Technology Future; sharper shadows, lower daytime ambient, deeper haze.
 - Less saturated grade and vegetation; clearer, calmer water; duplicate sun rays and bloom muted.
 - Offline verified only. Native Studio look and performance are untested.
+
+## Build 0.47 bundle integration - Props Batch 01 GLB prototypes (2027-01-02, offline/local verification only; native playtest not performed)
+
+- Local main fast-forwarded 87f8097 -> 8a523c9 (Build 0.47). The four bundle attachments are now present in the working tree and on origin/main: files.zip -> 662191b (original resident/item part models + preview); files2.zip -> 66c6597 (four residents + eight item models, preview_more); files3.zip -> 05100bf (Props Batch 01 rebuilt as Roblox part models, HeelKawn_Props_01.rbxmx); files4.zip -> c9c2966 (20 item prototypes rebuilt as Roblox part models, HeelKawn_Items_20.rbxmx). Bundles verified via `git bundle verify` (prerequisite cc2bb31 now present); all bundle heads are ancestors of current main, so no bundle re-application was needed. Build 0.47 stays the active build number; no gameplay promotion.
+- Added the Props Batch 01 GLB prototypes (trade crate, oak barrel, travel chest, amber lantern) to Art/Props_01_GLB/ (5 GLBs + manifest + verification log + generator + review README) as pending-review material. Explicitly NOT wired into gameplay.
+- Pending Richard Torres visual review of all three art sets (Assets_HK047, Props_01, Items_20, GLB prototypes). No native Blender/Studio import or gameplay integration was performed. Not verified: scale vs. current avatar, collision, native placement, gameplay effect.
