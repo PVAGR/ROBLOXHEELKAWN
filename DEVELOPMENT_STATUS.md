@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.35
+
+When surface stone runs out residents consider visible cliff faces and existing open cuts. They travel to a supported stand, recheck reach and clear terrain, and change tools for exposed material. Observed stone below soil influences future digging. Inspector shows recovered layers and player previews name the material. Open cuts remain limited to safe reach, without autonomous shaft descent. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.34
 
 Reviewed the five recorded Studio Edit suites and kept the outstanding world checks open. Aligned the release metadata, README and build number. All source scripts compiled offline. No active world was changed. Release integrity only. Gameplay review remains with Richard.
