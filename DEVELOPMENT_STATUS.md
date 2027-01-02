@@ -1,5 +1,14 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.28
+
+Enhanced client atmospheric and lighting realism in `HeelKawnDreamVeil.luau` while preserving Amarith's DreamVeil, Suryael/Chandrael, sea fog, and night readability:
+- Added dynamic `Clouds` on `Workspace.Terrain` (`HeelKawnClouds`) blending cover, density, and color across `clear`, `rain`, `storm`, `fog`, `day`, `moonFill`, and `dreamBlend`.
+- Added golden-hour scattering (`golden` curve) driving `Atmosphere.Offset`, `Atmosphere.Decay`, `Atmosphere.Haze`, `Atmosphere.Glare`, and `Lighting.ColorShift_Top`.
+- Added restrained physical post-processing: `HeelKawnSunRays` (`SunRaysEffect`), `HeelKawnNaturalBloom` (`BloomEffect` with high threshold `1.35`), and `HeelKawnNaturalDOF` (`DepthOfFieldEffect` softening distant silhouettes, reduced in Observer mode).
+
+Offline verification: `REBUILD_CURRENT.py` -> `PROMOTE_CANDIDATE.py` -> `launch_unified.py --check` and offline Python suites. Native Studio Playtesting remains unverified.
+
 ## HeelKawn Build 0.27
 
 Extended the autonomous resident closed learning and play loop in `HeelKawnWorld.luau`:
