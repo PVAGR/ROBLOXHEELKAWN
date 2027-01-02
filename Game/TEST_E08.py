@@ -1,4 +1,13 @@
-"""Run with python TEST_E08.py <path to luau>."""
+"""Run with python TEST_E08.py <path to luau>.
+
+Executes Game/Complete_Embedded_Source/ServerStorage/HeelKawn/SanctuaryTrade.luau
+under a Luau runtime and verifies the E08 full production cycle:
+harvest -> cook -> purchase -> consume -> renewed demand.
+
+Requires a Luau interpreter (e.g. Roblox Studio). Lua 5.1 cannot run this
+because SanctuaryTrade.luau uses Luau-specific features (-=, +=, table.clone,
+math.clamp, continue).
+"""
 import subprocess
 import sys
 import tempfile
@@ -15,7 +24,7 @@ if not config_src.rstrip().endswith("return Config"):
 prelude = "local Vector3,CFrame,Color3,Enum={},{},{},{KeyCode={}}\n"
 config_chunk = "local Config=(function()\n" + config_src + "\nend)()\n"
 trade_open = "local Trade=(function()\n"
-trade_close_tests = """
+tests = """
 end)()
 local tick=0
 local api={
@@ -60,7 +69,7 @@ assert(p.inventory.food==1,"expected 1 food, got "..tostring(p.inventory.food))
 assert(s.accounts.owner.credit==2,"expected 2 credit left, got "..tostring(s.accounts.owner.credit))
 assert(s.stock.food==5,"expected 5 food left, got "..tostring(s.stock.food))
 
--- 3. Consumption: eat at Cookhouse, verify hunger restored (satiety rises).
+-- 3. Consumption: eat at Cookhouse, verify satiety (hunger) rises.
 local ate,line=act("Cookhouse")
 assert(ate and line=="Ate a hot meal","eat failed: "..tostring(line))
 assert(p.needs.hunger>0.2,"expected hunger to rise above 0.2, got "..tostring(p.needs.hunger))
@@ -89,7 +98,10 @@ print("E08 full production cycle passed: harvest->cook->purchase->consume->renew
 """
 
 if __name__ == "__main__":
+    if len(sys.argv) < 2:
+        print("Usage: python TEST_E08.py <path to luau>")
+        sys.exit(1)
     with tempfile.TemporaryDirectory() as folder:
         test = Path(folder) / "e08.luau"
-        test.write_text(prelude + config_chunk + trade_open + trade_src + trade_close_tests, encoding="utf8")
+        test.write_text(prelude + config_chunk + trade_open + trade_src + tests, encoding="utf8")
         subprocess.run([sys.argv[1], str(test)], check=True)
