@@ -32040,12 +32040,36 @@ playerActionEvent.OnServerEvent:Connect(function(player, action, ...)
      return
     end
     if action=="worldAudit" and playerPeople[player] and #Players:GetPlayers()==1 then
-     local page=...
+     local page,follow=...
      if type(page)~="number" or page%1~=0 or os.clock()<(HKDiag.nextAudit or 0) then return end
+     if not playerPeople[player].observerMode or type(follow)~="string" or #follow>160 then follow=nil end
      HKDiag.nextAudit=os.clock()+.18
      local roster=table.clone(people)
      for _,p in ipairs(HKDiag.deep.people or {}) do roster[#roster+1]=p end
+     local watching
+     if follow then
+      local index=0
+      for _,p in ipairs(roster) do
+       if p.alive and not p.isPlayer then
+        index+=1
+        if p.identityKey==follow then watching=p;page=math.ceil(index/8);break end
+       end
+      end
+     end
      local data=HKDiag.genesis.audit(roster,page,simTick)
+     if follow and not watching then data.watchMissing=follow end
+     if watching then
+      data.watching=follow
+      data.subject=watching.model
+      local a=watching.task and watching.task.action
+      if type(a)=="table" and a.kind=="place" and typeof(a.position)=="Vector3" then
+       local def=Construction.getComponentType(a.type)
+       if def then
+        data.plannedSize=def.size
+        data.plannedFrame=CFrame.new(a.position)*CFrame.Angles(0,math.rad(a.rotationY or 0),0)
+       end
+      end
+     end
      data.parts=Construction.count()
      local wild=HKDiag.wildlifeSnapshot
      if wild then data.fauna={deer=wild.deer,wolves=wild.wolves,births=wild.births,deaths=wild.deaths} end

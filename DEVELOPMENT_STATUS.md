@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.43
+
+Select a resident in Minds and choose Watch in world. A small live card tracks that identity across roster pages. A client-side highlight and a non-interactive preview show the resident and their intended placement while that action is active. Exit with X or return to Roster. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.42
 
 Qwen receives bounded recent activity for decisions and council turns. Duplicate contributions trigger the existing retry path. Local fallback records priorities, counts, proposed work and a completion check without scripted dialogue. Minds records votes and decisions. Council Minutes includes the chair report and its source. Release integrity only. Gameplay review remains with Richard.

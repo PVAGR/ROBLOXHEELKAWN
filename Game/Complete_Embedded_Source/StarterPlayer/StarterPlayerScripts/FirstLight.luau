@@ -232,10 +232,11 @@ local function lobby(remote)
  audit.AnchorPoint=Vector2.new(.5,.5);audit.Position=UDim2.fromScale(.5,.52);audit.Visible=false;audit.Active=true
  local zoom=Instance.new("UIScale");zoom.Parent=audit
  local page=1
+ local watchMind={id=nil}
  local function refresh()
   local v=surface.AbsoluteSize
   zoom.Scale=math.clamp(math.min((v.X-24)/968,(v.Y-100)/560),.1,1.15)
-  remote:FireServer("worldAudit",page)
+  remote:FireServer("worldAudit",page,watchMind.id)
  end
  local function tab(x,txt,fn)
   local b=button(bar,x,5,78,32,txt,14,rgb(48,80,80),ink,fn)
@@ -884,11 +885,78 @@ local function lobby(remote)
    toast.Name="ImpactNotice";task.delay(2.5,function() toast:Destroy() end);return
   end
   if d.type=="planResult" then msg.Text=d.message;return end
-  if d.type~="worldAudit" or not audit.Visible then return end
+  if d.type~="worldAudit" then return end
+  if watchMind.id then
+   if d.watchMissing==watchMind.id then watchMind.stop() else watchMind.update(d) end
+   return
+  end
+  if not audit.Visible then return end
   lastAudit=d
   drawAudit(d)
  end)
  local focusId
+ do
+  local card=rect(title,18,170,346,156,bg,12)
+  local scale=Instance.new("UIScale");scale.Parent=card
+  card.Visible=false
+  local person=caption(card,13,6,214,32,"",15,gold)
+  local activity=caption(card,13,42,321,42,"",14,ink)
+  local note=caption(card,13,85,321,57,"",13,sage)
+  local ghost,highlight
+  for _,text in ipairs({person,activity,note}) do text.TextTruncate=Enum.TextTruncate.AtEnd end
+  local function clear()
+   if ghost then ghost:Destroy();ghost=nil end
+   if highlight then highlight:Destroy();highlight=nil end
+  end
+  function watchMind.stop()
+   watchMind.id=nil;card.Visible=false;clear()
+  end
+  function watchMind.update(d)
+   if not watchMind.id then return end
+   if not pl:GetAttribute("HeelKawnObserverMode") or workspace:GetAttribute("HKTitle") then watchMind.stop();return end
+   if not title.Enabled then clear();return end
+   if d.watching~=watchMind.id then return end
+   if not workspace.CurrentCamera then clear();return end
+   if (ghost and not ghost.Parent) or (highlight and not highlight.Parent) then clear() end
+   local row
+   for _,v in ipairs(d.liveMinds or {}) do if v.id==watchMind.id then row=v;break end end
+   if not row then watchMind.stop();return end
+   page=d.page
+   scale.Scale=math.clamp(math.min(surface.AbsoluteSize.X/590,surface.AbsoluteSize.Y/520),.55,1)
+   person.Text=row.name
+   activity.Text=string.sub(row.detail,1,#row.task)==row.task and row.detail or (row.task.."   /   "..row.detail)
+   note.Text=row.lines[1] or row.latest
+   if d.subject and d.subject.Parent then
+    if not highlight then
+     highlight=Instance.new("Highlight");highlight.FillTransparency=.9;highlight.OutlineColor=gold
+     highlight.DepthMode=Enum.HighlightDepthMode.Occluded;highlight.Parent=workspace.CurrentCamera
+    end
+    highlight.Adornee=d.subject
+   elseif highlight then highlight:Destroy();highlight=nil end
+   if d.plannedFrame and d.plannedSize then
+    if not ghost then
+     ghost=Instance.new("Part");ghost.Name="Resident placement preview"
+     ghost.Anchored=true;ghost.CanCollide=false;ghost.CanTouch=false;ghost.CanQuery=false
+     ghost.CastShadow=false;ghost.Transparency=.82;ghost.Color=sage;ghost.Material=Enum.Material.Neon
+     local outline=Instance.new("SelectionBox");outline.Color3=sage;outline.LineThickness=.045
+     outline.Adornee=ghost;outline.Parent=ghost
+    end
+    ghost.Size=d.plannedSize;ghost.CFrame=d.plannedFrame;ghost.Parent=workspace.CurrentCamera
+   elseif ghost then ghost:Destroy();ghost=nil end
+  end
+  button(card,231,8,64,28,"Roster",13,blue,ink,function()watchMind.stop();audit.Visible=true;refresh()end)
+  button(card,301,8,34,28,"X",14,blue,ink,watchMind.stop)
+  watchMind.pin=button(audit,807,44,137,27,"Watch in world",13,gold,bg,function()
+   if not focusId or not pl:GetAttribute("HeelKawnObserverMode") then return end
+   watchMind.id=focusId;person.Text="Finding resident";activity.Text="";note.Text=""
+   audit.Visible=false;card.Visible=true;refresh()
+  end)
+  watchMind.pin.Visible=false
+  audit:GetPropertyChangedSignal("Visible"):Connect(function() if audit.Visible then watchMind.stop() end end)
+  title:GetPropertyChangedSignal("Enabled"):Connect(clear)
+  pl:GetAttributeChangedSignal("HeelKawnObserverMode"):Connect(watchMind.stop)
+  workspace:GetAttributeChangedSignal("HKTitle"):Connect(watchMind.stop)
+ end
  local mindPanel=rect(audit,14,76,940,476,bg,8)
  mindPanel.Visible=false
  local liveRows={}
@@ -935,6 +1003,7 @@ local function lobby(remote)
   local health=viewMode=="Health"
   local show=localView and d.liveMinds~=nil
   mindPanel.Visible=show
+  watchMind.pin.Visible=show and #d.liveMinds>0 and pl:GetAttribute("HeelKawnObserverMode")==true
   for _,element in ipairs({disk,boot,legend,evidence}) do element.Visible=not show end
   verifyButton.Visible=not show and not direct
   prevPage.Visible=not health;nextPage.Visible=not health;info.Visible=not health
@@ -1000,7 +1069,7 @@ local function lobby(remote)
    hallElapsed=hallElapsed+(dt or 0)
    if hallElapsed>8 then hallElapsed=0;check() end
   else hallElapsed=0 end
-  if audit.Visible then elapsed=elapsed+(dt or 0);if elapsed>=(viewMode=="Minds" and .8 or 2) then elapsed=0;refresh() end end
+  if audit.Visible or (watchMind.id and title.Enabled) then elapsed=elapsed+(dt or 0);if elapsed>=(viewMode=="Minds" and .8 or 2) then elapsed=0;refresh() end end
  end)
  local function sync()
   local shown=workspace:GetAttribute("HKTitle")==true
