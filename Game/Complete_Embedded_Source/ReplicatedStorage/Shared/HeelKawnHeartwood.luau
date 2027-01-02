@@ -61,7 +61,7 @@ local function span(m,base,h,a,i,draw)
    for _,y in ipairs({5.7,8.3}) do piece(m,"Collar",post*F(0,y,0),V(1.8,.35,1.8),brass,Enum.Material.Metal) end
   end
  else
-  piece(m,"Walk",f*F(0,-.62,0),V(20,1.24,len+1.5))
+  piece(m,"Walk",f*F(0,-.75,0),V(20,1.5,len+1.5))
  end
  for side=-1,1,2 do
   if side==1 or not flat then
@@ -188,7 +188,7 @@ function H.start()
   local inside=(inChamber or following) and d.Y>30 and d.Y<h+34
   if active~=inside then
    active=inside
-   for _,p in ipairs(parts) do p.LocalTransparencyModifier=inside and 0.35 or 0 end
+   for _,p in ipairs(parts) do p.LocalTransparencyModifier=inside and 1 or 0 end
   end
   local near=(d.Magnitude<315 and d.Y<88) or inside
   local function section(key,show,make)
@@ -225,7 +225,7 @@ function H.start()
   end)
   for block=0,47 do
    local y=H.point(base,h,a,block*12+6).Y-base.Y
-   section("flight"..block,(d.Magnitude<315 and math.abs(d.Y-y)<200) or inside,function(m)
+   section("flight"..block,near and ((inside and math.abs(d.Y-y)<200) or (not inside and y<95)),function(m)
     for i=block*12,block*12+11 do span(m,base,h,a,i,true) end
    end)
   end
