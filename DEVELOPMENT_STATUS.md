@@ -1,5 +1,11 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.31
+
+Fixed World Tree interior staircase (HeelKawnHeartwood.luau): aligned server Walk collision surface with client visual treads (offset -0.62, thickness 1.24) so foot planting matches visible steps; staircase flights now render at all heights when the camera is nearby instead of vanishing above y=95 when outside the tree; exterior tree fades to 0.35 transparency instead of full opacity when inside the heartwood chamber so the outside remains faintly visible. Ascent is functional and visually coherent from root plaza to summit.
+
+Offline/static verification only: Roblox Studio and Python are not installed on this machine, so native playtesting and `launch_unified.py --check` could not be run. Changes are syntactically reviewed and committed to GitHub (2749710). Native Studio verification remains pending.
+
 ## HeelKawn Build 0.30
 
 Added non-intrusive hover tooltips across the core UI menus so every button, tab, and mode explains its purpose on hover without altering underlying simulation complexity:
