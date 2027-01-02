@@ -532,7 +532,7 @@ local function step(b,s,tick,brain,weather)
    minutes.status=m.people[m.index].name.." • retry "..m.retries.."/3 • "..data
    h.live="Qwen retry "..m.retries.." / 3";t.latest=minutes.status;run.quote=minutes.status
   elseif k=="start" then
-   minutes.letter=nil;minutes.posted=nil;minutes.priority=nil;minutes.project=nil;minutes.ballot=nil
+   minutes.summary=nil;minutes.letter=nil;minutes.posted=nil;minutes.priority=nil;minutes.project=nil;minutes.ballot=nil
    m.challenge=work.challenge;minutes.switch=m.why;minutes.id=m.id;minutes.ended=nil;minutes.speakers={};minutes.status="Session opened"
    for _,a in ipairs(m.people) do table.insert(minutes.speakers,{name=a.name,identity=a.identity,seat=a.q.slot,home=a.home}) end
    j.phase="talk";h.live=m.people[1].name.." chairs"
@@ -571,6 +571,10 @@ local function step(b,s,tick,brain,weather)
     end
    end
    row.project=x;minutes.project=x
+   minutes.summary={body=row.text,author=row.author,source=row.origin or "Qwen"}
+   if planner and planner.councilNote and x then
+    for _,a in ipairs(run.people) do planner.councilNote(a.person,tick,row.priority,x.work) end
+   end
    if planner and planner.choice then
     local topic,roll=planner.choice(m)
     local decision={priority=topic,votes=roll[topic],total=#m.turns,source=row.origin or "Qwen",by=work.chair}

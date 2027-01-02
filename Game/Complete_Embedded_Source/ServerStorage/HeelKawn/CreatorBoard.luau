@@ -466,6 +466,10 @@ function B.meetingStep(s,attendees,tick,brain,weather,valid,emit)
  m.queuedSince=nil
  -- Build first so a malformed observation cannot leave the model reservation locked.
  local a=m.people[m.index];local snapshot=B.snapshot(a.person,tick,{})
+ if mind and mind.brief then
+  snapshot.perspective=snapshot.perspective or {}
+  snapshot.perspective.recentActivity=mind.brief(a.person,tick)
+ end
  if B.council and B.council.brief then snapshot.publicWorks=B.council.brief(a.person,tick,true) end
  if m.protocol and mind and mind.options and snapshot.publicWorks then
   snapshot.publicWorks.summit=m.village=="concord"

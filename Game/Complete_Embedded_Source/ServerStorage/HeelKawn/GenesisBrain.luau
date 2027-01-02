@@ -982,6 +982,10 @@ function B.advice(p,options,tick,board,weather,plannerOffers)
  local registry,offers=exactOffer(options,p,tick,candidatesNow);if not registry then demand[p]=nil;return nil end
  local candidates,seen={},{};for _,o in ipairs(offers) do if not seen[o.action] then seen[o.action]=true;candidates[#candidates+1]={action=o.action,priority=o.priority} end end
  local payload=board.snapshot(p,tick,{});if board.council and board.council.brief then payload.publicWorks=board.council.brief(p,tick,false) end;payload.worldSession=B.session();payload.actionReceipts=B.receipts(p);payload.candidates=candidates;payload.weather=weather
+ if B.resident and B.resident.brief then
+  payload.perspective=payload.perspective or {}
+  payload.perspective.recentActivity=B.resident.brief(p,tick)
+ end
  payload.exactOptions=offers;payload.exactScope=registry.scope;payload.exactExpires=registry.expires
  if not B.reserve('action') then return nil end
  row={identity=p.identityKey,epoch=epoch,bodyEpoch=bodyEpoch,body=p.model,signature=sig,needs={hunger=p.needs.hunger,energy=p.needs.energy,warmth=p.needs.warmth},weather=weather,tick=tick,started=now,pending=true,registry=registry,offers=offers};advisory[p]=row

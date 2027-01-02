@@ -353,6 +353,11 @@ local function lobby(remote)
    table.insert(lines,b.votes.." of "..b.total.." put "..issue.." first.    ·    Chair’s letter    "..b.source)
    table.insert(lines,m.project.where.."    ·    "..m.project.work)
   end
+  if m.summary then
+   local source=m.summary.source=="Qwen" and "Qwen report" or "Local vote record"
+   table.insert(lines,"\n"..source.."   /   "..tostring(m.summary.author or "Chair"))
+   table.insert(lines,m.summary.body.."\n")
+  end
   if shown.progress then table.insert(lines,shown.progress) end
   local test=shown.trial
   if test and test.work then
@@ -400,7 +405,7 @@ local function lobby(remote)
    local a=r.reply
    local place=({"The Fork","Emberfell","Lapis Ford","Hall of Salt"})[r.home]
    local label=(details and r.name or familiar(r.name))..(place and ("    ·    "..place) or "")
-   local source=a and (a.origin or "Qwen")
+   local source=a and (a.origin=="Resident" and "Local ballot" or a.origin or "Qwen")
    table.insert(lines,label.."    ·    "..(source or (shown.travel and shown.travel[k]) or "Waiting to speak"))
    if a and details then table.insert(lines,"Seat "..(r.seat or k).."    "..a.priority.."    tick "..a.tick.."    "..tostring(a.traceId)) end
    if a then
@@ -412,7 +417,7 @@ local function lobby(remote)
    table.insert(lines,"BEFORE RESTART   /   earlier discussion, excluded from the new vote")
    for _,r in ipairs(m.interrupted) do table.insert(lines,r.name.."    /    "..r.text) end
   end
-  if m.letter then table.insert(lines,details and ("Signed   •   "..m.priority.."   /   "..m.letter) or "The chair signed the letter. Open board to read it.") end
+  if m.letter and (details or not m.summary) then table.insert(lines,details and ("Signed   •   "..m.priority.."   /   "..m.letter) or "The chair signed the letter. Open board to read it.") end
   if m.id and not m.ended then table.insert(lines,"The chair signs at the board after the last speaker.") end
   local n=0;for _,l in ipairs(lines) do n=n+1+math.floor(#l/67)+(l:find("\n") and 1 or 0) end
   local height=math.max(310,n*21+18)

@@ -364632,6 +364632,11 @@ local function lobby(remote)
    table.insert(lines,b.votes.." of "..b.total.." put "..issue.." first.    ·    Chair’s letter    "..b.source)
    table.insert(lines,m.project.where.."    ·    "..m.project.work)
   end
+  if m.summary then
+   local source=m.summary.source=="Qwen" and "Qwen report" or "Local vote record"
+   table.insert(lines,"\n"..source.."   /   "..tostring(m.summary.author or "Chair"))
+   table.insert(lines,m.summary.body.."\n")
+  end
   if shown.progress then table.insert(lines,shown.progress) end
   local test=shown.trial
   if test and test.work then
@@ -364679,7 +364684,7 @@ local function lobby(remote)
    local a=r.reply
    local place=({"The Fork","Emberfell","Lapis Ford","Hall of Salt"})[r.home]
    local label=(details and r.name or familiar(r.name))..(place and ("    ·    "..place) or "")
-   local source=a and (a.origin or "Qwen")
+   local source=a and (a.origin=="Resident" and "Local ballot" or a.origin or "Qwen")
    table.insert(lines,label.."    ·    "..(source or (shown.travel and shown.travel[k]) or "Waiting to speak"))
    if a and details then table.insert(lines,"Seat "..(r.seat or k).."    "..a.priority.."    tick "..a.tick.."    "..tostring(a.traceId)) end
    if a then
@@ -364691,7 +364696,7 @@ local function lobby(remote)
    table.insert(lines,"BEFORE RESTART   /   earlier discussion, excluded from the new vote")
    for _,r in ipairs(m.interrupted) do table.insert(lines,r.name.."    /    "..r.text) end
   end
-  if m.letter then table.insert(lines,details and ("Signed   •   "..m.priority.."   /   "..m.letter) or "The chair signed the letter. Open board to read it.") end
+  if m.letter and (details or not m.summary) then table.insert(lines,details and ("Signed   •   "..m.priority.."   /   "..m.letter) or "The chair signed the letter. Open board to read it.") end
   if m.id and not m.ended then table.insert(lines,"The chair signs at the board after the last speaker.") end
   local n=0;for _,l in ipairs(lines) do n=n+1+math.floor(#l/67)+(l:find("\n") and 1 or 0) end
   local height=math.max(310,n*21+18)
@@ -444638,6 +444643,10 @@ function B.advice(p,options,tick,board,weather,plannerOffers)
  local registry,offers=exactOffer(options,p,tick,candidatesNow);if not registry then demand[p]=nil;return nil end
  local candidates,seen={},{};for _,o in ipairs(offers) do if not seen[o.action] then seen[o.action]=true;candidates[#candidates+1]={action=o.action,priority=o.priority} end end
  local payload=board.snapshot(p,tick,{});if board.council and board.council.brief then payload.publicWorks=board.council.brief(p,tick,false) end;payload.worldSession=B.session();payload.actionReceipts=B.receipts(p);payload.candidates=candidates;payload.weather=weather
+ if B.resident and B.resident.brief then
+  payload.perspective=payload.perspective or {}
+  payload.perspective.recentActivity=B.resident.brief(p,tick)
+ end
  payload.exactOptions=offers;payload.exactScope=registry.scope;payload.exactExpires=registry.expires
  if not B.reserve('action') then return nil end
  row={identity=p.identityKey,epoch=epoch,bodyEpoch=bodyEpoch,body=p.model,signature=sig,needs={hunger=p.needs.hunger,energy=p.needs.energy,warmth=p.needs.warmth},weather=weather,tick=tick,started=now,pending=true,registry=registry,offers=offers};advisory[p]=row
@@ -445146,6 +445155,10 @@ function B.meetingStep(s,attendees,tick,brain,weather,valid,emit)
  m.queuedSince=nil
  -- Build first so a malformed observation cannot leave the model reservation locked.
  local a=m.people[m.index];local snapshot=B.snapshot(a.person,tick,{})
+ if mind and mind.brief then
+  snapshot.perspective=snapshot.perspective or {}
+  snapshot.perspective.recentActivity=mind.brief(a.person,tick)
+ end
  if B.council and B.council.brief then snapshot.publicWorks=B.council.brief(a.person,tick,true) end
  if m.protocol and mind and mind.options and snapshot.publicWorks then
   snapshot.publicWorks.summit=m.village=="concord"
@@ -449373,7 +449386,7 @@ local function step(b,s,tick,brain,weather)
    minutes.status=m.people[m.index].name.." • retry "..m.retries.."/3 • "..data
    h.live="Qwen retry "..m.retries.." / 3";t.latest=minutes.status;run.quote=minutes.status
   elseif k=="start" then
-   minutes.letter=nil;minutes.posted=nil;minutes.priority=nil;minutes.project=nil;minutes.ballot=nil
+   minutes.summary=nil;minutes.letter=nil;minutes.posted=nil;minutes.priority=nil;minutes.project=nil;minutes.ballot=nil
    m.challenge=work.challenge;minutes.switch=m.why;minutes.id=m.id;minutes.ended=nil;minutes.speakers={};minutes.status="Session opened"
    for _,a in ipairs(m.people) do table.insert(minutes.speakers,{name=a.name,identity=a.identity,seat=a.q.slot,home=a.home}) end
    j.phase="talk";h.live=m.people[1].name.." chairs"
@@ -449412,6 +449425,10 @@ local function step(b,s,tick,brain,weather)
     end
    end
    row.project=x;minutes.project=x
+   minutes.summary={body=row.text,author=row.author,source=row.origin or "Qwen"}
+   if planner and planner.councilNote and x then
+    for _,a in ipairs(run.people) do planner.councilNote(a.person,tick,row.priority,x.work) end
+   end
    if planner and planner.choice then
     local topic,roll=planner.choice(m)
     local decision={priority=topic,votes=roll[topic],total=#m.turns,source=row.origin or "Qwen",by=work.chair}
@@ -450538,37 +450555,7 @@ local function evidence(m,j)
 end
 -- A delegate can support a neighbour's proposal. The working notes keep the
 -- place and the action with that proposal even if support crosses a border.
-local help={
- depot={"Keep the horses clear of the through road.","Bring timber out to the gate.","I'd give the keeper a roof before the rains."},
- hearth={"Keep a path between the fire and the door.","How much stone is left after building?","Save a place for the pickers when they return."},
- press={"Keep two berries back for the journey home.","Who has enough fruit to run the mill?","Check the pantry before we start."},
- inspectBench={"I'll count what is left before we cut more timber.","Can the keeper get to the bench?","We should check the roof while we're there."},
- experiment={"Count the fruit before trying the press.","I would try a timber frame before risking good stone.","Will a heavier weight split the beam?"},
- well={"Who can spare two stones for the first course?","A timber frame should keep the mouth from caving in.","Save a full bucket for the driest bed."},
- mill={"Do we have three sound timbers for the next lift?","Leave a clear approach for the fruit pickers.","I'd keep the first pressing for our own tables."},
- packTrade={"Leave enough at home to see us through the journey.","Will the other keeper still have the goods when the horses arrive?","Let’s wait for the packs to come back before we promise another load."},
- supplies={"What could we spare from our own packs?","I'd keep a little back for repairs.","See the goods to the gate before calling for the horses."},
- restoreBench={"Check the floor before carrying a bench in.","Leave the path to the door open.","Save four pieces of wood for the new bench."},
- bundle={"One length of wood, one stone. The smith can put those together at the bench.","If a roof gives way in the rain, we'll be glad to have the kit ready.","Leave the kit where the next person through the workshop door can find it."},
- House={"Has anyone walked the ground in front of the door? That's where I'd start.","Give the builder room to work. The doorway needs a clear approach.","A bed under a dry roof is worth more than another plot marked in the mud."},
- garden_bed={"A bed takes two lengths of wood. We can worry about the seed once it's in place.","Leave a path wide enough to carry the harvest back.","Put the first bed within walking distance of the houses."},
- sown={"I'd check the soil before spending seed.","Save a little seed. We may need to sow again.","Let's see one row take root before we clear another."},
- reaped={"Leave room for three berries in the basket.","Pick the ripe fruit first and leave the green berries on the bush.","Keep the seed from that crop for the next planting."},
- tradeSalt={"Find out who wants salt before anyone sets out.","Bring the food all the way back to the Hall.","A long journey is worth it if the food makes it home."},
- settleHome={"Let's walk the passage with the new tenant.","Find the owner before sending a family into an empty chamber.","I'd settle the move before cutting into the rock again."},
- raiseHome={"Leave the chambers promised to other families alone.","The mason needs salt blocks to start.","I'd ask who still needs a room before we cut the next doorway."},
- repair={"Look at the damage first so we know how much to carry.","Use what we have put aside before cutting fresh timber.","Make sure the builders can reach the break."},
- Workshop={"Leave the front open so people can carry timber in.","A roof over the bench would give us somewhere to work through the rain.","I'd build close to the houses so a broken tool needn't cost a long walk."},
- openSchool={"Let the young learn close to home.","Make space for the children before we carve more chambers.","I'd like the apprentices to have a room of their own."},
- quarrySalt={"Send someone who can bring the blocks all the way back.","The mason can use a fresh cut of salt.","Keep the next load for the Hall."},
- repairTool={"Inspect the edge before we change the haft.","Mend the tools we have before making another.","A good handle is worth saving."},
- tendGarden={"Bring that food home before taking on another journey.","Choose a terrace that's ready for picking.","I'd check the pantry again when the pickers get home."},
- plantTerrace={"Choose a place the pickers can reach.","Carve the bed close to the Hall.","Let's see what grows there before cutting the next terrace."}
-}
-for key,r in pairs(industry) do
- help[key]={r.tip,"Can we leave enough in store for the next house?","Let's see the finished work before we order any more."}
- family[key]="Works"
-end
+for key in pairs(industry) do family[key]="Works" end
 -- A proposal describes a job, not just its broad category. The chair and the
 -- model receive the same roll, with no ability to rewrite another speaker.
 local function subject(n) return n=="Hall of Salt" and "the Hall of Salt" or n end
@@ -450620,73 +450607,17 @@ local function lineFor(p,m,b)
   score[k]=w
  end
  local k=best(score,area and score[area] and area or "Fields")
- local own=choices[k];local x=own;local here=x.where
- local address=last and first(last.name) or ""
- local phrase="";local style=((d.votes or 0)+m.index)%3
- local past=b.review
- local why=context(x,b)
- local placeName=subject(here)
- local spoken=0
- local earlier,earlierName
- for j,u in ipairs(m.turns) do
-  local idea=m.ideas and m.ideas[j]
-  if idea and idea.action==x.action and idea.home==x.home then earlier=idea;earlierName=first(u.name);break end
- end
- for _,idea in ipairs(m.ideas or {}) do if prior and prior.action==idea.action and prior.home==idea.home then spoken=spoken+1 end end
- local ask=({"Let's "..x.work..".","I'd like us to "..x.work..".","Could we "..x.work.."?"})[style+1]
- if not last then
-  local place=m.village=="concord" and ({("A word from "..placeName..". "),("I came from "..placeName.." to ask for help. "),("Back in "..placeName..", here’s what concerns me. ")})[style+1] or ""
-  if past and past.object then
-   if past.action==x.action and not past.met then
-    place="We didn't finish "..past.object.." in "..placeName..". "
-    why=({bundle="Could someone check the way to the bench?",House="I'd walk the approach this time.",sown="Do we have seed and good soil?",reaped="Has the fruit ripened yet?"})[x.action] or why
-   elseif past.met then place="We saw "..past.object.." through in "..placeName..". " end
-  end
-  if b.lastLoss and b.lastLoss~=d.lossHeard and type(b.lastLoss)=="string" then
-   place=b.lastLoss.." ";d.lossHeard=b.lastLoss
-  elseif b.discovery and x.action=="mill" then place="We have a new way of pressing fruit. " end
-  if m.challenge then place="Richard asked us to think again. " end
-  phrase=place..why.." "..ask
- elseif not prior then
-  -- A model spoke last. Respond to its actual words without guessing its work order.
-  phrase=address..", you said “"..quote(last).."” "..why.." "..ask
- elseif prior.action==x.action and prior.home==x.home then
-  x=prior
-  local tip=help[x.action][(spoken-1)%3+1]
-  local goods=p.inventory or {}
-  if x.action=="bundle" and spoken==1 and (goods.wood or 0)>0 and (goods.stone or 0)>0 then
-   tip="I've got wood and stone with me. Is there room at the bench?"
-  elseif x.action=="House" and spoken==1 and (goods.wood or 0)>=16 then
-   tip="I have enough timber for a small house. We should walk the plot before we cut another tree."
-  elseif x.action=="sown" and spoken==1 and (goods.berrySeeds or 0)>0 then
-   tip="I've got berry seed in my pack. Which bed should we sow first?"
-  elseif x.action=="reaped" and spoken==1 and (b.ripe or 0)>0 then
-   tip="We've got ripe fruit already. Can we pick it before anyone clears another bed?"
-  end
-  phrase=({address..", I'm with you. ","A thought about "..x.object..". ",address..", can I add something? "})[style+1]..tip
- elseif prior.rank>=9 and score[k]<8 and own.action~=prior.action and spoken<2 and not m.challenge then
-  x=prior
-  phrase=address..", I can wait for "..own.object..". Let's see to "..prior.object.." in "..prior.where.." first."
- elseif prior.action==x.action then
-  local tip=help[x.action][(spoken+style)%3+1]
-  if prior.rank>=x.rank and spoken<2 then
-   x=prior
-   phrase=address..", "..here.." could use "..own.object.." too. "..(style==0 and "Let "..prior.where.." go first." or tip)
-  else
-   phrase="What about "..here..", "..address.."? "..why.." "..tip
-  end
- elseif earlier and earlierName~=address then
-  x=earlier
-  local tip=help[x.action][1+(style+#m.turns)%3]
-  phrase=address..", I hear you about "..prior.object..". I'd still start with "..earlierName.."'s idea for "..subject(x.where)..". "..tip
- elseif prior.kind==x.kind then
-  phrase=address..", I agree about "..matter[k]..". In "..placeName.." I'd start with "..x.object..". "..why
- else
-  local lead=({address..", I'd put "..x.object.." in "..placeName.." ahead of "..prior.object..". ",address..", could "..prior.object.." wait? ","Before we tackle "..prior.object..", hear me out about "..placeName..". "})[style+1]
-  phrase=lead..why..(style==0 and "" or (" "..ask))
- end
+ local x=choices[k]
+ -- In offline mode publish a ballot, never impersonate a speaking delegate.
+ -- An available neighbor's motion can attract support on its merits.
+ if prior and prior.kind==k and prior.rank>x.rank and prior.home~=x.home and m.village=="concord" then x=prior end
  m.ideas=m.ideas or {};m.ideas[m.index]=x
- return x.kind,phrase
+ local rows={x.where,label(k),x.work}
+ if last then table.insert(rows,(last.priority==k and "Same priority as " or "Alternative to ")..first(last.name)) end
+ if b.sharedFood then table.insert(rows,"Food recorded "..b.sharedFood) end
+ if b.housing and b.housing.unhoused then table.insert(rows,"Unhoused "..b.housing.unhoused) end
+ if b.review and b.review.count then table.insert(rows,"Earlier trial "..b.review.count.." steps") end
+ return x.kind,table.concat(rows," / ")
 end
 function M.plan(m,k)
  local selected;local counts={};local choices={}
@@ -450726,54 +450657,18 @@ function M.options(m,b)
 end
 local function report(m)
  local k,tally=M.choice(m)
- local x=M.plan(m,k);local count=tally[k];local total=#m.turns
- local verdict=count==total and "We all put "..matter[k].." first." or cap(num(count)).." of "..num(total).." put "..matter[k].." first."
- for _,c in ipairs(topics) do if c~=k and tally[c]==count then verdict=verdict..(m.turns[1].priority==k and " The deciding vote was mine." or " Our usual order settled the tie.");break end end
- local dissent=""
- for j,u in ipairs(m.turns) do
-  local y=m.ideas and m.ideas[j] or evidence(m,j)
-  if y.home~=x.home or y.action~=x.action then
-   if not (m.ideas and m.ideas[j]) then
-    dissent=u.priority~=k and ("\n\n"..first(u.name).." would have put "..matter[u.priority].." first.") or dissent
-   else
-    dissent="\n\n"..first(u.name).." spoke for "..y.object.." in "..y.where..". That will have to wait."
-   end
-   if u.priority~=k then break end
-  end
+ local x=M.plan(m,k)
+ local roll={}
+ for _,topic in ipairs(topics) do
+  if tally[topic]>0 then roll[#roll+1]=topic.." "..tally[topic] end
  end
- local outcome=x.action=="bundle" and "I'll look for the finished kit on the shelf. It takes a piece of timber and a stone." or ({
-  well="I'll send word once the lining, frame and windlass are in place.",
-  mill="When the sails turn, we can start pressing fruit for the store.",
-  packTrade="We’ll check the packs here when the horses come back.",
-  reaped="I’ll ask the picker to show us the fruit.",sown="We’ll look for a newly planted bed before asking for another.",
-  tendGarden="I’ll wait for the food to reach the Hall before I write again."
- })[x.action] or "I’ll send word once the work is done."
- if x.support<count and x.support>0 then
-  local names={}
-  for j,r in ipairs(m.turns) do
-   local idea=m.ideas and m.ideas[j]
-   if idea and idea.home==x.home and idea.action==x.action then names[#names+1]=first(r.name) end
-  end
-  if #names==2 then verdict=verdict.." "..names[1].." and "..names[2].." backed this particular job."
-  elseif #names==1 then verdict=verdict.." "..names[1].." suggested this job." end
+ local rows={"Council record / "..x.where,table.concat(roll,"   -   "),"Selected / "..x.work,
+  "Completion check / "..x.done}
+ if x.sponsor then table.insert(rows,"Proposed by "..x.sponsor) end
+ for _,turn in ipairs(m.turns) do
+  if turn.priority~=k then table.insert(rows,first(turn.name).." / "..turn.priority) end
  end
- local reason=x.reason
- if m.village=="concord" and x.home~=m.people[1].home then
-  reason=x.sponsor.." put it this way. “"..reason.."”"
-  for _,turn in ipairs(m.turns) do
-   if first(turn.name)==x.sponsor and not string.find(turn.text,x.reason,1,true) then reason="The proposal came from "..x.sponsor.."." end
-  end
- end
- local where=x.where=="Hall of Salt" and "the Hall of Salt" or x.where
- local lead="Richard, we've asked "..where.." to "..x.work..". "
- if m.village~="concord" then
-  lead="Richard, in "..where.." we've agreed to "..x.work..". "
- elseif x.support==total then
-  lead="Richard, we were of one mind today. We've asked "..where.." to "..x.work..". "
-  verdict=""
-  outcome=outcome..dissent;dissent=""
- end
- return k,lead..reason.."\n\n"..(verdict~="" and (verdict.." ") or "")..outcome..dissent
+ return k,table.concat(rows,"\n")
 end
 -- Carry a still-active investigation across repeated failed votes. Keep its
 -- trace stable for in-flight observers, while bounding the renewal window.
@@ -450789,12 +450684,17 @@ function M.reply(m,snapshot)
  local id="R-"..string.sub(game:GetService("HttpService"):GenerateGUID(false):gsub("-",""),-24)
  return {traceId=id,contextDigest="resident",write=true,model=M.name,quote=quote(m.turns[#m.turns]),priority=k,text=line,adviceTopic="learning"}
 end
+function M.councilNote(p,tick,kind,work)
+ log(p,tick,"Council / "..kind.." / "..work)
+end
 function M.heard(m,r)
  local d=memory(m.people[m.index].person);d.votes=d.votes+1;d.vote=r.priority
  local a=m.people[m.index];local b=m.books[m.index] or {}
  m.ideas=m.ideas or {}
  local x=m.ideas[m.index] or project(r.priority,b,a.home or (a.q and a.q.home) or 1)
  m.ideas[m.index]=x
+ local turn=m.turns[m.index]
+ if turn then log(a.person,turn.tick,"Voted / "..r.priority.." / "..x.work) end
  d.lastMotion=x.work;d.heard=m.turns[m.index-1] and m.turns[m.index-1].text or nil
 end
 function M.duration(x)

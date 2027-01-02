@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.42
+
+Qwen receives bounded recent activity for decisions and council turns. Duplicate contributions trigger the existing retry path. Local fallback records priorities, counts, proposed work and a completion check without scripted dialogue. Minds records votes and decisions. Council Minutes includes the chair report and its source. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.41
 
 Minds opens a selectable roster with recent choices, alternatives, measured outcomes, supply needs and building coordinates. A temporary work goal favors feasible steps toward missing materials, planting and storage. Heard requests can influence independently eligible work for 180 ticks. Direct controls, payment and reach checks remain in force. Release integrity only. Gameplay review remains with Richard.
