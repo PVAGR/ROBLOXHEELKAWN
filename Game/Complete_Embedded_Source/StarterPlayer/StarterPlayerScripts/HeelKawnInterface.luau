@@ -98,16 +98,68 @@ local observeItems={
  {"Journal","Journal [M]\nNotes and guides"},
  {"Guide","Controls [H]\nLearn the keys"}
 }
+local UIS=game:GetService("UserInputService")
+local tipCard=Instance.new("Frame");tipCard.BackgroundColor3=Color3.fromRGB(14,24,28);tipCard.BorderSizePixel=0;tipCard.Size=UDim2.fromOffset(250,54);tipCard.AutomaticSize=Enum.AutomaticSize.Y;tipCard.Visible=false;tipCard.Active=false;tipCard.ZIndex=95;tipCard.Parent=gui
+local tipCorner=Instance.new("UICorner");tipCorner.CornerRadius=UDim.new(0,7);tipCorner.Parent=tipCard
+local tipStroke=Instance.new("UIStroke");tipStroke.Thickness=1;tipStroke.Color=gold;tipStroke.Transparency=0.4;tipStroke.Parent=tipCard
+local tipPad=Instance.new("UIPadding");tipPad.PaddingLeft=UDim.new(0,8);tipPad.PaddingRight=UDim.new(0,8);tipPad.PaddingTop=UDim.new(0,6);tipPad.PaddingBottom=UDim.new(0,6);tipPad.Parent=tipCard
+local tipLayout=Instance.new("UIListLayout");tipLayout.Padding=UDim.new(0,2);tipLayout.SortOrder=Enum.SortOrder.LayoutOrder;tipLayout.Parent=tipCard
+local tipHead=Instance.new("TextLabel");tipHead.BackgroundTransparency=1;tipHead.Size=UDim2.new(1,0,0,16);tipHead.AutomaticSize=Enum.AutomaticSize.Y;tipHead.Font=Enum.Font.GothamBold;tipHead.TextSize=12;tipHead.TextColor3=gold;tipHead.TextXAlignment=Enum.TextXAlignment.Left;tipHead.TextWrapped=true;tipHead.ZIndex=96;tipHead.LayoutOrder=1;tipHead.Parent=tipCard
+local tipDesc=Instance.new("TextLabel");tipDesc.BackgroundTransparency=1;tipDesc.Size=UDim2.new(1,0,0,14);tipDesc.AutomaticSize=Enum.AutomaticSize.Y;tipDesc.Font=Enum.Font.Gotham;tipDesc.TextSize=11;tipDesc.TextColor3=ink;tipDesc.TextXAlignment=Enum.TextXAlignment.Left;tipDesc.TextWrapped=true;tipDesc.ZIndex=96;tipDesc.LayoutOrder=2;tipDesc.Parent=tipCard
+local tipOwner=nil
+local function placeMenuTip()
+ if not tipOwner or not tipCard.Visible then return end
+ local m=UIS:GetMouseLocation()
+ local v=gui.AbsoluteSize
+ local w=math.max(200,tipCard.AbsoluteSize.X)
+ local h=math.max(40,tipCard.AbsoluteSize.Y)
+ tipCard.Position=UDim2.fromOffset(math.clamp(m.X+12,6,math.max(6,v.X-w-6)),math.clamp(m.Y+16,6,math.max(6,v.Y-h-6)))
+end
+local function addMenuTip(el,title,body)
+ el.MouseEnter:Connect(function() tipOwner=el;tipHead.Text=title;tipDesc.Text=body;tipCard.Visible=true;placeMenuTip() end)
+ el.MouseMoved:Connect(function() if tipOwner==el then placeMenuTip() end end)
+ el.MouseLeave:Connect(function() if tipOwner==el then tipOwner=nil;tipCard.Visible=false end end)
+end
+local menuTips={
+ FreeObserver={"Free Camera [V]","Fly freely around the world and click any resident or building to inspect them."},
+ World={"World Overview","Browse World Tree landmarks, settlements, groups, people, history, and wildlife."},
+ Chronicle={"Chronicle","Read the full chronological event log, meetings, speeches, and resident decisions."},
+ Councils={"Councils","View active councils, herd counts, and community deliberations."},
+ Plans={"Village Plans [B]","Browse or order homes, workshops, and covered lodge fixtures."},
+ Audit={"World Audit","Open the Minds, Qwen, and Health audit panel to inspect AI decisions and save state."},
+ Journal={"Journal [M]","Open your personal records, settlement standing, market, and callings."},
+ Guide={"Controls [H]","View keyboard, mouse, and camera shortcuts."},
+ FieldBook={"Field Book [N]","Open your personal field notes, discoveries, and crafting knowledge."},
+ Inventory={"Inventory [I]","View carried materials, tools, seeds, and private Taur wallet."},
+ Craft={"Craft [C]","Craft tools and items from your carried materials."},
+ Build={"Village Plans [B]","Order homes, workshops, and lodge fixtures."},
+ Trade={"Trade [K]","View nearby trade offers and sanctuary stall prices."},
+ DeepRoad={"Peoples [F8]","Inspect known peoples, cultures, and distant settlements."},
+ RiverHall={"Three Fires [F7]","Open the Three Fires council and regional assembly panel."},
+ Inspector={"Inspector","Inspect the currently selected resident, animal, or building."},
+ CreatorBoard={"Creator's Board","Inspect Genesis AI model status and creator diagnostics."},
+ Creator={"Diagnostics","Open developer diagnostics and settlement reports."},
+ Companions={"Companions","View companions and attached animals."}
+}
 local buttons={}
 for _,v in ipairs(mainItems) do
  local key=v[1];buttons[key]=button(header,v[2],function() expanded=false;if resize then resize() end;nav:Fire(key) end)
+ local mt=menuTips[key]; if mt then addMenuTip(buttons[key],mt[1],mt[2]) end
 end
 for _,v in ipairs(observeItems) do
  local key=v[1]
- if not buttons[key] then buttons[key]=button(header,v[2],function()
-  expanded=false;resize();pg:SetAttribute("Observe"..key,os.clock())
- end) end
+ if not buttons[key] then
+  buttons[key]=button(header,v[2],function()
+   expanded=false;resize();pg:SetAttribute("Observe"..key,os.clock())
+  end)
+  local mt=menuTips[key]; if mt then addMenuTip(buttons[key],mt[1],mt[2]) end
+ end
 end
+addMenuTip(mode,"Play / Observe [F]","Switch between inhabiting your character and flying freely as an Observer.")
+addMenuTip(field,"Field Book [N]","Open your personal field notes, discoveries, and crafting knowledge.")
+addMenuTip(origins,"Origins","View your character's origin, ancestry, and starting conditions.")
+addMenuTip(menu,"Menu / Observer Tools","Expand or collapse the full menu of world tools and panels.")
+addMenuTip(settingsButton,"Settings","Adjust UI scale, camera, and display preferences.")
 player:GetAttributeChangedSignal("HeelKawnObserverMode"):Connect(function()
  expanded=false;if resize then resize() end
 end)

@@ -1,6 +1,7 @@
 -- HeelKawn Chronicle: existing bounded factual history, not a second ledger.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 local player = Players.LocalPlayer
 
 local gui = Instance.new("ScreenGui")
@@ -9,6 +10,36 @@ gui.ResetOnSpawn = false
 gui.IgnoreGuiInset=false
 gui.DisplayOrder=12
 gui.Parent = player:WaitForChild("PlayerGui")
+
+local tipBox = Instance.new("Frame")
+tipBox.BackgroundColor3 = Color3.fromRGB(14, 24, 28)
+tipBox.BorderSizePixel = 0
+tipBox.Size = UDim2.fromOffset(250, 56)
+tipBox.AutomaticSize = Enum.AutomaticSize.Y
+tipBox.Visible = false
+tipBox.Active = false
+tipBox.ZIndex = 90
+tipBox.Parent = gui
+local tipCorner = Instance.new("UICorner"); tipCorner.CornerRadius = UDim.new(0, 7); tipCorner.Parent = tipBox
+local tipStroke = Instance.new("UIStroke"); tipStroke.Thickness = 1; tipStroke.Color = Color3.fromRGB(255, 215, 130); tipStroke.Transparency = 0.4; tipStroke.Parent = tipBox
+local tipPad = Instance.new("UIPadding"); tipPad.PaddingLeft = UDim.new(0, 8); tipPad.PaddingRight = UDim.new(0, 8); tipPad.PaddingTop = UDim.new(0, 6); tipPad.PaddingBottom = UDim.new(0, 6); tipPad.Parent = tipBox
+local tipLayout = Instance.new("UIListLayout"); tipLayout.Padding = UDim.new(0, 2); tipLayout.SortOrder = Enum.SortOrder.LayoutOrder; tipLayout.Parent = tipBox
+local tipHead = Instance.new("TextLabel"); tipHead.BackgroundTransparency = 1; tipHead.Size = UDim2.new(1, 0, 0, 16); tipHead.AutomaticSize = Enum.AutomaticSize.Y; tipHead.Font = Enum.Font.GothamBold; tipHead.TextSize = 12; tipHead.TextColor3 = Color3.fromRGB(255, 215, 130); tipHead.TextXAlignment = Enum.TextXAlignment.Left; tipHead.TextWrapped = true; tipHead.ZIndex = 91; tipHead.LayoutOrder = 1; tipHead.Parent = tipBox
+local tipDesc = Instance.new("TextLabel"); tipDesc.BackgroundTransparency = 1; tipDesc.Size = UDim2.new(1, 0, 0, 14); tipDesc.AutomaticSize = Enum.AutomaticSize.Y; tipDesc.Font = Enum.Font.Gotham; tipDesc.TextSize = 11; tipDesc.TextColor3 = Color3.fromRGB(235, 235, 235); tipDesc.TextXAlignment = Enum.TextXAlignment.Left; tipDesc.TextWrapped = true; tipDesc.ZIndex = 91; tipDesc.LayoutOrder = 2; tipDesc.Parent = tipBox
+local tipTarget = nil
+local function positionTip()
+ if not tipTarget or not tipBox.Visible then return end
+ local m = UserInputService:GetMouseLocation()
+ local v = gui.AbsoluteSize
+ local w = math.max(200, tipBox.AbsoluteSize.X)
+ local h = math.max(40, tipBox.AbsoluteSize.Y)
+ tipBox.Position = UDim2.fromOffset(math.clamp(m.X + 12, 6, math.max(6, v.X - w - 6)), math.clamp(m.Y - 22, 6, math.max(6, v.Y - h - 6)))
+end
+local function attachTip(el, title, body)
+ el.MouseEnter:Connect(function() tipTarget = el; tipHead.Text = title; tipDesc.Text = body; tipBox.Visible = true; positionTip() end)
+ el.MouseMoved:Connect(function() if tipTarget == el then positionTip() end end)
+ el.MouseLeave:Connect(function() if tipTarget == el then tipTarget = nil; tipBox.Visible = false end end)
+end
 
 -- CHRONICLE button, bottom-left
 local btn = Instance.new("TextButton")
@@ -114,10 +145,15 @@ local function button(parent,text,x,y,w,h)
  local b=Instance.new("TextButton"); b.Text=text; b.Position=UDim2.fromOffset(x,y); b.Size=UDim2.fromOffset(w,h); b.BackgroundColor3=Color3.fromRGB(38,41,49); b.TextColor3=Color3.fromRGB(238,234,220); b.TextSize=13; b.Font=Enum.Font.Gotham; b.Parent=parent; return b
 end
 local mode=button(frame,"Raw log",490,2,84,26)
+attachTip(mode,"Raw Log / History","Toggle between the formatted event Chronicle and the raw server console log.")
 local latest=button(panel,"Latest",6,4,70,26); local older=button(panel,"Older",80,4,70,26)
+attachTip(latest,"Latest Events","Jump back to the most recent recorded events.")
+attachTip(older,"Older Events","Load the previous page of retained history.")
 local search=Instance.new("TextBox"); search.Position=UDim2.fromOffset(156,4); search.Size=UDim2.fromOffset(250,26); search.BackgroundColor3=Color3.fromRGB(34,36,43); search.TextColor3=Color3.fromRGB(240,240,240); search.PlaceholderText="Name, event or @15000 for tick"; search.Text=""; search.ClearTextOnFocus=false; search.TextSize=13; search.Parent=panel
 local find=button(panel,"Search",410,4,76,26)
+attachTip(find,"Search Chronicle","Filter by resident name, keyword, or @tick (e.g. @15000).")
 local records=button(panel,"Records",490,4,84,26); local recordsMode=false; local biographiesMode=false; local decisionsMode=false
+attachTip(records,"Cycle Record Mode","Cycles between Events, Archive Records, People Biographies, and Decisions.")
 local function historyMode() return decisionsMode and "decisionPage" or biographiesMode and "biographyPage" or recordsMode and "recordsPage" or "chroniclePage" end
 local list=Instance.new("ScrollingFrame"); list.Position=UDim2.fromOffset(6,67); list.Size=UDim2.new(1,-12,1,-225); list.BackgroundTransparency=1; list.ScrollBarThickness=6; list.CanvasSize=UDim2.new(); list.AutomaticCanvasSize=Enum.AutomaticSize.Y; list.Parent=panel
 local layout=Instance.new("UIListLayout"); layout.Padding=UDim.new(0,3); layout.SortOrder=Enum.SortOrder.LayoutOrder; layout.Parent=list
@@ -150,6 +186,10 @@ local placeButton=button(panel,"Recorded place",6,0,137,26);placeButton.Position
 local personButton=button(panel,"Current actor",149,0,136,26);personButton.Position=UDim2.new(0,149,1,-154)
 local otherButton=button(panel,"Other participant",291,0,140,26);otherButton.Position=UDim2.new(0,291,1,-154)
 local meetingButton=button(panel,"Related events",437,0,137,26);meetingButton.Position=UDim2.new(0,437,1,-154)
+attachTip(placeButton,"Recorded Place","Fly the Observer camera to where this event happened.")
+attachTip(personButton,"Current Actor","Fly the Observer camera to the main resident's current location.")
+attachTip(otherButton,"Other Participant","Fly the Observer camera to the other person involved in this event.")
+attachTip(meetingButton,"Related Events / Minutes","Show connected events with the same ID, or open Full Minutes for a meeting.")
 local function focusRecorded(r)
  if not r or not authorized() then return end
  local q=r.position;local event=player.PlayerGui:FindFirstChild("HeelKawnChronicleFocus")
@@ -311,8 +351,16 @@ records.Activated:Connect(function()
  selectedRow=nil;focusRequestId+=1;detail.Text="Select a retained record.";lastPage=nil
  for _,child in ipairs(list:GetChildren()) do if child:IsA("TextButton") then child:Destroy() end end;request(nil)
 end)
+local tabTips={
+ ["All events"]="Show all retained world events in chronological order.",
+ ["Meetings"]="Filter to council and village meetings. Select one to read Full Minutes.",
+ ["Speech"]="Filter to resident conversations, reports, and spoken exchanges.",
+ ["Decisions"]="Filter to resident choice reviews, goals, and decision reasoning.",
+ ["People"]="Browse individual resident biographies and life histories."
+}
 for index,name in ipairs({"All events","Meetings","Speech","Decisions","People"}) do
  local tab=button(panel,name,6+(index-1)*114,35,110,26)
+ attachTip(tab,name,tabTips[name])
  tab.Activated:Connect(function()
   if not authorized() then return end
   recordsMode=false;decisionsMode=index==4;biographiesMode=index==5

@@ -1,5 +1,15 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.30
+
+Added non-intrusive hover tooltips across the core UI menus so every button, tab, and mode explains its purpose on hover without altering underlying simulation complexity:
+- `FirstLight.luau`: Added hover tooltip card for `Village plans` (home sizes, roof styles, workshops, fixtures) and `Minds / Qwen / Health` audit tabs + `Verify save`.
+- `Chronicle.luau`: Added hover tooltips for `Raw log`, `Latest`, `Older`, `Search`, `Records`, filter tabs (`All events`, `Meetings`, `Speech`, `Decisions`, `People`), and focus/minutes actions (`Recorded place`, `Current actor`, `Other participant`, `Related events`).
+- `HeelKawnPlayerUI.luau`: Added hover tooltips for `World overview` toggle and all six `WORLD OVERVIEW` tabs (`World`, `Settlements`, `Groups`, `People`, `History`, `Wildlife`).
+- `HeelKawnInterface.luau`: Added hover tooltips for top-bar controls (`Play / Observe [F]`, `Field book [N]`, `Origins`, `Menu / Observer tools`, `Settings`) and all drawer items.
+
+Offline verification: `REBUILD_CURRENT.py` -> `PROMOTE_CANDIDATE.py` -> `launch_unified.py --check` and offline Python suites. Native Studio Playtesting remains unverified.
+
 ## HeelKawn Build 0.29
 
 Fixed `UPDATE_AND_START_HEELKAWN.bat` so `HEELKAWN_LIVE.bat` on the Desktop always stays connected, updates cleanly, and launches for testing:

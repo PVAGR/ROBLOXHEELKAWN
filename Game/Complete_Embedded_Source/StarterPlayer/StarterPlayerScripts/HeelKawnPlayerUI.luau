@@ -1795,7 +1795,30 @@ task.defer(function()
   local b=Instance.new("TextButton"); b.Text=text; b.Font=Enum.Font.GothamBold; b.TextSize=13; b.TextColor3=COL_TEXT; b.BackgroundColor3=COL_BTN; b.BorderSizePixel=0; b.Position=x; b.Size=y; b.ZIndex=16; b.Parent=parent; return b
  end
  group.Size=UDim2.fromOffset(195,104)
+ local UIS=game:GetService("UserInputService")
+ local tipPanel=Instance.new("Frame"); tipPanel.BackgroundColor3=Color3.fromRGB(14,24,28); tipPanel.BorderSizePixel=0; tipPanel.Size=UDim2.fromOffset(250,54); tipPanel.AutomaticSize=Enum.AutomaticSize.Y; tipPanel.Visible=false; tipPanel.Active=false; tipPanel.ZIndex=95; tipPanel.Parent=screenGui
+ local tipCorner=Instance.new("UICorner"); tipCorner.CornerRadius=UDim.new(0,7); tipCorner.Parent=tipPanel
+ local tipStroke=Instance.new("UIStroke"); tipStroke.Thickness=1; tipStroke.Color=COL_ACCENT; tipStroke.Transparency=0.4; tipStroke.Parent=tipPanel
+ local tipPad=Instance.new("UIPadding"); tipPad.PaddingLeft=UDim.new(0,8); tipPad.PaddingRight=UDim.new(0,8); tipPad.PaddingTop=UDim.new(0,6); tipPad.PaddingBottom=UDim.new(0,6); tipPad.Parent=tipPanel
+ local tipLayout=Instance.new("UIListLayout"); tipLayout.Padding=UDim.new(0,2); tipLayout.SortOrder=Enum.SortOrder.LayoutOrder; tipLayout.Parent=tipPanel
+ local tipHead=Instance.new("TextLabel"); tipHead.BackgroundTransparency=1; tipHead.Size=UDim2.new(1,0,0,16); tipHead.AutomaticSize=Enum.AutomaticSize.Y; tipHead.Font=Enum.Font.GothamBold; tipHead.TextSize=12; tipHead.TextColor3=COL_ACCENT; tipHead.TextXAlignment=Enum.TextXAlignment.Left; tipHead.TextWrapped=true; tipHead.ZIndex=96; tipHead.LayoutOrder=1; tipHead.Parent=tipPanel
+ local tipDesc=Instance.new("TextLabel"); tipDesc.BackgroundTransparency=1; tipDesc.Size=UDim2.new(1,0,0,14); tipDesc.AutomaticSize=Enum.AutomaticSize.Y; tipDesc.Font=Enum.Font.Gotham; tipDesc.TextSize=11; tipDesc.TextColor3=COL_TEXT; tipDesc.TextXAlignment=Enum.TextXAlignment.Left; tipDesc.TextWrapped=true; tipDesc.ZIndex=96; tipDesc.LayoutOrder=2; tipDesc.Parent=tipPanel
+ local tipOwner=nil
+ local function placeOverviewTip()
+  if not tipOwner or not tipPanel.Visible then return end
+  local m=UIS:GetMouseLocation()
+  local v=screenGui.AbsoluteSize
+  local w=math.max(200,tipPanel.AbsoluteSize.X)
+  local h=math.max(40,tipPanel.AbsoluteSize.Y)
+  tipPanel.Position=UDim2.fromOffset(math.clamp(m.X+12,6,math.max(6,v.X-w-6)),math.clamp(m.Y+14,6,math.max(6,v.Y-h-6)))
+ end
+ local function addOverviewTip(el,title,body)
+  el.MouseEnter:Connect(function() tipOwner=el; tipHead.Text=title; tipDesc.Text=body; tipPanel.Visible=true; placeOverviewTip() end)
+  el.MouseMoved:Connect(function() if tipOwner==el then placeOverviewTip() end end)
+  el.MouseLeave:Connect(function() if tipOwner==el then tipOwner=nil; tipPanel.Visible=false end end)
+ end
  local worldToggle=button(group,"World overview",UDim2.fromOffset(0,72),UDim2.fromOffset(195,30)); worldToggle.Name="WorldOverviewToggle"; worldToggle.Visible=false
+ addOverviewTip(worldToggle,"World Overview","Browse World Tree landmarks, settlements, groups, residents, history, and wildlife.")
  local header=Instance.new("TextLabel"); header.BackgroundTransparency=1; header.Text="WORLD OVERVIEW"; header.Font=Enum.Font.GothamBold; header.TextColor3=COL_ACCENT; header.TextSize=16; header.Position=UDim2.fromOffset(12,0); header.Size=UDim2.new(1,-50,0,34); header.TextXAlignment=Enum.TextXAlignment.Left; header.ZIndex=16; header.Parent=worldPanel
  local closer=button(worldPanel,"X",UDim2.new(1,-36,0,4),UDim2.fromOffset(30,28)); closer.Activated:Connect(function() worldPanel.Visible=false end)
  local tabs={"World","Settlements","Groups","People","History","Wildlife"}; local tab="World"; local data=nil; local tabButtons={}
@@ -2001,7 +2024,15 @@ task.defer(function()
    for _,line in ipairs(data.history) do row(line) end
   end
  end
- for i,name in ipairs(tabs) do local b=button(worldPanel,name,UDim2.new((i-1)%3/3,3,0,36+math.floor((i-1)/3)*32),UDim2.new(1/3,-6,0,30)); tabButtons[name]=b; b.Activated:Connect(function() tab=name; list.CanvasPosition=Vector2.zero; refresh() end) end
+ local tabTips={
+  World="Jump to World Tree crown, Root Sanctuary, Heartwood floors, and assembly sites.",
+  Settlements="View village stockpiles, stewards, population age bands, and professions.",
+  Groups="Inspect active voluntary work groups, shared projects, and clans.",
+  People="Search residents by name, job, or group; click any person to fly to them.",
+  History="Read significant recent events from the sampled world history.",
+  Wildlife="Check deer and wolf populations, births, deaths, and habitats."
+ }
+ for i,name in ipairs(tabs) do local b=button(worldPanel,name,UDim2.new((i-1)%3/3,3,0,36+math.floor((i-1)/3)*32),UDim2.new(1/3,-6,0,30)); tabButtons[name]=b; addOverviewTip(b,name,tabTips[name]); b.Activated:Connect(function() tab=name; list.CanvasPosition=Vector2.zero; refresh() end) end
  search:GetPropertyChangedSignal("Text"):Connect(function() list.CanvasPosition=Vector2.zero; refresh() end)
  local function toggleWorld()
   if not simulating then screenGui.Parent.HeelKawnUINavigation:Fire("WorldUnavailable");return end

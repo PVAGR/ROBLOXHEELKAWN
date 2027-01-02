@@ -95,6 +95,33 @@ local function lobby(remote)
   a.Font=font or Enum.Font.GothamMedium;a.BackgroundTransparency=1;a.Text=txt
   a.TextSize=n;a.TextColor3=c;a.TextXAlignment=Enum.TextXAlignment.Left;a.TextWrapped=true;a.Parent=parent;return a
  end
+ local UIS=game:GetService("UserInputService")
+ local tipCard=rect(surface,0,0,280,68,rgb(14,24,28),8)
+ tipCard.Visible=false;tipCard.ZIndex=900;tipCard.Active=false;tipCard.AutomaticSize=Enum.AutomaticSize.Y
+ local tipStroke=Instance.new("UIStroke");tipStroke.Thickness=1;tipStroke.Color=gold;tipStroke.Transparency=0.45;tipStroke.Parent=tipCard
+ local tipPad=Instance.new("UIPadding");tipPad.PaddingLeft=UDim.new(0,10);tipPad.PaddingRight=UDim.new(0,10);tipPad.PaddingTop=UDim.new(0,7);tipPad.PaddingBottom=UDim.new(0,7);tipPad.Parent=tipCard
+ local tipLayout=Instance.new("UIListLayout");tipLayout.Padding=UDim.new(0,3);tipLayout.SortOrder=Enum.SortOrder.LayoutOrder;tipLayout.Parent=tipCard
+ local tipTitle=Instance.new("TextLabel");tipTitle.BackgroundTransparency=1;tipTitle.Size=UDim2.new(1,0,0,18);tipTitle.AutomaticSize=Enum.AutomaticSize.Y;tipTitle.Font=Enum.Font.GothamBold;tipTitle.TextSize=13;tipTitle.TextColor3=gold;tipTitle.TextXAlignment=Enum.TextXAlignment.Left;tipTitle.TextWrapped=true;tipTitle.ZIndex=901;tipTitle.LayoutOrder=1;tipTitle.Parent=tipCard
+ local tipBody=Instance.new("TextLabel");tipBody.BackgroundTransparency=1;tipBody.Size=UDim2.new(1,0,0,16);tipBody.AutomaticSize=Enum.AutomaticSize.Y;tipBody.Font=Enum.Font.Gotham;tipBody.TextSize=12;tipBody.TextColor3=ink;tipBody.TextXAlignment=Enum.TextXAlignment.Left;tipBody.TextWrapped=true;tipBody.ZIndex=901;tipBody.LayoutOrder=2;tipBody.Parent=tipCard
+ local tipActive=nil
+ local function placeTip()
+  if not tipActive or not tipCard.Visible then return end
+  local m=UIS:GetMouseLocation()
+  local view=surface.AbsoluteSize
+  local w=math.max(220,tipCard.AbsoluteSize.X)
+  local h=math.max(48,tipCard.AbsoluteSize.Y)
+  local x=math.clamp(m.X+14,8,math.max(8,view.X-w-8))
+  local y=math.clamp(m.Y+18,8,math.max(8,view.Y-h-8))
+  tipCard.Position=at(x,y)
+ end
+ local function addTip(target,heading,bodyText)
+  target.MouseEnter:Connect(function()
+   tipActive=target;tipTitle.Text=heading;tipBody.Text=bodyText;tipCard.Visible=true;placeTip()
+  end)
+  target.MouseMoved:Connect(function() if tipActive==target then placeTip() end end)
+  target.MouseLeave:Connect(function() if tipActive==target then tipActive=nil;tipCard.Visible=false end end)
+  target:GetPropertyChangedSignal("Visible"):Connect(function() if not target.Visible and tipActive==target then tipActive=nil;tipCard.Visible=false end end)
+ end
  local function button(parent,x,y,w,h,txt,n,c,fg,cb)
   local a=Instance.new("TextButton");a.Text=txt;a.TextSize=n;a.Font=Enum.Font.GothamBold;a.TextColor3=fg
   a.Position=at(x,y);a.Size=at(w,h);a.BackgroundColor3=c;a.BorderSizePixel=0
@@ -239,11 +266,18 @@ local function lobby(remote)
  button(build,586,14,70,32,"Close",13,blue,ink,function()build.Visible=false end)
  caption(build,24,54,624,25,"01    /    Choose a furnished home size",15,sage)
  local choice=1;local sizes={}
+ local sizeTips={
+  "Compact 1-room shelter (16 wood) with bed, chest, and bench.",
+  "Standard 2-bay home (24 wood) with bed, chest, and bench.",
+  "Spacious lodge (32 wood) with extra room for fixtures and guests.",
+  "Grand manor (48 wood) for large households or shared halls."
+ }
  for i,name in ipairs({"Cottage   ·   16","House   ·   24","Lodge   ·   32","Manor   ·   48"}) do
   sizes[i]=button(build,24+(i-1)*158,85,152,37,name,14,i==1 and rgb(75,112,80) or blue,ink,function()
    choice=i
    for k,a in ipairs(sizes) do a.BackgroundColor3=k==i and rgb(75,112,80) or blue end
   end)
+  addTip(sizes[i],name:gsub("%s+·%s+"," · ").." wood",sizeTips[i])
  end
  caption(build,24,129,630,25,"02    /    Order a roof style   •   wood prices include a bed, chest and bench",14,sage)
  local msg=caption(build,24,416,629,52,"In Play, point at a structure within 15 studs. Delete strikes it. Insert spends carried materials on repairs.",15,ink)
@@ -260,12 +294,23 @@ local function lobby(remote)
   for j=0,5 do rect(tile,49+j*7,31-j*4,103-j*14,5,tint) end
   if i==2 then rect(tile,119,6,10,19,rgb(154,99,64)) end
   if i==3 then rect(tile,54,36,93,5,tint) end
-  button(build,x,237,201,36,name,15,tint,ink,function()order("House",i,choice)end)
-  button(build,x,280,201,33,"Workshop   ·   16",14,blue,ink,function()order("Workshop",i,1)end)
+  local hb=button(build,x,237,201,36,name,15,tint,ink,function()order("House",i,choice)end)
+  local wb=button(build,x,280,201,33,"Workshop   ·   16",14,blue,ink,function()order("Workshop",i,1)end)
+  addTip(hb,name.." Home","Order a "..name.." roofed home using the size selected above (Play mode).")
+  addTip(wb,name.." Workshop (16 wood)","Order a "..name.."-style open crafting workshop with a workbench.")
  end
  caption(build,24,320,628,24,"03    /    Covered lodge fixtures and garden    •    W wood    F fiber    S stone",14,sage)
+ local fixtureTips={
+  bed={"Bed (3 wood, 2 fiber)","Restores energy and warmth indoors. Opens a shared lodge if none is built."},
+  chest={"Chest (4 wood)","Stores materials and crafted items safely inside a lodge."},
+  workbench={"Workbench (4 wood)","Enables toolmaking, repairs, and material experiments."},
+  hearth={"Hearth (6 stone)","Provides warmth and cooking inside a covered lodge."},
+  garden_bed={"Garden Bed (2 wood)","Plant berries and tend crops near the lodge."}
+ }
  for i,row in ipairs({{"bed","Bed  3W 2F"},{"chest","Chest  4W"},{"workbench","Workbench  4W"},{"hearth","Hearth  6S"},{"garden_bed","Garden  2W"}}) do
-  button(build,24+(i-1)*127,351,120,37,row[2],13,blue,ink,function()order(row[1],1,1)end)
+  local fb=button(build,24+(i-1)*127,351,120,37,row[2],13,blue,ink,function()order(row[1],1,1)end)
+  local ft=fixtureTips[row[1]]
+  if ft then addTip(fb,ft[1],ft[2]) end
  end
  caption(build,24,388,628,26,"A shared lodge opens when its first fixture is ordered.",13,gold)
  local halls=rect(title,0,0,650,486,bg,14)
@@ -767,6 +812,11 @@ local function lobby(remote)
  local tabs={}
  local lastAudit
  local drawAudit
+ local auditTabTips={
+  Minds="Shows each resident's current task, decision confidence, wins/trials, and last observed result.",
+  Qwen="Shows live local Qwen tutor decisions, traces, and signed board letters per resident.",
+  Health="Shows world tick, save state, readback timing, wildlife counts, and visual/asset health."
+ }
  for i,mode in ipairs({"Minds","Qwen","Health"}) do
   tabs[mode]=button(audit,22+(i-1)*96,10,90,30,mode,14,mode==viewMode and gold or blue,mode==viewMode and bg or ink,function()
    viewMode=mode
@@ -777,6 +827,7 @@ local function lobby(remote)
    if lastAudit and drawAudit then drawAudit(lastAudit) end
    refresh()
   end)
+  addTip(tabs[mode],mode.." View",auditTabTips[mode])
  end
  local runner=caption(audit,321,8,316,34,"",13,sage)
  local status=caption(audit,22,44,920,28,"Reading the living roster…",15,sage)
@@ -814,6 +865,7 @@ local function lobby(remote)
   end)
  end)
  verifyButton.Visible=not direct
+ addTip(verifyButton,"Verify Save","Checks the latest saved world snapshot for measured resident outcomes, signed boards, and Qwen actions.")
  if direct then evidence.Text="Direct Studio • in-memory only. Use the launcher for optional Qwen and local saves." end
  local legend=caption(audit,22,462,925,34,"",13,ink)
  game:GetService("ReplicatedStorage"):WaitForChild("HeelKawnCivData").OnClientEvent:Connect(function(d)
