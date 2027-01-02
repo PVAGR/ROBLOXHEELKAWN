@@ -379,6 +379,43 @@ function Trade.interest(state,api,p,d,a,keep)
 function Trade.open(hub,stations,saved,api)
  local state=saved or Trade.new()
  local cooldown={}
+ -- Observation only. Keep this out of the saved ledger and all NPC decisions.
+ local trail,staffNow={},{}
+ local seen=setmetatable({},{__mode="k"})
+ local function note(line)
+  table.insert(trail,1,"t"..api.tick().."   "..line)
+  if #trail>12 then table.remove(trail) end
+ end
+ local function recall(p)
+  local memory=seen[p]
+  if not memory or memory.owner~=p.identityKey or memory.body~=p.model or memory.control~=p.controlEpoch then
+   memory={owner=p.identityKey,body=p.model,control=p.controlEpoch};seen[p]=memory
+  end
+  return memory
+ end
+ local function report(p,event,count)
+  if p.isPlayer then return end
+  local memory=recall(p)
+  if event=="harvest" then
+   memory.harvest={tick=api.tick(),count=count}
+  elseif event=="ate" and memory and memory.purchase then
+   note(p:fullName().." ate prepared food after buying at t"..memory.purchase.." / fullness "..math.round(p.needs.hunger*100).."%")
+   memory.purchase=nil
+  end
+ end
+ local function overview()
+  local held=state.lot=="berries" and 2 or 0
+  local ready=state.stock.food
+  local queue=#(state.kitchen or {})
+  local need=math.max(0,2+held-state.stock.berries)
+  local status
+  if ready>0 then status=staffNow["Merchant Stall"] and "Meals available for 2 Taur" or "Meals ready / merchant off duty"
+  elseif not staffNow.Cookhouse then status="Cooking paused / cook off duty"
+  elseif queue>0 then status="Cooking / "..state.kitchen[1].." work steps left"
+  elseif need>0 then status="Kitchen needs "..need.." more berries"..(held>0 and " / auction holds two" or "")
+  else status="Ingredients ready" end
+  return {status=status,stock=string.format("%d berries in store     /     %d cooking     /     %d meals ready",state.stock.berries,queue,ready),rows=table.clone(trail)}
+ end
  local function refresh(d,tick)
   local first,second,note=plans(d.name,state,tick)
   if d.display then
@@ -432,7 +469,10 @@ function Trade.open(hub,stations,saved,api)
   for _,d in ipairs(stations) do
    staff[d.name]=d.body.Parent==hub and d.head.Parent==d.body and d.body:GetAttribute("OffDuty")~=true
   end
+  staffNow=staff
+  local before=state.cooked
   Trade.plan(state,tick,staff)
+  if state.cooked>before then note("Cookhouse finished a meal / "..state.stock.food.." ready") end
   local players=game:GetService("Players"):GetPlayers()
   for _,d in ipairs(stations) do
    for _,prompt in ipairs(d.prompts) do prompt.Enabled=staff[d.name] end
@@ -502,7 +542,26 @@ function Trade.open(hub,stations,saved,api)
   if a and tick<(a.nextVisit or 0) then return end
   local keep
   for _,d in ipairs(stations) do
-   if (goods[d.name] or d.name=="Merchant Stall") and visible(p,d,64) then
+   local key=d.name=="Merchant Stall" and "merchant" or d.name=="Berries" and "berries"
+   local sight=(goods[d.name] or key) and visible(p,d,64)
+   local memory=seen[p]
+   if sight and key then
+    memory=recall(p)
+    memory[key]={at=tick,pos=(d.frame*F(0,3,-6.8)).Position}
+   end
+   local recalled=key and memory and memory[key]
+   if recalled and memory.owner==p.identityKey and memory.body==p.model and memory.control==p.controlEpoch
+    and not sight and tick-recalled.at<=3600 and tick>=(memory.retry or 0)
+    and (p.model.PrimaryPart.Position-recalled.pos).Magnitude<128 then
+    -- A remembered counter is a reason to visit, never proof of today's price or stock.
+    keep=keep or api.keep(p)
+    local hunger=key=="merchant" and a and a.credit>=2 and p.needs.hunger<.75 and (p.inventory.food or 0)==0 and (p.inventory.berries or 0)<2 and p:freeFor("food")>0
+    local surplus=key=="berries" and (p.inventory.berries or 0)>(keep.berries or 0)+2 and p.needs.hunger>=.65 and (not a or a.credit<8)
+    if hunger or surplus then
+     table.insert(options,{type="sanctuaryTrade",weight=hunger and 2.8 or 1.1,counter=d.name,customer=p.identityKey,offered=tick,target=recalled.pos})
+    end
+   end
+   if sight then
     keep=keep or api.keep(p)
     local weight,order=Trade.interest(state,api,p,d,a,keep)
     if not weight and d.name=="Berries" and Trade.seekBerries(state,p,a,keep) then
@@ -524,17 +583,29 @@ function Trade.open(hub,stations,saved,api)
  local function visit(p,t,move)
   local d=counters[t.counter]
   local tick=api.tick()
-  if not eligible(p) or not d or p.identityKey~=t.customer or not t.offered or tick-t.offered>80 then return true end
+  if not eligible(p) or not d or p.identityKey~=t.customer or not t.offered then return true end
+  local function stop(reason)
+   if t.counter=="Merchant Stall" or t.counter=="Berries" then
+    if seen[p] then seen[p].retry=tick+90 end
+    note(p:fullName().." / "..t.counter.." / "..reason)
+   end
+   return true
+  end
+  if tick-t.offered>80 then return stop("visit timed out") end
+  if d.body:GetAttribute("OffDuty") then return stop("keeper off duty") end
   local key="resident:"..p.identityKey
   local a=state.accounts[key]
   if a and (tick<(a.nextVisit or 0) or t.offered<=(a.lastVisit or -1)) then return true end
   if not visible(p,d,10.5) then
    if not move(p,(d.frame*F(0,3,-6.8)).Position,2) then return false end
-   if not visible(p,d,10.5) then return true end
+   if not visible(p,d,10.5) then return stop("out of reach or blocked sight") end
   end
   local weight,order=Trade.interest(state,api,p,d,a,api.keep(p))
   -- An expired purchase cannot silently turn into a sale on arrival.
-  if not weight or order~=t.buyForAim then return true end
+  if not weight or order~=t.buyForAim then
+   if d.name=="Merchant Stall" and state.stock.food==0 then return stop("no meals left") end
+   return stop("needs or supply changed")
+  end
   local ok,line=Trade.act(state,p,key,d.name,order~=nil,api)
   if ok then
    a=state.accounts[key]
@@ -546,10 +617,18 @@ function Trade.open(hub,stations,saved,api)
    d.label.Text=d.name.."\n"..line
    refresh(d,tick)
    api.record(p,d.name,line)
-  end
+   local mem=recall(p)
+   if d.name=="Merchant Stall" then
+    if mem then mem.purchase=tick end
+    note(p:fullName().." bought a meal / -2 Taur / balance "..a.credit)
+   elseif d.name=="Berries" and not order then
+    local harvest=mem and mem.harvest
+    note(p:fullName().." sold 1 berry / +1 Taur / store "..state.stock.berries..(harvest and " / last harvest "..harvest.count.." at t"..harvest.tick or ""))
+   end
+  else return stop(line) end
   return true
  end
- return {state=state,step=step,offers=offers,visit=visit,wallet=function(player,details)
+ return {state=state,step=step,offers=offers,visit=visit,report=report,overview=overview,wallet=function(player,details)
   return Trade.wallet(state,tostring(player.UserId),details)
  end}
 end

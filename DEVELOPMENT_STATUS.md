@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.44
+
+Residents may return within 128 studs to a recently seen berry or meal counter, rechecking sight, stock and need before a transaction. Minds > Food shows kitchen status, berry sales, cooking, purchases, subsequent eating and interrupted visits. Session events are not item provenance. Release integrity only. Gameplay review remains with Richard.
+
 ## Planning handoff at Build 0.43
 
 [The Art of Living](docs/ART_OF_LIVING.md) organizes five priorities into 50 player outcomes and ten village milestones. Start with CIV01 / E08. Continue SUR01 while awaiting gameplay evidence. See the latest handoff log for changes. Planning only, no runtime or save changes.

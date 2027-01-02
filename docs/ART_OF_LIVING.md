@@ -31,6 +31,7 @@ Append new entries here. The newest entry overrides the starting note. Use one l
 | Item | State and build | Evidence or changed files | Next action or blocker |
 | --- | --- | --- | --- |
 | CIV01 | Awaiting play • 0.43 baseline | Build 0.39 test covered transactions with simulated arrivals | Trace a natural second purchase. Work on SUR01 while waiting. |
+| CIV01 | Awaiting play - 0.44 | Remember observed counters and show the sanctuary food supply in Minds | Observe > Minds > Food. Look for repeat purchases and eating by the same buyer. Next CIV02. |
 
 ## First playable village
 

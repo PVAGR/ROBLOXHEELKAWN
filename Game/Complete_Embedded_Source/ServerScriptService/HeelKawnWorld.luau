@@ -13120,6 +13120,7 @@ function doForage(person)
   end
 		local q=b.Position; person:sparkObserve(simTick,"berries",b.Name,q.X,q.Y,q.Z,b.Berries.Value,true)
         person:sparkOutcome(simTick,"forage",true,{source=b.Name,amount=gathered})
+        if berryItem=="berries" and HKDiag.sanctuary then HKDiag.sanctuary.report(person,"harvest",gathered) end
         Survival.supplyHarvested(person,berryItem,gathered); Survival.livelihoodResult(person,"forage",gathered)
         person:gainSkill("foraging", math.max(1, gathered))
 		person:adjustAlignment(simTick, Config.ALIGNMENT_GAIN_GATHER, "foraged berries")
@@ -15045,6 +15046,7 @@ function Survival.hungerStep(p,autonomous)
  local item=Survival.carriedEdible(p)
  if item then
   local ok=Survival.playerEat(p,item)
+  if ok and item=="food" and HKDiag.sanctuary then HKDiag.sanctuary.report(p,"ate") end
   if not ok and item=="food" then Survival.count("preparedMealRefusals") end
   if ok then
    Survival.finishSharedFoodTask(p,false)
@@ -32070,6 +32072,7 @@ playerActionEvent.OnServerEvent:Connect(function(player, action, ...)
        end
       end
      end
+     if HKDiag.sanctuary and select(3,...)=="Food" then data.market=HKDiag.sanctuary.overview() end
      data.parts=Construction.count()
      local wild=HKDiag.wildlifeSnapshot
      if wild then data.fauna={deer=wild.deer,wolves=wild.wolves,births=wild.births,deaths=wild.deaths} end

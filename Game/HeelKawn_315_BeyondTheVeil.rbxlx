@@ -364512,10 +364512,11 @@ local function lobby(remote)
  local zoom=Instance.new("UIScale");zoom.Parent=audit
  local page=1
  local watchMind={id=nil}
+ local viewMode="Minds"
  local function refresh()
   local v=surface.AbsoluteSize
   zoom.Scale=math.clamp(math.min((v.X-24)/968,(v.Y-100)/560),.1,1.15)
-  remote:FireServer("worldAudit",page,watchMind.id)
+  remote:FireServer("worldAudit",page,watchMind.id or false,viewMode)
  end
  local function tab(x,txt,fn)
   local b=button(bar,x,5,78,32,txt,14,rgb(48,80,80),ink,fn)
@@ -365094,16 +365095,16 @@ local function lobby(remote)
    {"Next step",hint}
   },alert
  end
- local viewMode="Minds"
  local tabs={}
  local lastAudit
  local drawAudit
  local auditTabTips={
+  Food="Follow berry sales, cooking, meal purchases and resident eating at the sanctuary.",
   Minds="Select a resident to see their current work, supplies, alternatives and recent results.",
   Qwen="Shows live local Qwen tutor decisions, traces, and signed board letters per resident.",
   Health="Shows world tick, save state, readback timing, wildlife counts, and visual/asset health."
  }
- for i,mode in ipairs({"Minds","Qwen","Health"}) do
+ for i,mode in ipairs({"Minds","Food","Qwen","Health"}) do
   tabs[mode]=button(audit,22+(i-1)*96,10,90,30,mode,14,mode==viewMode and gold or blue,mode==viewMode and bg or ink,function()
    viewMode=mode
    for name,b in pairs(tabs) do
@@ -365115,7 +365116,7 @@ local function lobby(remote)
   end)
   addTip(tabs[mode],mode.." View",auditTabTips[mode])
  end
- local runner=caption(audit,321,8,316,34,"",13,sage)
+ local runner=caption(audit,410,8,235,34,"",13,sage)
  local status=caption(audit,22,44,920,28,"Reading the living roster…",15,sage)
  button(audit,877,10,70,29,"Close",13,blue,ink,function()audit.Visible=false end)
  local info=caption(audit,727,10,74,29,"",13,ink)
@@ -365277,21 +365278,37 @@ local function lobby(remote)
   supply.Text=focus and focus.needs or ""
   for i,e in ipairs(events) do e.Text=focus and focus.lines[i] or "" end
  end
+ local foodPanel=rect(audit,14,76,940,476,bg,8)
+ foodPanel.Visible=false
+ local foodLines={}
+ for i=1,14 do foodLines[i]=short(foodPanel,12,4+(i-1)*33,916,32,14,i==1 and gold or i%2==0 and sage or ink) end
  drawAudit=function(d)
   local localView=viewMode=="Minds"
   local health=viewMode=="Health"
+  local food=viewMode=="Food"
+  foodPanel.Visible=food
   local show=localView and d.liveMinds~=nil
   mindPanel.Visible=show
   watchMind.pin.Visible=show and #d.liveMinds>0 and pl:GetAttribute("HeelKawnObserverMode")==true
-  for _,element in ipairs({disk,boot,legend,evidence}) do element.Visible=not show end
-  verifyButton.Visible=not show and not direct
-  prevPage.Visible=not health;nextPage.Visible=not health;info.Visible=not health
+  for _,element in ipairs({disk,boot,legend,evidence}) do element.Visible=not show and not food end
+  verifyButton.Visible=not show and not food and not direct
+  prevPage.Visible=not health and not food;nextPage.Visible=prevPage.Visible;info.Visible=prevPage.Visible
   for i=0,8 do
-   cells[i][1].Parent.Visible=not health and not show
+   cells[i][1].Parent.Visible=not health and not show and not food
    healthRows[i][1].Visible=health
   end
   page=d.page;info.Text=page.." / "..d.pages
   if show then showMind(d);return end
+  if food then
+   local m=d.market
+   runner.Text="Sanctuary   /   tick "..d.tick
+   status.Text=m and m.status or "Waiting for the sanctuary market"
+   for i,line in ipairs(foodLines) do line.Text=m and m.rows[i-1] or "" end
+   foodLines[1].Text=m and m.stock or ""
+   if m and #m.rows==0 then foodLines[2].Text="Waiting for the first sale, meal or interrupted visit." end
+   foodLines[14].Text="This session only. Harvest and eating times show activity, not the origin of individual items."
+   return
+  end
   runner.Text="Qwen "..d.runner.."    /    "..d.failed.." invalid or failed    /    "..d.discarded.." stale or declined"
   status.Text=d.total.." living NPCs     •     "..d.actions.." Qwen choices     /     "..d.started.." started     /     "..d.observed.." with results     /     "..d.letters.." board letters"
   local headings={"Resident","Current / last","Qwen choice • trace","Review / entry","Result","Letter"}
@@ -405121,6 +405138,7 @@ function doForage(person)
   end
 		local q=b.Position; person:sparkObserve(simTick,"berries",b.Name,q.X,q.Y,q.Z,b.Berries.Value,true)
         person:sparkOutcome(simTick,"forage",true,{source=b.Name,amount=gathered})
+        if berryItem=="berries" and HKDiag.sanctuary then HKDiag.sanctuary.report(person,"harvest",gathered) end
         Survival.supplyHarvested(person,berryItem,gathered); Survival.livelihoodResult(person,"forage",gathered)
         person:gainSkill("foraging", math.max(1, gathered))
 		person:adjustAlignment(simTick, Config.ALIGNMENT_GAIN_GATHER, "foraged berries")
@@ -407046,6 +407064,7 @@ function Survival.hungerStep(p,autonomous)
  local item=Survival.carriedEdible(p)
  if item then
   local ok=Survival.playerEat(p,item)
+  if ok and item=="food" and HKDiag.sanctuary then HKDiag.sanctuary.report(p,"ate") end
   if not ok and item=="food" then Survival.count("preparedMealRefusals") end
   if ok then
    Survival.finishSharedFoodTask(p,false)
@@ -424071,6 +424090,7 @@ playerActionEvent.OnServerEvent:Connect(function(player, action, ...)
        end
       end
      end
+     if HKDiag.sanctuary and select(3,...)=="Food" then data.market=HKDiag.sanctuary.overview() end
      data.parts=Construction.count()
      local wild=HKDiag.wildlifeSnapshot
      if wild then data.fauna={deer=wild.deer,wolves=wild.wolves,births=wild.births,deaths=wild.deaths} end
@@ -462802,6 +462822,43 @@ function Trade.interest(state,api,p,d,a,keep)
 function Trade.open(hub,stations,saved,api)
  local state=saved or Trade.new()
  local cooldown={}
+ -- Observation only. Keep this out of the saved ledger and all NPC decisions.
+ local trail,staffNow={},{}
+ local seen=setmetatable({},{__mode="k"})
+ local function note(line)
+  table.insert(trail,1,"t"..api.tick().."   "..line)
+  if #trail>12 then table.remove(trail) end
+ end
+ local function recall(p)
+  local memory=seen[p]
+  if not memory or memory.owner~=p.identityKey or memory.body~=p.model or memory.control~=p.controlEpoch then
+   memory={owner=p.identityKey,body=p.model,control=p.controlEpoch};seen[p]=memory
+  end
+  return memory
+ end
+ local function report(p,event,count)
+  if p.isPlayer then return end
+  local memory=recall(p)
+  if event=="harvest" then
+   memory.harvest={tick=api.tick(),count=count}
+  elseif event=="ate" and memory and memory.purchase then
+   note(p:fullName().." ate prepared food after buying at t"..memory.purchase.." / fullness "..math.round(p.needs.hunger*100).."%")
+   memory.purchase=nil
+  end
+ end
+ local function overview()
+  local held=state.lot=="berries" and 2 or 0
+  local ready=state.stock.food
+  local queue=#(state.kitchen or {})
+  local need=math.max(0,2+held-state.stock.berries)
+  local status
+  if ready>0 then status=staffNow["Merchant Stall"] and "Meals available for 2 Taur" or "Meals ready / merchant off duty"
+  elseif not staffNow.Cookhouse then status="Cooking paused / cook off duty"
+  elseif queue>0 then status="Cooking / "..state.kitchen[1].." work steps left"
+  elseif need>0 then status="Kitchen needs "..need.." more berries"..(held>0 and " / auction holds two" or "")
+  else status="Ingredients ready" end
+  return {status=status,stock=string.format("%d berries in store     /     %d cooking     /     %d meals ready",state.stock.berries,queue,ready),rows=table.clone(trail)}
+ end
  local function refresh(d,tick)
   local first,second,note=plans(d.name,state,tick)
   if d.display then
@@ -462855,7 +462912,10 @@ function Trade.open(hub,stations,saved,api)
   for _,d in ipairs(stations) do
    staff[d.name]=d.body.Parent==hub and d.head.Parent==d.body and d.body:GetAttribute("OffDuty")~=true
   end
+  staffNow=staff
+  local before=state.cooked
   Trade.plan(state,tick,staff)
+  if state.cooked>before then note("Cookhouse finished a meal / "..state.stock.food.." ready") end
   local players=game:GetService("Players"):GetPlayers()
   for _,d in ipairs(stations) do
    for _,prompt in ipairs(d.prompts) do prompt.Enabled=staff[d.name] end
@@ -462925,7 +462985,26 @@ function Trade.open(hub,stations,saved,api)
   if a and tick<(a.nextVisit or 0) then return end
   local keep
   for _,d in ipairs(stations) do
-   if (goods[d.name] or d.name=="Merchant Stall") and visible(p,d,64) then
+   local key=d.name=="Merchant Stall" and "merchant" or d.name=="Berries" and "berries"
+   local sight=(goods[d.name] or key) and visible(p,d,64)
+   local memory=seen[p]
+   if sight and key then
+    memory=recall(p)
+    memory[key]={at=tick,pos=(d.frame*F(0,3,-6.8)).Position}
+   end
+   local recalled=key and memory and memory[key]
+   if recalled and memory.owner==p.identityKey and memory.body==p.model and memory.control==p.controlEpoch
+    and not sight and tick-recalled.at<=3600 and tick>=(memory.retry or 0)
+    and (p.model.PrimaryPart.Position-recalled.pos).Magnitude<128 then
+    -- A remembered counter is a reason to visit, never proof of today's price or stock.
+    keep=keep or api.keep(p)
+    local hunger=key=="merchant" and a and a.credit>=2 and p.needs.hunger<.75 and (p.inventory.food or 0)==0 and (p.inventory.berries or 0)<2 and p:freeFor("food")>0
+    local surplus=key=="berries" and (p.inventory.berries or 0)>(keep.berries or 0)+2 and p.needs.hunger>=.65 and (not a or a.credit<8)
+    if hunger or surplus then
+     table.insert(options,{type="sanctuaryTrade",weight=hunger and 2.8 or 1.1,counter=d.name,customer=p.identityKey,offered=tick,target=recalled.pos})
+    end
+   end
+   if sight then
     keep=keep or api.keep(p)
     local weight,order=Trade.interest(state,api,p,d,a,keep)
     if not weight and d.name=="Berries" and Trade.seekBerries(state,p,a,keep) then
@@ -462947,17 +463026,29 @@ function Trade.open(hub,stations,saved,api)
  local function visit(p,t,move)
   local d=counters[t.counter]
   local tick=api.tick()
-  if not eligible(p) or not d or p.identityKey~=t.customer or not t.offered or tick-t.offered>80 then return true end
+  if not eligible(p) or not d or p.identityKey~=t.customer or not t.offered then return true end
+  local function stop(reason)
+   if t.counter=="Merchant Stall" or t.counter=="Berries" then
+    if seen[p] then seen[p].retry=tick+90 end
+    note(p:fullName().." / "..t.counter.." / "..reason)
+   end
+   return true
+  end
+  if tick-t.offered>80 then return stop("visit timed out") end
+  if d.body:GetAttribute("OffDuty") then return stop("keeper off duty") end
   local key="resident:"..p.identityKey
   local a=state.accounts[key]
   if a and (tick<(a.nextVisit or 0) or t.offered<=(a.lastVisit or -1)) then return true end
   if not visible(p,d,10.5) then
    if not move(p,(d.frame*F(0,3,-6.8)).Position,2) then return false end
-   if not visible(p,d,10.5) then return true end
+   if not visible(p,d,10.5) then return stop("out of reach or blocked sight") end
   end
   local weight,order=Trade.interest(state,api,p,d,a,api.keep(p))
   -- An expired purchase cannot silently turn into a sale on arrival.
-  if not weight or order~=t.buyForAim then return true end
+  if not weight or order~=t.buyForAim then
+   if d.name=="Merchant Stall" and state.stock.food==0 then return stop("no meals left") end
+   return stop("needs or supply changed")
+  end
   local ok,line=Trade.act(state,p,key,d.name,order~=nil,api)
   if ok then
    a=state.accounts[key]
@@ -462969,10 +463060,18 @@ function Trade.open(hub,stations,saved,api)
    d.label.Text=d.name.."\n"..line
    refresh(d,tick)
    api.record(p,d.name,line)
-  end
+   local mem=recall(p)
+   if d.name=="Merchant Stall" then
+    if mem then mem.purchase=tick end
+    note(p:fullName().." bought a meal / -2 Taur / balance "..a.credit)
+   elseif d.name=="Berries" and not order then
+    local harvest=mem and mem.harvest
+    note(p:fullName().." sold 1 berry / +1 Taur / store "..state.stock.berries..(harvest and " / last harvest "..harvest.count.." at t"..harvest.tick or ""))
+   end
+  else return stop(line) end
   return true
  end
- return {state=state,step=step,offers=offers,visit=visit,wallet=function(player,details)
+ return {state=state,step=step,offers=offers,visit=visit,report=report,overview=overview,wallet=function(player,details)
   return Trade.wallet(state,tostring(player.UserId),details)
  end}
 end

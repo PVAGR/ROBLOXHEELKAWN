@@ -233,10 +233,11 @@ local function lobby(remote)
  local zoom=Instance.new("UIScale");zoom.Parent=audit
  local page=1
  local watchMind={id=nil}
+ local viewMode="Minds"
  local function refresh()
   local v=surface.AbsoluteSize
   zoom.Scale=math.clamp(math.min((v.X-24)/968,(v.Y-100)/560),.1,1.15)
-  remote:FireServer("worldAudit",page,watchMind.id)
+  remote:FireServer("worldAudit",page,watchMind.id or false,viewMode)
  end
  local function tab(x,txt,fn)
   local b=button(bar,x,5,78,32,txt,14,rgb(48,80,80),ink,fn)
@@ -815,16 +816,16 @@ local function lobby(remote)
    {"Next step",hint}
   },alert
  end
- local viewMode="Minds"
  local tabs={}
  local lastAudit
  local drawAudit
  local auditTabTips={
+  Food="Follow berry sales, cooking, meal purchases and resident eating at the sanctuary.",
   Minds="Select a resident to see their current work, supplies, alternatives and recent results.",
   Qwen="Shows live local Qwen tutor decisions, traces, and signed board letters per resident.",
   Health="Shows world tick, save state, readback timing, wildlife counts, and visual/asset health."
  }
- for i,mode in ipairs({"Minds","Qwen","Health"}) do
+ for i,mode in ipairs({"Minds","Food","Qwen","Health"}) do
   tabs[mode]=button(audit,22+(i-1)*96,10,90,30,mode,14,mode==viewMode and gold or blue,mode==viewMode and bg or ink,function()
    viewMode=mode
    for name,b in pairs(tabs) do
@@ -836,7 +837,7 @@ local function lobby(remote)
   end)
   addTip(tabs[mode],mode.." View",auditTabTips[mode])
  end
- local runner=caption(audit,321,8,316,34,"",13,sage)
+ local runner=caption(audit,410,8,235,34,"",13,sage)
  local status=caption(audit,22,44,920,28,"Reading the living roster…",15,sage)
  button(audit,877,10,70,29,"Close",13,blue,ink,function()audit.Visible=false end)
  local info=caption(audit,727,10,74,29,"",13,ink)
@@ -998,21 +999,37 @@ local function lobby(remote)
   supply.Text=focus and focus.needs or ""
   for i,e in ipairs(events) do e.Text=focus and focus.lines[i] or "" end
  end
+ local foodPanel=rect(audit,14,76,940,476,bg,8)
+ foodPanel.Visible=false
+ local foodLines={}
+ for i=1,14 do foodLines[i]=short(foodPanel,12,4+(i-1)*33,916,32,14,i==1 and gold or i%2==0 and sage or ink) end
  drawAudit=function(d)
   local localView=viewMode=="Minds"
   local health=viewMode=="Health"
+  local food=viewMode=="Food"
+  foodPanel.Visible=food
   local show=localView and d.liveMinds~=nil
   mindPanel.Visible=show
   watchMind.pin.Visible=show and #d.liveMinds>0 and pl:GetAttribute("HeelKawnObserverMode")==true
-  for _,element in ipairs({disk,boot,legend,evidence}) do element.Visible=not show end
-  verifyButton.Visible=not show and not direct
-  prevPage.Visible=not health;nextPage.Visible=not health;info.Visible=not health
+  for _,element in ipairs({disk,boot,legend,evidence}) do element.Visible=not show and not food end
+  verifyButton.Visible=not show and not food and not direct
+  prevPage.Visible=not health and not food;nextPage.Visible=prevPage.Visible;info.Visible=prevPage.Visible
   for i=0,8 do
-   cells[i][1].Parent.Visible=not health and not show
+   cells[i][1].Parent.Visible=not health and not show and not food
    healthRows[i][1].Visible=health
   end
   page=d.page;info.Text=page.." / "..d.pages
   if show then showMind(d);return end
+  if food then
+   local m=d.market
+   runner.Text="Sanctuary   /   tick "..d.tick
+   status.Text=m and m.status or "Waiting for the sanctuary market"
+   for i,line in ipairs(foodLines) do line.Text=m and m.rows[i-1] or "" end
+   foodLines[1].Text=m and m.stock or ""
+   if m and #m.rows==0 then foodLines[2].Text="Waiting for the first sale, meal or interrupted visit." end
+   foodLines[14].Text="This session only. Harvest and eating times show activity, not the origin of individual items."
+   return
+  end
   runner.Text="Qwen "..d.runner.."    /    "..d.failed.." invalid or failed    /    "..d.discarded.." stale or declined"
   status.Text=d.total.." living NPCs     •     "..d.actions.." Qwen choices     /     "..d.started.." started     /     "..d.observed.." with results     /     "..d.letters.." board letters"
   local headings={"Resident","Current / last","Qwen choice • trace","Review / entry","Result","Letter"}
