@@ -1,0 +1,282 @@
+[
+  {
+    "id": "01_waterskin",
+    "name": "Wayfarer Waterskin",
+    "group": "Survival",
+    "purpose": "Carry water; capacity and drinking require existing inventory rules.",
+    "triangles": 768,
+    "mesh_groups": 5,
+    "size_model_units": [
+      0.908,
+      0.455,
+      1.185
+    ],
+    "suggested_studs_per_model_unit": 1.5
+  },
+  {
+    "id": "02_bedroll",
+    "name": "Traveler Bedroll",
+    "group": "Survival",
+    "purpose": "Portable resting equipment; no automatic recovery.",
+    "triangles": 1368,
+    "mesh_groups": 5,
+    "size_model_units": [
+      1.218,
+      0.68,
+      0.68
+    ],
+    "suggested_studs_per_model_unit": 2.0
+  },
+  {
+    "id": "03_seed_satchel",
+    "name": "Seedkeeper Satchel",
+    "group": "Survival",
+    "purpose": "Organize seeds by species and retain legitimate inventory quantities.",
+    "triangles": 644,
+    "mesh_groups": 5,
+    "size_model_units": [
+      0.8,
+      0.55,
+      0.84
+    ],
+    "suggested_studs_per_model_unit": 1.5
+  },
+  {
+    "id": "04_mortar",
+    "name": "Herbalist Mortar",
+    "group": "Survival",
+    "purpose": "Prepare medicinal herbs through learned recipes; no unearned healing.",
+    "triangles": 736,
+    "mesh_groups": 4,
+    "size_model_units": [
+      0.88,
+      0.88,
+      0.91
+    ],
+    "suggested_studs_per_model_unit": 1.5
+  },
+  {
+    "id": "05_creel",
+    "name": "Riverfolk Fishing Creel",
+    "group": "Survival",
+    "purpose": "Carry caught fish, subject to fishing and spoilage mechanics.",
+    "triangles": 1536,
+    "mesh_groups": 4,
+    "size_model_units": [
+      0.72,
+      0.72,
+      0.925
+    ],
+    "suggested_studs_per_model_unit": 1.5
+  },
+  {
+    "id": "06_axe",
+    "name": "Ironwood Hatchet",
+    "group": "Craft",
+    "purpose": "Chop timber through existing tool durability and resource authority.",
+    "triangles": 924,
+    "mesh_groups": 4,
+    "size_model_units": [
+      0.71,
+      0.23,
+      1.405
+    ],
+    "suggested_studs_per_model_unit": 2.0
+  },
+  {
+    "id": "07_pickaxe",
+    "name": "Miner Pick",
+    "group": "Craft",
+    "purpose": "Mining tool; resource extraction remains authoritative.",
+    "triangles": 940,
+    "mesh_groups": 4,
+    "size_model_units": [
+      1.46,
+      0.21,
+      1.51
+    ],
+    "suggested_studs_per_model_unit": 2.0
+  },
+  {
+    "id": "08_loom",
+    "name": "Weaver Frame",
+    "group": "Craft",
+    "purpose": "Textile production station with recipes and material inputs.",
+    "triangles": 508,
+    "mesh_groups": 6,
+    "size_model_units": [
+      1.65,
+      0.82,
+      1.35
+    ],
+    "suggested_studs_per_model_unit": 3.0
+  },
+  {
+    "id": "09_potter_wheel",
+    "name": "Potter Wheel",
+    "group": "Craft",
+    "purpose": "Make pottery from clay with learned recipes.",
+    "triangles": 780,
+    "mesh_groups": 4,
+    "size_model_units": [
+      1.12,
+      0.95,
+      1.125
+    ],
+    "suggested_studs_per_model_unit": 3.0
+  },
+  {
+    "id": "10_forge",
+    "name": "Hearthsmith Forge",
+    "group": "Craft",
+    "purpose": "Heat and work metal using fuel and legitimate materials.",
+    "triangles": 428,
+    "mesh_groups": 5,
+    "size_model_units": [
+      1.4,
+      1.04,
+      2.155
+    ],
+    "suggested_studs_per_model_unit": 3.0
+  },
+  {
+    "id": "11_balance",
+    "name": "Merchant Balance",
+    "group": "Civilization",
+    "purpose": "Compare goods and support trade; no automatic price or transaction.",
+    "triangles": 1104,
+    "mesh_groups": 3,
+    "size_model_units": [
+      1.664,
+      0.66,
+      1.14
+    ],
+    "suggested_studs_per_model_unit": 2.0
+  },
+  {
+    "id": "12_treaty",
+    "name": "Accord Scroll",
+    "group": "Civilization",
+    "purpose": "Represent authored treaties, signatures and delivery evidence.",
+    "triangles": 264,
+    "mesh_groups": 4,
+    "size_model_units": [
+      0.85,
+      0.172,
+      1.0
+    ],
+    "suggested_studs_per_model_unit": 1.5
+  },
+  {
+    "id": "13_compass",
+    "name": "Frontier Compass",
+    "group": "Civilization",
+    "purpose": "Navigation reference; does not reveal unknown regions.",
+    "triangles": 776,
+    "mesh_groups": 5,
+    "size_model_units": [
+      0.8,
+      0.8,
+      0.217
+    ],
+    "suggested_studs_per_model_unit": 1.5
+  },
+  {
+    "id": "14_journal",
+    "name": "Living Chronicle Journal",
+    "group": "Civilization",
+    "purpose": "Read and author grounded observations with existing memory systems.",
+    "triangles": 96,
+    "mesh_groups": 5,
+    "size_model_units": [
+      0.76,
+      0.57,
+      0.35
+    ],
+    "suggested_studs_per_model_unit": 1.5
+  },
+  {
+    "id": "15_signet",
+    "name": "Council Signet",
+    "group": "Civilization",
+    "purpose": "Mark authorized records; does not itself confer political authority.",
+    "triangles": 840,
+    "mesh_groups": 4,
+    "size_model_units": [
+      0.44,
+      0.44,
+      0.84
+    ],
+    "suggested_studs_per_model_unit": 1.5
+  },
+  {
+    "id": "16_solar",
+    "name": "Suryael Sunshard",
+    "group": "Mythic",
+    "purpose": "Proposed solar relic; powers require creator approval.",
+    "triangles": 608,
+    "mesh_groups": 2,
+    "size_model_units": [
+      0.88,
+      0.6,
+      0.9
+    ],
+    "suggested_studs_per_model_unit": 2.0
+  },
+  {
+    "id": "17_lunar",
+    "name": "Chandrael Moon Vessel",
+    "group": "Mythic",
+    "purpose": "Proposed lunar vessel; no automatic mana or healing effects.",
+    "triangles": 1312,
+    "mesh_groups": 4,
+    "size_model_units": [
+      0.66,
+      0.56,
+      0.975
+    ],
+    "suggested_studs_per_model_unit": 2.0
+  },
+  {
+    "id": "18_feather",
+    "name": "Amarith Witness Feather",
+    "group": "Mythic",
+    "purpose": "Proposed celestial keepsake; no proof of rank or access.",
+    "triangles": 248,
+    "mesh_groups": 3,
+    "size_model_units": [
+      0.578,
+      0.064,
+      1.289
+    ],
+    "suggested_studs_per_model_unit": 1.5
+  },
+  {
+    "id": "19_wayfinder",
+    "name": "Veil Wayfinder",
+    "group": "Mythic",
+    "purpose": "Proposed navigation artifact; never bypass the Veil or realm access.",
+    "triangles": 748,
+    "mesh_groups": 5,
+    "size_model_units": [
+      0.77,
+      0.57,
+      1.115
+    ],
+    "suggested_studs_per_model_unit": 2.0
+  },
+  {
+    "id": "20_prism",
+    "name": "Echo Memory Prism",
+    "group": "Mythic",
+    "purpose": "Proposed physical interface for evidence-linked memories, not invented knowledge.",
+    "triangles": 396,
+    "mesh_groups": 3,
+    "size_model_units": [
+      0.675,
+      0.644,
+      0.955
+    ],
+    "suggested_studs_per_model_unit": 2.0
+  }
+]
