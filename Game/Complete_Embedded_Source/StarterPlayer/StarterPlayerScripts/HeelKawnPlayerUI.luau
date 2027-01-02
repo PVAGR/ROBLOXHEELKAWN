@@ -3104,7 +3104,9 @@ task.defer(function()
   local panel=frame("TaurLedger",pack,10,40,508,392)
   panel.ZIndex=65;panel.Active=true;panel.Visible=false
   local title=label(panel,"Sanctuary receipts",12,6,482,26,17)
-  title.ZIndex=66;title.TextColor3=gold
+  title.ZIndex=66;title.TextColor3=gold;title.Size=UDim2.fromOffset(368,26)
+  local updatePrices=button(panel,"Refresh",395,6,100,26,function() playerActionEvent:FireServer("sanctuaryWallet") end)
+  updatePrices.ZIndex=68
   local rows=Instance.new("ScrollingFrame")
   rows.Size=UDim2.fromOffset(482,342);rows.Position=UDim2.fromOffset(13,38);rows.ZIndex=66
   rows.BackgroundTransparency=1;rows.ScrollBarThickness=5;rows.CanvasSize=UDim2.new()
@@ -3136,8 +3138,10 @@ task.defer(function()
    end
    if data.type~="sanctuaryWallet" then return end
    wallet.Visible=true;wallet.Text=tostring(data.balance).." Taur  /  Log"
-   title.Text="Last 20 receipts    /    "..data.stored.." wood in storage"
+   title.Text=data.balance.." Taur    /    "..data.stored.." wood stored"
+   title.TextColor3=data.mismatch and Color3.fromRGB(255,155,123) or gold
    local text={}
+   if data.market then table.insert(text,data.market.."\n") end
    if data.order then table.insert(text,data.order.."\n") end
    for _,row in ipairs(data.receipts or {}) do
     table.insert(text,string.format("Tick %d    %s    %s    %d Taur remaining",row.tick,row.place,string.format("%+d Taur",row.delta),row.balance))

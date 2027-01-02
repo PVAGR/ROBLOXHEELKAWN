@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.45
+
+The pack wallet shows counter stock, prices, meal alternatives, pack limits, auction offers and a refresh button. Reconcile up to twenty receipts against the wallet with a discrepancy warning. This is not a long-run world audit. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.44
 
 Residents may return within 128 studs to a recently seen berry or meal counter, rechecking sight, stock and need before a transaction. Minds > Food shows kitchen status, berry sales, cooking, purchases, subsequent eating and interrupted visits. Session events are not item provenance. Release integrity only. Gameplay review remains with Richard.

@@ -232,7 +232,7 @@ function Trade.act(state,p,key,name,secondary,api)
  if #a.receipts>20 then table.remove(a.receipts) end
  return true,line
 end
-function Trade.wallet(state,key,details)
+function Trade.wallet(state,key,details,tick,p,staff)
  local a=state and state.accounts[key]
  local status
  if a and a.pickaxe then
@@ -241,8 +241,50 @@ function Trade.wallet(state,key,details)
    if job.owner==key then status="Woodworking / Position "..i.." / "..job.left.." work steps left";break end
   end
  end
- return {type="sanctuaryWallet",order=status,balance=a and a.credit or 0,stored=a and a.stored or 0,
+ local balance=a and a.credit or 0
+ local view={type="sanctuaryWallet",order=status,balance=balance,stored=a and a.stored or 0,
   receipts=details and a and a.receipts or nil}
+ if not details or not tick or not state then return view end
+ local stock=state.stock
+ local lines={"ROOT SANCTUARY    /    Prices at tick "..tick}
+ local merchant=staff and staff["Merchant Stall"]
+ if merchant==false then
+  table.insert(lines,"Merchant off duty. Check back when the stall opens.")
+ elseif stock.food==0 then
+  local missing=math.max(0,2+(state.lot=="berries" and 2 or 0)-stock.berries)
+  table.insert(lines,"Meals sold out. "..(staff and staff.Cookhouse==false and "The cook is off duty." or #(state.kitchen or {})>0 and "A batch is cooking." or missing>0 and ("The kitchen needs "..missing.." more berries.") or "Ingredients ready."))
+ elseif balance<2 then
+  table.insert(lines,"Sell "..(2-balance).." more unit(s) to afford a meal.")
+ elseif p and p:freeFor("food")<1 then
+  table.insert(lines,"Free pack space before buying a meal.")
+ else
+  table.insert(lines,"You can afford a meal. Buy at the Merchant Stall and eat from your pack.")
+ end
+ table.insert(lines,"Merchant Stall   /   2 Taur per packed meal   /   "..stock.food.." ready")
+ table.insert(lines,"Cookhouse   /   Eat immediately for 2 berries")
+ table.insert(lines,"\nCOUNTERS    /    Sell or buy one unit for 1 Taur")
+ for _,name in ipairs({"Timber","Stone","Berries","Fiber"}) do
+  local item=goods[name]
+  local available=math.max(0,stock[item]-(state.lot==item and 2 or 0))
+  local note=staff and staff[name]==false and "off duty" or (available.." for sale"..(stock[item]>=40 and " / store full" or ""))
+  table.insert(lines,name.."   /   "..note..(p and ("   /   carrying "..(p.inventory[item] or 0)) or ""))
+ end
+ local item,cost=lot(state,tick)
+ if item then table.insert(lines,"Auction   /   2 "..item.." for "..cost.." Taur") end
+ local expected=balance
+ local earned,spent=0,0
+ for _,r in ipairs(view.receipts or {}) do
+  if r.balance~=expected or type(r.delta)~="number" or expected-r.delta<0 then view.mismatch=true;break end
+  expected-=r.delta
+  earned+=math.max(0,r.delta);spent+=math.max(0,-r.delta)
+ end
+ table.insert(lines,"\nRECENT RECEIPTS   /   "..#(view.receipts or {}).." of up to 20")
+ if view.mismatch then table.insert(lines,"Balance mismatch. Review the receipts below.")
+ elseif view.receipts and #view.receipts>0 then
+  table.insert(lines,string.format("Opening %d   +   earned %d   -   spent %d   =   %d Taur",expected,earned,spent,balance))
+ else table.insert(lines,"No transactions recorded yet.") end
+ view.market=table.concat(lines,"\n")
+ return view
 end
 function Trade.new()
  return {stock={wood=0,stone=0,fiber=0,berries=0,food=0},accounts={},expires=0,cooked=0,trades=0}
@@ -456,7 +498,7 @@ function Trade.open(hub,stations,saved,api)
     local ok,line=Trade.act(state,p,key,d.name,j==2,api)
     if ok then state.trades+=1;api.record(p,d.name,line) end
     d.label.Text=ok and "Order completed" or "Ask at the counter";d.untilTime=now+3
-    if api.feedback then api.feedback(player,line,Trade.wallet(state,key,true)) end
+    if api.feedback then api.feedback(player,line,Trade.wallet(state,key,true,api.tick(),p,staffNow)) end
     d.body:SetAttribute("Activity",ok and "Serving" or "Advising")
     for _,other in ipairs(stations) do refresh(other,api.tick()) end
    end)
@@ -629,7 +671,7 @@ function Trade.open(hub,stations,saved,api)
   return true
  end
  return {state=state,step=step,offers=offers,visit=visit,report=report,overview=overview,wallet=function(player,details)
-  return Trade.wallet(state,tostring(player.UserId),details)
+  return Trade.wallet(state,tostring(player.UserId),details,api.tick(),details and api.person(player),staffNow)
  end}
 end
 return Trade

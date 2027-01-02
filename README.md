@@ -4,7 +4,7 @@
 
 [The Art of Living - five priorities, first playable village and session handoff](docs/ART_OF_LIVING.md)
 
-**Permanent Roblox development repository | HeelKawn Build 0.44 | Richard Torres**
+**Permanent Roblox development repository | HeelKawn Build 0.45 | Richard Torres**
 
 This repository is private development material, not a published Roblox experience or an open-source license. The goal is a persistent living universe driven by independent inhabitants, physical consequences, knowledge and history. They are all Truman.
 
