@@ -91,13 +91,91 @@ def basket():
     return p
 ASSETS=[('Forager',forager,-8,0),('Builder',builder,-4,0),('SanctuaryKeeper',keeper,0,0),('StoneAxe',axe,3.5,0),
         ('HeartwoodStaff',staff,6,0),('SunMoonLantern',lantern,-7,-5),('TaurCoin',coin,-3.5,-5),('WaterGourd',gourd,0,-5),('HarvestBasket',basket,3.5,-5)]
-models={n:f() for n,f,_,_ in ASSETS}
+def rod(name,a,b,t,c,mat='wood'):        # straight beam between two points in the XY plane
+    dx,dy=b[0]-a[0],b[1]-a[1]
+    return P(name,(t,math.hypot(dx,dy),t),((a[0]+b[0])/2,(a[1]+b[1])/2,a[2]),c,mat,r=(0,0,-math.degrees(math.atan2(dx,dy))))
+def farmer():
+    p=person((176,146,84),(122,60,42),(104,80,54),SKIN2,(30,24,20))
+    p+=[disc('HatBrim',2.2,.1,(0,5.0,0),(206,176,104),'grass'),disc('HatCrown',.95,.35,(0,5.2,0),(206,176,104),'grass'),
+        P('Scarf',(1.05,.28,.92),(0,3.72,0),(150,52,40),'cloth'),P('SeedBag',(.55,.65,.35),(-.85,2.2,-.3),(188,160,108),'cloth'),
+        P('HoeHaft',(.14,3.6,.14),(1.15,2.1,-.35),WOOD,'wood'),P('HoeBlade',(.75,.18,.45),(.85,3.9,-.35),IRON,'metal')]
+    return p
+def fisher():
+    p=person((62,122,132),(214,206,180),(70,62,52),SKIN,(60,40,26))
+    p+=[P('Cap',(1.18,.36,1.15),(0,4.84,0),(44,74,86),'cloth'),P('Vest',(1.52,1.0,.9),(0,3.1,0),(126,98,60),'cloth'),
+        rod('FishingRod',(1.15,1.2,-.4),(2.0,5.6,-.4),.1,WOOD),P('Line',(.03,2.4,.03),(2.0,4.4,-.4),(220,220,214)),
+        P('Catch',(.25,.6,.18),(2.0,3.0,-.4),(150,168,178),'metal'),disc('Creel',.75,.55,(-.95,2.1,0),(150,108,62),'wood')]
+    return p
+def healer():
+    p=person((206,198,176),(94,128,86),(112,104,90),SKIN,(36,26,22))
+    p+=[P('Robe',(1.62,1.65,1.0),(0,1.45,0),(206,198,176),'cloth'),P('Mantle',(1.9,.5,1.05),(0,3.5,0),(94,128,86),'cloth'),
+        P('Satchel',(.6,.6,.35),(.95,2.1,-.35),LEATHER,'cloth'),P('Strap',(.14,2.0,.1),(.15,2.95,-.55),LEATHER,'cloth',r=(0,0,-34)),
+        P('Headband',(1.18,.14,1.1),(0,4.74,0),(94,128,86),'cloth')]
+    for x in (.8,.98,1.14): p.append(P('Herb',(.2,.38,.14),(x,2.55,-.4),LEAF,'grass'))
+    return p
+def trader():
+    p=person((128,48,62),GOLD,(58,46,60),SKIN2,(20,16,16))
+    p+=[P('Turban',(1.25,.5,1.2),(0,4.9,0),(214,190,140),'cloth'),P('Jewel',(.2,.2,.2),(0,4.9,-.62),(70,170,160),'glow','ball'),
+        P('Coat',(1.6,1.5,.16),(0,1.8,.5),(128,48,62),'cloth'),P('Purse',(.5,.55,.35),(-.8,2.1,-.4),LEATHER,'cloth'),
+        P('Clasp',(.18,.18,.1),(-.8,2.35,-.6),GOLD,'metal'),disc('Bundle',.8,1.7,(0,3.4,.85),(74,96,130),'cloth')]
+    return p
+def pickaxe():
+    return [P('Haft',(.26,3.2,.26),(0,1.6,0),WOOD,'wood'),P('Grip',(.32,.8,.32),(0,.55,0),LEATHER,'cloth'),
+            P('Socket',(.5,.45,.45),(0,3.05,0),IRON,'metal'),rod('PickL',(-.15,3.15,0),(-1.35,2.65,0),.24,(120,116,108),'slate'),
+            rod('PickR',(.15,3.15,0),(1.35,2.65,0),.24,(120,116,108),'slate')]
+def bread():
+    p=[disc('Board',2.4,.14,(0,.07,0),WOOD,'wood'),P('Loaf',(1.6,.6,.95),(0,.44,0),(196,138,70)),
+       P('Crown',(1.35,.3,.75),(0,.82,0),(214,158,84))]
+    for x in (-.4,0,.4): p.append(P('Score',(.1,.06,.7),(x,.99,0),(240,208,150),r=(0,22,0)))
+    return p
+def pot():
+    return [disc('Foot',.9,.2,(0,.1,0),(150,82,52),'slate'),P('Belly',(1.7,1.7,1.7),(0,.95,0),(176,96,60),'slate','ball'),
+            disc('Neck',.85,.4,(0,1.85,0),(164,88,56),'slate'),disc('Lip',1.1,.16,(0,2.1,0),(190,112,72),'slate'),
+            disc('Band',1.74,.14,(0,1.0,0),(232,206,158))]
+def herbs():
+    p=[disc('Tie',.5,.22,(0,.9,0),(188,160,108),'cloth')]
+    for a in (-34,-17,0,17,34):
+        dx=math.sin(math.radians(a))
+        p+=[rod('Stem',(0,.15,0),(dx*2.1,2.0,0),.09,(104,120,62)),P('Leaves',(.4,.55,.3),(dx*2.1,2.1,0),LEAF,'grass',r=(0,0,-a)),
+            P('Bloom',(.2,.2,.2),(dx*2.3,2.45,0),(176,130,196),shape='ball')]
+    return p
+def campfire():
+    p=[]
+    for i in range(8):
+        a=i*math.pi/4; p.append(P('Stone',(.6,.6,.6),(1.2*math.cos(a),.25,1.2*math.sin(a)),(116,112,106),'slate','ball'))
+    p+=[rod('LogA',(-.9,.25,-.1),(.5,1.0,-.1),.28,(92,60,40)),rod('LogB',(.9,.25,.15),(-.5,1.0,.15),.28,(92,60,40)),
+        P('Flame',(.55,1.0,.55),(0,.8,0),HEART,'glow',r=(0,45,0)),P('FlameCore',(.3,.6,.3),(0,1.4,0),(255,216,110),'glow',r=(0,45,0))]
+    return p
+def bedroll():
+    p=[P('Mat',(2.0,.16,3.6),(0,.08,0),(150,122,82),'cloth'),P('Blanket',(2.05,.3,2.2),(0,.3,-.55),(72,92,128),'cloth'),
+       P('Stripe',(2.08,.32,.22),(0,.31,.1),(188,64,48),'cloth'),P('Pillow',(1.4,.42,.7),(0,.37,1.2),(214,204,178),'cloth')]
+    return p
+def bucket():
+    p=[disc('Pail',1.6,1.3,(0,.65,0),WOOD,'wood'),disc('HoopLow',1.68,.14,(0,.25,0),IRON,'metal'),
+       disc('HoopHigh',1.68,.14,(0,1.1,0),IRON,'metal'),disc('Water',1.4,.06,(0,1.33,0),(70,130,160)),
+       P('Handle',(1.7,.1,.1),(0,2.3,0),IRON,'metal')]
+    for s in (-1,1): p.append(P('Arm',(.1,1.1,.1),(s*.8,1.8,0),IRON,'metal'))
+    return p
+def cart():
+    p=[P('Bed',(3.2,.2,2.0),(0,1.3,0),WOOD,'wood'),P('Back',(3.2,.7,.14),(0,1.75,.93),(104,72,44),'wood'),
+       P('Front',(3.2,.5,.14),(0,1.65,-.93),(104,72,44),'wood'),P('EndL',(.14,.6,2.0),(-1.53,1.7,0),(104,72,44),'wood'),
+       P('EndR',(.14,.6,2.0),(1.53,1.7,0),(104,72,44),'wood'),rod('Shaft',(1.5,1.3,-.5),(3.4,.5,-.5),.16,WOOD),
+       rod('Shaft',(1.5,1.3,.5),(3.4,.5,.5),.16,WOOD),P('Sack',(1.0,.9,1.0),(-.7,1.9,0),(188,160,108),'cloth','ball'),
+       P('Crate',(.9,.8,.9),(.6,1.8,0),(150,108,62),'wood')]
+    for z in (-1.15,1.15):
+        p+=[P('Wheel',(.24,1.9,1.9),(-.3,.95,z),(82,54,34),'wood','cyl',(0,90,0)),
+            P('Hub',(.36,.45,.45),(-.3,.95,z),IRON,'metal','cyl',(0,90,0))]
+    return p
+MORE=[('Farmer',farmer,-9,-12),('Fisher',fisher,-4,-12),('Healer',healer,1,-12),('Trader',trader,5,-12),
+      ('StonePickaxe',pickaxe,-9,-18),('Bread',bread,-5,-18),('ClayPot',pot,-1.5,-18),('HerbBundle',herbs,2,-18),
+      ('Campfire',campfire,-9,-24),('Bedroll',bedroll,-4.5,-24),('WaterBucket',bucket,-.5,-24),('HandCart',cart,3.5,-24)]
+models={n:f() for n,f,_,_ in ASSETS+MORE}
 def xml():
     ref=[0]
     def nid(): ref[0]+=1; return f'RBX{ref[0]:032X}'
     v=lambda n,t:f'<Vector3 name="{n}"><X>{t[0]:.4f}</X><Y>{t[1]:.4f}</Y><Z>{t[2]:.4f}</Z></Vector3>'
     out=['<roblox version="4">',f'<Item class="Folder" referent="{nid()}"><Properties><string name="Name">HeelKawnAssets</string></Properties>']
-    for name,_,ox,oz in ASSETS:
+    for name,_,ox,oz in ASSETS+MORE:
         out.append(f'<Item class="Model" referent="{nid()}"><Properties><string name="Name">{name}</string></Properties>')
         for p in models[name]:
             x,y,z=p['pos'][0]+ox,p['pos'][1],p['pos'][2]+oz
@@ -137,9 +215,9 @@ def faces(p):
     return F
 def render(name,W=420,H=520,scale=None):
     img=Image.new('RGB',(W,H),(38,42,50)); d=ImageDraw.Draw(img)
-    V=rot(-16,0,0); Yv=rot(0,28,0)
+    Yv=rot(0,28,0)
     tf=lambda R,v:[sum(R[i][k]*v[k] for k in range(3)) for i in range(3)]
-    view=lambda v:tf(rot(16,0,0),tf(Yv,v))
+    view=lambda v:tf(rot(-16,0,0),tf(Yv,v))
     polys=[]
     for p in models[name]:
         for q,n in faces(p):
@@ -163,3 +241,8 @@ for i,(n,*_) in enumerate(ASSETS):
     else: sheet.paste(render(n,420,360),(((i-3)%3)*420,520+((i-3)//3)*360))
 sheet.save(here/'preview.png')
 print({n:len(m) for n,m in models.items()})
+more=Image.new('RGB',(1680,1240),(38,42,50))
+for i,(n,*_) in enumerate(MORE):
+    if i<4: more.paste(render(n),(i*420,0))
+    else: more.paste(render(n,420,360),(((i-4)%4)*420,520+((i-4)//4)*360))
+more.save(here/'preview_more.png')
