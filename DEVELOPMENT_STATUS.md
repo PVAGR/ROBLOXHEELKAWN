@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.34
+
+Reviewed the five recorded Studio Edit suites and kept the outstanding world checks open. Aligned the release metadata, README and build number. All source scripts compiled offline. No active world was changed. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.33
 
 Natively verified five offline Luau suites in Roblox Studio Edit DataModel (AssistantCommand execution), correcting three test defects discovered by real execution:
@@ -20,6 +24,8 @@ Added offline observer/memory/dialogue tests for increment 03:
 Lua runtime unavailable on this machine (liblua5.4.so.0 not installed), so O03/O05/O06 tests have not been executed; they follow the TEST_CHRONICLE_RETENTION.py pattern and are ready to run when Lua is available.
 
 ## HeelKawn Build 0.31
+
+Chronicle access was gated by Observer Mode. The staircase changes were subsequently reverted.
 
 ## HeelKawn Build 0.30
 

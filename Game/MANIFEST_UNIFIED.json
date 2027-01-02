@@ -466,7 +466,7 @@
     "REBUILD_330.py": "6f329f2a4ef76d812ca858f2c93b182b734ca862ae985cafff54da08ff057515",
     "REBUILD_331.py": "647b7486c3a07f4da099f4f3bacd5505ebcd54220a5777ea4f6e4c0ede0d2145",
     "REBUILD_332.py": "9a665849951b596b963c0319a7d0efaaa3da716e08fed6216b08d7ea01ffc78e",
-    "REBUILD_CURRENT.py": "27774d838794c94225fcb749ee718e7bb3eae44210c46677dc5e79944010c3b3",
+    "REBUILD_CURRENT.py": "4e93d30174582321d75e0b9da6595070adf3b00432bcf81ce90ecd612a6ea984",
     "RESTORE_QWEN.bat": "9ba525c491c7be91d7b8d0d6390cebe518da272968c037da986c1cf88fe89c53",
     "RESUME_WORLD.bat": "61ac27d11a59c3ced8cc15bf52e678966235fe17f385f20d38704ccb96bfa8bf",
     "RETURN_WORLD.py": "5258efb2a3d49e77d790ec5b96290f57d47e33a6676d4010d44975b4034fb661",
@@ -1002,5 +1002,5 @@
   "candidate_sha256": "467732c8a403a742be015d7e0f6c0bf4289c443825ed4dc3a1c333cf5bc3e04f",
   "bridge_disabled": false,
   "prior_manifest": "MANIFEST_UNIFIED.json",
-  "development_revision": "HeelKawn Build 0.26"
+  "development_revision": "HeelKawn Build 0.34"
 }
