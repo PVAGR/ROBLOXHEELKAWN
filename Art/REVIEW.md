@@ -121,3 +121,13 @@ This review is recorded as documentation only. No asset was uploaded, no asset w
 **Verified so far (offline only):** GLBs exported/reimported programmatically with matching triangle counts (VERIFICATION.txt); Roblox part models built and stored as .rbxmx with previews; four git bundles verified and applied to the local checkout (Build 0.47, origin/main 8a523c9).
 
 **Not verified:** native Blender/Roblox Studio appearance, scale vs. current avatar, collision, gameplay wiring. Not approved for production replacement. Do not wire into gameplay or place in the permanent world until Richard explicitly approves after inspection.
+
+## 2027-01-02 - Props/item assets implemented as game items (Richard Torres creator approval: "implement these as items")
+
+**Creator approval: Richard Torres, Creator. Date: 2027-01-02. Scope: implement the Props Batch 01, Assets_HK047, and Items_20 models as items in the game.**
+
+- Generated `Game/Complete_Embedded_Source/ServerStorage/HeelKawn/ItemModels.luau` (38 items + 7 resident part-models, 1143 parts) from the three rbxmx files via `Art/build_item_models.py`. Model data is normalized to its own origin (x/z centered at 0, y base at 0); `ItemModels.spawn(id, parent, cframe)` builds plain-part models in Roblox (props and HK047 items fully render; Items_20 parts that carry custom meshes are skipped at spawn to avoid fake blocks, use the attached .rbxmx for Studio placement).
+- New item ids registered in inventory: Person.luau `stackLimits` (38 entries) and HeelKawnPlayerUI.luau inventory row table (38 entries). CreatorBoard/stackItemProvider now accepts them automatically. Resident models (Forager, Builder, SanctuaryKeeper, Farmer, Fisher, Healer, Trader) are art only, not inventory items.
+- Item id/model mapping: 4 Props_01 props (hk_trade_crate, hk_oak_barrel, hk_travel_chest, hk_amber_lantern), 14 Assets_HK047 items (hk_stone_axe, hk_heartwood_staff, hk_sunmoon_lantern, hk_taur_coin, hk_water_gourd, hk_harvest_basket, hk_stone_pickaxe, hk_bread, hk_clay_pot, hk_herb_bundle, hk_campfire, hk_bedroll, hk_water_bucket, hk_hand_cart), 20 Items_20 items (hk_waterskin ... hk_echo_memory_prism).
+- Offline verification: 38/38 metadata entries, 38/38 Person.luau entries, 38/38 UI rows, braces balanced, part counts match the rbxmx files exactly.
+- NOT verified: native Blender/Studio appearance, avatar scale, collision, world placement, item-spawned entity behavior. No world/place file was modified.
