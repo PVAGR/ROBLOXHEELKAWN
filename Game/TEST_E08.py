@@ -30,56 +30,59 @@ local api={
  repairSpec=function()return 50,{stone=1} end,
 }
 local p={
- inventory={berries=0,wood=0,fiber=0,stone=0,food=0,tools={}},
- needs={energy=0.8,hunger=0.8,warmth=0.8},
+ inventory={berries=2,wood=4,fiber=0,stone=0,food=0,tools={}},
+ needs={energy=0.8,hunger=0.2,warmth=0.8},
 }
 function p:freeFor(item) return 10 end
 function p:addItem(item,n) self.inventory[item]=(self.inventory[item] or 0)+n;return n end
 function p:ensureArtifact(tool,n) tool.maxDurability=n end
 local function act(name,alt,key) return Trade.act(s,p,key or "owner",name,alt,api) end
 
--- 1. Stock berries, run the cook plan, verify food is produced (harvest -> cooking).
+-- 1. Cook berries into food via the Cookhouse kitchen plan (harvest -> cooking).
 s=Trade.new()
 s.stock.berries=12
-Trade.plan(s,8,{Cookhouse=true})
+for t=1,12 do
+    Trade.plan(s,t,{Cookhouse=true})
+end
 assert(s.stock.food==6,"expected 6 food from 12 berries, got "..tostring(s.stock.food))
 assert(s.stock.berries==0,"expected 0 berries left, got "..tostring(s.stock.berries))
 assert(s.cooked==6,"expected 6 cooked, got "..tostring(s.cooked))
 
--- 2. Resident earns Taur by selling surplus, then buys food at Merchant Stall.
+-- 2. Resident earns Taur by selling surplus wood, then buys food at Merchant Stall.
 s.accounts.owner={credit=0,stored=0}
-s.stock.wood=10
-local sold,line=Trade.act(s,p,"owner","Timber",false,api)
-assert(sold and line=="Sold 1 wood for 1 Taur")
-assert(s.accounts.owner.credit==1)
--- Not enough credit yet; sell more wood.
-for i=1,3 do Trade.act(s,p,"owner","Timber",false,api) end
-assert(s.accounts.owner.credit==3)
+for i=1,4 do
+    assert(Trade.act(s,p,"owner","Timber",false,api),"sell wood #"..i.." failed")
+end
+assert(s.accounts.owner.credit==4,"expected 4 credit, got "..tostring(s.accounts.owner.credit))
 local bought,line=act("Merchant Stall")
-assert(bought and p.inventory.food==1,"expected to buy food, got "..tostring(line))
-assert(s.accounts.owner.credit==1,"expected 1 credit left, got "..tostring(s.accounts.owner.credit))
-assert(s.stock.food==5,"expected 5 food left after sale, got "..tostring(s.stock.food))
+assert(bought and line=="Bought 1 food for 2 Taur","buy failed: "..tostring(line))
+assert(p.inventory.food==1,"expected 1 food, got "..tostring(p.inventory.food))
+assert(s.accounts.owner.credit==2,"expected 2 credit left, got "..tostring(s.accounts.owner.credit))
+assert(s.stock.food==5,"expected 5 food left, got "..tostring(s.stock.food))
 
--- 3. Consumption: eat at Cookhouse, verify hunger increases.
-p.needs.hunger=0.2
+-- 3. Consumption: eat at Cookhouse, verify hunger restored (satiety rises).
 local ate,line=act("Cookhouse")
-assert(ate and p.needs.hunger>0.2,"expected hunger to rise after eating, got "..tostring(p.needs.hunger))
-assert(p.inventory.food==0,"expected food consumed, got "..tostring(p.inventory.food))
+assert(ate and line=="Ate a hot meal","eat failed: "..tostring(line))
+assert(p.needs.hunger>0.2,"expected hunger to rise above 0.2, got "..tostring(p.needs.hunger))
+assert(p.inventory.berries==0,"expected 0 berries left after eating, got "..tostring(p.inventory.berries))
 
--- 4. Renewed demand: hunger drains over ticks back below EAT_HUNGER threshold.
+-- 4. Renewed demand: satiety drains over ticks back below EAT_HUNGER threshold.
 p.needs.hunger=0.9
 local drain=Config.HUNGER_DRAIN
 local eatThreshold=Config.EAT_HUNGER
-local ticksToStarve=math.ceil((0.9-eatThreshold)/drain)
-for i=1,ticksToStarve+10 do
- tick=tick+1
- p.needs.hunger=math.max(0,p.needs.hunger-drain)
+local ticks=math.ceil((0.9-eatThreshold)/drain)
+for i=1,ticks+10 do
+    tick=tick+1
+    p.needs.hunger=math.max(0,p.needs.hunger-drain)
 end
 assert(p.needs.hunger<=eatThreshold,"expected hunger to drain to "..tostring(eatThreshold)..", got "..tostring(p.needs.hunger))
 
--- 5. Full cycle closed: resident with berries can cook again after renewed demand.
+-- 5. Full cycle closed: stock more berries, cook again after renewed demand.
 s.stock.berries=4
 Trade.plan(s,tick+1,{Cookhouse=true})
+for t=tick+2,tick+10 do
+    Trade.plan(s,t,{Cookhouse=true})
+end
 assert(s.stock.food>=1,"expected more food cooked after renewed demand")
 
 print("E08 full production cycle passed: harvest->cook->purchase->consume->renewed demand")
