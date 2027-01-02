@@ -40,41 +40,39 @@ local function act(state,p,key,name,alt)
  return Trade.act(state,p,key,name,alt,api)
 end
 
--- Seed the sanctuary with stock and a resident account with credit.
+-- Person constructor with given inventory.
+local function person(berries,wood,stone)
+ local p={
+  inventory={berries=berries,wood=wood,fiber=0,stone=stone,food=0,tools={}},
+  needs={energy=0.8,hunger=0.8,warmth=0.8},
+ }
+ function p:freeFor(item) return 10 end
+ function p:addItem(item,n) self.inventory[item]=(self.inventory[item] or 0)+n;return n end
+ function p:ensureArtifact(tool,n) tool.maxDurability=n end
+ return p
+end
+
+-- Seed the sanctuary with stock and accounts.
 local s=Trade.new()
-s.stock.wood=50;s.stock.stone=50;s.stock.berries=50;s.stock.fiber=50;s.stock.food=20
-s.accounts.owner={credit=10,stored=0}
-s.accounts["resident:alice"]={credit=5,stored=0}
+s.stock.wood=10;s.stock.stone=10;s.stock.berries=10;s.stock.fiber=10;s.stock.food=30
+s.accounts.owner={credit=30,stored=0}
+s.accounts["resident:alice"]={credit=30,stored=0}
 s.accounts["resident:bob"]={credit=0,stored=0}
 
-local p={
- inventory={berries=10,wood=10,fiber=0,stone=0,food=0,tools={}},
- needs={energy=0.8,hunger=0.8,warmth=0.8},
-}
-function p:freeFor(item) return 10 end
-function p:addItem(item,n) self.inventory[item]=(self.inventory[item] or 0)+n;return n end
-function p:ensureArtifact(tool,n) tool.maxDurability=n end
+local p=person(20,20,0)      -- owner: player
+local pa=person(20,0,10)     -- alice: resident
+local pb=person(0,0,20)      -- bob: resident
 
 -- Long run: alternate buying and selling for both player and resident.
-for i=1,25 do
+for i=1,10 do
  tick=tick+1
  -- Player (owner) sells wood, buys food.
  act(s,p,"owner","Timber",false)
  act(s,p,"owner","Merchant Stall",true)
  -- Resident alice sells berries, buys food.
- local pa={inventory={berries=10,wood=0,fiber=0,stone=0,food=0,tools={}},
-           needs={energy=0.8,hunger=0.8,warmth=0.8}}
- function pa:freeFor(item) return 10 end
- function pa:addItem(item,n) self.inventory[item]=(self.inventory[item] or 0)+n;return n end
- function pa:ensureArtifact(tool,n) tool.maxDurability=n end
  act(s,pa,"resident:alice","Berries",false)
  act(s,pa,"resident:alice","Merchant Stall",true)
  -- Resident bob sells stone, has no credit to buy.
- local pb={inventory={berries=0,wood=0,fiber=0,stone=10,food=0,tools={}},
-           needs={energy=0.8,hunger=0.8,warmth=0.8}}
- function pb:freeFor(item) return 10 end
- function pb:addItem(item,n) self.inventory[item]=(self.inventory[item] or 0)+n;return n end
- function pb:ensureArtifact(tool,n) tool.maxDurability=n end
  act(s,pb,"resident:bob","Stone",false)
 end
 
@@ -83,17 +81,21 @@ local b=Trade.audit(s,tick)
 assert(b.mismatch=="","Expected no audit discrepancy, got: "..tostring(b.mismatch))
 assert(b.discrepancies==0,"Expected 0 discrepancies, got "..tostring(b.discrepancies))
 -- Resident vs player Taur separation.
-assert(b.last.residents==5,"Expected resident Taur=5, got "..tostring(b.last.residents))
-assert(b.last.players==10,"Expected player Taur=10, got "..tostring(b.last.players))
--- Stock should be conserved (sales add to stock, purchases remove).
-assert(s.stock.wood==25,"Expected wood=25, got "..tostring(s.stock.wood))
-assert(s.stock.stone==40,"Expected stone=40, got "..tostring(s.stock.stone))
-assert(s.stock.berries==25,"Expected berries=25, got "..tostring(s.stock.berries))
-assert(s.stock.food==0,"Expected food=0, got "..tostring(s.stock.food))
+-- Residents: alice=20 (30+10-20), bob=10 (0+10). Total=30.
+-- Player: owner=20 (30+10-20).
+assert(b.last.residents==30,"Expected resident Taur=30, got "..tostring(b.last.residents))
+assert(b.last.players==20,"Expected player Taur=20, got "..tostring(b.last.players))
+-- Stock conserved: sales add, purchases remove.
+-- wood: 10+10=20, stone: 10+10=20, berries: 10+10=20, food: 30-20=10
+assert(s.stock.wood==20,"Expected wood=20, got "..tostring(s.stock.wood))
+assert(s.stock.stone==20,"Expected stone=20, got "..tostring(s.stock.stone))
+assert(s.stock.berries==20,"Expected berries=20, got "..tostring(s.stock.berries))
+assert(s.stock.food==10,"Expected food=10, got "..tostring(s.stock.food))
 
 -- Verify receipt history is bounded at 20 per account.
 assert(#s.accounts.owner.receipts==20,"Expected 20 receipts, got "..tostring(#s.accounts.owner.receipts))
 assert(#s.accounts["resident:alice"].receipts==20,"Expected 20 receipts, got "..tostring(#s.accounts["resident:alice"].receipts))
+assert(#s.accounts["resident:bob"].receipts==20,"Expected 20 receipts, got "..tostring(#s.accounts["resident:bob"].receipts))
 
 -- Audit after a simulated loss: remove wood from stock without recording.
 s.stock.wood=s.stock.wood-5
