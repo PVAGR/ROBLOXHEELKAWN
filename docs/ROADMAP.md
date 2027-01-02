@@ -6,6 +6,8 @@
 
 ## How to resume
 
+Use [The Art of Living](ART_OF_LIVING.md) for player milestones, chapter checklists and the latest handoff. The technical checks below retain their own evidence and totals.
+
 Read the next unchecked item in the active increment, then check the latest [development status](../DEVELOPMENT_STATUS.md). Each box is one acceptance test or deliverable. Partial implementations stay open. These counts describe work packages, not a percentage of the finished universe. Keep approved assets and saves intact. New work must respect individual knowledge, voluntary participation, physical access and conservation of resources.
 
 For each increment, update the evidence and boxes, run `python Game/check_roadmap.py --update` from the repository root, rebuild and promote runtime changes with required integrity checks, leave gameplay testing to Richard unless requested, commit the scoped files, push main and compare the remote commit. Never commit private worlds or chat exports.

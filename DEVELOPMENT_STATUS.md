@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## Planning handoff at Build 0.43
+
+[The Art of Living](docs/ART_OF_LIVING.md) organizes five priorities into 50 player outcomes and ten village milestones. Start with CIV01 / E08. Continue SUR01 while awaiting gameplay evidence. See the latest handoff log for changes. Planning only, no runtime or save changes.
+
 ## HeelKawn Build 0.43
 
 Select a resident in Minds and choose Watch in world. A small live card tracks that identity across roster pages. A client-side highlight and a non-interactive preview show the resident and their intended placement while that action is active. Exit with X or return to Roster. Release integrity only. Gameplay review remains with Richard.
