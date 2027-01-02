@@ -5181,7 +5181,7 @@ function Survival.studyPause(p,reason,outcome,old)
  local s=Survival.studyState(p); local intent=s.intent
  local lesson=old or (p.isPlayer and p.playerLesson or p.task)
  if lesson and not Survival.studyCloseAttempt(p,lesson,outcome or "paused",reason) then return end
- if intent and (not lesson or not lesson.studyIntent or lesson.studyIntent==intent) and intent.status~="completed" and intent.status~="abandoned" then intent.status="paused"; intent.detail=reason; intent.retry=simTick+(outcome=="busy" and 50 or 25); if outcome~="busy" then intent.attempts=(intent.attempts or 0)+1 end; Survival.studyRememberAttempt(s,intent) end
+ if intent and (not lesson or not lesson.studyIntent or lesson.studyIntent==intent) and intent.status~="completed" and intent.status~="abandoned" then intent.status="paused"; intent.detail=reason; intent.retry=simTick+(outcome=="busy" and 50 or 25); if outcome~="busy" then intent.attempts=(intent.attempts or 0)+1; Survival.recordWorkOutcome(p,"knowledgeLearn",false) end; Survival.studyRememberAttempt(s,intent) end
  Survival.count("lessonPaused")
  if p.task and p.task==lesson and p.task.type=="knowledgeLearn" then p.task=nil end
 end
@@ -5216,6 +5216,7 @@ function Survival.studyTransfer(teacher,learner,id)
  if rec.generation>=2 then Survival.count("secondGenerationTeaching") end
  if teacher.gatheringRecent and learner.gatheringRecent and Survival.gatheringConversation(teacher,learner) then Survival.count("gatheringLessonsCompleted") end
  local intent=Survival.studyState(learner).intent; if intent and intent.technique==id then intent.status="completed"; intent.detail="Instruction completed" end
+ Survival.recordWorkOutcome(learner,"knowledgeLearn",true)
  return true
 end
 -- Both requested and parent-initiated lessons share the same timed session.
@@ -5671,11 +5672,17 @@ function Survival.adultExperimentStep(p,t)
  -- Clear first: stale task dispatch cannot repeat a paid trial.
  p.task=nil; p.adultExperimentRetry=simTick+15
  local ingredients={wood=mix.wood,stone=mix.stone,fiber=mix.fiber}
+ local tooling=(p.skills and p.skills.tooling) or 0
+ local predicted=(attempts==0 and (tooling>=1 or mix.bench==true)) or changed==true
+ local hypothesis=attempts==0 and (mix.bench and "Testing untested materials at a workbench" or tooling>=1 and "Testing untested materials using tooling experience" or "Testing untested materials") or (changed and "Re-testing after gaining tooling skill" or "Re-testing previously unproductive mix")
  local ok,why=Survival.experiment(p,ingredients,mix.bench and t.componentId or nil)
  if ok or why=="No useful result; materials retained" then
-  p:sparkState().experiments[key]={tick=simTick,success=ok,reason=why,attempts=math.min(16,attempts+1)}
-  p:sparkOutcome(simTick,"experiment",ok,{ingredients=table.clone(mix),result=why})
+  local matched=(predicted==ok)
+  p:sparkState().experiments[key]={tick=simTick,success=ok,reason=why,attempts=math.min(16,attempts+1),predicted=predicted,matchedPrediction=matched,hypothesis=hypothesis}
+  p:sparkOutcome(simTick,"experiment",ok,{ingredients=table.clone(mix),result=why,predicted=predicted,matchedPrediction=matched,hypothesis=hypothesis})
+  Survival.recordWorkOutcome(p,"sparkExperiment",ok)
   Survival.count("reflectiveExperimentTested")
+  Survival.count(matched and "reflectiveExperimentPredictionMatched" or "reflectiveExperimentPredictionMismatched")
   if changed then Survival.count("materialChangedConditionTrials") end
   Survival.count(attempts==0 and "reflectiveExperimentNovel" or "reflectiveExperimentReconsidered")
   if ok then Survival.count("reflectiveExperimentSuccess") end
@@ -19216,7 +19223,7 @@ function Survival.livelihoodResult(p,action,amount)
 end
 -- 109: personal, recent work evidence. Fixed keys, bounded confidence, no granted skills.
 function Survival.workEvidenceAction(action)
- return action=="chop" or action=="mine" or action=="forage" or action=="deliver" or action=="construct"
+ return action=="chop" or action=="mine" or action=="forage" or action=="deliver" or action=="construct" or action=="benchCraft" or action=="knowledgeLearn" or action=="sparkExperiment" or action=="cookMeal"
 end
 function Survival.workEvidenceScore(p,action)
  if not Survival.workEvidenceAction(action) then return 0 end
@@ -19227,22 +19234,20 @@ function Survival.workEvidenceScore(p,action)
  return math.max(-1,math.min(1,row.score))*math.max(0,1-age/1200)
 end
 function Survival.recordWorkOutcome(p,action,success,stage)
- if not Survival.workEvidenceAction(action) or type(success)~="boolean" or not p.task or type(p.spark)~="table" or (p.isPlayer and not p.observerMode) then return end
+ if not Survival.workEvidenceAction(action) or type(success)~="boolean" or type(p.spark)~="table" or (p.isPlayer and not p.observerMode) then return end
  -- A failed trip is sampled once, not once per candidate or per stalled tick.
- if not success then
-  if p.task.type~=action or p.task.workAccessFailureRecorded then return end
+ if not success and stage=="journey" then
+  if not p.task or p.task.type~=action or p.task.workAccessFailureRecorded then return end
   p.task.workAccessFailureRecorded=true
-  if stage=="journey" then
-   Survival.noteJourneyFailure(p,"Repeated failed resource or construction journey")
-   local root=p.model and p.model.PrimaryPart; local pos=root and root.Position
-   local rows=p.spark.journeyExperience or {}; p.spark.journeyExperience=rows
-   local old=rows[action]; local samples=type(old)=="table" and tonumber(old.samples) or 0
-   if not samples or samples~=samples or math.abs(samples)==math.huge then samples=0 end
-   rows[action]={tick=simTick,samples=math.min(9999,math.max(0,math.floor(samples))+1),reason=p.navigation and p.navigation.blocker or p.navigationState or "approach exhausted",position=pos and {x=pos.X,y=pos.Y,z=pos.Z},stage="journey"}
-   HKDiag.genesis.shadowCall("workEvidence",p,p.task,simTick,action,false,stage)
-   HKDiag.genesis.outcome(p,action,false,simTick,currentWeather,stage)
-   Survival.count("workEvidenceAccessFailure"); return
-  end
+  Survival.noteJourneyFailure(p,"Repeated failed resource or construction journey")
+  local root=p.model and p.model.PrimaryPart; local pos=root and root.Position
+  local rows=p.spark.journeyExperience or {}; p.spark.journeyExperience=rows
+  local old=rows[action]; local samples=type(old)=="table" and tonumber(old.samples) or 0
+  if not samples or samples~=samples or math.abs(samples)==math.huge then samples=0 end
+  rows[action]={tick=simTick,samples=math.min(9999,math.max(0,math.floor(samples))+1),reason=p.navigation and p.navigation.blocker or p.navigationState or "approach exhausted",position=pos and {x=pos.X,y=pos.Y,z=pos.Z},stage="journey"}
+  HKDiag.genesis.shadowCall("workEvidence",p,p.task,simTick,action,false,stage)
+  HKDiag.genesis.outcome(p,action,false,simTick,currentWeather,stage)
+  Survival.count("workEvidenceAccessFailure"); return
  end
  if success and p.journeyFailures then p.journeyFailures[action]=nil end
  local score=Survival.workEvidenceScore(p,action)
@@ -19837,9 +19842,11 @@ function Survival.productionEnd(p,t)
  local made=(t.mealsPreparedInVisit or 0)>0 or (t.benchAttempt and t.benchAttempt.phase=="paid_output")
  if made then
   plan.finished=simTick
+  if t.type=="cookMeal" then Survival.recordWorkOutcome(p,"cookMeal",true) end
   Survival.productionNote(p,plan,t.type=="cookMeal" and "Prepared "..t.mealsPreparedInVisit.." meal(s)" or "Produced a tool")
   return
  end
+ if t.type=="cookMeal" then Survival.recordWorkOutcome(p,"cookMeal",false) end
  local gain=false
  for item,n in pairs(plan.before) do if (p.inventory[item] or 0)>n then gain=true end end
  local nextTask=p.task and p.task.type
@@ -24656,6 +24663,9 @@ function Survival.benchAttempt(p,t,c,phase,reason)
  if phase=="contact" then if not r.contact then r.contact=simTick; Survival.count("benchUndertakingsContact") end; r.phase=phase
  elseif phase~="approach" then
   r.phase=phase; r.ended=simTick; r.reason=reason; p.lastBenchUndertaking=r; Survival.count("benchUndertaking_"..phase)
+  if phase=="paid_output" or phase=="attempt_failed" or phase=="interrupted" then
+   Survival.recordWorkOutcome(p,"benchCraft",phase=="paid_output")
+  end
  end
 end
 function Survival.finishTaskTransition(p,old)

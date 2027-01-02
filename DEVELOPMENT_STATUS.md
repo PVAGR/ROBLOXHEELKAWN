@@ -1,5 +1,13 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.27
+
+Extended the autonomous resident closed learning and play loop in `HeelKawnWorld.luau`:
+- `Survival.adultExperimentStep` now records an explicit observable hypothesis (`predicted`, `hypothesis`) before running `Survival.experiment`, compares `predicted` against the real trial outcome (`matchedPrediction`), archives both in `spark.experiments` and `sparkOutcome`, and increments `reflectiveExperimentPredictionMatched` / `reflectiveExperimentPredictionMismatched`.
+- `Survival.workEvidenceAction` now includes `benchCraft`, `knowledgeLearn`, `sparkExperiment`, and `cookMeal`, and `Survival.recordWorkOutcome` is wired to experiment results, `benchAttempt` (`paid_output` / `attempt_failed` / `interrupted`), `studyTransfer` / `studyPause`, and `cookMeal` outcomes in `productionEnd`, feeding back into `Survival.applyWorkEvidence(person, desires)`.
+
+Offline verification: `REBUILD_CURRENT.py` -> `PROMOTE_CANDIDATE.py` -> `launch_unified.py --check` and offline Python suites. Native Studio Playtesting remains unverified.
+
 ## HeelKawn Build 0.26
 
 Natural wood and surface stone stop refilling. Planted trees add timber as they mature. Final chops remove the tree and roll 1 to 4 each of log, stick and seedling pickups using wood, fiber and tree seed inventory types. At the pile limit or without valid ground, drops go directly to available pack space. Foresters remember replacement demand. Spent rock disappears but keeps its save identity. Release integrity only. Gameplay review remains with Richard.
