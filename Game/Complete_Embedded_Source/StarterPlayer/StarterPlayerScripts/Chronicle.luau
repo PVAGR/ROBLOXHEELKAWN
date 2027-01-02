@@ -51,6 +51,14 @@ btn.TextColor3 = Color3.fromRGB(255, 215, 130)
 btn.Text = "Journal"
 btn.TextScaled = false; btn.TextSize = 11
 btn.Visible=false
+-- Reveal the Journal button only in authorized Observer Mode; keep it hidden otherwise.
+task.spawn(function()
+ while gui.Parent do
+  task.wait(1)
+  local auth = player:GetAttribute("HeelKawnObserverMode")==true and (game:GetService("RunService"):IsStudio() or (game.CreatorType==Enum.CreatorType.User and player.UserId==game.CreatorId))
+  if btn.Visible ~= auth then btn.Visible = auth end
+ end
+end)
 btn.Parent = gui
 
 -- Hidden dark frame, about half the screen tall
