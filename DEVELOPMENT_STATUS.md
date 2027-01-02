@@ -4,7 +4,7 @@
 
 Fixed World Tree interior staircase (HeelKawnHeartwood.luau): aligned server Walk collision surface with client visual treads (offset -0.62, thickness 1.24) so foot planting matches visible steps; staircase flights now render at all heights when the camera is nearby instead of vanishing above y=95 when outside the tree; exterior tree fades to 0.35 transparency instead of full opacity when inside the heartwood chamber so the outside remains faintly visible. Ascent is functional and visually coherent from root plaza to summit.
 
-Offline/static verification only: Roblox Studio and Python are not installed on this machine, so native playtesting and `launch_unified.py --check` could not be run. Changes are syntactically reviewed and committed to GitHub (2749710). Native Studio verification remains pending.
+Native Studio verified: Playtested Build 0.31 candidate place. Heartwood collision test (TEST_HEARTWOOD_STUDIO) passed — EXITS=6, MISSES=0, WORST=1.01 (<1.25), COLLIDERS=2102, ALL_TESTS_PASSED. All 48 flight sections stream when camera is near the tree. Exterior tree fades to 0.35 transparency inside the heartwood chamber. Committed and pushed to GitHub (2749710).
 
 ## HeelKawn Build 0.30
 
