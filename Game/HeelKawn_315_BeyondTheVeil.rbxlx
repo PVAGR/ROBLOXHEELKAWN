@@ -399555,14 +399555,26 @@ function LandWorks.stagePlantDrops(person,node,resource,outputs)
  end
  return rows
 end
-function LandWorks.fell(person,node)
- if node.Wood.Value>0 or not node.Parent then return end
+-- Reserve the final log and its byproducts together before depleting a tree.
+function LandWorks.chopUnit(person,node)
+ local inv=person.inventory
+ local wood,fiber,seeds=inv.wood,inv.fiber,inv.treeSeeds
+ if person:addItem("wood",1)~=1 then return false,"Inventory full" end
+ if node.Wood.Value>1 then node.Wood.Value-=1;return true end
  local yields={}
  for _,item in ipairs({"wood","fiber","treeSeeds"}) do
   table.insert(yields,{item=item,amount=Person.Reason.random("ecology",4)})
  end
- local rows=LandWorks.stagePlantDrops(person,node,"wood",yields)
- if rows then
+ local rows,reason=LandWorks.stagePlantDrops(person,node,"wood",yields)
+ if not rows then
+  for _,r in ipairs(yields) do
+   if person:addItem(r.item,r.amount)~=r.amount then
+    inv.wood,inv.fiber,inv.treeSeeds=wood,fiber,seeds
+    Survival.count("fellingStorageBlocks")
+    return false,(reason or "No drop space").." / Free pack space or collect nearby piles"
+   end
+  end
+ else
   local mind=person:sparkState();mind.vegetationDrops=mind.vegetationDrops or {}
   for _,r in ipairs(rows) do
    table.insert(Survival.piles,r)
@@ -399570,10 +399582,12 @@ function LandWorks.fell(person,node)
   end
   Survival.nextPile+=#rows
   while #mind.vegetationDrops>12 do table.remove(mind.vegetationDrops,1) end
- else
-  -- Pile capacity or invalid ground cannot block the felling itself.
-  for _,r in ipairs(yields) do person:addItem(r.item,r.amount) end
  end
+ node.Wood.Value=0
+ return true,nil,rows
+end
+function LandWorks.fell(person,node)
+ if node.Wood.Value>0 or not node.Parent then return end
  if HKDiag.town and HKDiag.town.veil then pcall(HKDiag.town.veil.loss,node.Position) end
  pcall(LandWorks.collapse,node,false)
  LandWorks.removePlantRecord(node,"wood")
@@ -400561,14 +400575,15 @@ local function playerChop(person, preferred, tool)
 		end
 	end
 	if not best or (not preferred and bestD > 12) then return false, "No tree nearby" end
-	local gathered = 0
+	local gathered,rows,blocked = 0,nil,nil
 	while gathered < math.max(1, math.floor(3 * getInnovEffect("chopMult") * (tool and 2 or 1))) and best.Wood.Value > 0 and person:freeFor("wood")>0 do
-		if person:addItem("wood",1)~=1 then break end
-		best.Wood.Value -= 1
+		local ok
+		ok,blocked,rows=LandWorks.chopUnit(person,best)
+		if not ok then break end
 		gathered += 1
 	end
 	if gathered>0 and best.Wood.Value>0 then person:addItem("fiber",1) end
-	if gathered==0 then return false,"Inventory full" end
+	if gathered==0 then return false,blocked or "Inventory full" end
  if tool then Survival.wearArtifact(person,tool); person.needs.energy=math.max(0,person.needs.energy-0.004); Survival.count("axeHarvests") end
 	local q=best.Position; person:sparkObserve(simTick,"wood",best.Name,q.X,q.Y,q.Z,best.Wood.Value,true)
         person:sparkOutcome(simTick,"chop",true,{source=best.Name,amount=gathered})
@@ -400582,7 +400597,8 @@ local function playerChop(person, preferred, tool)
 	Survival.journeyStep(person,"wood")
  local felled=best.Wood.Value==0
  if felled then LandWorks.fell(person,best) end
- return true, "Chopped " .. gathered .. " wood"..(felled and " / Gather logs, sticks and seedlings" or "")
+ local hint=felled and (rows and "Gather logs, sticks and seedlings" or "Logs, sticks and seedlings packed") or blocked
+ return true, "Chopped " .. gathered .. " wood"..(hint and " / "..hint or "")
 end
 
 function LandWorks.useVegetationTool(person,node,resource,selected,deliberate,observedHit)
@@ -406045,8 +406061,7 @@ function doChop(person)
          harvestMax=math.min(harvestMax,project.childSupplyItem=="wood" and math.max(1,project.childSupplyTarget-(person.inventory.wood or 0)) or 1)
         end
 		while gathered < harvestMax and t.Wood.Value > 0 and person:freeFor("wood")>0 do
-			if person:addItem("wood", 1)~=1 then break end
-			t.Wood.Value -= 1
+			if not LandWorks.chopUnit(person,t) then break end
 			gathered += 1
 		end
 		if gathered > 0 then

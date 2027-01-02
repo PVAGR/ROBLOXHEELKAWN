@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.38
+
+Players and residents reserve the final timber and all three randomized yields together. If ground drops fail and the pack cannot hold everything, the last chop waits. Players see whether to collect piles, clear space or find the drops in their pack. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.37
 
 Aligned completed roof bays share sloped shingles, gable boards and a ridge. Removed the unrelated creator-wide facade overlay. Residents give more weight to floors, a first door, enclosing walls and finishing paid work. Existing support and payment checks remain. Native building review is open. Release integrity only. Gameplay review remains with Richard.
