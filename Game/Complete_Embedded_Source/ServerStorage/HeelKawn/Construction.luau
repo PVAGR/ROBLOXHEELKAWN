@@ -1391,6 +1391,84 @@ local function applyMaterial(record,part)
  end
  part:SetAttribute("MaterialTier",record.materialTier or ((record.type=="stone_foundation" or record.type=="wide_stone_foundation" or record.type=="grand_stone_foundation") and "stone" or "wood"))
 end
+do
+ local pending=false
+ function Construction.queueRoofSkin()
+  if pending then return end
+  pending=true
+  task.defer(function()
+   pending=false
+   local rows={}
+   for id,p in pairs(visuals) do
+    local r=components[id]
+    if r and p.Parent and r.progress>=1 and not r.design and isRoof(r.type) then
+     local b=aabb(r)
+     local key=string.format("%.2f/%.2f/%.2f",b.maxY,b.minZ,b.maxZ)
+     rows[key]=rows[key] or {}
+     table.insert(rows[key],{part=p,box=b})
+    end
+   end
+   for _,row in pairs(rows) do
+    table.sort(row,function(a,b)return a.box.minX<b.box.minX end)
+    local first=1
+    while first<=#row do
+     local last=first
+     while last<#row and math.abs(row[last].box.maxX-row[last+1].box.minX)<.03 do last+=1 end
+     local lo,hi=row[first].box.minX,row[last].box.maxX
+     local mid=(lo+hi)/2
+     local slope=math.min(.46,9/(hi-lo))
+     for j=first,last do
+      local part,b=row[j].part,row[j].box
+      local stamp=tostring(lo).."/"..tostring(hi)
+      if part:GetAttribute("RoofRun")~=stamp then
+       for _,v in ipairs(part:GetChildren()) do if v:GetAttribute("RoofSkin") then v:Destroy() end end
+       local z=(b.minZ+b.maxZ)/2
+       local length=b.maxZ-b.minZ
+       local function beam(name,size,cf,color,material)
+        local v=furnitureDetail(part,name,size,Vector3.zero,color,material)
+        v:SetAttribute("RoofSkin",true);v.CFrame=cf
+       end
+       local oak=Color3.fromRGB(77,48,32)
+       -- Close the triangular end of each paid span with timber infill.
+       -- Only the ridge owner emits the two halves at each end.
+       if b.minX<=mid and b.maxX>mid then
+        local rise=(hi-lo)*slope/2
+        for _,edge in ipairs({-1,1}) do
+         for _,side in ipairs({-1,1}) do
+          local v=Instance.new("WedgePart")
+          v.Name="Gable boards";v:SetAttribute("RoofSkin",true)
+          v.Size=Vector3.new(.1,rise,(hi-lo)/2)
+          v.CFrame=CFrame.new(mid+side*(hi-lo)/4,b.maxY+rise/2,z+edge*(length/2-.06))*CFrame.Angles(0,-side*math.pi/2,0)
+          v.Anchored=true;v.CanCollide=false;v.CanQuery=false;v.CanTouch=false
+          v.Color=Color3.fromRGB(127,87,57);v.Material=Enum.Material.WoodPlanks;v.Parent=part
+         end
+        end
+       end
+       local function pitch(left,right,side)
+        if right-left<.01 then return end
+        local center=(left+right)/2
+        local y=b.maxY+.12+((hi-lo)/2-math.abs(center-mid))*slope
+        local cf=CFrame.new(center,y,z)*CFrame.Angles(0,0,side*math.atan(slope))
+        local span=(right-left)*math.sqrt(1+slope*slope)
+        beam("Shingles",Vector3.new(span,.23,length),cf,Color3.fromRGB(105,71,51),Enum.Material.RoofShingles)
+        for _,edge in ipairs({-1,1}) do
+         beam("Gable trim",Vector3.new(span,.23,.12),cf*CFrame.new(0,-.11,edge*(length/2-.06)),oak,Enum.Material.Wood)
+        end
+       end
+       pitch(b.minX,math.min(mid,b.maxX),1)
+       pitch(math.max(mid,b.minX),b.maxX,-1)
+       if b.minX<=mid and b.maxX>mid then
+        beam("Ridge",Vector3.new(.34,.27,length),CFrame.new(mid,b.maxY+.22+(hi-lo)*slope/2,z),oak,Enum.Material.Wood)
+       end
+       part:SetAttribute("RoofRun",stamp)
+      end
+     end
+     first=last+1
+    end
+   end
+  end)
+ end
+end
 local function architecturalSkin(record,part,def)
  local wood=Color3.fromRGB(112,76,48)
  local trim=Color3.fromRGB(67,48,34)
@@ -1404,16 +1482,10 @@ local function architecturalSkin(record,part,def)
   if angle then d.CFrame=d.CFrame*CFrame.Angles(0,0,angle) end
   return d
  end
-if kind=="wide_roof" or kind=="grand_roof" or kind=="tall_roof" or kind=="roof_section" or kind=="roof_tile" or kind=="roof_half_left" or kind=="roof_half_right" or kind=="roof_ridge" then
-	  local pitch=(def.pitch or .48);local half=x/2+0.35;local panel=math.sqrt(half*half+(half*.34)^2)+.5
-  local left=detail("Pitched roof left",Vector3.new(panel,.22,z+.55),Vector3.new(-x/4,.12,0),roof,Enum.Material.RoofShingles,-pitch)
-  local right=detail("Pitched roof right",Vector3.new(panel,.22,z+.55),Vector3.new(x/4,.12,0),roof,Enum.Material.RoofShingles,pitch)
-  left:SetAttribute('FunctionalRoof',true);right:SetAttribute('FunctionalRoof',true)
-	  detail("Eave left",Vector3.new(.22,.28,z+.65),Vector3.new(-x/2-.1,-.04,0),trim,Enum.Material.WoodPlanks)
-	  detail("Eave right",Vector3.new(.22,.28,z+.65),Vector3.new(x/2+.1,-.04,0),trim,Enum.Material.WoodPlanks)
-	  detail("Ridge beam",Vector3.new(.32,.32,z+.7),Vector3.new(0,half*.34+.3,0),wood,Enum.Material.WoodPlanks)
-	  detail("Ridge cap",Vector3.new(.5,.14,z+.75),Vector3.new(0,half*.34+.5,0),roof,Enum.Material.RoofShingles)
-	  part.Transparency=1
+if isRoof(kind) then
+  -- The paid, flat panel stays as ceiling and collision surface. Finished
+  -- neighbours share a pitch instead of each growing a miniature gable.
+  if not record.design then Construction.queueRoofSkin() end
  elseif isWall(kind) or kind=="full_wall" or kind=="tall_wall" then
   detail("Top beam",Vector3.new(x+.18,.24,.28),Vector3.new(0,def.size.Y/2-.18,-z/2-.02),wood,Enum.Material.WoodPlanks)
   detail("Corner post left",Vector3.new(.25,def.size.Y+.18,.3),Vector3.new(-x/2+.14,0,-z/2-.03),wood,Enum.Material.WoodPlanks)
@@ -1515,11 +1587,6 @@ local function buildVisual(record)
   part:SetAttribute("Homestead",record.design)
   for _,d in ipairs({-1,1}) do
    detail("Fascia",v(8.8,.4,.34),v(0,0,d*4.08),oak)
-   if record.design<20 then
-    detail("Glazed light",v(.12,2,2.1),v(d*4,-3.05,0),rgb(255,207,127),Enum.Material.Neon)
-    detail("Mullion",v(.18,2.2,.16),v(d*4,-3.05,0),oak)
-    for _,y in ipairs({-4.1,-2}) do detail("Sill",v(.3,.2,2.5),v(d*4,y,0),oak) end
-   end
   end
   if style==1 then
    for k=1,4 do detail("Green shingle",v(10-k*1.75,.52,8.55),v(0,k*.5,0),tile) end
@@ -1546,6 +1613,7 @@ local function buildVisual(record)
 end
 
 local function refreshVisual(record)
+ if isRoof(record.type) then Construction.queueRoofSkin() end
 	local part = visuals[record.id]
 	if not part or not part.Parent then
 		part = buildVisual(record)
@@ -1561,6 +1629,7 @@ local function refreshVisual(record)
 end
 
 local function destroyVisual(id)
+ if visuals[id] and visuals[id]:GetAttribute("RoofRun") then Construction.queueRoofSkin() end
 	pendingSolid[id]=nil
 	local part = visuals[id]
 	if part then

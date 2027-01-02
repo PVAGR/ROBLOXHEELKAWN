@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.37
+
+Aligned completed roof bays share sloped shingles, gable boards and a ridge. Removed the unrelated creator-wide facade overlay. Residents give more weight to floors, a first door, enclosing walls and finishing paid work. Existing support and payment checks remain. Native building review is open. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.36
 
 B in direct play shows 24 pieces across Shelter, Details, Hall and Furnish. Z rotates and X exits. Aiming previews cost, support and plot checks. Placement consumes a prepared kit first or pays the normal material cost from inventory. Matching tile edges prefer horizontal extensions. Village plans remain available. Release integrity only. Gameplay review remains with Richard.

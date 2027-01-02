@@ -96,22 +96,6 @@ local WorldGeo = require(ServerStorage.HeelKawn.WorldGeo)
 local Celestial = require(ServerStorage.HeelKawn.Celestial)
 local Construction = require(ServerStorage.HeelKawn.Construction)
 local ConstructionMind = require(ServerStorage.HeelKawn.ConstructionMind)
-local HouseFacade={}
-do
- local function detail(parent,name,size,cf,color,material)
-  local p=Instance.new('Part');p.Name=name;p.Size=size;p.CFrame=cf;p.Color=color;p.Material=material;p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=true;p:SetAttribute('HKFacadeVisual',true);p.Parent=parent;return p
- end
- function HouseFacade.rebuild(records,owner)
-  local minX,maxX,minZ,maxZ,top,hasWall
-  for _,r in ipairs(records or {}) do if r.progress and r.progress>=1 and r.position then local p=r.position;minX=minX and math.min(minX,p.X) or p.X;maxX=maxX and math.max(maxX,p.X) or p.X;minZ=minZ and math.min(minZ,p.Z) or p.Z;maxZ=maxZ and math.max(maxZ,p.Z) or p.Z;top=math.max(top or p.Y,p.Y);hasWall=hasWall or (string.find(r.type or '','wall',1,true)~=nil or string.find(r.type or '','door',1,true)~=nil) end end
-  if not hasWall then return end
-  local name='HouseFacade_'..tostring(owner or 'shared');local old=Workspace:FindFirstChild(name);if old then old:Destroy() end
-  local m=Instance.new('Model');m.Name=name;m:SetAttribute('ArchitectureStyle','oak_gable');m.Parent=Workspace
-  local w=math.max(4,maxX-minX+4);local d=math.max(4,maxZ-minZ+4);local base=CFrame.new((minX+maxX)/2,top+2,(minZ+maxZ)/2);local wood=Color3.fromRGB(112,76,48);local trim=Color3.fromRGB(62,45,33);local glass=Color3.fromRGB(142,198,204);local roof=Color3.fromRGB(104,72,48)
-  for _,s in ipairs({-1,1}) do detail(m,'PitchedRoof_'..s,Vector3.new(w/2+.4,.28,d+1),base*CFrame.new(s*w/4,2.1,0)*CFrame.Angles(0,0,s*.48),roof,Enum.Material.RoofShingles);detail(m,'GableBeam_'..s,Vector3.new(.24,3.4,.28),base*CFrame.new(s*w/2,1,-d/2-.08),wood,Enum.Material.WoodPlanks);detail(m,'WindowFrame_'..s,Vector3.new(2.1,2,.18),base*CFrame.new(s*math.min(w*.25,4),.2,-d/2-.12),wood,Enum.Material.WoodPlanks);detail(m,'WindowPane_'..s,Vector3.new(1.45,1.35,.08),base*CFrame.new(s*math.min(w*.25,4),.2,-d/2-.22),glass,Enum.Material.Glass);detail(m,'WindowMullion_'..s,Vector3.new(.1,1.35,.1),base*CFrame.new(s*math.min(w*.25,4),.2,-d/2-.28),trim,Enum.Material.WoodPlanks) end
-  detail(m,'RidgeBeam',Vector3.new(.32,.32,d+1.1),base*CFrame.new(0,3.8,0),trim,Enum.Material.WoodPlanks);detail(m,'DoorJamb',Vector3.new(2.2,4,.2),base*CFrame.new(0,-.2,-d/2-.15),wood,Enum.Material.WoodPlanks);detail(m,'FoundationCourse',Vector3.new(w+.5,.3,d+.5),base*CFrame.new(0,-2,0),trim,Enum.Material.Slate)
- end
-end
 local WorldPersistence = Kernel.WorldPersistence
 local WorldMemory = Kernel.WorldMemory
 local WorldMeaning = Kernel.WorldMeaning
@@ -166,9 +150,6 @@ Workspace:SetAttribute("HK304Direct",not WorldSave.localEnabled())
 Workspace:SetAttribute("HKTitle",HKDiag.atTitle)
 HKDiag.routeEvidenceEnabled=HKDiag.enabled and Workspace:GetAttribute("HeelKawnRouteEvidenceDisabled")~=true
 Construction.revisionEvidenceEnabled=true -- bounded journal required by live standing-route proof
-Construction.onCompleted=function(record)
- pcall(function() HouseFacade.rebuild(Construction.getNearXZ(record.position.X,record.position.Z,32),record.creator) end)
-end
 Construction.standingFootprintEvidenceEnabled=HKDiag.routeEvidenceEnabled
 HKDiag.wildlifeState = require(ServerStorage.HeelKawn.WildlifeState)
 HKDiag.wildlifeEcology = require(ServerStorage.HeelKawn.WildlifeEcology)

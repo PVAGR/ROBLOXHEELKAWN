@@ -677,7 +677,18 @@ function ConstructionMind.planNextAction(personName, site, canAfford, captureTra
   end
   if broad and current.floor>=0.9 and needsDoor and c.type==doorKind then phase=phase*3 end
   if simpleEnvelope then phase=ConstructionMind.envelopePriority(current,Construction.isRoof(c.type) and roofKind or c.type,floorKind,wallKind,doorKind,roofKind,postKind) end
-  if c.kind=="finish" then phase=phase*2 end
+  if broad and not simpleEnvelope then
+   -- Favor a small usable shell before decorative or redundant supports.
+   -- Keep all valid fallbacks in contention for odd plots and repairs.
+   if current.floor<.9 then
+    if floor then phase*=1.8 end
+   elseif needsDoor and c.type==doorKind then phase*=2
+   elseif not needsDoor and c.type==doorKind then phase*=.2
+   elseif current.walls<.85 and c.type==wallKind then phase*=2
+   elseif current.walls>=.7 and current.coverage<.95 and Construction.isRoof(c.type) then phase*=4
+   elseif c.type==postKind and current.coverage<.95 then phase*=.5 end
+  end
+  if c.kind=="finish" then phase=phase*3 end
   return phase*(c.gain+(c.enablingGain or 0))/math.max(0.01,c.costUnits)*(preference and preference(c.type) or 1)
  end
  local function addCandidate(c)
