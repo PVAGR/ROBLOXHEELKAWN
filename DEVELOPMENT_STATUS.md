@@ -1,5 +1,11 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.29
+
+Fixed `UPDATE_AND_START_HEELKAWN.bat` so `HEELKAWN_LIVE.bat` on the Desktop always stays connected, updates cleanly, and launches for testing:
+- Replaced `git rev-parse --verify refs/stash | findstr /x "%HK_STASH_REF%"` (which failed on LF-only piped output when untracked files such as `Book of HeelKawn.html` were stashed and restored) with a `for /f` hash comparison, and changed `:stash_drop_failed` to warn and continue to `release_check` after local work is restored rather than blocking launch.
+- Verified `HEELKAWN_LIVE.bat` -> `C:\Users\Richard\Documents\ROBLOXHEELKAWN\UPDATE_AND_START_HEELKAWN.bat` -> `launch_unified.py --check` (`905` runtime files) and noted the permanent launcher readiness requirement in `README.md`.
+
 ## HeelKawn Build 0.28
 
 Enhanced client atmospheric and lighting realism in `HeelKawnDreamVeil.luau` while preserving Amarith's DreamVeil, Suryael/Chandrael, sea fog, and night readability:

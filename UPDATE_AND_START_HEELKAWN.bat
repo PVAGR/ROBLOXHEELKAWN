@@ -76,8 +76,9 @@ if defined HK_STASH_REF (
     echo Restoring preserved local work...
     git stash apply --index "%HK_STASH_REF%"
     if errorlevel 1 goto stash_conflict
-    git rev-parse --verify refs/stash | findstr /x "%HK_STASH_REF%" >nul
-    if errorlevel 1 goto stash_drop_failed
+    set "HK_CUR_STASH="
+    for /f "delims=" %%S in ('git rev-parse --verify refs/stash 2^>nul') do set "HK_CUR_STASH=%%S"
+    if /i not "%HK_CUR_STASH%"=="%HK_STASH_REF%" goto stash_drop_failed
     git stash drop "stash@{0}"
     if errorlevel 1 goto stash_drop_failed
 )
@@ -103,10 +104,9 @@ exit /b 8
 
 :stash_drop_failed
 echo.
-echo Local work was restored, but Git could not remove the temporary stash.
-echo The checkout is usable; inspect the stash before deleting it manually.
-pause
-exit /b 8
+echo Warning: local work was restored, but Git could not remove the temporary stash.
+echo The checkout is usable; continuing to release verification and launch...
+goto release_check
 
 :release_check
 
