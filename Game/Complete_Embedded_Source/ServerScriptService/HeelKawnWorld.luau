@@ -8437,13 +8437,35 @@ function LandWorks.preview(person,mode,target,componentType,rotation)
  end
  local def=Construction.getComponentType(componentType); if not def then return {ok=false,reason="Unknown component"} end
  local pos,msg,valid,unfinished=LandWorks.buildSnap(person,hit,componentType,rotation)
- if unfinished then return {ok=true,work=true,reason=msg} end
+ if unfinished then
+  local allowed=Survival.paidWorkActor(person,unfinished)
+  return {ok=allowed,work=true,reason=allowed and "Continue paid work" or "This piece belongs to another builder"}
+ end
+ if valid and (person.model.PrimaryPart.Position-pos).Magnitude>LandWorks.reach then valid=false;msg="Move closer to the snap point" end
+ if valid and Construction.placementGuard then
+  local allowed,reason=Construction.placementGuard(person,componentType,pos,rotation,def)
+  if not allowed then valid=false;msg=reason or "Reserved plot" end
+ end
  if valid and person.needs.energy<0.04 then valid=false; msg="Too tired" end
- if valid and (person.inventory["kit_"..componentType] or 0)<1 then valid=false; msg="Craft this component into inventory first" end
+ if valid then
+  if not Survival.portableKinds[componentType] or person.isChild then
+   valid=false;msg="Choose a supported piece as an adult"
+  elseif (person.inventory["kit_"..componentType] or 0)>0 then msg="Use 1 prepared kit"
+  else
+   local parts={}
+   for item,n in pairs(def.cost) do
+    local have=person.inventory[item] or 0
+    if have<n then valid=false end
+    table.insert(parts,item.." "..math.min(have,n).."/"..n)
+   end
+   table.sort(parts);msg=table.concat(parts,"   ")
+  end
+ end
  return {ok=valid==true,reason=msg,pos=pos,size=def.size,rotation=rotation}
 end
 function LandWorks.performTarget(person,mode,target,componentType,rotation)
- if mode=="build" or mode=="remove" or mode=="upgrade" then return false,"Use village plans" end
+ if mode=="remove" or mode=="upgrade" then return false,"Use village plans" end
+ if mode=="build" and (not Survival.portableKinds[componentType] or person.isChild) then return false,"Choose a supported piece as an adult" end
 	local hit,why=LandWorks.ray(person,target)
 	if not hit then return LandWorks.reject(person,mode,why) end
 	local ok,msg
@@ -8514,7 +8536,9 @@ function LandWorks.performTarget(person,mode,target,componentType,rotation)
 			if hit.Material==Enum.Material.Water then return LandWorks.reject(person,mode,"Cannot build directly on water") end
             local position,why,valid=LandWorks.buildSnap(person,hit,componentType,rotation)
             if not valid or not position then return LandWorks.reject(person,mode,why) end
-			local r=Construction.placeComponent(person,componentType,position,rotation,{tick=simTick,initialProgress=1,prepared=true})
+			if (person.model.PrimaryPart.Position-position).Magnitude>LandWorks.reach then return LandWorks.reject(person,mode,"Move closer to the snap point") end
+   local kit=(person.inventory["kit_"..componentType] or 0)>0
+   local r=Construction.placeComponent(person,componentType,position,rotation,{tick=simTick,initialProgress=1,prepared=kit})
 			ok,msg=r.success,r.success and ("Placed "..(def.label or componentType:gsub("_"," "))) or r.reason
 			if ok then
     Survival.journeyStep(person,"placed")

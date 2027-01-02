@@ -82,7 +82,7 @@ local expanded=false
 local menu=button(header,"Menu",function() expanded=not expanded;if resize then resize() end end)
 local settingsButton=button(header,"Settings",function() nav:Fire("Settings") end)
 local headerScale=Instance.new("UIScale");headerScale.Parent=header
-local mainItems={{"DeepRoad","Peoples [F8]"},{"RiverHall","Three Fires [F7]"},{"FieldBook","Field book [N]"},{"Inventory","Inventory [I]"},{"Craft","Craft [C]"},{"Build","Village plans [B]"},{"Trade","Trade [K]"},{"Journal","Journal [M]"},{"World","World"},{"Chronicle","Chronicle"},{"Inspector","Inspector"},{"Guide","Guide [H]"},{"FreeObserver","Free camera [V]"}}
+local mainItems={{"DeepRoad","Peoples [F8]"},{"RiverHall","Three Fires [F7]"},{"FieldBook","Field book [N]"},{"Inventory","Inventory [I]"},{"Craft","Craft [C]"},{"Build","Build pieces [B]"},{"Trade","Trade [K]"},{"Journal","Journal [M]"},{"World","World"},{"Chronicle","Chronicle"},{"Inspector","Inspector"},{"Guide","Guide [H]"},{"FreeObserver","Free camera [V]"}}
 if RunService:IsStudio() then
  if workspace:GetAttribute("HeelKawnGenesisModel")==true then table.insert(mainItems,{"CreatorBoard","Creator's Board"}) end
  table.insert(mainItems,{"Creator","Diagnostics"})
@@ -132,7 +132,7 @@ local menuTips={
  FieldBook={"Field Book [N]","Open your personal field notes, discoveries, and crafting knowledge."},
  Inventory={"Inventory [I]","View carried materials, tools, seeds, and private Taur wallet."},
  Craft={"Craft [C]","Craft tools and items from your carried materials."},
- Build={"Village Plans [B]","Order homes, workshops, and lodge fixtures."},
+ Build={"Build pieces [B]","Choose a part, rotate with Z and click to place. Village plans opens larger projects."},
  Trade={"Trade [K]","View nearby trade offers and sanctuary stall prices."},
  DeepRoad={"Peoples [F8]","Inspect known peoples, cultures, and distant settlements."},
  RiverHall={"Three Fires [F7]","Open the Three Fires council and regional assembly panel."},

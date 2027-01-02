@@ -3299,7 +3299,7 @@ end
   cap.Text=(inv.backpack and ((inv.packKind or "basic").." backpack") or "Pockets").."  |  "..used.." / "..capacity.." slots"..(used>capacity and "  (overloaded)" or "")
  end
  local function selectSlot(i) if observing then return end; selected=i; armed=nil;  result=""; local key=assigned[i]; if amount(key)>0 then
- if key:sub(1,4)=="kit_" then armed=nil
+ if key:sub(1,4)=="kit_" then armed={titleFor(key).." / Z rotate","build",key:sub(5)}
  elseif key:sub(1,9)=="rootball:" then armed={"Replant berry bush","plantRootball",key}
  elseif key:sub(1,5)=="tool:" then local id=key:sub(6); armed={titleFor(key),possessions.toolMode(id),id}
  elseif key=="tool" then armed={"Earthwork / mining","excavate","tool"}
@@ -3508,7 +3508,60 @@ end
  button(pack,"Close",432,8,82,28,function() pack.Visible=false; possessions.closeChest(); selectSlot(selected); hideTip() end)
  info.Visible=false
  
- local function toggleBuilder() craft.Visible=false;pack.Visible=false;armed=nil;local pgForPlans=screenGui.Parent;pgForPlans:SetAttribute("OpenVillagePlans",(pgForPlans:GetAttribute("OpenVillagePlans") or 0)+1) end
+ local function villagePlans()
+  local pg=screenGui.Parent
+  pg:SetAttribute("OpenVillagePlans",(pg:GetAttribute("OpenVillagePlans") or 0)+1)
+ end
+ local benchMenu=frame("QuickBuild",screenGui,0,0,526,316)
+ benchMenu.AnchorPoint=Vector2.new(.5,.5);benchMenu.Position=UDim2.fromScale(.5,.54)
+ benchMenu.Active=true;benchMenu.Visible=false
+ do
+  local scale=Instance.new("UIScale",benchMenu)
+  local function fit()
+   scale.Scale=math.clamp(math.min((screenGui.AbsoluteSize.X-16)/526,(screenGui.AbsoluteSize.Y-90)/316),.3,1)
+  end
+  screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit);fit()
+  local pages={
+   {"Shelter",{"wide_foundation","wide_floor","full_wall","door_wall","wide_roof","wooden_step"},"Start on level ground. Aim at a floor edge for a wall or another tile. Leave room for a door."},
+   {"Details",{"wooden_floor","wooden_post","wooden_beam","wooden_wall","roof_tile","wooden_plank"},"Small pieces let you extend a porch, divide a room or add structural support."},
+   {"Hall",{"grand_foundation","grand_floor","grand_wall","grand_door","grand_roof","grand_post"},"Use matching 16-stud pieces for large rooms. Add posts before spanning a wide space."},
+   {"Furnish",{"workbench","hearth","bed","chest","garden_bed","well"},"Aim at a clear, supported surface. Keep doors and walking space free."}
+  }
+  local heading=label(benchMenu,"BUILD   /   Choose a piece",14,8,340,30,18)
+  heading.TextColor3=gold;heading.TextXAlignment=Enum.TextXAlignment.Left
+  button(benchMenu,"Village plans",348,8,124,30,function()benchMenu.Visible=false;villagePlans()end)
+  button(benchMenu,"X",478,8,34,30,function()benchMenu.Visible=false end)
+  local guide=label(benchMenu,"",15,92,496,40,14)
+  local footer=label(benchMenu,"Aim for green   /   Z rotate   /   Click place   /   X exit",12,275,502,29,14)
+  footer.TextColor3=gold
+  local tabs,cards={},{}
+  local chosen=1
+  local function page(index)
+   chosen=index;guide.Text=pages[index][3]
+   for n,b in ipairs(tabs) do b.BackgroundColor3=n==index and Color3.fromRGB(71,106,74) or cell end
+   for n,b in ipairs(cards) do
+    local key="kit_"..pages[index][2][n]
+    b.Text=titleFor(key).."\n"..(amount(key)>0 and amount(key).." ready" or "Use materials")
+   end
+  end
+  for j,row in ipairs(pages) do
+   tabs[j]=button(benchMenu,row[1],14+(j-1)*126,48,120,36,function()page(j)end)
+  end
+  for j=1,6 do
+   cards[j]=button(benchMenu,"",14+(j-1)%3*168,140+math.floor((j-1)/3)*65,162,58,function()
+    local kind=pages[chosen][2][j]
+    armed={titleFor("kit_"..kind).." / Z rotate","build",kind}
+    angle=0;benchMenu.Visible=false;result="";lastAction=os.clock()
+   end)
+  end
+  benchMenu:GetPropertyChangedSignal("Visible"):Connect(function()if benchMenu.Visible then page(chosen) end end)
+ end
+ local function toggleBuilder()
+  if observing then villagePlans();return end
+  craft.Visible=false;pack.Visible=false;possessions.closeChest();armed=nil
+  if possessions.commerce then possessions.commerce.close() end
+  benchMenu.Visible=not benchMenu.Visible
+ end
  do
   local commerce={lastRefresh=-100,generation=0,waiting=false,order=nil}
   possessions.commerce=commerce
@@ -3676,6 +3729,7 @@ end
   if t and t.type=="stoneSpear" and type(t.id)=="string" and (t.durability or 0)>0 then return "stoneSpear|"..t.id end
  end
  local function use(interactOnly)
+  if benchMenu.Visible then return end
   if screenGui:GetAttribute("InterfaceModal") or observing or possessions.drag or pack.Visible or screenGui.Parent:GetAttribute("TownOverlay") or craft.Visible or possessions.commerce.pane.Visible then return end
   if os.clock()-lastAction<0.15 then return end; lastAction=os.clock()
   local target=mouse.Target
@@ -3766,7 +3820,7 @@ end
   elseif command=="Craft" then toggleCraft()
   elseif command=="Build" then toggleBuilder()
   elseif command=="Trade" then possessions.commerce.toggle()
-  elseif command=="Close" then possessions.commerce.close();pack.Visible=false;possessions.closeChest();craft.Visible=false;armed=nil;preview.hide()
+  elseif command=="Close" then benchMenu.Visible=false;possessions.commerce.close();pack.Visible=false;possessions.closeChest();craft.Visible=false;armed=nil;preview.hide()
   end
  end)
  pack:GetPropertyChangedSignal("Visible"):Connect(function() if not pack.Visible then possessions.closeChest();possessions.drag=nil;possessions.ghost.Visible=false end end)
@@ -3811,7 +3865,8 @@ end
  UserInputService.InputEnded:Connect(function(input) if input.UserInputType==Enum.UserInputType.MouseButton1 then heldMouse=false; possessions.finish(input) elseif input.UserInputType==Enum.UserInputType.Touch then possessions.finish(input) end end)
  local highlight=Instance.new("Highlight"); highlight.Name="SurvivalTarget"; highlight.FillTransparency=1; highlight.OutlineColor=gold; highlight.DepthMode=Enum.HighlightDepthMode.Occluded; highlight.Enabled=false; highlight.Parent=workspace
  game:GetService("RunService").RenderStepped:Connect(function()
-  if possessions.dirty then possessions.dirty=false; selectSlot(selected) end
+  if benchMenu.Visible and (observing or pack.Visible or craft.Visible or screenGui:GetAttribute("InterfaceModal")) then benchMenu.Visible=false end
+  if possessions.dirty then possessions.dirty=false;if not armed or armed[2]~="build" then selectSlot(selected) end end
   if possessions.drag then local p=possessions.position(possessions.drag); local delta=p-possessions.drag.start; if InterfacePolicy.dragIntent(delta.X,delta.Y,possessions.drag.touch) then possessions.ghost.Text=titleFor(possessions.drag.key); possessions.ghost.Position=UDim2.fromOffset(p.X+12,p.Y+12); possessions.ghost.Visible=true; tip.Visible=false end else possessions.ghost.Visible=false; updateTip() end
   if screenGui:GetAttribute("InterfaceModal") or observing or not screenGui.Enabled or pack.Visible or screenGui.Parent:GetAttribute("TownOverlay") or craft.Visible or possessions.commerce.pane.Visible then prompt.Visible=false; highlight.Enabled=false; preview.hide(); return end
   preview.draw()
@@ -3829,10 +3884,12 @@ end
    elseif kind=="garden_bed" then local g=target:GetAttribute("GardenStage") or 0; desc=g==2 and "[E] Harvest berries" or (g==1 and "Crop growing" or "[E] Sow berry seed"); if g>0 then desc=desc..(cropReleaseToken and " | Alt+E confirm release" or " | Alt+E request release") end; local cap=target:GetAttribute("RainCapacity") or 0; desc=desc.."\nCtrl+E inspect | Ctrl+Shift+E build (2 wood, 1 fiber) | Ctrl+Alt+E expand (3 wood, 2 fiber total)"..(cap>0 and string.format(" | Rain %.1f/%d | Shift+E water",target:GetAttribute("RainStored") or 0,cap) or "")
    else desc="Completed "..tostring(kind) end
    highlight.Adornee=target; highlight.Enabled=true
-  elseif pile then desc="[E] Pick up "..tostring(target:GetAttribute("ResourceAmount")).." "..tostring(target:GetAttribute("ResourceItem"))
+  elseif pile then
+   local item=target:GetAttribute("ResourceItem")
+   desc="[E] Pick up "..tostring(target:GetAttribute("ResourceAmount")).." "..(({wood="logs (wood)",fiber="sticks (fiber)",treeSeeds="seedlings (plant to grow trees)"})[item] or tostring(item))
   elseif light then desc=(target:GetAttribute("LightKind") or "Light").." | fuel "..tostring(target:GetAttribute("FuelTicks") or 0).."  [E refuel]"
   elseif target and target~=workspace.Terrain then
-   local node=target; for _=1,8 do if not node then break end; if node:GetAttribute("TyarohanId") then local m=node.Parent; if m and m:GetAttribute("NightVisible") then desc=m:GetAttribute("Blooming") and "[E] Harvest Tyarohan" or "Tyarohan — regrowing" end; break elseif node:FindFirstChild("Wood") then desc=node.Wood.Value>0 and "[E] Gather wood" or "Wood depleted - regrowing"; break elseif node:FindFirstChild("Stone") then desc=node.Stone.Value>0 and "[E] Mine stone" or "Stone depleted"; break elseif node:FindFirstChild("Berries") then desc=node.Berries.Value>0 and "[E] Forage berries" or "No ripe berries - regrowing"; break elseif node.Name=="Stockpile" then desc="[Shift + E] Give 1 wood  /  [E] Share wood, stone and berries"; break end; node=node.Parent end
+   local node=target; for _=1,8 do if not node then break end; if node:GetAttribute("TyarohanId") then local m=node.Parent; if m and m:GetAttribute("NightVisible") then desc=m:GetAttribute("Blooming") and "[E] Harvest Tyarohan" or "Tyarohan — regrowing" end; break elseif node:FindFirstChild("Wood") then desc=node.Wood.Value>0 and "[E] Gather wood" or "Sapling / let it mature"; break elseif node:FindFirstChild("Stone") then desc=node.Stone.Value>0 and "[E] Mine stone" or "Stone depleted"; break elseif node:FindFirstChild("Berries") then desc=node.Berries.Value>0 and "[E] Forage berries" or "No ripe berries - regrowing"; break elseif node.Name=="Stockpile" then desc="[Shift + E] Give 1 wood  /  [E] Share wood, stone and berries"; break end; node=node.Parent end
   end
   local animal,animalId,fallen=possessions.wildlifeTarget(target)
   if animal then

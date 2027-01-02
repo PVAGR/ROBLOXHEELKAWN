@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.36
+
+B in direct play shows 24 pieces across Shelter, Details, Hall and Furnish. Z rotates and X exits. Aiming previews cost, support and plot checks. Placement consumes a prepared kit first or pays the normal material cost from inventory. Matching tile edges prefer horizontal extensions. Village plans remain available. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.35
 
 When surface stone runs out residents consider visible cliff faces and existing open cuts. They travel to a supported stand, recheck reach and clear terrain, and change tools for exposed material. Observed stone below soil influences future digging. Inspector shows recovered layers and player previews name the material. Open cuts remain limited to safe reach, without autonomous shaft descent. Release integrity only. Gameplay review remains with Richard.

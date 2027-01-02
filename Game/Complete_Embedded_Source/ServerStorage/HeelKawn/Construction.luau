@@ -1871,6 +1871,13 @@ function Construction.snapPlacement(typeName, hitPosition, normal, targetId, rot
  local best,bestScore,first,reason=nil,math.huge,nil,"No usable snap point"
  for _,v in ipairs(candidates) do
   local score=(v- hitPosition).Magnitude
+  -- A matching floor or roof aimed near the rim should extend the existing
+  -- surface instead of stacking a duplicate above the tile under the cursor.
+  if target and ((isFloor(typeName) and isFloor(target.type)) or (isRoof(typeName) and isRoof(target.type))) then
+   local box=aabb(target)
+   local edge=math.min(math.abs(hitPosition.X-box.minX),math.abs(hitPosition.X-box.maxX),math.abs(hitPosition.Z-box.minZ),math.abs(hitPosition.Z-box.maxZ))
+   if edge<1.6 and math.abs(v.Y-sy/2-box.minY)<.05 then score-=math.max(sx,sz) end
+  end
   if not first or score<first.score then first={pos=v,score=score} end
   local ok,why=Construction.validatePlacement(typeName,v,rot)
   if ok and score<bestScore then best,bestScore=v,score elseif not ok then reason=why end
