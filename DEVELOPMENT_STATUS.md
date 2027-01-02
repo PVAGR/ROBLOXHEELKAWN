@@ -1,5 +1,16 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.33
+
+Natively verified five offline Luau suites in Roblox Studio Edit DataModel (AssistantCommand execution), correcting three test defects discovered by real execution:
+- `Game/TEST_E08.py` (E08): 30->60 cook-plan iterations (kitchen throughput is one batch per 4 ticks); full production cycle passed natively.
+- `Game/TEST_E10.py` (E10): corrected Bob's receipt expectation to 10 (sell-only account); coin audit passed natively.
+- `Game/TEST_O03.py` (O03): restructured to browse tick 5 before the 5000-unit ring buffer turns over, and fixed row field `kind` (not `type`); chronicle browsing at ticks 5 and 15000 passed natively.
+- `Game/TEST_O05.py` (O05): dialogue generation/refusal passed natively.
+- `Game/TEST_O06.py` (O06): world fact vs personal belief separation passed natively.
+
+These tests document existing system behavior faithfully; no gameplay source changes were required. Release integrity: 905 runtime files.
+
 ## HeelKawn Build 0.32
 
 Added offline observer/memory/dialogue tests for increment 03:
