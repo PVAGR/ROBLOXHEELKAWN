@@ -2,7 +2,7 @@
 
 ## HeelKawn Build 0.31
 
-Added offline test for E08: full production cycle from harvest through cooking to purchase, consumption and renewed demand without creator intervention (`Game/TEST_E08.py`). Tests the SanctuaryTrade module end-to-end: berries cooked into food via Cookhouse kitchen plan, resident earns Taur by selling wood, buys food at Merchant Stall, eats at Cookhouse (hunger restored), then hunger drains over ticks back below the EAT_HUNGER threshold (renewed demand). Lua runtime unavailable on this machine (liblua5.4.so.0 not installed), so the test has not been executed; it follows the TEST_SANCTUARY.py pattern and is ready to run when Lua is available.
+Added offline test for E08: full production cycle from harvest through cooking to purchase, consumption and renewed demand without creator intervention (`Game/TEST_E08.py`). Tests the SanctuaryTrade module end-to-end: berries cooked into food via Cookhouse kitchen plan, resident earns Taur by selling wood, buys food at Merchant Stall, eats at Cookhouse (hunger restored), then hunger drains over ticks back below the EAT_HUNGER threshold (renewed demand). Also added offline test for E10: audit coin issuance, spending, stock, loss and ownership (`Game/TEST_E10.py`) — verifies no discrepancies in steady state, detects discrepancies on stock loss, separates resident vs player Taur, and bounds receipt history at 20. Lua runtime unavailable on this machine (liblua5.4.so.0 not installed), so tests have not been executed; they follow the TEST_SANCTUARY.py pattern and are ready to run when Lua is available.
 
 ## HeelKawn Build 0.30
 
