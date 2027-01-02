@@ -88,11 +88,18 @@ local function effect(name,className)
  if prior then prior:Destroy() end
  local e=Instance.new(className or "ColorCorrectionEffect"); e.Name=name; e.Parent=Lighting; return e
 end
+-- The place ships static sun rays and bloom that would stack on the ones below. Mute them locally.
+for _,name in ipairs({"SunRays","Bloom"}) do
+ local static=Lighting:FindFirstChild(name)
+ if static and static:IsA("PostEffect") then static.Enabled=false end
+end
+-- Calmer, clearer water with visible depth (client presentation only).
+Workspace.Terrain.WaterTransparency=0.4; Workspace.Terrain.WaterWaveSize=0.18; Workspace.Terrain.WaterWaveSpeed=9
 local grade=effect("HeelKawnDreamLight","ColorCorrectionEffect")
 local sunRays=effect("HeelKawnSunRays","SunRaysEffect")
 sunRays.Intensity=0; sunRays.Spread=0.65
 local naturalBloom=effect("HeelKawnNaturalBloom","BloomEffect")
-naturalBloom.Intensity=0.14; naturalBloom.Size=18; naturalBloom.Threshold=1.35
+naturalBloom.Intensity=0.14; naturalBloom.Size=20; naturalBloom.Threshold=1.75
 local naturalDof=effect("HeelKawnNaturalDOF","DepthOfFieldEffect")
 naturalDof.FarIntensity=0.12; naturalDof.FocusDistance=90; naturalDof.InFocusRadius=110; naturalDof.NearIntensity=0
 local clouds=Workspace.Terrain:FindFirstChildOfClass("Clouds")
@@ -132,7 +139,7 @@ end
 local waterReflectance=Workspace.Terrain.WaterReflectance
 local baseWaterReflectance=waterReflectance
 local function angleLerp(a,b,t) return (a+((b-a+12)%24-12)*t)%24 end
-Lighting.GlobalShadows=true; Lighting.ShadowSoftness=0.55
+Lighting.GlobalShadows=true; Lighting.ShadowSoftness=0.18
 Lighting.EnvironmentDiffuseScale=1; Lighting.EnvironmentSpecularScale=1
 Lighting.ColorShift_Top=Color3.fromRGB(255,236,200); Lighting.ColorShift_Bottom=Color3.fromRGB(78,98,118)
 local lightBudget=0
@@ -209,8 +216,8 @@ RunService:BindToRenderStep("HeelKawnLocalLighting",Enum.RenderPriority.Camera.V
  local dreamAmbient=Color3.fromRGB(143,169,172):Lerp(Color3.fromRGB(122,143,185),moonFill)
  local dreamOutdoor=Color3.fromRGB(187,199,195):Lerp(Color3.fromRGB(154,172,209),moonFill)
  brightness=lerp(brightness,lerp((0.86+1.54*day+.52*moon+.24*localMoon)*dim,(0.91+1.77*day+.16*moon),dreamBlend),step)
- ambient=ambient:Lerp(nightAmbient:Lerp(Color3.fromRGB(92,98,108),day*dim):Lerp(dreamAmbient,dreamBlend),step)
- outdoor=outdoor:Lerp(nightOutdoor:Lerp(Color3.fromRGB(134,130,120),day*dim):Lerp(dreamOutdoor,dreamBlend),step)
+ ambient=ambient:Lerp(nightAmbient:Lerp(Color3.fromRGB(68,76,92),day*dim):Lerp(dreamAmbient,dreamBlend),step)
+ outdoor=outdoor:Lerp(nightOutdoor:Lerp(Color3.fromRGB(126,132,142),day*dim):Lerp(dreamOutdoor,dreamBlend),step)
  -- The existing water shader handles reflections; no artificial glowing slabs.
  local targetReflectance=lerp(baseWaterReflectance,math.max(baseWaterReflectance,.64),moonFill)
  waterReflectance=lerp(waterReflectance,targetReflectance,step)
@@ -218,8 +225,8 @@ RunService:BindToRenderStep("HeelKawnLocalLighting",Enum.RenderPriority.Camera.V
  local baseFog=Color3.fromRGB(48,59,80):Lerp(Color3.fromRGB(198,211,224),day)
  local seaColor=Color3.fromRGB(73,91,111):Lerp(Color3.fromRGB(188,211,224),day)
  fogColor=fogColor:Lerp(baseFog:Lerp(Color3.fromRGB(213,231,228),dreamBlend):Lerp(seaColor,seaBlend):Lerp(Color3.fromRGB(218,229,237),fogBlend),step)
- density=lerp(density,lerp(lerp(wet and 0.32 or 0.19,0.12,dreamBlend),0.75,fogBlend),step)
- haze=lerp(haze,lerp(lerp(wet and 1.65 or 1.25,0.35,dreamBlend),4.2,fogBlend)+0.45*golden,step)
+ density=lerp(density,lerp(lerp(wet and 0.36 or 0.26,0.12,dreamBlend),0.75,fogBlend),step)
+ haze=lerp(haze,lerp(lerp(wet and 1.9 or 1.45,0.35,dreamBlend),4.2,fogBlend)+0.45*golden,step)
  glare=lerp(glare,lerp(wet and 0 or (0.22*day+0.18*golden),0.20,dreamBlend)*(1-fogBlend),step)
  local baseEnd=weather=="fog" and 230 or weather=="storm" and 420 or weather=="rain" and 800 or 100000
  local seaEnd=weather=="storm" and 115 or weather=="rain" and 155 or 210
@@ -236,7 +243,7 @@ RunService:BindToRenderStep("HeelKawnLocalLighting",Enum.RenderPriority.Camera.V
  sunRays.Intensity=lerp(sunRays.Intensity,(0.055*day+0.045*golden)*(1-wetFactor)*(1-fogBlend),step)
  naturalBloom.Intensity=lerp(naturalBloom.Intensity,0.12+0.05*golden+0.04*dreamBlend,step)
  local obs=player:GetAttribute("HeelKawnObserverMode")==true
- naturalDof.FarIntensity=lerp(naturalDof.FarIntensity,obs and 0.04 or (0.12*(1-0.5*fogBlend)),step)
+ naturalDof.FarIntensity=lerp(naturalDof.FarIntensity,obs and 0.04 or (0.07*(1-0.5*fogBlend)),step)
  if clouds and clouds.Parent then
   local targetCover=weather=="storm" and 0.92 or weather=="rain" and 0.72 or weather=="fog" and 0.65 or 0.35
   local targetCloudDensity=weather=="storm" and 0.95 or weather=="rain" and 0.78 or weather=="fog" and 0.68 or 0.45
@@ -246,8 +253,8 @@ RunService:BindToRenderStep("HeelKawnLocalLighting",Enum.RenderPriority.Camera.V
   local nightCloud=Color3.fromRGB(64,74,96):Lerp(Color3.fromRGB(96,112,142),moonFill*0.6)
   clouds.Color=nightCloud:Lerp(dayCloud,day):Lerp(Color3.fromRGB(160,172,188),wetFactor*0.7):Lerp(Color3.fromRGB(214,234,232),dreamBlend*0.45)
  end
- grade.Brightness=0.02+0.05*dreamBlend-0.035*fogBlend; grade.Contrast=0.09+0.04*dreamBlend-0.08*fogBlend
- grade.Saturation=0.14+0.15*dreamBlend-0.5*fogBlend-0.12*seaBlend
+ grade.Brightness=0.05*dreamBlend-0.035*fogBlend; grade.Contrast=0.12+0.04*dreamBlend-0.08*fogBlend
+ grade.Saturation=0.03+0.15*dreamBlend-0.5*fogBlend-0.12*seaBlend
  grade.TintColor=Color3.fromRGB(255,249,238):Lerp(Color3.fromRGB(212,226,255),moonFill*0.35*(1-dreamBlend)):Lerp(Color3.fromRGB(202,222,255),dreamBlend):Lerp(Color3.fromRGB(228,235,240),fogBlend)
 end)
 -- 041: animate moving whitewater along the server-generated cascade, locally only.

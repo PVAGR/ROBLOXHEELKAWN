@@ -489,8 +489,8 @@ local function applyTerrain(global)
 	local t = math.clamp(global / 100, -1, 1)
 	local mix = (t + 1) / 2
 	-- Vegetated ground: lush green vs blighted brown
-	terrain:SetMaterialColor(Enum.Material.Grass, lerpColor(Color3.fromRGB(70, 55, 40), Color3.fromRGB(55, 150, 65), mix))
-	terrain:SetMaterialColor(Enum.Material.LeafyGrass, lerpColor(Color3.fromRGB(64, 50, 36), Color3.fromRGB(48, 140, 58), mix))
+	terrain:SetMaterialColor(Enum.Material.Grass, lerpColor(Color3.fromRGB(70, 55, 40), Color3.fromRGB(86, 116, 56), mix))
+	terrain:SetMaterialColor(Enum.Material.LeafyGrass, lerpColor(Color3.fromRGB(64, 50, 36), Color3.fromRGB(70, 100, 48), mix))
 	-- Sand & dunes: warm golden under Asha, ashen and parched under Druj
 	terrain:SetMaterialColor(Enum.Material.Sand, lerpColor(Color3.fromRGB(178, 168, 145), Color3.fromRGB(222, 196, 138), mix))
 	terrain:SetMaterialColor(Enum.Material.Sandstone, lerpColor(Color3.fromRGB(148, 136, 116), Color3.fromRGB(196, 168, 116), mix))

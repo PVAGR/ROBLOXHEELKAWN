@@ -628,3 +628,9 @@ The launcher-managed disposable world was restored natively through the permanen
 - Removed the old exterior ground approach for the new tree; it uses an inside root door/root approach. The fallback Greatwood path keeps a legacy outside approach. `TrunkCore` was narrowed so the interior is walkable. L2 is fitted inside station 1; the crown bridge now terminates at the palace floor, not outside the tree.
 - Offline verification: Luau parser OK; `TEST_HK373_WORLD_TREE` 6/6; candidate 903 verified; promoted 902 verified; `launch_unified.py --check` 902. Rollback backup `.release_backup/20270101-081627`.
 - Not verified: native Play ascent walk/collision/visual occlusion. The approved trunk mesh is opaque; if Studio shows the interior hidden inside the bark, a Studio art pass is required to open/line the trunk. Global grass/snow/desert rebalance is not included because it requires regenerating the Fresh371 terrain cache in Studio (`docs/FRESH_TERRAIN.md`); this release adds local station greenery only.
+
+## Build 0.47 - visual realism pass
+
+- LightingStyle Realistic / Technology Future; sharper shadows, lower daytime ambient, deeper haze.
+- Less saturated grade and vegetation; clearer, calmer water; duplicate sun rays and bloom muted.
+- Offline verified only. Native Studio look and performance are untested.
