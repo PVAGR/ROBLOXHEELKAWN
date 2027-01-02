@@ -1,8 +1,14 @@
 # HeelKawn development status
 
-## HeelKawn Build 0.31
+## HeelKawn Build 0.32
 
-Added offline test for E08: full production cycle from harvest through cooking to purchase, consumption and renewed demand without creator intervention (`Game/TEST_E08.py`). Tests the SanctuaryTrade module end-to-end: berries cooked into food via Cookhouse kitchen plan, resident earns Taur by selling wood, buys food at Merchant Stall, eats at Cookhouse (hunger restored), then hunger drains over ticks back below the EAT_HUNGER threshold (renewed demand). Also added offline test for E10: audit coin issuance, spending, stock, loss and ownership (`Game/TEST_E10.py`) — verifies no discrepancies in steady state, detects discrepancies on stock loss, separates resident vs player Taur, and bounds receipt history at 20. Gated Chronicle Journal button behind authorized Observer Mode (`StarterPlayer/StarterPlayerScripts/Chronicle.luau`) — button only visible when HeelKawnObserverMode attribute is true and the player is the creator in Studio. Lua runtime unavailable on this machine (liblua5.4.so.0 not installed), so E08/E10 tests have not been executed; they follow the TEST_SANCTUARY.py pattern and are ready to run when Lua is available.
+Added offline observer/memory/dialogue tests for increment 03:
+- `Game/TEST_O03.py`: Chronicle browsing at tick 5 and tick 15000 — verifies chroniclePage() pagination, meeting filter (!meeting), exact search (=ID), bounded retention (MEMORY_UNIT_MAX=5000), historical location position data, and honest missing-actor reporting.
+- `Game/TEST_O05.py`: Dialogue grounding — verifies HeelKawnDialogue.generate() produces non-nil strings for work/social/idle/need contexts, handles critical hunger, and degrades gracefully for empty context.
+- `Game/TEST_O06.py`: Fact/belief separation — verifies WorldMemory stores world facts (category="world_fact") separately from personal beliefs (category="personal_belief"), queries by actor isolate individual beliefs, rumors trace to carriers, and tick-range queries model forgetting.
+Lua runtime unavailable on this machine (liblua5.4.so.0 not installed), so O03/O05/O06 tests have not been executed; they follow the TEST_CHRONICLE_RETENTION.py pattern and are ready to run when Lua is available.
+
+## HeelKawn Build 0.31
 
 ## HeelKawn Build 0.30
 
