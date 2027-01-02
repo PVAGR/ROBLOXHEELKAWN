@@ -13044,6 +13044,15 @@ local function nearestStone(person)
 end
 
 -- ---- Task executors ----
+function Survival.harvestBush(person,b,berryItem,forageMax)
+ local gathered=0
+	while gathered < forageMax and b.Berries.Value > 0 and person:freeFor(berryItem)>0 do
+			if person:addItem(berryItem,1)~=1 then break end
+			b.Berries.Value -= 1
+			gathered += 1
+		end
+ return gathered
+end
 function doForage(person)
 	-- Keep the claimed bush as the target so the person does not re-target
 	-- a different bush every tick (nearestBush excludes bushes the person
@@ -13071,14 +13080,9 @@ function doForage(person)
 	if Survival.resourceApproach(person,b,6,forageSpeed) then
 		person.model:SetAttribute("NPCAction", "forage")
         local tool=person.needs.energy>=0.004 and LandWorks.vegetationTool(person,"berries",nil) or nil
-		local gathered = 0
 		local forageMax = math.max(1, math.floor(3 * weatherForageMult() * getInnovEffect("forageMult") * (tool and 2 or 1)))
 		local berryItem=SurvivalBerryItem(b)
-	while gathered < forageMax and b.Berries.Value > 0 and person:freeFor(berryItem)>0 do
-			if person:addItem(berryItem,1)~=1 then break end
-			b.Berries.Value -= 1
-			gathered += 1
-		end
+		local gathered=Survival.harvestBush(person,b,berryItem,forageMax)
 		if gathered==0 then
             if person.needs.hunger<Config.EAT_HUNGER and b.Berries.Value>0 then
                 local measured,before=pcall(Survival.captureEating,person,berryItem,"berry_source",b.Berries.Value)
@@ -27839,7 +27843,9 @@ do
       local cost=Survival.unpaidFurnitureCost(p,simTick) or {}
       r.wood=math.max(8,r.wood)
       r.stone=math.max(6,r.stone)
-      r.berries=math.max(10,cost.berries or 0)
+      local plan=p.spark and p.spark.productionAim
+      local pledged=plan and not plan.finished and plan.expires>simTick and plan.cost.berries or 0
+      r.berries=math.max(pledged,cost.berries or 0,r.berries or 0)
       r.fiber=math.max(6,r.fiber,cost.fiber or 0)
       return r
      end,

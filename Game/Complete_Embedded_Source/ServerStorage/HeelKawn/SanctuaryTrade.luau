@@ -329,6 +329,53 @@ local function keeper(hub,d,i)
  m:SetAttribute("IndependentResident",false)
  d.body=m;d.head=head;d.label=l;d.prompts={};d.index=i
 end
+local function needsBerries(state)
+ local held=state.lot=="berries" and 2 or 0
+ return state.stock.food+#(state.kitchen or {})<2 and state.stock.berries<held+2
+end
+
+function Trade.seekBerries(state,p,a,keep)
+ return needsBerries(state) and (not a or a.credit<8) and p.needs.hunger>=.65
+  and (p.inventory.berries or 0)<=(keep.berries or 0)+2 and p:freeFor("berries")>0
+end
+
+function Trade.interest(state,api,p,d,a,keep)
+  local coins=a and a.credit or 0
+  local inv=p.inventory
+  if d.name=="Merchant Stall" then
+   if coins>=2 and state.stock.food>0 and p.needs.hunger<.75
+    and (inv.food or 0)==0 and (inv.berries or 0)<2 and p:freeFor("food")>=1 then
+    return 3+(1-p.needs.hunger)*3
+   end
+  else
+   local item=goods[d.name]
+   local plan=p.spark and p.spark.productionAim
+   if item and plan and not plan.finished and plan.expires>api.tick() then
+    local need=plan.cost[item] or 0
+    local have=inv[item] or 0
+    local spendable=coins-(p.needs.hunger<.65 and 2 or 0)
+    local reserved=state.lot==item and 2 or 0
+    if need>have and spendable>=1 and state.stock[item]>reserved and p:freeFor(item)>=1 then
+     return 2.5+math.min(2,need-have),plan.started
+    end
+    if need>=have then return nil end
+   end
+   local reserve=keep[item] or 0
+   if item=="berries" then
+    local held=state.lot=="berries" and 2 or 0
+    local short=needsBerries(state)
+    -- Offer only surplus. Keep two raw meals plus any promised ingredients.
+    if short and p.needs.hunger>=.65 and coins<8 and (inv.berries or 0)>reserve+2 then
+     return 4+(state.stock.berries>held and 1 or 0)
+    end
+    reserve=math.max(10,reserve+2)
+   end
+   if item and coins<8 and state.stock[item]<6 and (inv[item] or 0)>reserve then
+    return (6-state.stock[item])*.45+(coins<2 and 1 or 0)
+   end
+  end
+ end
+
 function Trade.open(hub,stations,saved,api)
  local state=saved or Trade.new()
  local cooldown={}
@@ -448,32 +495,6 @@ function Trade.open(hub,stations,saved,api)
   local eye=pos+V(0,1,0)
   return not workspace:Raycast(eye,d.head.Position-eye,ray)
  end
- local function interest(p,d,a,keep)
-  local coins=a and a.credit or 0
-  local inv=p.inventory
-  if d.name=="Merchant Stall" then
-   if coins>=2 and state.stock.food>0 and p.needs.hunger<.75
-    and (inv.food or 0)==0 and (inv.berries or 0)<2 and p:freeFor("food")>=1 then
-    return 3+(1-p.needs.hunger)*3
-   end
-  else
-   local item=goods[d.name]
-   local plan=p.spark and p.spark.productionAim
-   if item and plan and not plan.finished and plan.expires>api.tick() then
-    local need=plan.cost[item] or 0
-    local have=inv[item] or 0
-    local spendable=coins-(p.needs.hunger<.65 and 2 or 0)
-    local reserved=state.lot==item and 2 or 0
-    if need>have and spendable>=1 and state.stock[item]>reserved and p:freeFor(item)>=1 then
-     return 2.5+math.min(2,need-have),plan.started
-    end
-    if need>=have then return nil end
-   end
-   if item and coins<8 and state.stock[item]<6 and (inv[item] or 0)>(keep[item] or 0) then
-    return (6-state.stock[item])*.45+(coins<2 and 1 or 0)
-   end
-  end
- end
  local function offers(p,options)
   if not eligible(p) then return end
   local tick=api.tick()
@@ -483,7 +504,16 @@ function Trade.open(hub,stations,saved,api)
   for _,d in ipairs(stations) do
    if (goods[d.name] or d.name=="Merchant Stall") and visible(p,d,64) then
     keep=keep or api.keep(p)
-    local weight,order=interest(p,d,a,keep)
+    local weight,order=Trade.interest(state,api,p,d,a,keep)
+    if not weight and d.name=="Berries" and Trade.seekBerries(state,p,a,keep) then
+     -- Only raise an existing forage choice after seeing the staffed counter.
+     for _,choice in ipairs(options) do
+      if choice.type=="forage" and not choice.supplyBush and not choice.fieldSeedTrace then
+       choice.weight=math.max(choice.weight,1.4)
+       break
+      end
+     end
+    end
     if weight then
      table.insert(options,{type="sanctuaryTrade",weight=weight,counter=d.name,customer=p.identityKey,buyForAim=order,
       offered=tick,target=(d.frame*F(0,3,-6.8)).Position})
@@ -502,7 +532,7 @@ function Trade.open(hub,stations,saved,api)
    if not move(p,(d.frame*F(0,3,-6.8)).Position,2) then return false end
    if not visible(p,d,10.5) then return true end
   end
-  local weight,order=interest(p,d,a,api.keep(p))
+  local weight,order=Trade.interest(state,api,p,d,a,api.keep(p))
   -- An expired purchase cannot silently turn into a sale on arrival.
   if not weight or order~=t.buyForAim then return true end
   local ok,line=Trade.act(state,p,key,d.name,order~=nil,api)

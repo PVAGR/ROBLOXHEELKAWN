@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.39
+
+Residents seeing a staffed berry counter can prioritize foraging and sell surplus while keeping two berries and pledged supplies. Headless TEST_E08 passed two harvests, sales, staffed cooking, purchases, carried meal consumption and renewed demand with balanced Taur. Fixture arrivals bypass navigation and scheduling. Autonomous live acceptance remains open. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.38
 
 Players and residents reserve the final timber and all three randomized yields together. If ground drops fail and the pack cannot hold everything, the last chop waits. Players see whether to collect piles, clear space or find the drops in their pack. Release integrity only. Gameplay review remains with Richard.
