@@ -3646,7 +3646,7 @@ function LandWorks.findBerrySite(person)
  local _,home=Survival.settlementSupply(person)
  if home and (home-pos).Magnitude<=50 then
   local shift=(#person.name+math.floor(simTick/120))%8
-  for i=0,3 do local angle=(shift+i*2)*math.pi/4; local gp=groundPos(home.X+math.cos(angle)*30,home.Z+math.sin(angle)*30); if gp and (gp-pos).Magnitude<=36 then centers[#centers+1]=gp end end
+  for i=0,3 do local angle=(shift+i*2)*math.pi/4; local gp=groundPos(home.X+math.cos(angle)*30,home.Z+math.sin(angle)*30); if gp and (gp-pos).Magnitude<=36 then table.insert(centers,1,gp) end end
  end
  centers[#centers+1]=pos
  for _,center in ipairs(centers) do
@@ -7614,7 +7614,8 @@ function LandWorks.collapse(node,stone)
  for _,v in ipairs(node:GetDescendants()) do if v:IsA("BasePart") then table.insert(parts,v) end end
  local origin=node.Position
  local ground=groundPos(origin.X,origin.Z) or (origin-Vector3.yAxis*node.Size.Y*.5)
- local ghost=Instance.new("Model");ghost.Name=stone and "Rockfall" or "Falling timber"
+ local shrub=node:FindFirstChild("Berries")~=nil
+ local ghost=Instance.new("Model");ghost.Name=stone and "Rockfall" or shrub and "Falling bush" or "Falling timber"
  for _,v in ipairs(parts) do
   if v.Transparency<1 then
    local part=v:Clone()
@@ -7632,7 +7633,7 @@ function LandWorks.collapse(node,stone)
  task.spawn(function()
   local start=os.clock()
   while ghost.Parent do
-   local t=math.min(1,(os.clock()-start)/(stone and .65 or 1.45))
+   local t=math.min(1,(os.clock()-start)/(stone and .65 or shrub and .85 or 1.45))
    if stone then
     ghost:PivotTo(CFrame.new(ground-Vector3.yAxis*(node.Size.Y*t*t))*CFrame.fromAxisAngle(axis,t*.8))
    else
@@ -7646,6 +7647,14 @@ function LandWorks.collapse(node,stone)
   end
   ghost:Destroy()
  end)
+end
+function LandWorks.finishBush(node)
+ if not node.Parent or node.Berries.Value>0 then return end
+ -- Rare varieties have no propagation recipe yet. Preserve their rootstock.
+ if SurvivalBerryItem(node)~="berries" then return end
+ pcall(LandWorks.collapse,node,false)
+ LandWorks.removePlantRecord(node,"berries")
+ Survival.count("bushesHarvestedOut")
 end
 function LandWorks.hideStone(node)
  node:SetAttribute("ExhaustedStone",true)
@@ -8680,6 +8689,7 @@ local function playerForage(person, preferred, tool)
 		effects = { amount = gathered, resource = berryItem, source = best.Name, category = "forage", alignmentDelta = Config.ALIGNMENT_GAIN_GATHER },
 	})
 	Survival.journeyStep(person,"berries")
+ LandWorks.finishBush(best)
  return true, "Foraged " .. gathered .. " " .. SurvivalBerryLabel(berryItem) .. (seed>0 and " + berry seed" or "")
 end
 
@@ -13094,6 +13104,7 @@ function doForage(person)
                 local q=b.Position; person:sparkObserve(simTick,"berries",b.Name,q.X,q.Y,q.Z,b.Berries.Value,true)
                 LandWorks.record(person,"forage",{category="forage",action="eatAtSource",source=b.Name,amount=1},person:fullName().." ate a berry at the bush")
                 Survival.count("berriesEatenAtSource")
+                LandWorks.finishBush(b)
             else Survival.count("gatherCapacityBlocks") end
             releaseClaim(person); person.task=nil; Survival.routeStop(person); return
         end
@@ -13120,6 +13131,7 @@ function doForage(person)
 		})
 		bushClaims[b] = nil
 		person.task = nil
+        LandWorks.finishBush(b)
 	end
 end
 
@@ -18024,6 +18036,11 @@ function Survival.renewalDesires(person,options,traits,modelReview)
  if forestTask and (not person.stallRetry or (person.stallRetry[forestTask.type] or 0)<=simTick) then
   forestTask.forestryChoice=true; forestTask.forestryReason=forestReason
   forestTask.weight=.55+.45*(traits.ambition or .5)+.25*(traits.community or .5)
+  local forest=person:sparkState().forestry
+  if forestTask.type=="plantTree" and forest then
+   local young=forest.observation and forest.observation.young or 0
+   forestTask.weight+=math.max(0,4-young)*.65+math.min(2,forest.replant or 0)
+  end
   if forestTask.seedGather then
    for i=#options,1,-1 do
     local prior=options[i]
@@ -18038,7 +18055,12 @@ function Survival.renewalDesires(person,options,traits,modelReview)
  if (inv.berrySeeds or 0)>=1 and (modelReview or simTick>=(person.berryPlantReview or 0)) and ((inv.berries or 0)<18 or (pool.food or 0)<20) and (not person.stallRetry or (person.stallRetry.sowBerry or 0)<=simTick) then
   person.berryPlantReview=simTick+80
   local site=LandWorks.findBerrySite(person)
-  if site then options[#options+1]={type="sowBerry",target=site,berryChoice=true,weight=.55+.5*(traits.community or .5)} end
+  if site then
+   local _,home=Survival.settlementSupply(person)
+   local nearby=home and (site-home).Magnitude<=48
+   local gap=math.clamp(1-(pool.food or 0)/20,0,1)
+   options[#options+1]={type="sowBerry",target=site,berryChoice=true,weight=.55+.5*(traits.community or .5)+gap*2+(nearby and 1.4 or 0)}
+  end
  end
 end
 
@@ -19150,20 +19172,18 @@ function Survival.chooseSupplyYard(p)
  return nil
 end
 function Survival.supplyShedOption(p,traits)
- if HKDiag.supplyShed or not Survival.cwReady(p) or Survival.cwSettlement(p)~="founding" or simTick<(p.supplyShedRetry or 0) or (traits.community or 0)<.35 then return nil end
+ if HKDiag.supplyShed or not Survival.cwReady(p) or Survival.cwSettlement(p)~="founding" or simTick<(p.supplyShedRetry or 0) then return nil end
  for _,a in ipairs(people) do if a~=p and a.alive and a.task and a.task.type=="supplyShed" then return nil end end
  local existing=nil
  for _,c in ipairs(Construction.getAllComponents()) do if c.type=="stockpile_shed" then existing=c; break end end
  if existing then
   if existing.progress>=1 or not Survival.paidWorkActor(p,existing) then return nil end
-  return {type="supplyShed",workId=existing.id,workIncarnation=existing.incarnation,weight=2.1+(traits.community or 0)}
+  return {type="supplyShed",workId=existing.id,workIncarnation=existing.incarnation,weight=9+(traits.community or 0)}
  end
  local root=p.model and p.model.PrimaryPart
  if not root or (root.Position-stockpilePart.Position).Magnitude>24 then return nil end
- local observed=Survival.believedSupply(p)
- if (observed.wood or 0)+(observed.stone or 0)+(observed.food or 0)<12 then return nil end
  if (p.inventory.wood or 0)<8 and Survival.planFunds(p,"wood")<8 then return nil end
- return {type="supplyShed",weight=1.5+(traits.community or 0)}
+ return {type="supplyShed",weight=7+(traits.community or 0)}
 end
 function Survival.supplyShedStep(p,t)
  local function stop(reason) HKDiag.supplyYardError=reason; p.supplyShedRetry=simTick+100; p.task=nil; Survival.routeStop(p) end
@@ -21228,6 +21248,15 @@ local function pickTask(person)
  end
  if HKDiag.sanctuary then HKDiag.sanctuary.offers(person,desires) end
  local pool=Survival.believedSupply(person); local cap=Survival.stockCapacityFor(person)
+ if not HKDiag.supplyShed and Survival.cwReady(person) and Survival.cwSettlement(person)=="founding" then
+  local wood=person.inventory.wood or 0
+  local gap=8-(pool.wood or 0)
+  for _,d in ipairs(desires) do
+   if gap>wood and d.type=="chop" and not d.commissionFiber and not d.childSupplyIndex then
+    d.weight*=2.8
+   elseif gap>0 and wood>0 and d.type=="deliver" then d.weight*=2.5 end
+  end
+ end
  for i=#desires,1,-1 do
   local d=desires[i]; local inv=person.inventory
   if (d.type=="forage" and not d.fieldSeedTrace and not Survival.foodDemand(person)) or (d.type=="chop" and person:freeFor("wood")==0) or (d.type=="mine" and person:freeFor("stone")==0) or (d.type=="deliver" and not Survival.deliveryAvailable(person,pool,cap,false)) then table.remove(desires,i) end

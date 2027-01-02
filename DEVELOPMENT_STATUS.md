@@ -1,5 +1,9 @@
 # HeelKawn development status
 
+## HeelKawn Build 0.40
+
+Founding residents favor gathering timber, delivering supplies and completing an eight-wood shed without waiting for twelve stored goods. Planting favors nearby plots, food shortages and replacement trees. Exhausted ordinary berry bushes fall and are removed. Rare varieties keep regrowing until propagation is available. Release integrity only. Gameplay review remains with Richard.
+
 ## HeelKawn Build 0.39
 
 Residents seeing a staffed berry counter can prioritize foraging and sell surplus while keeping two berries and pledged supplies. Headless TEST_E08 passed two harvests, sales, staffed cooking, purchases, carried meal consumption and renewed demand with balanced Taur. Fixture arrivals bypass navigation and scheduling. Autonomous live acceptance remains open. Release integrity only. Gameplay review remains with Richard.
